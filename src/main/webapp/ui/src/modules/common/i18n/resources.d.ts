@@ -5775,6 +5775,11 @@ export default interface Resources {
         "search": {
           "help": "Typing `/rs-search [search term]` will look up your search term using RSpace basic search and post the first five results. Search term can be a document name, tag or global ID. For example, `/rs-search Example*`. If you've not already done so, please connect RSpace to Slack from the RSpace Apps tab to set up this feature."
         }
+      },
+      "webhook": {
+        "errors": {
+          "urlNotAllowed": "This webhook URL is not allowed. Use the webhook link copied from Slack or Microsoft Teams. If your organisation uses a different webhook address, ask your System Administrator to allow it."
+        }
       }
     },
     "connect": {
@@ -8752,14 +8757,12 @@ export default interface Resources {
           "folderEmpty": "This folder is empty.",
           "importWordFileType": "Word or Open Office",
           "importWordTitle": "Import from Word/Open Office",
-          "listView": "List View",
           "loadingRecords": "Loading records...",
           "openFolderAction": "Opening folder",
           "orderByTitle": "Order by {0}",
           "saveSettingsFailedAction": "Failed to save workspace settings",
           "searchNoResults": "Your search returned no results. Please modify your search or clear it below.",
-          "searchResultsShown": "Showing results of your search.",
-          "treeView": "Tree View"
+          "searchResultsShown": "Showing results of your search."
         },
         "notebookEditor": {
           "ajaxDeleteEntry": "Delete entry",
@@ -11759,6 +11762,35 @@ export default interface Resources {
         "readError": "Could not read all of the documents",
         "title": "Export Documents to CSV",
         "unknownError": "Unknown reason"
+      },
+      "defaultSearch": {
+        "criteriaAnd": "{left} AND {right}",
+        "criteriaOr": "{left} OR {right}",
+        "criteriaWithFilters": "{criteria}; {filters}",
+        "criterion": "{label}: {term}",
+        "dateAny": "… to …",
+        "dateFrom": "{from} to …",
+        "dateRange": "{from} to {to}",
+        "dateUntil": "… to {to}",
+        "invalidSearch": "This search link is not valid, so the folder is shown instead.",
+        "isDefault": "This is your default search",
+        "linkFailedReason": "This search link could not be run: {reason}",
+        "linkNetworkError": "Could not run the search. Check your connection and reload.",
+        "options": "Default search options",
+        "remove": "Clear default search",
+        "removeConfirm": "Remove",
+        "removeFailed": "Could not remove default search",
+        "removeMessage": "Another tab has changed your default search. This removes it:",
+        "removeTitle": "Remove default search?",
+        "removed": "Default search removed",
+        "replaceConfirm": "Replace",
+        "replaceMessage": "This replaces your current default search:",
+        "replaceTitle": "Replace default search?",
+        "run": "Default search",
+        "save": "Save as default search",
+        "saveFailed": "Could not save default search",
+        "saved": "Default search saved",
+        "withinRecords": "Within records"
       },
       "filePicker": {
         "clickToSelect": "Click on the folder icon to select records.",
