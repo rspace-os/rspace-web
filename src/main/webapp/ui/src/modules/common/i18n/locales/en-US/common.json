@@ -854,6 +854,7 @@
     "metadata": {
       "controlledVocabularyName": "Controlled Vocabulary Name",
       "controlledVocabularyVersion": "Controlled Vocabulary Version",
+      "search": "Search for this tag",
       "term": "Term",
       "termUri": "Term's URI",
       "view": "View metadata"
@@ -862,6 +863,7 @@
     "noMatchingSuggestionsFromOntologies": "No matching tag suggestions from ontologies.",
     "noName": "no name",
     "noTagsAvailable": "No tags available",
+    "removeTag": "Remove tag {tag}",
     "tryAgain": "Please try again.",
     "typeTagInstead": "Simply type in the tag and press enter instead.",
     "useNewTagHint": "To use a new tag, press Enter.",
@@ -870,6 +872,7 @@
       "fromSource": "From version {version} of {filename}",
       "invalidChar": "Tag contains invalid character \"{char}\".",
       "notFromOntology": "Not from an ontology",
+      "reservedText": "Tags cannot contain \"{text}\".",
       "tooLong": "Tag cannot exceed {maxLength} characters.",
       "tooShort": "Tag must be at least {minLength} characters long.",
       "whitespaceConsecutive": "Tags cannot contain consecutive whitespace characters.",

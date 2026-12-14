@@ -1595,6 +1595,7 @@ export default interface Resources {
       "metadata": {
         "controlledVocabularyName": "Controlled Vocabulary Name",
         "controlledVocabularyVersion": "Controlled Vocabulary Version",
+        "search": "Search for this tag",
         "term": "Term",
         "termUri": "Term's URI",
         "view": "View metadata"
@@ -1603,6 +1604,7 @@ export default interface Resources {
       "noMatchingSuggestionsFromOntologies": "No matching tag suggestions from ontologies.",
       "noName": "no name",
       "noTagsAvailable": "No tags available",
+      "removeTag": "Remove tag {tag}",
       "tryAgain": "Please try again.",
       "typeTagInstead": "Simply type in the tag and press enter instead.",
       "useNewTagHint": "To use a new tag, press Enter.",
@@ -1611,6 +1613,7 @@ export default interface Resources {
         "fromSource": "From version {version} of {filename}",
         "invalidChar": "Tag contains invalid character \"{char}\".",
         "notFromOntology": "Not from an ontology",
+        "reservedText": "Tags cannot contain \"{text}\".",
         "tooLong": "Tag cannot exceed {maxLength} characters.",
         "tooShort": "Tag must be at least {minLength} characters long.",
         "whitespaceConsecutive": "Tags cannot contain consecutive whitespace characters.",
@@ -8568,6 +8571,7 @@ export default interface Resources {
           "ontologiesEnforcedMessage": "Ontologies are enforced, tag values must come from ontology files shared with a group",
           "pleaseEnterName": "Please enter a name",
           "requestFailed": "Request failed",
+          "reservedTextInTag": "Sorry, ''{0}'' is reserved text that you can''t use in tags",
           "saveButton": "Save",
           "saveCurrentDocumentTitle": "Save current document",
           "sharedWithGroup": "<b>This document has been automatically shared with all members of {0}</b><br />To amend the permissions, visit the <a href=\"/record/share/manage\">Shared Documents</a> page.",
@@ -8816,6 +8820,7 @@ export default interface Resources {
           "statusReadOnly": "read-only",
           "statusViewable": "viewable",
           "statusViewableEditable": "viewable & editable",
+          "tagSource": "from version {0} of {1}",
           "updatingInfoAction": "Updating info",
           "updatingRecordInformation": "Updating record information..."
         },
