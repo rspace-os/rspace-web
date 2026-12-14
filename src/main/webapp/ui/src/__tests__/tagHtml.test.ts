@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { runInThisContext } from "node:vm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { legacyMsg } from "@/__tests__/helpers/legacyI18n";
+import { runLegacyScript } from "@/__tests__/helpers/runLegacyScript";
 
 type JQuery = {
   (selector: string): { tagit: (method: string, arg?: string) => unknown; find: (s: string) => unknown };
@@ -20,12 +20,12 @@ const NAME_DELIM = "__RSP_EXTONT_NAME_DELIM__";
 const VERSION_DELIM = "__RSP_EXTONT_VERSION_DELIM__";
 
 function loadScript(path: string) {
-  runInThisContext(readFileSync(resolve(__dirname, "../../../scripts", path), "utf8"));
+  runLegacyScript(readFileSync(resolve(__dirname, "../../../scripts", path), "utf8"));
 }
 
 /** coreEditor.js and the pages declare these with const/let, so they are global bindings, not window properties. */
 function global<T>(name: string): T {
-  return runInThisContext(name) as T;
+  return runLegacyScript(name) as T;
 }
 
 function ontologyTag(label: string, ontology: string) {
@@ -45,7 +45,7 @@ describe("tag HTML", () => {
       value: { writeText: () => Promise.resolve() },
       configurable: true,
     });
-    runInThisContext(
+    runLegacyScript(
       'var tagMetaData = ""; var isEditable = true; const enforceOntologies = false; const allowBioOntologies = false;',
     );
     const ready = legacy.$.fn.ready;
@@ -78,7 +78,7 @@ describe("tag HTML", () => {
 
   it("keeps the ontology icon's id as the raw label", () => {
     const label = `it's "R&D"`;
-    runInThisContext(`tagMetaData = ${JSON.stringify(ontologyTag(label, "Onto"))}`);
+    runLegacyScript(`tagMetaData = ${JSON.stringify(ontologyTag(label, "Onto"))}`);
     global<(selector: string) => string[]>("initTagMetaData")("#notebookTags");
 
     global<(tags: string) => void>("setUpViewModeInfo")(label);
@@ -100,7 +100,7 @@ describe("tag HTML", () => {
 
   it("edits and saves tags as raw text", () => {
     const meta = ontologyTag("R&D", "Research & <i>Dev</i>");
-    runInThisContext(`tagMetaData = ${JSON.stringify(`plain,${meta}`)}`);
+    runLegacyScript(`tagMetaData = ${JSON.stringify(`plain,${meta}`)}`);
     global<(tags: string) => void>("setUpViewModeInfo")("plain,R&D");
 
     global<(selector: string) => void>("initTagForm")("#notebookTags");

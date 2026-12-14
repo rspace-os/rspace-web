@@ -97,6 +97,10 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Getter
   private Map<String, String> uiFooterUrls;
 
+  @Value("${ui.updateBanner.enabled:false}")
+  @Getter
+  private boolean updateBannerEnabled;
+
   @Value("${ui.bannerImage.loggedOutUrl}")
   @Getter
   private String bannerImageLoggedOutLink;

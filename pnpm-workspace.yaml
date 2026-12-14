@@ -18,6 +18,12 @@ overrides:
   # @jupyter-kit/katex and rehype-katex still ask for katex ^0.16, which is
   # below the patched release used by this project.
   katex@<0.19.1: 0.19.1
+  # dpdm (via ketcher-core) and @joshwooding/vite-plugin-react-docgen-typescript
+  # still ask for glob ^13, and no 13.x release fixes GHSA-qxr8-q827-836c or
+  # GHSA-c6wh-w8c3-cv3g. Both only call glob()/globSync(), which 14 keeps.
+  glob@^13: 14.0.6
+  # i18next-cli pins minimatch 11.0.9 exactly (GHSA-3924-r96c-gp9w).
+  minimatch@>=11 <11.0.10: 11.0.10
 
 # Each entry declares a dependency the package imports but doesn't declare.
 # Version-pinned keys stop matching silently after an upgrade; retarget them.

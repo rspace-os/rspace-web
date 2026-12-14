@@ -16,7 +16,8 @@ import lombok.NoArgsConstructor;
   "userDetails",
   "extraHelpLinks",
   "incomingMaintenance",
-  "operatedAs"
+  "operatedAs",
+  "updateBannerVersion"
 })
 public class ApiUiNavigationData {
 
@@ -31,6 +32,9 @@ public class ApiUiNavigationData {
   private List<ApiUiNavigationExtraHelpLink> extraHelpLinks;
 
   private boolean operatedAs;
+
+  /** The running RSpace version when the update banner is enabled, otherwise null. */
+  private String updateBannerVersion;
 
   @Data
   public static class ApiUiNavigationVisibleTabs {

@@ -2,8 +2,6 @@ package com.researchspace.model.inventory;
 
 import com.researchspace.model.core.GlobalIdentifier;
 import jakarta.persistence.CascadeType;
-import jakarta.persistence.Inheritance;
-import jakarta.persistence.InheritanceType;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.PrePersist;
@@ -18,7 +16,6 @@ import org.hibernate.envers.Audited;
 @MappedSuperclass
 @Getter
 @Setter
-@Inheritance(strategy = InheritanceType.SINGLE_TABLE)
 @Audited
 public abstract class InventoryRecordConnectedEntity {
 

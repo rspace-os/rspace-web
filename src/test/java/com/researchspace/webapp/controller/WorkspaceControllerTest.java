@@ -61,6 +61,7 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.security.Principal;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
@@ -83,6 +84,8 @@ import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.MapBindingResult;
 import org.springframework.web.servlet.ModelAndView;
 
 // there is a mixture of mocks and stubs so until we can refactor this to use just mocks
@@ -90,6 +93,8 @@ import org.springframework.web.servlet.ModelAndView;
 @ExtendWith(MockitoExtension.class)
 @TestMethodOrder(MethodName.class)
 public class WorkspaceControllerTest extends SpringTransactionalTest {
+  private static final BindingResult NO_LINK_ERRORS =
+      new MapBindingResult(new HashMap<>(), "workspaceSettings");
 
   @Mock AuditManager mockAuditMgr;
   @Mock UserManager mockUserMgr;
@@ -214,7 +219,14 @@ public class WorkspaceControllerTest extends SpringTransactionalTest {
     setUpRootFolderMocks();
 
     workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, new WorkspaceSettings());
+        "",
+        model,
+        mockPrincipal,
+        request,
+        session,
+        response,
+        new WorkspaceSettings(),
+        NO_LINK_ERRORS);
     assertTrue(model.containsAttribute("searchResults"));
     verify(userContentUpdaterMock)
         .doUserContentUpdates(eq(userMgr.getUserByUsername(mockPrincipal.getName())));
@@ -226,7 +238,14 @@ public class WorkspaceControllerTest extends SpringTransactionalTest {
     workspaceController.setRecordManager(recordManagerStub);
     setUpRootFolderMocks();
     workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, new WorkspaceSettings());
+        "",
+        model,
+        mockPrincipal,
+        request,
+        session,
+        response,
+        new WorkspaceSettings(),
+        NO_LINK_ERRORS);
     assertTrue((Boolean) model.getAttribute("publish_allowed"));
     assertTrue((Boolean) model.getAttribute("publicdocs_allow_seo"));
     existingPublicSharingValue.setValue("DENIED");
@@ -234,7 +253,14 @@ public class WorkspaceControllerTest extends SpringTransactionalTest {
     systemPropertyManager.save(existingPublicSharingValue, sysadmin1);
     systemPropertyManager.save(existingPublicSeoValue, sysadmin1);
     workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, new WorkspaceSettings());
+        "",
+        model,
+        mockPrincipal,
+        request,
+        session,
+        response,
+        new WorkspaceSettings(),
+        NO_LINK_ERRORS);
     assertFalse((Boolean) model.getAttribute("publish_allowed"));
     assertFalse((Boolean) model.getAttribute("publicdocs_allow_seo"));
     verify(userContentUpdaterMock, times(2))
@@ -249,7 +275,14 @@ public class WorkspaceControllerTest extends SpringTransactionalTest {
     setUpGroupWithPiNonPIAllowPublishAndSeo(false, false);
     setUpRootFolderMocks();
     workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, new WorkspaceSettings());
+        "",
+        model,
+        mockPrincipal,
+        request,
+        session,
+        response,
+        new WorkspaceSettings(),
+        NO_LINK_ERRORS);
     assertTrue((Boolean) model.getAttribute("publish_own_documents"));
     assertTrue((Boolean) model.getAttribute("publicdocs_allow_seo"));
     verify(userContentUpdaterMock)
@@ -264,7 +297,14 @@ public class WorkspaceControllerTest extends SpringTransactionalTest {
     setUpGroupWithPiNonPIAllowPublishAndSeo(false, false);
     setUpRootFolderMocks();
     workspaceController.listRootFolder(
-        "", model, mockPrincipalNonPI, request, session, response, new WorkspaceSettings());
+        "",
+        model,
+        mockPrincipalNonPI,
+        request,
+        session,
+        response,
+        new WorkspaceSettings(),
+        NO_LINK_ERRORS);
     assertFalse((Boolean) model.getAttribute("publish_own_documents"));
     assertFalse((Boolean) model.getAttribute("publicdocs_allow_seo"));
     verify(userContentUpdaterMock)
@@ -297,7 +337,14 @@ public class WorkspaceControllerTest extends SpringTransactionalTest {
     }
     setUpRootFolderMocks();
     workspaceController.listRootFolder(
-        "", model, mockPrincipalNonPI, request, session, response, new WorkspaceSettings());
+        "",
+        model,
+        mockPrincipalNonPI,
+        request,
+        session,
+        response,
+        new WorkspaceSettings(),
+        NO_LINK_ERRORS);
     assertTrue((Boolean) model.getAttribute("publish_own_documents"));
     assertTrue((Boolean) model.getAttribute("publicdocs_allow_seo"));
     verify(userContentUpdaterMock)
@@ -313,7 +360,14 @@ public class WorkspaceControllerTest extends SpringTransactionalTest {
     setUpGroupWithPiNonPIAllowPublishAndSeo(false, false);
     setUpRootFolderMocks();
     workspaceController.listRootFolder(
-        "", model, mockPrincipalNonPI, request, session, response, new WorkspaceSettings());
+        "",
+        model,
+        mockPrincipalNonPI,
+        request,
+        session,
+        response,
+        new WorkspaceSettings(),
+        NO_LINK_ERRORS);
     assertFalse((Boolean) model.getAttribute("publish_own_documents"));
     assertFalse((Boolean) model.getAttribute("publicdocs_allow_seo"));
     verify(userContentUpdaterMock)
@@ -362,7 +416,14 @@ public class WorkspaceControllerTest extends SpringTransactionalTest {
   private Long getAValidRecordId() throws Exception {
     setUpRootFolderMocks();
     workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, new WorkspaceSettings());
+        "",
+        model,
+        mockPrincipal,
+        request,
+        session,
+        response,
+        new WorkspaceSettings(),
+        NO_LINK_ERRORS);
     assertTrue((Boolean) model.getAttribute("publish_allowed"));
     ISearchResults<?> res = (ISearchResults<?>) model.asMap().get("searchResults");
     Long recordId = ((Record) res.getResults().get(0)).getId();

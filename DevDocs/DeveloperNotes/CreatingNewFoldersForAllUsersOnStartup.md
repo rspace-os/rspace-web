@@ -173,9 +173,48 @@ and
 ContentInitializerForDevRunManager
 ```
 
-The latter is the one we run in a standard local RSpace run, the former is the one that gets deployed (not sure if
-pangolin 86 etc is prod profile or not). We can run prod locally just by using prod profile. Prod is also used on AWS
-instances if we deploy from a branch.
+`ContentInitializerForDevRunManager` is the `contentInitializer` bean under the `run` and `dev` profiles.
+Under `prod`, `ProductionConfig` defines the bean. It is `ProdContentInitializerManager` by default, which is what
+customers get. Set `rs.dev.seedData=true` in `deployments/dev/deployment.properties` and restart the app to use
+`ContentInitializerForDevRunManager` under `prod` instead. AWS instances deployed from a branch also run `prod`.
+
+With `rs.dev.seedData=true`, new users get dev example content. At startup, `SampleTemplateAppInitialiser` creates
+each missing shared form and sample template by name before the server accepts user requests. When that succeeds, two
+users seeded at the same moment never create a shared form or template. The production built-in forms come first.
+RSpace reuses an existing `Experiment` form, and a missing one becomes the production form. Users seeded at startup
+before `SampleTemplateAppInitialiser` runs create the forms and run's three sample templates themselves, and
+`SampleTemplateAppInitialiser` then adds the other templates. Users seeded after startup only read them.
+These are the forms and templates:
+
+- Forms: Basic Document, Experiment, Selenium, Lab Protocol, rtPCR and ELISA.
+- Sample templates: Sample, Complex Sample Template, ComplexTemplate2, Antibody, Bacteria, FFPE tissue and Synthetic Wax.
+
+The startup check counts a form only when it is shared with everyone, and a template only when the default templates
+owner owns it. A private form or a personal template with a built-in's name doesn't stop RSpace creating the shared
+copy.
+
+If startup creation fails, `SampleTemplateAppInitialiser` logs the exception with its stack trace, and all of its work
+is rolled back, including the default sample templates. A database error there usually stops the server from starting.
+With the flag on, if startup creation is skipped (`startup.skip.inventory.template.creation`, set only by the `prod`
+test configuration) or fails without stopping the server, user seeding creates all the forms only when there is no
+Basic Document form, and Sample, Complex Sample Template and ComplexTemplate2 only when there are no sample templates.
+Only startup creates Antibody, Bacteria, FFPE tissue and Synthetic Wax. If several users are seeded at the same moment
+on a database with no forms or templates, at most one of them keeps the ones it creates, and seeding fails for the
+others. On a database that already has forms or templates, for example one first seeded with the flag off, nothing
+creates a missing form or template that seeding needs, and seeding fails with an error that points to the startup log.
+A user whose seeding fails is seeded again at their next login.
+
+The flag doesn't change how `run` looks up templates. With the flag off or under `run`, users who log in for the first
+time at the same moment, on a database with no forms and no startup seeding, each create the forms and sample
+templates, which leaves duplicates. This happened before the flag existed.
+
+You can set the flag before or after the first user is created. Turning it off later leaves the shared built-ins in
+place. The flag changes only users that RSpace seeds after the restart. RSpace seeds a user once, when the user's
+Workspace is empty.
+
+At each startup with the flag on, RSpace creates any shared built-in it can't find by name, so a deleted or renamed
+built-in gets a new copy. It doesn't change a built-in that still has its name, such as an unpublished form or a form
+whose fields someone edited. A database that `run` created therefore keeps its Experiment form without a Date field.
 
 ProdContentInitializerManager is tested by the Integration test:
 

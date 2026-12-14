@@ -19,7 +19,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 public class LoadUsersFromCSVOnStartUpInitialisorTest extends SpringTransactionalTest {
 
   @Autowired
-  @Qualifier("loadUsersFromCSVOnStartUpInitialisor")
+  @Qualifier("loadfromCSV")
   private IApplicationInitialisor init;
 
   @AfterEach
