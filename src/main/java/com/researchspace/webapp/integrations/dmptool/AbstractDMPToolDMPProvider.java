@@ -79,7 +79,7 @@ public abstract class AbstractDMPToolDMPProvider implements DMPToolDMPProvider {
   abstract String getJson(DMPToolDMP dmp, String accessToken)
       throws URISyntaxException, MalformedURLException;
 
-  boolean assertIsNewDMP(DMPToolDMP dmp, User user) {
-    return !dmpManager.findByDmpId(dmp.getId() + "", user).isPresent();
+  boolean isNewDmp(DMPToolDMP dmp, User user) {
+    return !dmpManager.hasPlanAdoptingConfirmedSource(dmp.getId() + "", user, DMPSource.DMP_TOOL);
   }
 }

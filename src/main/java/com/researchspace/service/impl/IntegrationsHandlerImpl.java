@@ -9,6 +9,7 @@ import static com.researchspace.service.raid.impl.RaIDServiceClientAdapterImpl.R
 import static com.researchspace.service.raid.impl.RaIDServiceClientAdapterImpl.RAID_OAUTH_CONNECTED;
 import static com.researchspace.webapp.integrations.dsw.DSWClient.DSW_ALIAS;
 import static com.researchspace.webapp.integrations.dsw.DSWClient.DSW_APIKEY;
+import static com.researchspace.webapp.integrations.dsw.DSWClient.DSW_URL;
 import static com.researchspace.webapp.integrations.pyrat.PyratClient.PYRAT_ALIAS;
 import static com.researchspace.webapp.integrations.pyrat.PyratClient.PYRAT_APIKEY;
 import static com.researchspace.webapp.integrations.pyrat.PyratClient.PYRAT_CONFIGURED_SERVERS;
@@ -16,6 +17,7 @@ import static org.apache.commons.lang3.StringUtils.isBlank;
 import static org.apache.commons.lang3.StringUtils.isEmpty;
 
 import com.researchspace.core.util.ListFormatUtils;
+import com.researchspace.extmessages.base.WebhookDestinationPolicy;
 import com.researchspace.integrations.galaxy.service.GalaxyAliasToServer;
 import com.researchspace.integrations.galaxy.service.GalaxyService;
 import com.researchspace.model.User;
@@ -46,6 +48,7 @@ import com.researchspace.session.GitHubPendingToken;
 import com.researchspace.webapp.integrations.MultiInstanceClient;
 import com.researchspace.webapp.integrations.ServerConfigurationDTO;
 import com.researchspace.webapp.integrations.pyrat.PyratClient;
+import jakarta.annotation.PostConstruct;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
@@ -64,6 +67,7 @@ import org.apache.commons.collections4.MapUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.CachePut;
 import org.springframework.cache.annotation.Cacheable;
@@ -100,7 +104,6 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
           "DATAVERSE_URL",
           "DSW_ALIAS",
           "DSW_URL",
-          "EGNYTE_DOMAIN",
           "GALAXY_ALIAS",
           "GALAXY_URL",
           "GITHUB_REPOSITORY_FULL_NAME",
@@ -129,6 +132,17 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
   private @Autowired PyratClient pyratClient;
   private @Autowired RaIDServiceClientAdapter raidClientService;
   private @Autowired GalaxyService galaxyService;
+
+  @Value("${msteams.webhook.allowed.origins}")
+  private String msTeamsAllowedOrigins;
+
+  private WebhookDestinationPolicy msTeamsWebhookPolicy;
+
+  @PostConstruct
+  void initMsTeamsWebhookPolicy() {
+    msTeamsWebhookPolicy =
+        WebhookDestinationPolicy.parse("msteams.webhook.allowed.origins", msTeamsAllowedOrigins);
+  }
 
   private final Map<SystemProperty, List<SystemProperty>> parent2ChildMap = new HashMap<>();
 
@@ -552,9 +566,6 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
 
   private void saveConfigOptionsForAppsWithSingleOptionSet(User user, IntegrationInfo newInfo) {
     switch (newInfo.getName()) {
-      case EGNYTE_APP_NAME:
-        saveAppConfigWithSingleOptionSet(user, newInfo, EGNYTE_APP_NAME, EGNYTE_DOMAIN_SETTING);
-        break;
       case ZENODO_APP_NAME:
         saveNewUserConnectionForSingleOptionApp(
             (String) newInfo.getOptions().get(ZENODO_USER_TOKEN), user, ZENODO_APP_NAME);
@@ -661,20 +672,6 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
     userConnManager.deleteByUserAndProvider(user.getUsername(), appName, aliasDiscriminant);
   }
 
-  private void saveAppConfigWithSingleOptionSet(
-      User user, IntegrationInfo newInfo, String appName, String optionName) {
-    // enabling or disabling posts no options, and must not create a set holding null
-    if (!newInfo.getOptions().containsKey(optionName)) {
-      return;
-    }
-    String currentId = getIntegration(user, appName).retrieveFirstOptionsId();
-    Long optionIdToSave = currentId == null ? null : Long.valueOf(currentId);
-
-    Map<String, String> newOptions = new HashMap<>();
-    newOptions.put(optionName, (String) newInfo.getOptions().get(optionName));
-    saveAppOptions(optionIdToSave, newOptions, appName, false, user);
-  }
-
   private void savePreferenceAppOptions(Preference prefApp, User user, IntegrationInfo newInfo) {
     if (!MapUtils.isEmpty(newInfo.getOptions())) {
       if (Preference.BOX.equals(prefApp)) {
@@ -717,6 +714,9 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
     } else {
       options = originalOptions;
     }
+    if (DSW_APP_NAME.equals(appName)) {
+      options = withNormalisedDswUrl(options);
+    }
     if (GITHUB_APP_NAME.equals(appName) && optionsId == null) {
       String accessToken = GitHubPendingToken.get(user.getUsername());
       if (StringUtils.isBlank(accessToken)) {
@@ -748,6 +748,10 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
       throw new IllegalArgumentException(
           messages.getMessage("apps.errors.newConfigMissingCredential"));
     }
+    if (MSTEAMS_APP_NAME.equals(appName)
+        && StringUtils.isNotEmpty(originalOptions.get(MSTEAMS_WEBHOOK_URL))) {
+      msTeamsWebhookPolicy.check(originalOptions.get(MSTEAMS_WEBHOOK_URL));
+    }
     UserAppConfig savedConfig =
         appConfigMgr.saveAppConfigElementSet(
             options, optionsId, trustedOrigin, user, getAppNameFromIntegrationName(appName));
@@ -768,6 +772,23 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
     }
     saveConfigOptionsForAppsWithMultipleOptionSet(
         user, optionsId, appName, originalOptions, existingAlias);
+  }
+
+  // Slash plus the ASCII whitespace that MariaDB's [:space:] matches in the changelog clean-up.
+  private static final String DSW_URL_TRAILING_CHARS = "/ \t\n\r\f\u000B";
+
+  /**
+   * DSWClient appends paths that start with a slash, so the stored URL is trimmed and has trailing
+   * slashes removed. changeLog-rsdev-1657.xml applies the same clean-up to existing rows.
+   */
+  static Map<String, String> withNormalisedDswUrl(Map<String, String> options) {
+    String url = options.get(DSW_URL);
+    if (url == null) {
+      return options;
+    }
+    Map<String, String> normalised = new HashMap<>(options);
+    normalised.put(DSW_URL, StringUtils.stripEnd(url.strip(), DSW_URL_TRAILING_CHARS));
+    return normalised;
   }
 
   private void saveConfigSetCredential(
@@ -863,7 +884,6 @@ public class IntegrationsHandlerImpl implements IntegrationsHandler {
     switch (integrationName) {
       case CLUSTERMARKET_APP_NAME:
       case OMERO_APP_NAME:
-      case EGNYTE_APP_NAME:
       case PROTOCOLS_IO_APP_NAME:
       case DMPTOOL_APP_NAME:
       case DMPASSISTANT_APP_NAME:

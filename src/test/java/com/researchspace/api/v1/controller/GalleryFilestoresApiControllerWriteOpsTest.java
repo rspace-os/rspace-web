@@ -1,6 +1,7 @@
 package com.researchspace.api.v1.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -48,8 +49,6 @@ import com.researchspace.netfiles.NfsClient;
 import com.researchspace.netfiles.NfsFactory;
 import com.researchspace.netfiles.NfsFileDetails;
 import com.researchspace.netfiles.NfsFileTreeNode;
-import com.researchspace.netfiles.NfsFolderDetails;
-import com.researchspace.netfiles.NfsResourceDetails;
 import com.researchspace.netfiles.NfsTarget;
 import com.researchspace.netfiles.WritableNfsClient;
 import com.researchspace.netfiles.WriteAttribution;
@@ -57,17 +56,23 @@ import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.BaseRecordManager;
 import com.researchspace.service.ExternalStorageManager;
 import com.researchspace.service.FilestoreOperationForbiddenException;
+import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsFieldLinkManager;
 import com.researchspace.service.NfsFileHandler;
 import com.researchspace.service.NfsManager;
 import com.researchspace.service.RecordDeletionManager;
 import com.researchspace.service.impl.FilestoreWriteManagerImpl;
+import com.researchspace.service.inventory.FilestoreLinkingItem;
+import com.researchspace.service.inventory.InventoryLinkManager;
 import com.researchspace.service.metadata.GeneratedSidecarFile;
 import com.researchspace.service.metadata.S3SidecarFileService;
 import com.researchspace.testutils.GalleryFilestoreTestUtils;
 import jakarta.ws.rs.NotFoundException;
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -77,9 +82,15 @@ import java.util.Set;
 import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindException;
@@ -102,6 +113,7 @@ class GalleryFilestoresApiControllerWriteOpsTest {
   @Mock private IPropertyHolder propertyHolder;
   @Mock private S3SidecarFileService s3SidecarFileService;
   @Mock private NfsFieldLinkManager nfsFieldLinkManager;
+  @Mock private InventoryLinkManager inventoryLinkManager;
   @Mock private User user;
 
   private final Long validFilestorePathId = 1L;
@@ -124,7 +136,7 @@ class GalleryFilestoresApiControllerWriteOpsTest {
     filestoreWriteManager.setAclChecker(GalleryFilestoreTestUtils.filestoreAclCheckerForTest());
     filestoreWriteManager.setClock(FIXED_CLOCK);
     filestoreWriteManager.setProperties(propertyHolder);
-    filestoreWriteManager.setMessages(mock(com.researchspace.service.MessageSourceUtils.class));
+    filestoreWriteManager.setMessages(mock(MessageSourceUtils.class));
 
     controller = new GalleryFilestoresApiController();
     controller.nfsManager = nfsManager;
@@ -137,8 +149,9 @@ class GalleryFilestoresApiControllerWriteOpsTest {
     controller.properties = propertyHolder;
     controller.s3SidecarFileService = s3SidecarFileService;
     controller.nfsFieldLinkManager = nfsFieldLinkManager;
+    controller.inventoryLinkManager = inventoryLinkManager;
     controller.metadataSidecarFileEnabled = true;
-    controller.messages = mock(com.researchspace.service.MessageSourceUtils.class);
+    controller.messages = mock(MessageSourceUtils.class);
 
     when(propertyHolder.isNetFileStoresEnabled()).thenReturn(true);
   }
@@ -844,6 +857,116 @@ class GalleryFilestoresApiControllerWriteOpsTest {
     assertEquals("Grace Hopper", result.get(1).getOwnerFullName());
   }
 
+  @Test
+  void getFilestoreItemLinkedDocuments_appendsTheLinkingInventoryItemsAfterTheDocuments() {
+    NfsFileStore store = GalleryFilestoreTestUtils.createS3FileSystemAndFileStore(1L, "s3", user);
+    store.setPath("/data");
+    when(nfsManager.getNfsFileStore(1L)).thenReturn(store);
+    RecordInformation doc = new RecordInformation();
+    doc.setId(11L);
+    doc.setOid(new GlobalIdentifier(GlobalIdPrefix.SD, 11L));
+    doc.setName("Doc one");
+    doc.setOwnerFullName("Ada Lovelace");
+    when(nfsFieldLinkManager.getLinkedDocuments(1L, "/XRD/run.dat", user)).thenReturn(List.of(doc));
+    when(inventoryLinkManager.findItemsLinkingFilestorePaths(
+            store.getFileSystem(), List.of("/data/XRD/run.dat"), user))
+        .thenReturn(
+            List.of(
+                new FilestoreLinkingItem("SA7", "Buffer A", "SAMPLE", "Ada Lovelace", "IsSourceOf"),
+                new FilestoreLinkingItem(null, null, "INSTRUMENT", "Grace Hopper", null)));
+
+    List<ApiGalleryFilestoreLinkedDocument> result =
+        controller.getFilestoreItemLinkedDocuments(1L, "/XRD/run.dat", user);
+
+    assertEquals(3, result.size());
+    assertEquals("SD11", result.get(0).getGlobalId());
+    assertEquals("SA7", result.get(1).getGlobalId());
+    assertEquals(7L, result.get(1).getId());
+    assertEquals("Buffer A", result.get(1).getName());
+    assertEquals("SAMPLE", result.get(1).getType());
+    // an item the caller cannot read gives away its kind and its owner only
+    assertNull(result.get(2).getId());
+    assertNull(result.get(2).getGlobalId());
+    assertNull(result.get(2).getName());
+    assertEquals("INSTRUMENT", result.get(2).getType());
+    assertEquals("Grace Hopper", result.get(2).getOwnerFullName());
+  }
+
+  @Test
+  void getFilestoreItemLinkedDocuments_listsAReadableItemOncePerRelationWithThatRelation() {
+    NfsFileStore store = GalleryFilestoreTestUtils.createS3FileSystemAndFileStore(1L, "s3", user);
+    when(nfsManager.getNfsFileStore(1L)).thenReturn(store);
+    FilestoreLinkingItem hidden =
+        new FilestoreLinkingItem(null, null, "INSTRUMENT", "Grace Hopper", null);
+    when(inventoryLinkManager.findItemsLinkingFilestorePaths(
+            store.getFileSystem(), List.of("/run.dat"), user))
+        .thenReturn(
+            List.of(
+                hidden,
+                hidden,
+                new FilestoreLinkingItem("SA7", "Buffer A", "SAMPLE", "Ada Lovelace", "IsSourceOf"),
+                new FilestoreLinkingItem(
+                    "SA7", "Buffer A", "SAMPLE", "Ada Lovelace", "References")));
+
+    List<ApiGalleryFilestoreLinkedDocument> result =
+        controller.getFilestoreItemLinkedDocuments(1L, "/run.dat", user);
+
+    // the lookup gives a hidden item no relation, and the row passes that through
+    assertThat(result)
+        .extracting(
+            ApiGalleryFilestoreLinkedDocument::getGlobalId,
+            ApiGalleryFilestoreLinkedDocument::getRelationType)
+        .containsExactly(
+            tuple(null, null),
+            tuple(null, null),
+            tuple("SA7", "IsSourceOf"),
+            tuple("SA7", "References"));
+  }
+
+  @Test
+  void getFilestoreItemLinkedDocuments_looksDocumentsAndItemsUpByThePathTheirLinksStore() {
+    NfsFileStore store = GalleryFilestoreTestUtils.createS3FileSystemAndFileStore(1L, "s3", user);
+    store.setPath("/data");
+    when(nfsManager.getNfsFileStore(1L)).thenReturn(store);
+    RecordInformation doc = new RecordInformation();
+    doc.setId(11L);
+    doc.setOid(new GlobalIdentifier(GlobalIdPrefix.SD, 11L));
+    when(nfsFieldLinkManager.getLinkedDocuments(1L, "/XRD/run.dat", user)).thenReturn(List.of(doc));
+    when(inventoryLinkManager.findItemsLinkingFilestorePaths(
+            store.getFileSystem(), List.of("/data/XRD/run.dat"), user))
+        .thenReturn(
+            List.of(
+                new FilestoreLinkingItem(
+                    "SA7", "Buffer A", "SAMPLE", "Ada Lovelace", "IsSourceOf")));
+
+    // under a filestore path, a link stores its path with a leading slash, whether or not the
+    // client sent one
+    List<ApiGalleryFilestoreLinkedDocument> result =
+        controller.getFilestoreItemLinkedDocuments(1L, "XRD/run.dat", user);
+
+    assertThat(result)
+        .extracting(ApiGalleryFilestoreLinkedDocument::getGlobalId)
+        .containsExactly("SD11", "SA7");
+  }
+
+  @Test
+  void getFilestoreItemLinkedDocuments_keepsADoubledLeadingSlashAsItsOwnKey() {
+    NfsFileStore store = GalleryFilestoreTestUtils.createS3FileSystemAndFileStore(1L, "s3", user);
+    store.setPath("/data");
+    when(nfsManager.getNfsFileStore(1L)).thenReturn(store);
+    RecordInformation doc = new RecordInformation();
+    doc.setId(11L);
+    doc.setOid(new GlobalIdentifier(GlobalIdPrefix.SD, 11L));
+    // the document index keeps data//run.dat, another S3 key than data/run.dat
+    when(nfsFieldLinkManager.getLinkedDocuments(1L, "//run.dat", user)).thenReturn(List.of(doc));
+
+    assertThat(controller.getFilestoreItemLinkedDocuments(1L, "//run.dat", user))
+        .extracting(ApiGalleryFilestoreLinkedDocument::getGlobalId)
+        .containsExactly("SD11");
+    verify(inventoryLinkManager)
+        .findItemsLinkingFilestorePaths(store.getFileSystem(), List.of("/data//run.dat"), user);
+  }
+
   private NfsClient loginToIrodsFilestore() {
     NfsFileStore store = GalleryFilestoreTestUtils.createIrodsFileSystemAndFileStore(1L, "i", user);
     when(nfsManager.getNfsFileStore(1L)).thenReturn(store);
@@ -866,37 +989,43 @@ class GalleryFilestoresApiControllerWriteOpsTest {
         ExternalApiAuthorizationException.class,
         () -> controller.getFilestoreItemLinkedDocuments(1L, "/a", user));
     verifyNoInteractions(nfsFieldLinkManager);
-  }
-
-  private static NfsFolderDetails folderListing(NfsResourceDetails... content) {
-    NfsFolderDetails folder = new NfsFolderDetails("parent");
-    folder.getContent().addAll(List.of(content));
-    return folder;
+    verifyNoInteractions(inventoryLinkManager);
   }
 
   @Test
-  void getFilestoreItemLinkedDocuments_perUserLoginFilesystemRefusedWhenParentNotListable()
+  void getFilestoreItemLinkedDocuments_perUserLoginFilesystemRefusedWhenTheItemsTypeCannotBeRead()
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
-    when(client.queryForNfsFolder(any())).thenThrow(new IOException("no access"));
+    // like SMBJ when the file a download would open is missing: a folder of that name elsewhere
+    // is not browsed in its place
+    when(client.isFolder(atPath("report.txt"))).thenThrow(new IOException("not found"));
 
     assertThrows(
-        NotFoundException.class, () -> controller.getFilestoreItemLinkedDocuments(1L, "/a", user));
+        NotFoundException.class,
+        () -> controller.getFilestoreItemLinkedDocuments(1L, "report.txt", user));
+    verify(client).isFolder(atPath("report.txt"));
+    verify(client, never()).createFileTree(any(), any(), any());
+    verify(client, never()).queryNfsFileForDownload(any());
     verifyNoInteractions(nfsFieldLinkManager);
+    verifyNoInteractions(inventoryLinkManager);
+    verify(client).closeSession();
   }
 
   @Test
-  void getFilestoreItemLinkedDocuments_perUserLoginFilesystemRefusedForListedButUnreadableFile()
+  void getFilestoreItemLinkedDocuments_perUserLoginFilesystemRefusedForUnreadableFile()
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
-    // like SFTP, where ls lists a file the caller cannot open
-    when(client.queryForNfsFolder(any())).thenReturn(folderListing(new NfsFileDetails("a.dat")));
+    // like SFTP, where a file the caller cannot open still has a type to read
+    when(client.isFolder(atPath("/a.dat"))).thenReturn(false);
     when(client.queryNfsFileForDownload(any())).thenThrow(new IOException("permission denied"));
 
     assertThrows(
         NotFoundException.class,
         () -> controller.getFilestoreItemLinkedDocuments(1L, "/a.dat", user));
+    verify(client).isFolder(atPath("/a.dat"));
+    verify(client, never()).createFileTree(any(), any(), any());
     verifyNoInteractions(nfsFieldLinkManager);
+    verifyNoInteractions(inventoryLinkManager);
     verify(client).closeSession();
   }
 
@@ -904,7 +1033,7 @@ class GalleryFilestoresApiControllerWriteOpsTest {
   void getFilestoreItemLinkedDocuments_perUserLoginFilesystemAnswersForReadableFile()
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
-    when(client.queryForNfsFolder(any())).thenReturn(folderListing(new NfsFileDetails("a.dat")));
+    when(client.isFolder(atPath("/a.dat"))).thenReturn(false);
     NfsFileDetails readable = new NfsFileDetails("a.dat");
     readable.setRemoteInputStream(new ByteArrayInputStream(new byte[0]));
     when(client.queryNfsFileForDownload(any())).thenReturn(readable);
@@ -916,15 +1045,34 @@ class GalleryFilestoresApiControllerWriteOpsTest {
   }
 
   @Test
+  void getFilestoreItemLinkedDocuments_perUserLoginJudgesAFileByTheItemADownloadOpens()
+      throws IOException {
+    NfsClient client = loginToIrodsFilestore();
+    // like SMBJ under a server URL naming a folder after the share: report.txt opens
+    // projectreport.txt at the share root, whatever else is named report.txt
+    when(client.isFolder(atPath("report.txt"))).thenReturn(false);
+    NfsFileDetails readable = new NfsFileDetails("projectreport.txt");
+    readable.setRemoteInputStream(new ByteArrayInputStream(new byte[0]));
+    when(client.queryNfsFileForDownload(atPath("report.txt"))).thenReturn(readable);
+    when(nfsFieldLinkManager.getLinkedDocuments(1L, "report.txt", user)).thenReturn(List.of());
+
+    assertThat(controller.getFilestoreItemLinkedDocuments(1L, "report.txt", user)).isEmpty();
+    verify(client).releaseNfsFileAfterDownload(readable);
+    verify(client, never()).createFileTree(any(), any(), any());
+  }
+
+  @Test
   void getFilestoreItemLinkedDocuments_perUserLoginFilesystemAnswersForListableFolder()
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
-    when(client.queryForNfsFolder(any())).thenReturn(folderListing(new NfsFolderDetails("XRD")));
+    when(client.isFolder(atPath("/XRD"))).thenReturn(true);
     when(client.createFileTree(eq("/XRD"), any(), any())).thenReturn(new NfsFileTreeNode());
     when(nfsFieldLinkManager.getLinkedDocuments(1L, "/XRD/", user)).thenReturn(List.of());
 
     assertThat(controller.getFilestoreItemLinkedDocuments(1L, "/XRD/", user)).isEmpty();
     verify(client, never()).queryNfsFileForDownload(any());
+    // the item itself is asked: a parent's listing can hide a folder whose name starts with a dot
+    verify(client, never()).queryForNfsFolder(any());
     verify(client).closeSession();
   }
 
@@ -937,8 +1085,7 @@ class GalleryFilestoresApiControllerWriteOpsTest {
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
     nfsManager.getNfsFileStore(1L).setPath("/data");
-    when(client.queryForNfsFolder(atPath("/data/XRD")))
-        .thenReturn(folderListing(new NfsFileDetails("run.dat")));
+    when(client.isFolder(atPath("/data/XRD/run.dat"))).thenReturn(false);
     NfsFileDetails readable = new NfsFileDetails("run.dat");
     readable.setRemoteInputStream(new ByteArrayInputStream(new byte[0]));
     when(client.queryNfsFileForDownload(atPath("/data/XRD/run.dat"))).thenReturn(readable);
@@ -952,8 +1099,7 @@ class GalleryFilestoresApiControllerWriteOpsTest {
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
     nfsManager.getNfsFileStore(1L).setPath("/data");
-    when(client.queryForNfsFolder(atPath("/data/XRD")))
-        .thenReturn(folderListing(new NfsFolderDetails("raw")));
+    when(client.isFolder(atPath("/data/XRD/raw"))).thenReturn(true);
     when(client.createFileTree(eq("/data/XRD/raw"), any(), any()))
         .thenReturn(new NfsFileTreeNode());
     when(nfsFieldLinkManager.getLinkedDocuments(1L, "/XRD/raw/", user)).thenReturn(List.of());
@@ -965,8 +1111,8 @@ class GalleryFilestoresApiControllerWriteOpsTest {
   void getFilestoreItemLinkedDocuments_perUserLoginFilesystemRefusedForUnlistableFolder()
       throws IOException {
     NfsClient client = loginToIrodsFilestore();
-    // like SMB, whose folder query still answers when listing the folder is denied
-    when(client.queryForNfsFolder(any())).thenReturn(folderListing(new NfsFolderDetails("XRD")));
+    // like SMB, where a folder's type still reads when listing the folder is denied
+    when(client.isFolder(atPath("/XRD"))).thenReturn(true);
     when(client.createFileTree(any(), any(), any())).thenThrow(new IOException("access denied"));
 
     assertThrows(
@@ -974,22 +1120,33 @@ class GalleryFilestoresApiControllerWriteOpsTest {
         () -> controller.getFilestoreItemLinkedDocuments(1L, "/XRD/", user));
     assertThrows(
         NotFoundException.class, () -> controller.getFilestoreItemLinkedDocuments(1L, "/", user));
+    verify(client).isFolder(any());
+    verify(client, never()).queryNfsFileForDownload(any());
     verifyNoInteractions(nfsFieldLinkManager);
+    verifyNoInteractions(inventoryLinkManager);
   }
 
-  @Test
-  void getFilestoreItemLinkedDocuments_perUserLoginAcceptsFolderListedByItsFullPath()
-      throws IOException {
+  @ParameterizedTest
+  @CsvSource({
+    // without its leading slash, the path would run into the base: /dataXRD/run.dat
+    "/data, /XRD/run.dat, /data/XRD",
+    // under no base, a path without the slash can name another item, relative to the login's home
+    "'', XRD/run.dat, XRD",
+    "/, XRD/run.dat, /XRD"
+  })
+  void getFilestoreItemLinkedDocuments_perUserLoginChecksThePathTheLinksStore(
+      String basePath, String linkPath, String parentPath) throws IOException {
     NfsClient client = loginToIrodsFilestore();
-    nfsManager.getNfsFileStore(1L).setPath("/tempZone/home/alice");
-    // iRODS names a listed collection by its absolute path
-    when(client.queryForNfsFolder(atPath("/tempZone/home/alice")))
-        .thenReturn(folderListing(new NfsFolderDetails("/tempZone/home/alice/test")));
-    when(client.createFileTree(eq("/tempZone/home/alice/test"), any(), any()))
-        .thenReturn(new NfsFileTreeNode());
-    when(nfsFieldLinkManager.getLinkedDocuments(1L, "/test/", user)).thenReturn(List.of());
+    nfsManager.getNfsFileStore(1L).setPath(basePath);
+    when(client.isFolder(atPath(parentPath + "/run.dat"))).thenReturn(false);
+    NfsFileDetails readable = new NfsFileDetails("run.dat");
+    readable.setRemoteInputStream(new ByteArrayInputStream(new byte[0]));
+    when(client.queryNfsFileForDownload(atPath(parentPath + "/run.dat"))).thenReturn(readable);
+    when(nfsFieldLinkManager.getLinkedDocuments(1L, linkPath, user)).thenReturn(List.of());
 
-    assertThat(controller.getFilestoreItemLinkedDocuments(1L, "/test/", user)).isEmpty();
+    assertThat(controller.getFilestoreItemLinkedDocuments(1L, "XRD/run.dat", user)).isEmpty();
+    verify(inventoryLinkManager)
+        .findItemsLinkingFilestorePaths(any(), eq(List.of(parentPath + "/run.dat")), eq(user));
   }
 
   @Test
@@ -1000,5 +1157,23 @@ class GalleryFilestoresApiControllerWriteOpsTest {
         UnsupportedOperationException.class,
         () -> controller.getFilestoreItemLinkedDocuments(1L, "/a", user));
     verifyNoInteractions(nfsFieldLinkManager);
+    verifyNoInteractions(inventoryLinkManager);
+  }
+
+  @Test
+  @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows file names cannot hold \" or \\")
+  void downloadEscapesQuotesAndBackslashesInTheFileName(@TempDir Path dir) throws IOException {
+    WritableNfsClient client = setupS3FilestoreWithClient(1L);
+    File downloaded = Files.writeString(dir.resolve("a\\b\"c.txt"), "x").toFile();
+    NfsFileDetails details = new NfsFileDetails(downloaded.getName());
+    details.setLocalFile(downloaded);
+    when(nfsFileHandler.downloadNfsFileToRSpace(any(NfsTarget.class), eq(client)))
+        .thenReturn(details);
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    controller.downloadFromFilestore(1L, "/a\\b\"c.txt", null, user, response);
+
+    assertEquals(
+        "attachment; filename=\"a\\\\b\\\"c.txt\"", response.getHeader("Content-Disposition"));
   }
 }

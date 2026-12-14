@@ -146,6 +146,9 @@ public class UserDetailsApiController extends BaseApiController implements UserD
       navigationData.setNextMaintenance(new ApiUiNavigationScheduledMaintenance(nextMaintenance));
     }
     navigationData.setOperatedAs(SecurityUtils.getSubject().isRunAs());
+    if (properties.isUpdateBannerEnabled()) {
+      navigationData.setUpdateBannerVersion(properties.getWebappVersion());
+    }
 
     List<ApiUiNavigationExtraHelpLink> extraHelpLinks = new ArrayList<>();
     Map<String, String> propertiesUrls = properties.getUiFooterUrls();

@@ -63,6 +63,7 @@ import IconButtonWithTooltip from "../IconButtonWithTooltip";
 import VisuallyHiddenHeading from "../VisuallyHiddenHeading";
 import AboutRSpaceDialog from "./AboutRSpaceDialog";
 import type SidebarToggle from "./SidebarToggle";
+import UpdateBanner from "./UpdateBanner";
 import useUiNavigationData, { type UiNavigationData } from "./useUiNavigationData";
 
 declare global {
@@ -965,10 +966,24 @@ function GalleryAppBar({
     </AppBar>
   );
 
+  // Outside <AppBar>, whose theme restyles every link inside it as a nav tab. Not on Inventory, whose
+  // layout reserves only the app bar's 48px and would cut off the bottom of the page.
+  const updateBanner =
+    variant === "page" &&
+    currentPage !== "inventory" &&
+    FetchingData.getSuccessValue(uiNavigationData)
+      .flatMap(({ updateBannerVersion }) => Parsers.isNotNull(updateBannerVersion))
+      .map((version) => <UpdateBanner version={version} />)
+      .orElse(null);
+
   return ambientI18n ? (
-    appBar
+    <>
+      {updateBanner}
+      {appBar}
+    </>
   ) : (
     <I18nRoot namespaces={["common", "about"]} fallback={<Skeleton variant="rectangular" height={48} />}>
+      {updateBanner}
       {appBar}
     </I18nRoot>
   );

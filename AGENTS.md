@@ -2,6 +2,8 @@
 
 RSpace is a Java/Spring application (built for Java 17, runs on 17 or 21) with a React/TypeScript frontend, MUI, Axios, pnpm, Liquibase, Hibernate, and MariaDB.
 
+RSpace runs as a single application server against one database. Don't add handling, tests, or deployment steps for multiple application nodes. Concurrency within one server (several tabs, users, or transactions) still applies.
+
 Applies repository-wide; nested `AGENTS.md` files take precedence.
 
 ## Project map
@@ -14,7 +16,7 @@ Applies repository-wide; nested `AGENTS.md` files take precedence.
 - `DevDocs/DeveloperNotes/` - developer documentation
 - `.agents/skills/` - repository-local playbooks
 
-Core models, utilities, audit-trail code, and test utilities live here. External consumers use `rspace-core-util` 2.0.0 from JitPack. Keep `JacksonUtil`, `TransformerUtils`, and `zipprocessing` frozen; vendor changed classes into consumers.
+Core models, utilities, audit-trail code, and test utilities live here. Keep `JacksonUtil` binary compatible: `snapgene-java-client` is compiled against the copy in `rspace-core-util` 2.0.0 and calls this repo's copy at runtime.
 
 <important if="building, testing, linting, generating code, or running the app">
 
@@ -58,6 +60,15 @@ Never run `mvn install`, `./mvnw install`, `install:install-file`, or deploy goa
 - Update nearby developer documentation when behavior or workflows change.
 </important>
 
+<important if="working on a security issue or handling customer or user data">
+
+`rspace-os/rspace-web` is public: every commit pushed there is disclosed.
+
+- Put all work on an undisclosed vulnerability, local commits included, in the private `ResearchSpace-ELN/rspace-web-closed-source` repository, branched from `develop`. Contributors without access to it should contact the `rspace-os/rspace-web` maintainers privately before sharing any details.
+- Describe security changes by the behavior they change. Keep exploit steps, payloads, and attack timing figures for private channels.
+- Use made-up data in code, tests, and fixtures. Call a customer "a customer"; keep real user data and production hostnames out.
+</important>
+
 <important if="asked to post or edit a GitHub comment">
 
 Every GitHub comment posted or edited by a coding agent must begin with this attribution preamble: `> Written by [coding agent name], an AI coding agent.` Replace the placeholder with the agent's name.
@@ -72,6 +83,8 @@ Backend dependencies flow downward: `Controller -> Service (*Manager) -> DAO -> 
 - Other services may use `@Transactional`; `TransactionAdviceStartupCheck` verifies advice at startup.
 - DAOs require an active transaction.
 - Keep imports consistent with this downward dependency flow.
+- Add, remove or move folders and notebooks that have content through `FolderManager`; `Folder.addChild`/`removeChild` update only the child's own ACL.
+- Load and change each record in one pass: queries flush the session and a loaded document usually counts as changed, so a document loaded before a query and changed after it is written twice (see `DevDocs/DeveloperNotes/Transactions.md`).
 </important>
 
 <important if="changing frontend code">

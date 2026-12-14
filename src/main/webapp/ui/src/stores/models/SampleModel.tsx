@@ -623,7 +623,10 @@ export default class SampleModel
       storageTempMax: this.storageTempMax,
       newBase64Image,
       fields: [
-        ...this.fields.map((f) => f.paramsForBackend),
+        // a template's default link cannot target a filestore item
+        ...this.fields.map((f) =>
+          f.link?.filestoreTarget ? { ...f.paramsForBackend, link: null } : f.paramsForBackend,
+        ),
         ...this.extraFields.map(({ name, type, content, id }) => ({
           name,
           type,
@@ -709,16 +712,6 @@ export default class SampleModel
 
   get hasSelectedSubsample(): boolean {
     return Boolean(this.search.selectedResults[0]);
-  }
-
-  contextMenuDisabled(): string | null {
-    const searchShowsSelection = new Set(["LIST", "GRID", "IMAGE"]).has(this.search.searchView);
-    return (
-      super.contextMenuDisabled() ??
-      (this.hasSelectedSubsample && searchShowsSelection
-        ? i18n.t("inventory:sample.contextMenu.subsamplesSelected")
-        : null)
-    );
   }
 
   get fieldNamesInUse(): Array<string> {

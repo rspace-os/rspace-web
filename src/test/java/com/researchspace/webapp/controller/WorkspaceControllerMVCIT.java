@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import com.axiope.search.SearchConstants;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -53,6 +54,7 @@ import com.researchspace.model.dtos.RecordTagData;
 import com.researchspace.model.dtos.SearchOperator;
 import com.researchspace.model.dtos.ShareConfigCommand;
 import com.researchspace.model.dtos.ShareConfigElement;
+import com.researchspace.model.dtos.WorkspaceListingConfig;
 import com.researchspace.model.dtos.WorkspaceSettings;
 import com.researchspace.model.dtos.WorkspaceSettings.WorkspaceViewMode;
 import com.researchspace.model.field.Field;
@@ -66,7 +68,6 @@ import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.Notebook;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.Record;
-import com.researchspace.model.record.RecordToFolder;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.search.impl.FileIndexSearcher;
 import com.researchspace.search.impl.FileIndexer;
@@ -88,6 +89,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.Principal;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -105,6 +107,8 @@ import org.junit.jupiter.api.MethodOrderer.MethodName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -120,6 +124,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.ui.ModelMap;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.MapBindingResult;
 import org.springframework.web.servlet.ModelAndView;
 
 @WebAppConfiguration
@@ -130,6 +136,9 @@ import org.springframework.web.servlet.ModelAndView;
       "example.import.files=classpath:/deployments/dev/TestExampleImport-RSPAC-1789.zip,classpath:/deployments/dev/TestExampleImport-RSPAC-1789b.zip"
     })
 public class WorkspaceControllerMVCIT extends MVCTestBase {
+  private static final BindingResult NO_LINK_ERRORS =
+      new MapBindingResult(new HashMap<>(), "workspaceSettings");
+
   private static boolean initialisedForms = false;
   private static final String VIEWABLE_ITEMS_FILTER = "viewableItemsFilter";
   private static final String FAVORITES_FILTER = "favoritesFilter";
@@ -198,7 +207,14 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
     session.setAttribute(SessionAttributeUtils.FIRST_LOGIN, Boolean.TRUE);
     mockPrincipal = anyUser::getUsername;
     workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, new WorkspaceSettings());
+        "",
+        model,
+        mockPrincipal,
+        request,
+        session,
+        response,
+        new WorkspaceSettings(),
+        NO_LINK_ERRORS);
 
     Folder exampleFolder = getExampleFolderForUser(anyUser);
     workspaceController.listWorkspaceFolderById(
@@ -241,9 +257,9 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
           Folder userRoot = folderDao.getRootRecordForUser(piUser);
           Folder otherRoot = folderDao.getRootRecordForUser(setup.user);
 
-          assertThat(folderDao.getLabGroupFolderForUser(setup.user).getChildrens())
+          assertThat(folderDao.getChildren(folderDao.getLabGroupFolderForUser(setup.user)))
               .doesNotContain(userRoot);
-          assertThat(folderDao.getLabGroupFolderForUser(piUser).getChildrens())
+          assertThat(folderDao.getChildren(folderDao.getLabGroupFolderForUser(piUser)))
               .doesNotContain(otherRoot);
         });
   }
@@ -381,7 +397,14 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
     final GroupSetUp setup = setUpDocumentGroupForPIUserAndShareRecord();
     WorkspaceSettings settings = new WorkspaceSettings();
     workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, new WorkspaceSettings());
+        "",
+        model,
+        mockPrincipal,
+        request,
+        session,
+        response,
+        new WorkspaceSettings(),
+        NO_LINK_ERRORS);
     long initRecordCount = getNumberOfRecordsInRootFolder(settings);
 
     // other user attempts to delete - this should fail
@@ -418,7 +441,14 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
   public void deletedDocumentsAreListedInAuditHistory() throws Exception {
     GroupSetUp setup = setUpDocumentGroupForPIUserAndShareRecord();
     workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, new WorkspaceSettings());
+        "",
+        model,
+        mockPrincipal,
+        request,
+        session,
+        response,
+        new WorkspaceSettings(),
+        NO_LINK_ERRORS);
 
     WorkspaceSettings searchInput = new WorkspaceSettings();
     searchInput.setParentFolderId(root.getId());
@@ -477,7 +507,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
   private long getNumberOfRecordsInRootFolder(WorkspaceSettings settings) throws Exception {
     workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, settings);
+        "", model, mockPrincipal, request, session, response, settings, NO_LINK_ERRORS);
     ISearchResults res2 = (ISearchResults) modelTss.get("searchResults");
     return res2.getResults().size();
   }
@@ -742,10 +772,9 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
    */
   private int addTextToAllDocsInFolder(Folder root, String SEARCHTEXT) throws Exception {
     int count = 0;
-    for (RecordToFolder r2f : root.getChildren()) {
-      if (r2f.getRecord().isStructuredDocument()) {
-        StructuredDocument sd =
-            recordMgr.getRecordWithFields(r2f.getRecord().getId(), piUser).asStrucDoc();
+    for (BaseRecord child : folderDao.getChildren(root)) {
+      if (child.isStructuredDocument()) {
+        StructuredDocument sd = recordMgr.getRecordWithFields(child.getId(), piUser).asStrucDoc();
         sd.getFields().get(0).setFieldData(SEARCHTEXT);
         recordMgr.save(sd, piUser);
         count++;
@@ -843,7 +872,14 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
   private ISearchResults<BaseRecord> listRootFolder() throws Exception {
     // check record has been moved, only 2 subfolders now
     workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, new WorkspaceSettings());
+        "",
+        model,
+        mockPrincipal,
+        request,
+        session,
+        response,
+        new WorkspaceSettings(),
+        NO_LINK_ERRORS);
     ISearchResults<BaseRecord> rcds2 = (ISearchResults<BaseRecord>) modelTss.get("searchResults");
     return rcds2;
   }
@@ -1097,7 +1133,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
     openTransaction();
     Folder rootFolder = folderDao.getRootRecordForUser(user);
-    Set<BaseRecord> orgChildren = rootFolder.getChildrens();
+    List<BaseRecord> orgChildren = folderDao.getChildren(rootFolder);
     commitTransaction();
 
     String testName = "newTestFolder";
@@ -1112,7 +1148,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
     openTransaction();
     Folder refreshedRootFolder = folderDao.getRootRecordForUser(user);
-    Set<BaseRecord> newChildren = refreshedRootFolder.getChildrens();
+    List<BaseRecord> newChildren = folderDao.getChildren(refreshedRootFolder);
     newChildren.removeAll(orgChildren);
     commitTransaction();
 
@@ -1137,7 +1173,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
     openTransaction();
     Folder rootFolder = folderDao.getRootRecordForUser(user);
-    Set<BaseRecord> orgChildren = rootFolder.getChildrens();
+    List<BaseRecord> orgChildren = folderDao.getChildren(rootFolder);
     commitTransaction();
 
     String NESTED_FOLDER_PATH = "a/b//c";
@@ -1155,7 +1191,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
     List<String> EXPECTED_SUBFOLDER_NAMES = toList("a", "b", "c");
     openTransaction();
     Folder currentFolder = folderDao.getRootRecordForUser(user);
-    Set<BaseRecord> currentFolderChildren = currentFolder.getChildrens();
+    List<BaseRecord> currentFolderChildren = folderDao.getChildren(currentFolder);
     currentFolderChildren.removeAll(orgChildren);
     commitTransaction();
 
@@ -1169,7 +1205,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
       openTransaction();
       currentFolder = folderDao.get(newRecord.getId());
-      currentFolderChildren = currentFolder.getChildrens();
+      currentFolderChildren = folderDao.getChildren(currentFolder);
       commitTransaction();
     }
 
@@ -1189,7 +1225,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
     openTransaction();
     Folder rootFolder = folderDao.getRootRecordForUser(user);
-    Set<BaseRecord> orgChildren = rootFolder.getChildrens();
+    List<BaseRecord> orgChildren = folderDao.getChildren(rootFolder);
     commitTransaction();
 
     String testName = "newTestNotebook";
@@ -1203,7 +1239,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
     openTransaction();
     Folder refreshedRootFolder = folderDao.getRootRecordForUser(user);
-    Set<BaseRecord> newChildren = refreshedRootFolder.getChildrens();
+    List<BaseRecord> newChildren = folderDao.getChildren(refreshedRootFolder);
     newChildren.removeAll(orgChildren);
     commitTransaction();
 
@@ -1259,7 +1295,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
     openTransaction();
     Long sharedFolderId = group.getGroup().getCommunalGroupFolderId();
     Folder sharedFolder = folderDao.get(sharedFolderId);
-    Set<BaseRecord> orgChildren = folderDao.getRootRecordForUser(user).getChildrens();
+    List<BaseRecord> orgChildren = folderDao.getChildren(folderDao.getRootRecordForUser(user));
     commitTransaction();
 
     String testName = "newTestNotebook";
@@ -1273,10 +1309,10 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
     openTransaction();
     Folder refreshedSharedFolder = folderDao.get(sharedFolderId);
-    Set<BaseRecord> newSharedChildren = refreshedSharedFolder.getChildrens();
+    List<BaseRecord> newSharedChildren = folderDao.getChildren(refreshedSharedFolder);
 
     Folder refreshedRootFolder = folderDao.getRootRecordForUser(user);
-    Set<BaseRecord> newRootChildren = refreshedRootFolder.getChildrens();
+    List<BaseRecord> newRootChildren = folderDao.getChildren(refreshedRootFolder);
     newRootChildren.removeAll(orgChildren);
     commitTransaction();
 
@@ -1314,7 +1350,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
     openTransaction();
     Folder refreshedSharedFolder = folderDao.get(sharedFolderId);
-    Set<BaseRecord> newSharedChildren = refreshedSharedFolder.getChildrens();
+    List<BaseRecord> newSharedChildren = folderDao.getChildren(refreshedSharedFolder);
     Notebook sharedNotebook = (Notebook) (newSharedChildren.toArray())[0];
     commitTransaction();
     logoutCurrentUser();
@@ -1392,7 +1428,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
     openTransaction();
     Folder rootFolder = folderDao.getRootRecordForUser(user);
-    Set<BaseRecord> orgChildren = rootFolder.getChildrens();
+    List<BaseRecord> orgChildren = folderDao.getChildren(rootFolder);
     commitTransaction();
 
     MvcResult defaultNotebook =
@@ -1417,7 +1453,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
     openTransaction();
     Folder refreshedRootFolder = folderDao.getRootRecordForUser(user);
-    Set<BaseRecord> newChildren = refreshedRootFolder.getChildrens();
+    List<BaseRecord> newChildren = folderDao.getChildren(refreshedRootFolder);
     newChildren.removeAll(orgChildren);
     commitTransaction();
 
@@ -2271,7 +2307,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
 
     WorkspaceSettings settings = new WorkspaceSettings();
     workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, settings);
+        "", model, mockPrincipal, request, session, response, settings, NO_LINK_ERRORS);
     ISearchResults results = (ISearchResults) modelTss.get("searchResults");
     assertEquals(defaultResultsPerPage, results.getResults().size() + "");
 
@@ -2281,12 +2317,160 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
     // listing again, with 25 results per page set in request
     settings.setResultsPerPage(25);
     workspaceController.listRootFolder(
-        "", model, mockPrincipal, request, session, response, settings);
+        "", model, mockPrincipal, request, session, response, settings, NO_LINK_ERRORS);
     ISearchResults results2 = (ISearchResults) modelTss.get("searchResults");
     assertThat(results2.getResults()).hasSize(25);
 
     pref = userMgr.getPreferenceForUser(piUser, Preference.WORKSPACE_RESULTS_PER_PAGE);
     assertEquals(25, pref.getValueAsNumber().intValue());
+  }
+
+  @Test
+  public void testSearchSurvivesRepeatedWorkspaceSettingsSaves() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    MockPrincipal principal = new MockPrincipal(user.getUsername());
+    String searchTerm = getRandomName(25);
+    StructuredDocument matching = createBasicDocumentInRootFolderWithText(user, searchTerm);
+    matching.setName(searchTerm);
+    recordMgr.save(matching, user);
+    StructuredDocument unrelated = createBasicDocumentInRootFolderWithText(user, "Unrelated");
+    MvcResult search =
+        mockMvc
+            .perform(
+                get("/workspace/ajax/search")
+                    .session(session)
+                    .principal(principal)
+                    .param("currentViewMode", WorkspaceViewMode.LIST_VIEW.toString())
+                    .param("options[]", SearchConstants.NAME_SEARCH_OPTION)
+                    .param("terms[]", searchTerm))
+            .andExpect(status().isOk())
+            .andReturn();
+    String settingsKey = (String) search.getModelAndView().getModel().get("settingsKey");
+
+    for (int returnNumber = 1; returnNumber <= 2; returnNumber++) {
+      if (returnNumber == 2) {
+        mockMvc
+            .perform(
+                get("/workspace/ajax/search")
+                    .session(session)
+                    .principal(principal)
+                    .param("settingsKey", settingsKey)
+                    .param("options[]", ALL_SEARCH_OPTION)
+                    .param("terms[]", "*abc"))
+            .andExpect(status().isInternalServerError());
+        for (WorkspaceViewMode mode :
+            new WorkspaceViewMode[] {WorkspaceViewMode.TREE_VIEW, WorkspaceViewMode.LIST_VIEW}) {
+          mockMvc
+              .perform(
+                  post("/workspace/ajax/saveWorkspaceSettings")
+                      .session(session)
+                      .principal(principal)
+                      .param("settingsKey", settingsKey)
+                      .param("parentFolderId", matching.getParent().getId().toString())
+                      .param("currentViewMode", mode.toString())
+                      .param("resultsPerPage", "50")
+                      .param("options[]", ALL_SEARCH_OPTION)
+                      .param("terms[]", "*abc"))
+              .andExpect(status().isOk())
+              .andExpect(result -> assertNull(result.getResolvedException()));
+          assertEquals(
+              mode.toString(),
+              userMgr
+                  .getPreferenceForUser(user, Preference.CURRENT_WORKSPACE_VIEW_MODE)
+                  .getValue());
+          assertEquals(
+              50,
+              userMgr
+                  .getPreferenceForUser(user, Preference.WORKSPACE_RESULTS_PER_PAGE)
+                  .getValueAsNumber()
+                  .intValue());
+          WorkspaceListingConfig kept = (WorkspaceListingConfig) session.getAttribute(settingsKey);
+          assertThat(kept.getSrchTerms()).containsExactly(searchTerm);
+          assertEquals(mode, kept.getCurrentViewMode());
+          assertEquals(matching.getParent().getId(), kept.getParentFolderId());
+          assertEquals(50, kept.getPgCrit().getResultsPerPage());
+        }
+      }
+      mockMvc
+          .perform(
+              get("/workspace/editor/structuredDocument/{recordId}", matching.getId())
+                  .session(session)
+                  .principal(principal)
+                  .param("settingsKey", settingsKey))
+          .andExpect(status().isOk());
+      MvcResult restored =
+          mockMvc
+              .perform(
+                  get("/workspace")
+                      .session(session)
+                      .principal(principal)
+                      .param("settingsKey", settingsKey))
+              .andExpect(status().isOk())
+              .andReturn();
+      assertThat(getSearchResultsFromMvcResult(restored).getResults())
+          .extracting(BaseRecord::getId)
+          .contains(matching.getId())
+          .doesNotContain(unrelated.getId());
+      var configJson =
+          mapper.readTree(
+              (String) restored.getModelAndView().getModel().get("workspaceConfigJson"));
+      assertEquals(searchTerm, configJson.get("terms").get(0).asText());
+      mockMvc
+          .perform(
+              post("/workspace/ajax/saveWorkspaceSettings")
+                  .session(session)
+                  .principal(principal)
+                  .param("settingsKey", settingsKey)
+                  .param("parentFolderId", configJson.get("parentFolderId").asText())
+                  .param("currentViewMode", configJson.get("currentViewMode").asText())
+                  .param("options[]", SearchConstants.NAME_SEARCH_OPTION)
+                  .param("terms[]", searchTerm))
+          .andExpect(status().isOk())
+          .andExpect(result -> assertNull(result.getResolvedException()));
+      WorkspaceListingConfig saved = (WorkspaceListingConfig) session.getAttribute(settingsKey);
+      assertThat(saved.getSrchOptions()).containsExactly(SearchConstants.NAME_SEARCH_OPTION);
+      assertThat(saved.getSrchTerms()).containsExactly(searchTerm);
+    }
+
+    // jQuery omits both arrays when the search is cleared.
+    mockMvc
+        .perform(
+            post("/workspace/ajax/saveWorkspaceSettings")
+                .session(session)
+                .principal(principal)
+                .param("settingsKey", settingsKey)
+                .param("parentFolderId", matching.getParent().getId().toString())
+                .param("currentViewMode", WorkspaceViewMode.LIST_VIEW.toString())
+                .param("resultsPerPage", "25"))
+        .andExpect(status().isOk())
+        .andExpect(result -> assertNull(result.getResolvedException()));
+    WorkspaceListingConfig cleared = (WorkspaceListingConfig) session.getAttribute(settingsKey);
+    assertThat(cleared.getSrchOptions()).isEmpty();
+    assertThat(cleared.getSrchTerms()).isEmpty();
+    assertEquals(
+        25,
+        userMgr
+            .getPreferenceForUser(user, Preference.WORKSPACE_RESULTS_PER_PAGE)
+            .getValueAsNumber()
+            .intValue());
+    MvcResult listing =
+        mockMvc
+            .perform(
+                get("/workspace")
+                    .session(session)
+                    .principal(principal)
+                    .param("settingsKey", settingsKey))
+            .andExpect(status().isOk())
+            .andReturn();
+    assertThat(getSearchResultsFromMvcResult(listing).getResults())
+        .extracting(BaseRecord::getId)
+        .contains(matching.getId(), unrelated.getId());
+    assertEquals(
+        0,
+        mapper
+            .readTree((String) listing.getModelAndView().getModel().get("workspaceConfigJson"))
+            .get("terms")
+            .size());
   }
 
   @Test
@@ -2344,6 +2528,25 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
                     .get("workspaceConfigJson")),
             WorkspaceSettings.class);
     assertThat(settings.getCurrentViewMode()).hasToString(WorkspaceViewMode.TREE_VIEW.toString());
+  }
+
+  @ParameterizedTest
+  @CsvSource({"operator,AN", "operator,''", "orderBy,nam", "sortOrder,up"})
+  public void searchLinkWithADamagedValueShowsTheWorkspace(String name, String value)
+      throws Exception {
+    User user = createInitAndLoginAnyUser();
+    MockPrincipal principal = new MockPrincipal(user.getUsername());
+
+    mockMvc
+        .perform(
+            get("/workspace")
+                .session(session)
+                .principal(principal)
+                .param("options[]", "name")
+                .param("terms[]", "Zebrafish")
+                .param(name, value))
+        .andExpect(status().isOk())
+        .andExpect(view().name(WorkspaceController.ROOT_URL_VIEW));
   }
 
   @Test

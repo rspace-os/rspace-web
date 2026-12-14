@@ -2,6 +2,7 @@ package com.researchspace.export.pdf;
 
 import com.lowagie.text.BadElementException;
 import com.lowagie.text.Image;
+import com.researchspace.export.pdf.ImageRetrieverHelper.RetrievedImage;
 import java.io.IOException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,21 +79,26 @@ public class HtmlImageResolver implements ReplacedElementFactory {
       }
 
       try {
-        byte[] imageBytes =
-            imageRetrieverHelper.getImageBytesFromImgSrc(element.getAttribute("src"), exportConfig);
-        if (imageBytes == null) {
+        RetrievedImage retrieved = imageRetrieverHelper.retrieveImage(src, exportConfig);
+        if (retrieved.bytes() == null) {
           return null;
         }
-        final Image image = Image.getInstance(imageBytes);
+        final Image image = Image.getInstance(retrieved.bytes());
+        // Decided by the retrieval itself, so a placeholder keeps the stretched sizing and another
+        // export changing the shared config meanwhile can't change the decision.
+        if (retrieved.originalOfExcludedAnnotation() && cssWidth > 0 && cssHeight > 0) {
+          // the CSS box has the annotation canvas's proportions, so fit the original inside it
+          image.scaleToFit(cssWidth, cssHeight);
+          return new ITextImageElement(new ITextFSImage(image));
+        }
         image.scaleAbsolute(
             image.getPlainWidth() * dotsPerPixel, image.getPlainHeight() * dotsPerPixel);
-        final FSImage fsImage = new ITextFSImage(image);
-        if (fsImage != null) {
-          if ((cssWidth != -1) || (cssHeight != -1)) {
-            fsImage.scale(cssWidth, cssHeight);
-          }
-          return new ITextImageElement(fsImage);
+        FSImage fsImage = new ITextFSImage(image);
+        if ((cssWidth != -1) || (cssHeight != -1)) {
+          // FSImage is immutable: scale() returns a new image rather than resizing this one.
+          fsImage = fsImage.scale(cssWidth, cssHeight);
         }
+        return new ITextImageElement(fsImage);
       } catch (IOException | BadElementException e) {
         log.warn(String.format("Problem adding image %s to pdf.", src), e);
         return null;

@@ -419,13 +419,15 @@ RS.escapeHtml = function (string) {
 /*
  * Unescapes a string of escaped HTML.
  * E.g., given '&lt;a&gt;' will return '<a>'.
- * Don't use this for untrusted input ( e.g., any user input); just use
- *  for content known to be benign, such as server-generated content.
+ * A textarea parses its content as text, so markup in the input stays text and
+ * never becomes elements (a detached div would still load an <img> and run onerror).
  * Arguments
- *  -safe A string of escaped HTML that can safely be escaped
+ *  -safe A string of escaped HTML
  */
 RS.unescape = function (safe) {
-  return $('<div />').html(safe).text();
+  var textarea = document.createElement('textarea');
+  textarea.innerHTML = safe;
+  return textarea.value;
 };
 /*
  * Filter out forbidden characters from a string, useful for frontend
@@ -508,11 +510,16 @@ RS.blockingProgressBar = (function () {
   my.hide = function () {
     $('#blockprogressBar').css('width', '0%');
     RS.unblockPage();
-    $.each(my._timerId, function (i, v) {
-      clearInterval(v);
-    });
-    //clearInterval(my._timerId);
-    //console.log("Stopping timer " + my._timerId);
+    _stopProgressUpdates();
+  };
+  /*
+   * Keeps the page blocked, but replaces the progress meter and Cancel button with a message
+   */
+  my.showMessageOnly = function (message) {
+    _stopProgressUpdates();
+    $('#blockprogressBar').css('width', '0%');
+    $('#blockUICancel').hide();
+    my.message(message);
   };
   /*
    * A custom message indicating progress
@@ -528,8 +535,21 @@ RS.blockingProgressBar = (function () {
   };
 
 
+  // Responses to progress requests sent before the updates stopped are ignored
+  var _progressGeneration = 0;
+  var _stopProgressUpdates = function () {
+    _progressGeneration++;
+    $.each(my._timerId, function (i, v) {
+      clearInterval(v);
+    });
+  };
+
   var _updateProgress = function () {
+    var generation = _progressGeneration;
     $.get('/progress/' + my._progressType, function (progress) {
+      if (generation !== _progressGeneration) {
+        return;
+      }
       $('#blockUICustomMsg').html();
       RS.blockingProgressBar.showProgress(progress.percentComplete);
       RS.blockingProgressBar.message(progress.description);
@@ -544,12 +564,13 @@ RS.blockingProgressBar = (function () {
 
 /**
  * Alternative page blocker that takes an option to show a cancel button with id 'blockUICancel'.
- * Blocks whole page by default, or just a passed $element
+ * Blocks whole page by default, or just a passed $element. Optional overlayOptions are merged
+ * into the blockUI settings.
  */
-RS.blockPage = function (message, showCancelButton, $element) {
+RS.blockPage = function (message, showCancelButton, $element, overlayOptions) {
   var temp = $('#blockUIContentTemplate').html();
   var html = Mustache.render(temp, message);
-  var blockSettings = { message: html };
+  var blockSettings = $.extend({ message: html }, overlayOptions);
 
   if ($element) {
     $element.block(blockSettings);
@@ -1075,7 +1096,7 @@ RS.ajaxFailed = function (action, pageWasBlocked, jqxhr, showAsToast) {
  * Boolean test for whether the given fileExtension can be handled by jw player
  */
 function isPlayableOnJWPlayer(extension) {
-  if (typeof extension !== 'undefined' && (extension == 'mp4' || extension == 'flv' || extension == 'acc' ||
+  if (typeof extension !== 'undefined' && (extension == 'mp4' || extension == 'acc' ||
     extension == 'mp3' || extension == 'ogg')) {
     return true;
   } else {
@@ -1103,7 +1124,7 @@ function getMediaPlayerHTML(id, name, extension) {
  * Given an id,name and extension, creates a JD media player
  * @param id - a DB id of an ECatVideo or EcatAudio
  * @param name - the file name of the media file to play
- * @param extension - the file extension - currently mp4,flv,acc,mp3,ogg are supported
+ * @param extension - the file extension - currently mp4,acc,mp3,ogg are supported
  * @returns the HTML for the player, that can be inserted where appropriate by the calling code.
  */
 function setUpJWMediaPlayer(id, name, extension) {
@@ -1147,26 +1168,37 @@ function setUpJWMediaPlayer(id, name, extension) {
  * @param ed tinyMCEeditor
  *            The tinyMCE editor reference (optional, usually it is accessible from global.js)
  * @param callback
- *            Calls the callback after the request has been finished (optional)
+ *            Calls the callback after the request has been finished (optional),
+ *            with true if the template was inserted and false if the request or insertion failed
+ * @param canInsert
+ *            Called when the template arrives, just before insertion (optional). If it returns
+ *            false, nothing is inserted and the callback receives false.
  */
-RS.insertTemplateIntoTinyMCE = function (templateId, json, ed, callback) {
+RS.insertTemplateIntoTinyMCE = function (templateId, json, ed, callback, canInsert) {
   if (templateId.indexOf('#') === 0) {
     templateId = templateId.substr(1);
   }
   var jqxhr = $.get("/fieldTemplates/ajax/" + templateId,
     function (elementTemplate) {
-      var html = Mustache.render(elementTemplate, json);
-      if (html !== "") {
-        RS.tinymceInsertContent(html, ed);
-      }
-      if (callback !== undefined) {
-        callback();
+      var inserted = false;
+      try {
+        if (canInsert === undefined || canInsert()) {
+          var html = Mustache.render(elementTemplate, json);
+          if (html !== "") {
+            RS.tinymceInsertContent(html, ed);
+          }
+          inserted = true;
+        }
+      } finally {
+        if (callback !== undefined) {
+          callback(inserted);
+        }
       }
     });
   jqxhr.fail(function (e) {
     console.log("failed " + e);
     if (callback !== undefined) {
-      callback();
+      callback(false);
     }
   });
 };

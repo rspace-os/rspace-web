@@ -285,7 +285,7 @@ public class TestFactory {
     return rf.createAnyRecord(user, CoreTestUtils.getRandomName(10));
   }
 
-  public static EcatImage createEcatImage(long id) {
+  public static EcatImage createEcatImage(Long id) {
     EcatImage ecatImage = new EcatImage();
     ecatImage.setId(id);
     ecatImage.setFileName("image.png");
@@ -329,7 +329,7 @@ public class TestFactory {
     return ecatAudio;
   }
 
-  public static EcatDocumentFile createEcatDocument(long id, User user) {
+  public static EcatDocumentFile createEcatDocument(Long id, User user) {
     EcatDocumentFile ecatDocumentFile = new EcatDocumentFile();
     ecatDocumentFile.setId(id);
     ecatDocumentFile.setFileName("document.doc");

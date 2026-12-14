@@ -16,7 +16,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.StringTokenizer;
+import org.apache.lucene.analysis.standard.StandardAnalyzer;
 import org.apache.lucene.index.Term;
+import org.apache.lucene.queryparser.classic.ParseException;
+import org.apache.lucene.queryparser.classic.QueryParser;
+import org.apache.lucene.search.Query;
+import org.hibernate.search.backend.lucene.LuceneExtension;
+import org.hibernate.search.backend.lucene.search.predicate.dsl.LuceneSearchPredicateFactory;
 import org.hibernate.search.engine.search.predicate.SearchPredicate;
 import org.hibernate.search.engine.search.predicate.dsl.BooleanPredicateClausesStep;
 import org.hibernate.search.engine.search.predicate.dsl.SearchPredicateFactory;
@@ -168,21 +174,21 @@ class RSQueryBuilder {
     return predicate;
   }
 
-  /**
-   * Adds 'must' queries to filter results to only those that the user has permission to view. Also
-   * see `restrictByUser`.
-   *
-   * @param cfg search config
-   * @param qb query builder
-   * @param luq query being built
-   * @return the query with user filter added
-   */
+  /** Restricts candidates by owner, sharing group, or communal folder ID before the READ check. */
   private SearchPredicate addUserFilterInPredicate(
       LuceneSrchCfg cfg, SearchPredicateFactory f, SearchPredicate predicate) {
     if (cfg.isRestrictByUser()) {
       BooleanPredicateClausesStep<?> userFilter = f.bool();
       for (String username : cfg.getUsernameFilterList()) {
         userFilter = userFilter.should(ownerUsernameMatch(f, username));
+      }
+      if (!cfg.getCommunalFolderIds().isEmpty()) {
+        // Comment items have their own ID sequence and index owner_username instead.
+        userFilter =
+            userFilter.should(
+                f.bool()
+                    .filter(f.id().matchingAny(cfg.getCommunalFolderIds()))
+                    .filter(f.exists().field("owner.username")));
       }
       for (String sharedWith : cfg.getSharedWithFilterList()) {
         // sharedWith is a @KeywordField storing a comma-joined string of group unique names.
@@ -192,8 +198,8 @@ class RSQueryBuilder {
       }
       // Hibernate Search 7 requires explicit minimumShouldMatch for SHOULD-only boolean queries
       userFilter = userFilter.minimumShouldMatchNumber(1);
-      BooleanPredicateClausesStep<?> allUsers = f.bool();
-      predicate = allUsers.must(userFilter).must(predicate).toPredicate();
+      // Eligibility must not affect relevance: results are capped in score order before sorting.
+      predicate = f.bool().filter(userFilter).must(predicate).toPredicate();
     }
     return predicate;
   }
@@ -403,16 +409,12 @@ class RSQueryBuilder {
       term = term.substring(SearchConstants.NATIVE_LUCENE_PREFIX.length());
       // Use Lucene's QueryParser for full native syntax support (negation, AND, OR, etc.)
       try {
-        org.apache.lucene.queryparser.classic.QueryParser parser =
-            new org.apache.lucene.queryparser.classic.QueryParser(
-                field, new org.apache.lucene.analysis.standard.StandardAnalyzer());
-        org.apache.lucene.search.Query luceneQuery = parser.parse(term);
-        return ((org.hibernate.search.backend.lucene.search.predicate.dsl
-                    .LuceneSearchPredicateFactory)
-                f.extension(org.hibernate.search.backend.lucene.LuceneExtension.get()))
+        QueryParser parser = new QueryParser(field, new StandardAnalyzer());
+        Query luceneQuery = parser.parse(term);
+        return ((LuceneSearchPredicateFactory) f.extension(LuceneExtension.get()))
             .fromLuceneQuery(luceneQuery)
             .toPredicate();
-      } catch (org.apache.lucene.queryparser.classic.ParseException e) {
+      } catch (ParseException e) {
         throw new SearchQueryParseException(e);
       }
     } else if (term.endsWith(FUZZY_LUCENE_INDICATOR)) {

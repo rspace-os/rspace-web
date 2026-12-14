@@ -8,8 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
+import com.researchspace.core.testutil.StringAppenderForTestLogging;
 import com.researchspace.dao.EcatDocumentFileDao;
 import com.researchspace.search.impl.FileIndexer;
+import com.researchspace.search.impl.IndexRebuildProgress;
 import com.researchspace.search.impl.LuceneSearchStrategy;
 import com.researchspace.testutils.RSpaceTestUtils;
 import java.io.File;
@@ -23,6 +25,8 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.core.Logger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
@@ -123,6 +127,10 @@ public class FileIndexSearchTest {
       copyToDataFolder(new File(path));
     }
     FileIndexer indexer = new FileIndexerTSS();
+    Logger logger = (Logger) LogManager.getLogger(IndexRebuildProgress.class);
+    StringAppenderForTestLogging capture = new StringAppenderForTestLogging();
+    capture.start();
+    logger.addAppender(capture);
     try {
       indexer.setIndexFolderDirectly(indexFolder);
       searcher.setIndexFolderDirectly(indexFolder);
@@ -130,8 +138,11 @@ public class FileIndexSearchTest {
 
       assertThrows(IOException.class, () -> indexer.indexFolder(dataFolder, true));
     } finally {
+      logger.removeAppender(capture);
+      capture.stop();
       indexer.close();
     }
+    assertThat(capture.logContents).endsWith(", 1 of 6 indexed, 1 failed, 4 not attempted");
     assertThat(searcher.searchFiles(odtSearch, createAnyUser("any"))).isEmpty();
     // this gets indexed first, before NonIdexable.pdf, and can still be searched
     assertThat(searcher.searchFiles(msSearch, createAnyUser("any"))).hasSize(1);
@@ -139,9 +150,23 @@ public class FileIndexSearchTest {
 
   @Test
   void failFastIndexerContinues() throws Exception {
-    setUpIndexFiles(false, pathsToIndexWithCorruptFile);
+    copyToDataFolder(RSpaceTestUtils.getResource("Picture1.png"));
+    Logger logger = (Logger) LogManager.getLogger(IndexRebuildProgress.class);
+    StringAppenderForTestLogging capture = new StringAppenderForTestLogging();
+    capture.start();
+    logger.addAppender(capture);
+    try {
+      setUpIndexFiles(false, pathsToIndexWithCorruptFile);
+    } finally {
+      logger.removeAppender(capture);
+      capture.stop();
+    }
     // even though an earlier file fails, this still gets indexed
     assertThat(searcher.searchFiles(odtSearch, createAnyUser("any"))).hasSize(1);
+    // Picture1.png isn't accepted for indexing, so it's left out of the total
+    assertThat(capture.logContents)
+        .startsWith("Attachment search index: rebuild ended after ")
+        .endsWith(", 5 of 6 indexed, 1 failed");
   }
 
   // this specific type of file (docx with embedded EMF with embedded PDF) has previously caused

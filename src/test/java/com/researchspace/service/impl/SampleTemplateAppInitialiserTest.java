@@ -51,9 +51,11 @@ public class SampleTemplateAppInitialiserTest {
   @Test
   public void onAppStartupSuccess() {
     mockGetUserByUsername();
-    when(subject.execute(any(Callable.class))).thenReturn(Boolean.TRUE);
+    when(subject.execute(any(Callable.class)))
+        .thenAnswer(invocation -> ((Callable<?>) invocation.getArgument(0)).call());
     sampleTemplateAppInitialiser.onAppStartup(null);
     verifyLoginAndLogout();
+    verify(sampleTemplateCreator).initializeSharedBuiltIns(user);
     assertThat(strgLogger.logContents).doesNotContain("error");
   }
 

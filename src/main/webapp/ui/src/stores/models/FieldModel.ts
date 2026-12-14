@@ -8,11 +8,19 @@ import { UnparsableString } from "../../util/error";
 import type { URL as URLType } from "../../util/types";
 import type { Attachment } from "../definitions/Attachment";
 import type { GlobalId, Id } from "../definitions/BaseRecord";
+import type { ApiLink } from "../definitions/ExtraField";
 import type { Field, FieldLink, FieldType, Option, OptionValue } from "../definitions/Field";
 import type { Sample } from "../definitions/Sample";
 import { type AttachmentJson, newAttachment, newExistingAttachment, newGalleryAttachment } from "./AttachmentModel";
 import { apiStringToFieldType, type FieldType as FieldTypeSymbol } from "./FieldTypes";
 import type InventoryBaseRecord from "./InventoryBaseRecord";
+
+const formatTime = (content: Date): string =>
+  content.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
 
 const formatOption = (option: OptionValue): Option => ({
   value: option,
@@ -40,7 +48,7 @@ export type FieldModelAttrs = {
   attachment: AttachmentJson | null;
   mandatory: boolean;
   allowedRelationTypes?: Array<string> | null;
-  link?: FieldLink | null;
+  link?: ApiLink | null;
 };
 
 export default class FieldModel implements Field {
@@ -135,7 +143,7 @@ export default class FieldModel implements Field {
 
     params.initial = params.initial ?? false;
     params.allowedRelationTypes = params.allowedRelationTypes ?? [];
-    params.link = params.link ?? null;
+    params.link = _params.link ? { ..._params.link, targetGlobalId: _params.link.targetGlobalId ?? "" } : null;
 
     if (_params.definition) {
       params = {
@@ -254,12 +262,13 @@ export default class FieldModel implements Field {
   get hasContent(): boolean {
     if (hasOptions(this.type)) return Boolean(this.selectedOptions?.length);
     if (this.type === "number") return this.content !== "";
-    if (this.type === "link") return Boolean(this.link?.targetGlobalId);
+    if (this.type === "link") return Boolean(this.link?.targetGlobalId || this.link?.filestoreTarget);
     return Boolean(this.content);
   }
 
   get renderContentAsString(): string {
     if (hasOptions(this.type)) return formatList(this.selectedOptions ?? [], i18n.resolvedLanguage ?? i18n.language);
+    if (this.type === "time" && this.content instanceof Date) return formatTime(this.content);
     return this.content.toString() ?? "";
   }
 
@@ -297,12 +306,7 @@ export default class FieldModel implements Field {
           };
         break;
       case "time":
-        if (this.content instanceof Date)
-          ret.content = this.content.toLocaleTimeString([], {
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-          });
+        if (this.content instanceof Date) ret.content = formatTime(this.content);
         ret.content = ret.content ?? "";
         break;
       case "date":

@@ -480,6 +480,7 @@ public class ExportImportImpl extends AbstractExporter implements ExportImport {
       manifest.addItem(
           "ProjectID", exportConfig.getRaidGroupAssociated().getRaid().getRaidIdentifier());
     }
+    manifest.addLinkedPlans(exportConfig.getLinkedPlans());
     getAppDBVersion(manifest);
     return manifest;
   }

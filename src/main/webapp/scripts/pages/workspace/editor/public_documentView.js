@@ -15,11 +15,7 @@ const disableLinkedDocumentsAndLinkedFiles = () => {
             const publicExistsRequest = $.get('/public/publishedView/publiclink?globalId=' + docID);
             publicExistsRequest.done(function (resp) {
                 if (resp) {
-                    let linkToUnpublishedEntryInPublishedNotebook = false;
-                    //link to an entry in a published notebook, the entry itself was NOT published
-                    if(resp.indexOf("initialRecordToDisplay"!==-1)){
-                        linkToUnpublishedEntryInPublishedNotebook = true;
-                    }
+                    const linkToUnpublishedEntryInPublishedNotebook = resp.includes("initialRecordToDisplay");
                     if (linkToUnpublishedEntryInPublishedNotebook || isNotebookLink(links[index])) {
                         $(links[index]).attr('href', '/public/publishedView/notebook/' + resp);
                     } else {

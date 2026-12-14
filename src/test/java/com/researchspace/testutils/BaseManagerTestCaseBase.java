@@ -76,6 +76,7 @@ import com.researchspace.model.inventory.InventorySeriesNamingHelper;
 import com.researchspace.model.inventory.SampleTemplate;
 import com.researchspace.model.netfiles.NfsElement;
 import com.researchspace.model.netfiles.NfsFileStore;
+import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.model.permissions.ConstraintBasedPermission;
 import com.researchspace.model.permissions.DefaultPermissionFactory;
 import com.researchspace.model.permissions.PermissionFactory;
@@ -124,6 +125,7 @@ import com.researchspace.service.inventory.SampleApiManager;
 import com.researchspace.service.inventory.SubSampleApiManager;
 import com.researchspace.session.SessionAttributeUtils;
 import com.researchspace.session.UserSessionTracker;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
@@ -138,6 +140,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashSet;
 import java.util.List;
 import java.util.MissingResourceException;
@@ -153,6 +156,7 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.mgt.SecurityManager;
+import org.apache.shiro.session.Session;
 import org.apache.shiro.util.ThreadContext;
 import org.hibernate.SessionFactory;
 import org.junit.jupiter.api.AfterEach;
@@ -422,7 +426,7 @@ public abstract class BaseManagerTestCaseBase {
    * @param user
    */
   private void addUserAsSessionAttribute(User user) {
-    org.apache.shiro.session.Session session = SecurityUtils.getSubject().getSession();
+    Session session = SecurityUtils.getSubject().getSession();
     session.setAttribute(SessionAttributeUtils.USER, user);
   }
 
@@ -547,7 +551,7 @@ public abstract class BaseManagerTestCaseBase {
       User user, Folder folder, final String text) {
     RSForm ontologyForm = formMgr.findOldestFormByName(CustomFormAppInitialiser.ONTOLOGY_FORM_NAME);
     StructuredDocument doc =
-        recordMgr.createNewStructuredDocument(folder.getId(), ontologyForm.getId(), user, true);
+        recordMgr.createNewStructuredDocument(folder.getId(), ontologyForm.getId(), user);
     Field field = doc.getFields().get(0);
     field.setData(text);
     doc.setName(getRandomAlphabeticString("BasicDocument"));
@@ -881,14 +885,7 @@ public abstract class BaseManagerTestCaseBase {
   protected EcatImageAnnotation addImageAnnotationToField(Field textField, User user)
       throws IOException {
 
-    String base64Image = getBase64Image();
-    EcatImage img = addImageToGallery(user);
-
-    EcatImageAnnotation annot =
-        mediaMgr.saveImageAnnotation(
-            getTestZwibblerAnnotationString(""), base64Image,
-            textField.getId(), textField.getStructuredDocument(),
-            img.getId(), user);
+    EcatImageAnnotation annot = importImageAnnotation(addImageToGallery(user), textField);
 
     String annotationLink =
         richTextUpdater.generateAnnotatedImageElement(annot, textField.getId() + "");
@@ -911,15 +908,12 @@ public abstract class BaseManagerTestCaseBase {
    */
   protected EcatImageAnnotation addSketchToField(Field textField, User user) throws IOException {
 
-    String base64Image = getBase64Image();
     EcatImageAnnotation sketch =
-        mediaMgr.saveSketch(
+        mediaMgr.importSketch(
+            getPngImageStream(),
             getTestZwibblerAnnotationString("text"),
-            base64Image,
-            "",
             textField.getId(),
-            textField.getStructuredDocument(),
-            user);
+            textField.getStructuredDocument());
 
     String sketchContent = richTextUpdater.generateImgLinkForSketch(sketch);
     textField.setFieldData(textField.getFieldData() + sketchContent);
@@ -942,6 +936,24 @@ public abstract class BaseManagerTestCaseBase {
   protected String getBase64Image() throws IOException {
     File base64 = RSpaceTestUtils.getResource("base64Image.txt");
     return "data:image/png;base64," + FileUtils.readFileToString(base64, Charset.defaultCharset());
+  }
+
+  /** Creates an image annotation the way archive import does, without adding it to field text. */
+  protected EcatImageAnnotation importImageAnnotation(EcatImage image, Field field)
+      throws IOException {
+    return mediaMgr.importImageAnnotation(
+        getPngImageStream(),
+        getTestZwibblerAnnotationString(""),
+        field.getId(),
+        field.getStructuredDocument(),
+        image.getId());
+  }
+
+  protected InputStream getPngImageStream() throws IOException {
+    File base64 = RSpaceTestUtils.getResource("base64Image.txt");
+    return new ByteArrayInputStream(
+        Base64.getMimeDecoder()
+            .decode(FileUtils.readFileToString(base64, Charset.defaultCharset())));
   }
 
   /**
@@ -1070,6 +1082,16 @@ public abstract class BaseManagerTestCaseBase {
     nfsMgr.saveNfsFileSystem(store.getFileSystem());
     nfsMgr.saveNfsFileStore(store);
     return addNfsFileStoreLink(field, owner, store.getId(), filePath, false);
+  }
+
+  protected NfsFileStore savedS3Store(User owner) {
+    NfsFileSystem fileSystem = GalleryFilestoreTestUtils.createS3FileSystem(null);
+    nfsMgr.saveNfsFileSystem(fileSystem);
+    return nfsMgr.createAndSaveNewFileStore(fileSystem.getId(), "s3", "/data", owner);
+  }
+
+  protected String nfsLink(NfsFileStore store, String path) {
+    return richTextUpdater.generateURLStringForNfs(store.getId(), path, false);
   }
 
   protected NfsElement addNfsFileStoreLink(

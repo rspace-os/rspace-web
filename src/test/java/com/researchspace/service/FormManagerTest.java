@@ -164,7 +164,7 @@ public class FormManagerTest extends SpringTransactionalTest {
     assertNotNull(sft.getId());
     assertNotNull(sft.getForm());
     assertEquals(FieldType.STRING, sft.getType());
-    assertTrue(sft.isIfPassword());
+    assertEquals("Default", sft.getDefaultStringValue());
 
     RSForm form2 = formMgr.get(form.getId(), null);
     assertEquals(1, form2.getNumActiveFields());
@@ -532,15 +532,17 @@ public class FormManagerTest extends SpringTransactionalTest {
     formMgr.delete(form.getId(), user);
     assertThat(formMgr.getAllCurrentNormalForms()).hasSize(b4 - 1);
 
-    // save again in published form
-    form.setPublishingState(FormState.PUBLISHED);
-    formMgr.save(form, user);
-    // published can now be deleted
-    formMgr.delete(form.getId(), user);
+    // a published form can be deleted too
+    RSForm published = formMgr.create(user);
+    published.setPublishingState(FormState.PUBLISHED);
+    formMgr.save(published, user);
+    formMgr.delete(published.getId(), user);
     assertThat(formMgr.getAllCurrentNormalForms()).hasSize(b4 - 1);
 
     // but not if used to create a document:
-    RSForm form2 = formMgr.save(form, user);
+    RSForm form2 = formMgr.create(user);
+    form2.setPublishingState(FormState.PUBLISHED);
+    form2 = formMgr.save(form2, user);
     StructuredDocument doc =
         recordMgr.createNewStructuredDocument(user.getRootFolder().getId(), form2.getId(), user);
     Long formId = form2.getId();
@@ -552,6 +554,7 @@ public class FormManagerTest extends SpringTransactionalTest {
   public void testDeleteFormRequiresPermission() throws Exception {
     User user = createAndSaveUserWithNoPermissions(getRandomAlphabeticString("formPmns"));
     RSForm form = formMgr.create(user);
+    RSForm form2 = formMgr.create(user);
     assertTrue(form.isNewState());
     int b4 = formMgr.getAllCurrentNormalForms().size();
     ConstraintBasedPermission cbp =
@@ -565,14 +568,11 @@ public class FormManagerTest extends SpringTransactionalTest {
     formMgr.delete(form.getId(), user);
     assertThat(formMgr.getAllCurrentNormalForms()).hasSize(b4 - 1);
 
-    // re-save
-    formMgr.save(form, user);
-
     user.removePermission(cbp);
     userDao.save(user);
     permissionUtils.refreshCache();
-    // now should gfail
-    Long formId = form.getId();
+    // now should fail
+    Long formId = form2.getId();
     assertThrows(AuthorizationException.class, () -> formMgr.delete(formId, user));
   }
 
@@ -649,7 +649,6 @@ public class FormManagerTest extends SpringTransactionalTest {
   private StringFieldDTO<StringFieldForm> createAnyStringDTO() {
     StringFieldDTO<StringFieldForm> dto = new StringFieldDTO<StringFieldForm>();
     dto.setDefaultStringValue("Default");
-    dto.setIfPassword("yes");
     dto.setName("name");
     return dto;
   }

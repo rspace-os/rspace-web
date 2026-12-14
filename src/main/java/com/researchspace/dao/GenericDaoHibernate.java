@@ -14,6 +14,8 @@ import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.engine.spi.SessionImplementor;
 import org.hibernate.persister.entity.EntityPersister;
+import org.hibernate.proxy.HibernateProxy;
+import org.hibernate.proxy.LazyInitializer;
 import org.hibernate.query.Query;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -153,9 +155,14 @@ public class GenericDaoHibernate<T, PK extends Serializable> implements GenericD
 
   /**
    * Returns the database identifier of {@code object}, or {@code null} if the entity is new or its
-   * type is not mapped in this persistence unit.
+   * type is not mapped in this persistence unit. A proxy is not a mapped class, so its id is read
+   * from the proxy itself.
    */
   private Object getEntityId(Object object, Session session) {
+    LazyInitializer proxy = HibernateProxy.extractLazyInitializer(object);
+    if (proxy != null) {
+      return proxy.getInternalIdentifier();
+    }
     SessionImplementor si = (SessionImplementor) session;
     try {
       EntityPersister persister = si.getEntityPersister(null, object);

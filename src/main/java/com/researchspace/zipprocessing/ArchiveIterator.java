@@ -12,7 +12,8 @@ import java.util.zip.ZipEntry;
 public interface ArchiveIterator {
 
   /**
-   * Processes a zip archive
+   * Processes a zip archive. Entries are extracted to a temporary folder that is deleted when this
+   * method returns, so an <code>entryProcessor</code> that needs a file afterwards must copy it.
    *
    * @param zipArchive A Zip file
    * @param entryProcessor Does something to a single {@link ZipEntry}

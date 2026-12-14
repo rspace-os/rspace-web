@@ -63,6 +63,10 @@ public class InventoryLink implements Serializable {
   @Column(name = "target_absolute_path", length = MAX_PATH_LENGTH)
   private String targetAbsolutePath;
 
+  /** The file's own id on the filestore (iRODS), as on a document's filestore link. */
+  @Column(name = "target_nfs_id")
+  private Long targetNfsId;
+
   @Column(name = "version_pin")
   private Long versionPin;
 
@@ -122,10 +126,16 @@ public class InventoryLink implements Serializable {
    * absolute path, and clears any Global ID target with its pin and revision.
    */
   public void setFilestoreTarget(NfsFileStore store, String remotePath) {
+    setFilestoreTarget(store, remotePath, null);
+  }
+
+  /** As {@link #setFilestoreTarget(NfsFileStore, String)}, keeping the file's own filestore id. */
+  public void setFilestoreTarget(NfsFileStore store, String remotePath, Long nfsId) {
     filestoreId = store.getId();
     targetRemotePath = canonicalRemotePath(remotePath);
     targetFileSystemId = store.getFileSystem().getId();
     targetAbsolutePath = NfsFieldLink.normalisePath(store.getAbsolutePath(targetRemotePath));
+    targetNfsId = nfsId;
     targetGlobalId = null;
     targetPrefix = null;
     targetDbId = null;
@@ -145,6 +155,7 @@ public class InventoryLink implements Serializable {
     targetRemotePath = null;
     targetFileSystemId = null;
     targetAbsolutePath = null;
+    targetNfsId = null;
   }
 
   /**
@@ -165,6 +176,7 @@ public class InventoryLink implements Serializable {
     copy.setTargetRemotePath(targetRemotePath);
     copy.setTargetFileSystemId(targetFileSystemId);
     copy.setTargetAbsolutePath(targetAbsolutePath);
+    copy.setTargetNfsId(targetNfsId);
     copy.setRelationType(relationType);
     copy.setDeleted(deleted);
     return copy;

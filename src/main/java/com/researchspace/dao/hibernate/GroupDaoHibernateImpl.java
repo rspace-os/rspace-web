@@ -32,6 +32,22 @@ import org.springframework.stereotype.Repository;
 @Repository("groupDao")
 public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> implements GroupDao {
 
+  @Override
+  public List<Long> getStorageAlertSentGroupIds() {
+    return getSession()
+        .createQuery("select id from Group where storageAlertSent = true", Long.class)
+        .list();
+  }
+
+  @Override
+  public void setStorageAlertSent(Collection<Long> groupIds, boolean sent) {
+    getSession()
+        .createMutationQuery("update Group set storageAlertSent = :sent where id in (:ids)")
+        .setParameter("sent", sent)
+        .setParameterList("ids", groupIds)
+        .executeUpdate();
+  }
+
   public GroupDaoHibernateImpl() {
     super(Group.class);
   }
@@ -42,9 +58,9 @@ public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> impl
         getSession()
             .createQuery(
                 // get users from lab groups of PIs
-                "select new com.researchspace.model.views.UserView (ug2.user.id, ug2.user.username,"
-                    + " ug2.user.email, concat(ug2.user.lastName, ', ', ug2.user.firstName)) from"
-                    + " UserGroup ug2  where ug2.group.id in ("
+                "select distinct new com.researchspace.model.views.UserView (ug2.user.id,"
+                    + " ug2.user.username, ug2.user.email, concat(ug2.user.lastName, ', ',"
+                    + " ug2.user.firstName)) from UserGroup ug2  where ug2.group.id in ("
                     // get all labgroups where pi is already in collab group
                     + "select group.id  from UserGroup ug where ug.user.id in ("
                     // get existing PIs in Collab group

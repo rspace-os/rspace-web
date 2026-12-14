@@ -1,5 +1,6 @@
 package com.researchspace.zipprocessing;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -9,6 +10,9 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipOutputStream;
@@ -53,12 +57,45 @@ public class ArchiveIteratorImplTest {
   }
 
   @AfterEach
-  public void tearDown() throws Exception {}
+  public void tearDown() {
+    FileUtils.deleteQuietly(testZip);
+  }
 
   @Test
   public void testProcessZip() throws FileNotFoundException, ZipException, IOException {
     archiveIt.processZip(testZip, fileprocessor, f -> true);
     assertEquals(4, fileprocessor.count);
+  }
+
+  @Test
+  public void processZipDeletesExtractedFilesAfterwards() throws IOException {
+    List<File> extracted = new ArrayList<>();
+
+    archiveIt.processZip(testZip, extracted::add, f -> true);
+
+    assertEquals(4, extracted.size());
+    assertThat(extractionDir(extracted.get(0))).doesNotExist();
+  }
+
+  @Test
+  public void processZipDeletesExtractedFilesWhenProcessingFails() {
+    List<File> extracted = new ArrayList<>();
+    ZipEntryFileProcessor failingProcessor =
+        file -> {
+          extracted.add(file);
+          throw new IllegalStateException("upload failed");
+        };
+
+    assertThrows(
+        IllegalStateException.class,
+        () -> archiveIt.processZip(testZip, failingProcessor, f -> true));
+
+    assertThat(extractionDir(extracted.get(0))).doesNotExist();
+  }
+
+  private File extractionDir(File extractedFile) {
+    Path tempDir = FileUtils.getTempDirectory().toPath();
+    return tempDir.resolve(tempDir.relativize(extractedFile.toPath()).getName(0)).toFile();
   }
 
   @Test

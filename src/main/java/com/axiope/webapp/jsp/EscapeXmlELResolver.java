@@ -27,8 +27,6 @@ package com.axiope.webapp.jsp;
 import jakarta.el.ELContext;
 import jakarta.el.ELException;
 import jakarta.el.ELResolver;
-import java.beans.FeatureDescriptor;
-import java.util.Iterator;
 
 /** {@link ELResolver} which escapes XML in String values. */
 public class EscapeXmlELResolver extends ELResolver {
@@ -52,11 +50,6 @@ public class EscapeXmlELResolver extends ELResolver {
   @Override
   public Class<?> getCommonPropertyType(ELContext context, Object base) {
     return getOriginalResolver(context).getCommonPropertyType(context, base);
-  }
-
-  @Override
-  public Iterator<FeatureDescriptor> getFeatureDescriptors(ELContext context, Object base) {
-    return getOriginalResolver(context).getFeatureDescriptors(context, base);
   }
 
   @Override

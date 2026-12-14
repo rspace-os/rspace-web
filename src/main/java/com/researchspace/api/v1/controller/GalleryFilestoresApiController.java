@@ -14,6 +14,7 @@ import com.researchspace.api.v1.model.ApiGalleryFilestoreSidecarFileRequest;
 import com.researchspace.api.v1.model.ApiGalleryFilestoreTransferRequest;
 import com.researchspace.model.DeploymentPropertyType;
 import com.researchspace.model.User;
+import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.netfiles.NfsAuthenticationType;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileStoreInfo;
@@ -25,12 +26,13 @@ import com.researchspace.netfiles.NfsClient;
 import com.researchspace.netfiles.NfsFactory;
 import com.researchspace.netfiles.NfsFileDetails;
 import com.researchspace.netfiles.NfsFileTreeNode;
-import com.researchspace.netfiles.NfsFolderDetails;
 import com.researchspace.netfiles.NfsTarget;
 import com.researchspace.service.FilestoreWriteManager;
 import com.researchspace.service.NfsFieldLinkManager;
 import com.researchspace.service.NfsFileHandler;
 import com.researchspace.service.RecordDeletionManager;
+import com.researchspace.service.inventory.FilestoreLinkingItem;
+import com.researchspace.service.inventory.InventoryLinkManager;
 import com.researchspace.service.metadata.GeneratedSidecarFile;
 import com.researchspace.service.metadata.S3SidecarFileService;
 import com.researchspace.webapp.controller.DeploymentProperty;
@@ -44,6 +46,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
+import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
@@ -52,6 +55,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.apache.shiro.authz.AuthorizationException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ContentDisposition;
 import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
@@ -73,6 +77,7 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
   @Autowired FilestoreWriteManager filestoreWriteManager;
   @Autowired S3SidecarFileService s3SidecarFileService;
   @Autowired NfsFieldLinkManager nfsFieldLinkManager;
+  @Autowired InventoryLinkManager inventoryLinkManager;
 
   @Value("${gallery.actions.metadata.sidecarFile.enabled}")
   boolean metadataSidecarFileEnabled;
@@ -123,35 +128,63 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
       @RequestAttribute(name = "user") User user) {
 
     assertFilestoresApiEnabled(user);
-    assertItemReadableWithOwnLogin(user, filestoreId, remotePath);
-    return nfsFieldLinkManager.getLinkedDocuments(filestoreId, remotePath, user).stream()
-        .map(ApiGalleryFilestoreLinkedDocument::new)
+    NfsFileStore filestore = nfsManager.getNfsFileStore(filestoreId);
+    // a path without its leading slash would run into a non-empty base not ending with one; a
+    // path under any other base is taken as sent, as a link stores it, and a doubled slash names
+    // another key
+    String base = filestore == null ? "" : NfsFileStore.validateTargetPath(filestore.getPath());
+    String path =
+        base.isEmpty() || base.endsWith("/")
+            ? remotePath
+            : StringUtils.prependIfMissing(remotePath, "/");
+    assertItemReadableWithOwnLogin(user, filestore, path);
+    // first, as it refuses an unknown filestore and asserts read access
+    var documents = nfsFieldLinkManager.getLinkedDocuments(filestoreId, path, user);
+    var items =
+        inventoryLinkManager.findItemsLinkingFilestorePaths(
+            filestore.getFileSystem(), List.of(filestore.getAbsolutePath(path)), user);
+    return Stream.concat(
+            documents.stream().map(ApiGalleryFilestoreLinkedDocument::new),
+            items.stream().map(GalleryFilestoresApiController::toLinkedDocument))
         .toList();
   }
 
+  private static ApiGalleryFilestoreLinkedDocument toLinkedDocument(FilestoreLinkingItem item) {
+    ApiGalleryFilestoreLinkedDocument row = new ApiGalleryFilestoreLinkedDocument();
+    row.setId(item.isReadable() ? new GlobalIdentifier(item.globalId()).getDbId() : null);
+    row.setGlobalId(item.globalId());
+    row.setName(item.name());
+    row.setOwnerFullName(item.ownerFullName());
+    row.setType(item.type());
+    row.setRelationType(item.relationType());
+    return row;
+  }
+
   /**
-   * The link index spans every user's filestores, so on filesystems with per-user logins the
-   * caller's own login must read the item: a folder must browse, a file must open. Listing the
-   * parent tells which it is, since some backends (SFTP) list a file the caller cannot open.
+   * On filesystems with per-user logins the caller's own login must read the item: a folder must
+   * browse, a file must open. The client says which it is, read by the path a download opens, the
+   * rule the lookups match links by. A parent folder's listing cannot stand in for that: it can
+   * hide the item, show a link to a folder as a file, or show another item than the download opens.
    * Filesystems without per-user logins are gated by their allowlists alone, and an unknown
    * filestore is left to the lookup's 404.
    */
-  private void assertItemReadableWithOwnLogin(User user, Long filestoreId, String remotePath) {
-    NfsFileStore filestore = nfsManager.getNfsFileStore(filestoreId);
+  private void assertItemReadableWithOwnLogin(
+      User user, NfsFileStore filestore, String remotePath) {
     if (filestore == null
         || NfsAuthenticationType.NONE.equals(filestore.getFileSystem().getAuthType())) {
       return;
     }
     NfsClient client = getNfsClientForUserAndFilesystem(user, filestore.getFileSystem());
     String path = StringUtils.removeEnd(filestore.getAbsolutePath(remotePath), "/");
+    NfsTarget target = new NfsTarget(path, null);
     try {
-      if (StringUtils.strip(remotePath, "/").isEmpty() || isFolderIn(client, path)) {
-        // the folder query answers on SMB even when listing is denied; browsing fails instead
+      if (StringUtils.strip(remotePath, "/").isEmpty() || client.isFolder(target)) {
+        // the type still reads on SMB when listing is denied; browsing fails instead
         if (client.createFileTree(path, null, filestore) != null) {
           return;
         }
       } else {
-        NfsFileDetails file = client.queryNfsFileForDownload(new NfsTarget(path, null));
+        NfsFileDetails file = client.queryNfsFileForDownload(target);
         // closing the stream alone leaves an SMB file handle open
         try (InputStream opened = file.getRemoteInputStream()) {
           if (opened != null) {
@@ -164,7 +197,7 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
     } catch (IOException | RuntimeException e) {
       log.warn(
           "Filestore {} item {} not readable for {}: {}",
-          filestoreId,
+          filestore.getId(),
           remotePath,
           user.getUsername(),
           e.getMessage());
@@ -173,20 +206,6 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
       client.closeSession();
     }
     throw new NotFoundException(getMessage("netFileStores.export.resourceNotAccessible"));
-  }
-
-  /** Whether {@code path} is listed as a folder in its parent; throws if it is not listed. */
-  private static boolean isFolderIn(NfsClient client, String path) throws IOException {
-    int slash = path.lastIndexOf('/');
-    String parentPath = slash < 0 ? "" : slash == 0 ? "/" : path.substring(0, slash);
-    NfsFolderDetails parent = client.queryForNfsFolder(new NfsTarget(parentPath, null));
-    String name = path.substring(slash + 1);
-    return parent.getContent().stream()
-            // iRODS names a listed collection by its absolute path
-            .filter(item -> name.equals(StringUtils.substringAfterLast("/" + item.getName(), "/")))
-            .findFirst()
-            .orElseThrow(() -> new IOException("not listed in its parent folder"))
-        instanceof NfsFolderDetails;
   }
 
   /**
@@ -239,7 +258,8 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
     ResponseHeaders.setContentTypeAndPreventSniffing(response, "application/octet-stream");
     response.setContentLength((int) downloadedFile.length());
     response.setHeader(
-        "Content-Disposition", "attachment; filename=\"" + downloadedFile.getName() + "\"");
+        "Content-Disposition",
+        ContentDisposition.attachment().filename(downloadedFile.getName()).build().toString());
     try (InputStream is = new FileInputStream(downloadedFile);
         ServletOutputStream out = response.getOutputStream()) {
       IOUtils.copy(is, out);

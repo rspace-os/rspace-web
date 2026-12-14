@@ -17,9 +17,16 @@ function integration(enabled = false, available = false, options: Record<string,
 
 function loadChemistryConfiguration(enabled: boolean, available: boolean) {
   const toolbarRequest = {
-    done(callback: (response: Array<string>) => void) {
-      callback([]);
-      return toolbarRequest;
+    // biome-ignore lint/suspicious/noThenProperty: stands in for the jQuery request the script chains on
+    then(onLoad: (config: { actions: object; default: Array<string> }) => unknown) {
+      const toolbar = onLoad({ actions: {}, default: [] });
+      const loaded = {
+        done(callback: (response: unknown) => void) {
+          callback(toolbar);
+          return loaded;
+        },
+      };
+      return loaded;
     },
   };
   const request = {};
@@ -34,7 +41,6 @@ function loadChemistryConfiguration(enabled: boolean, available: boolean) {
               CHEMISTRY: integration(enabled, available),
               CLUSTERMARKET: integration(),
               DROPBOX: integration(false, false, { "dropbox.linking.enabled": false }),
-              EGNYTE: integration(),
               GALAXY: integration(),
               GITHUB: integration(),
               GOOGLEDRIVE: integration(false, false, { "googledrive.linking.enabled": false }),

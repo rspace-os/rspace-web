@@ -9,8 +9,8 @@ import { browserslistToTargets } from "lightningcss";
 import type { Alias, Plugin, PluginOption, UserConfig } from "vite";
 import { normalizePath } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
-import bundleEntries from "./bundleEntries.json";
-import { flattenMessages } from "./src/modules/common/i18n/flattenMessages";
+import bundleEntries from "./bundleEntries.json" with { type: "json" };
+import { flattenMessages } from "./src/modules/common/i18n/flattenMessages.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,14 +29,8 @@ const intlMessageFormatBundlePath = path.join(
 
 const legacyCatalogueFileName = (locale: string) => `legacyMessages.${locale}.js`;
 
-/*
- * Emits the legacy message catalogue as one static file per locale, assigning `window.RS.i18n`.
- * Kept out of the `legacyI18n` chunk so the messages, which change on any copy edit, cache
- * separately from the formatting code, which does not. They land under `/ui/dist/`, already served
- * anonymously with a JavaScript MIME type, so nothing serves them at runtime.
- */
-function legacyMessages(): Plugin {
-  const catalogues = fs
+function readLegacyCatalogues() {
+  return fs
     .readdirSync(localesPath, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(localesPath, entry.name, "server.legacyJs.json")))
     .map((entry) => {
@@ -49,7 +43,16 @@ function legacyMessages(): Plugin {
         source: `window.RS = window.RS || {};\nwindow.RS.i18n = ${JSON.stringify(messages)};\n`,
       };
     });
+}
 
+/*
+ * Emits the legacy message catalogue as one static file per locale, assigning `window.RS.i18n`.
+ * Kept out of the `legacyI18n` chunk so the messages, which change on any copy edit, cache
+ * separately from the formatting code, which does not. They land under `/ui/dist/`, already served
+ * anonymously with a JavaScript MIME type, so nothing serves them at runtime.
+ */
+function legacyMessages(): Plugin {
+  const catalogues = readLegacyCatalogues();
   if (catalogues.length === 0) {
     throw new Error(`No server.legacyJs.json found under ${localesPath}; RS.msg would resolve nothing.`);
   }
@@ -61,11 +64,14 @@ function legacyMessages(): Plugin {
         this.emitFile({ type: "asset", fileName, source });
       }
     },
-    // `generateBundle` never runs under `vite dev`, so serve the same bytes from memory there.
+    // `generateBundle` never runs under `vite dev`, so serve the same bytes there, re-read on each
+    // request so a catalogue edit shows on reload without restarting the dev server.
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const requested = req.url?.split("?")[0] ?? "";
-        const catalogue = catalogues.find(({ fileName }) => requested.endsWith(`/${fileName}`));
+        const catalogue = /\/legacyMessages\.[^/]+\.js$/.test(requested)
+          ? readLegacyCatalogues().find(({ fileName }) => requested.endsWith(`/${fileName}`))
+          : undefined;
         if (!catalogue) {
           next();
           return;
@@ -388,19 +394,28 @@ export default defineConfig(async ({ mode }) => {
       projects: [
         {
           extends: true,
-          test: { name: "node", environment: "node", setupFiles: [], include: nodeTestFiles },
+          // `vitest doctor` measured these pure-utility files 64% faster without per-file
+          // isolation, and they passed its shuffled-order shared-state check.
+          // Files in this project share state. Keep them free of module mocks and global mutations.
+          test: { name: "node", environment: "node", setupFiles: [], include: nodeTestFiles, isolate: false },
         },
         {
           extends: true,
           test: {
             name: "jsdom",
             environment: "jsdom",
+            // `vitest doctor` measured vmForks 68% faster than forks on a GitHub-hosted-sized runner.
+            pool: "vmForks",
             setupFiles: ["./src/__tests__/setup.ts"],
             include: ["**/?*.test.(js|cjs|mjs|jsx|ts|tsx)"],
             exclude: [...configDefaults.exclude, ...nodeTestFiles],
           },
         },
       ],
+      // VM contexts leak memory, so recycle each worker at this heap size; recycling a fork is cheap.
+      // Vitest reads this only from the root config, and its default share of system memory ran an
+      // 8 GB machine out of memory.
+      vmMemoryLimit: "1GB",
       testTimeout: 20000,
       reporters: ["default", "junit"],
       outputFile: {

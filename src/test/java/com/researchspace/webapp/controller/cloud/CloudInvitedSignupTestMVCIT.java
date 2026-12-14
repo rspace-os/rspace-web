@@ -40,7 +40,6 @@ import com.researchspace.webapp.controller.MVCTestBase;
 import com.researchspace.webapp.controller.SignupController;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -156,7 +155,7 @@ public class CloudInvitedSignupTestMVCIT extends MVCTestBase {
         .perform(
             post("/projectGroup/createProjectGroup")
                 .content(JacksonUtil.toJson(toPost))
-                .contentType(MediaType.APPLICATION_JSON_UTF8)
+                .contentType(MediaType.APPLICATION_JSON)
                 .principal(creator::getUsername))
         .andExpect(status().isOk());
     RSpaceTestUtils.logout();
@@ -186,13 +185,6 @@ public class CloudInvitedSignupTestMVCIT extends MVCTestBase {
     assertNotNull(result.getData());
   }
 
-  /** */
-  public static final MediaType APPLICATION_JSON_UTF8 =
-      new MediaType(
-          MediaType.APPLICATION_JSON.getType(),
-          MediaType.APPLICATION_JSON.getSubtype(),
-          StandardCharsets.UTF_8);
-
   public static byte[] convertObjectToJsonBytes(Object object) throws IOException {
     ObjectMapper mapper = new ObjectMapper();
     return mapper.writeValueAsBytes(object);
@@ -207,7 +199,7 @@ public class CloudInvitedSignupTestMVCIT extends MVCTestBase {
     this.mockMvc
         .perform(
             post("/cloud/createCloudGroup2")
-                .contentType(MediaType.APPLICATION_JSON_UTF8)
+                .contentType(MediaType.APPLICATION_JSON)
                 .content(JacksonUtil.toJson(toPost))
                 .principal(creator::getUsername))
         .andExpect(status().isOk());
@@ -306,7 +298,7 @@ public class CloudInvitedSignupTestMVCIT extends MVCTestBase {
         .perform(
             post("/cloud/createCloudGroup2")
                 .content(JacksonUtil.toJson(toPost))
-                .contentType(MediaType.APPLICATION_JSON_UTF8)
+                .contentType(MediaType.APPLICATION_JSON)
                 .principal(creator::getUsername))
         .andExpect(status().isOk());
     User temp = userMgr.searchUsers(randomEmail).get(0);

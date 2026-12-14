@@ -125,6 +125,8 @@ public interface RecordSharingManager {
    * @param action The new new permissions
    * @param uname The authenticated user's username
    * @return <code>ErrorList</code>
+   * @throws org.apache.shiro.authz.AuthorizationException if the user lacks SHARE permission on the
+   *     shared record
    */
   ErrorList updatePermissionForRecord(Long recordGroupSharing, String action, String uname);
 
@@ -158,6 +160,11 @@ public interface RecordSharingManager {
   ISearchResults<RecordGroupSharing> listUserRecordsPublished(
       User subject, PaginationCriteria<RecordGroupSharing> pagCrit);
 
+  /**
+   * Lists records published on the internet whose publisher is still allowed to publish.
+   *
+   * @param pagCrit paging, sorting and search for the list
+   */
   ISearchResults<RecordGroupSharing> listAllPublishedRecordsForInternet(
       PaginationCriteria<RecordGroupSharing> pagCrit);
 }

@@ -225,6 +225,32 @@ describe("RaidIntegrationCard", () => {
       });
       expect(screen.getByText("srvB")).toBeVisible();
     });
+
+    test("Shows the API error when adding a server fails", async () => {
+      const user = userEvent.setup();
+      mockSaveAppOptions.mockRejectedValueOnce({ response: { data: { message: "Server already configured" } } });
+      const { addAlert } = renderWithProviders({
+        mode: "DISABLED",
+        credentials: {
+          configuredServers: [{ alias: "srvA", url: "https://a.example" }],
+          authenticatedServers: [],
+        },
+      });
+
+      await user.click(openCard());
+      await user.click(screen.getByRole("button", { name: "common:actions.add" }));
+      await user.click(await screen.findByRole("menuitem", { name: "srvA https://a.example" }));
+
+      await waitFor(() => {
+        expect(addAlert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            variant: "error",
+            title: "apps:integrations.raid.alerts.addError",
+            message: "Server already configured",
+          }),
+        );
+      });
+    });
   });
   describe("Disconnect", () => {
     test("Disconnect button triggers fetch and shows success alert.", async () => {
@@ -334,6 +360,32 @@ describe("RaidIntegrationCard", () => {
       await waitFor(() => {
         expect(mockDeleteAppOptions).toHaveBeenCalledWith("RAID", "1");
       });
+    });
+
+    test("Shows the fallback and keeps the connection when deletion rejects with a plain value", async () => {
+      const user = userEvent.setup();
+      mockDeleteAppOptions.mockRejectedValueOnce(500);
+      const { addAlert } = renderWithProviders({
+        mode: "DISABLED",
+        credentials: {
+          configuredServers: [{ alias: "srvA", url: "https://a.example" }],
+          authenticatedServers: [{ alias: "srvA", url: "https://a.example", authenticated: false, optionsId: "1" }],
+        },
+      });
+
+      await user.click(openCard());
+      await user.click(screen.getByRole("button", { name: "common:actions.delete" }));
+
+      await waitFor(() => {
+        expect(addAlert).toHaveBeenCalledWith(
+          expect.objectContaining({
+            variant: "error",
+            title: "apps:integrations.raid.alerts.deleteError",
+            message: "common:apiErrors.unknown",
+          }),
+        );
+      });
+      expect(connectButton()).toBeVisible();
     });
   });
 });

@@ -58,7 +58,9 @@ public class RecordApiManagerImpl implements RecordApiManager {
 
   @Override
   public Long createNewDocument(ApiDocument apiDocument, RSForm docForm, User user) {
-
+    // must stay before the create: API document creation is not one transaction, so a tag
+    // rejection after it would leave an empty document behind (RSDEV-1026)
+    documentTagManager.validateApiTagsForNewDocument(apiDocument.getTags(), user);
     Folder targetFolder =
         folderManager.getApiUploadTargetFolder("", user, apiDocument.getParentFolderId());
     StructuredDocument newDocument =
@@ -90,7 +92,7 @@ public class RecordApiManagerImpl implements RecordApiManager {
     try {
       createdDoc =
           recordManager.createNewStructuredDocument(
-              targetFolderId, docForm.getId(), name, user, new DefaultRecordContext(), true);
+              targetFolderId, docForm.getId(), name, user, new DefaultRecordContext());
       if (createdDoc == null) {
         throw new IllegalArgumentException(createNotFoundMessage("Form", docForm.getId()));
       }

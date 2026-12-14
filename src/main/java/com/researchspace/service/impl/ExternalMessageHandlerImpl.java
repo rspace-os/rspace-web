@@ -2,6 +2,7 @@ package com.researchspace.service.impl;
 
 import com.researchspace.extmessages.base.ExternalMessageSender;
 import com.researchspace.extmessages.base.MessageDetails;
+import com.researchspace.extmessages.base.WebhookUrlNotAllowedException;
 import com.researchspace.model.User;
 import com.researchspace.model.apps.App;
 import com.researchspace.model.apps.AppConfigElementSet;
@@ -99,7 +100,7 @@ public class ExternalMessageHandlerImpl implements ExternalMessageHandler {
       log.warn(
           "Posting external message for app {} failed with status {} {}",
           appName,
-          e.getRawStatusCode(),
+          e.getStatusCode().value(),
           e.getStatusText());
       return new ServiceOperationResult<ResponseEntity<String>>(
           null, false, webhookErrorMessage(appName, e));
@@ -108,6 +109,14 @@ public class ExternalMessageHandlerImpl implements ExternalMessageHandler {
       log.warn(
           "Posting external message failed: {}",
           NestedExceptionUtils.getMostSpecificCause(e).getMessage());
+      return new ServiceOperationResult<ResponseEntity<String>>(
+          null, false, messageSource.getMessage(SEND_FAILED_MSG_KEY));
+    } catch (WebhookUrlNotAllowedException e) {
+      // a stored URL that the destination rules reject; the reason never contains the URL
+      log.warn(
+          "Webhook destination for app {} rejected: {}",
+          appConfigElementSet.getUserAppConfig().getApp().getName(),
+          e.getReason());
       return new ServiceOperationResult<ResponseEntity<String>>(
           null, false, messageSource.getMessage(SEND_FAILED_MSG_KEY));
     }
@@ -122,11 +131,12 @@ public class ExternalMessageHandlerImpl implements ExternalMessageHandler {
    * guidance for that case.
    */
   private String webhookErrorMessage(String appName, RestClientResponseException e) {
-    if (e.getRawStatusCode() == HttpStatus.UNAUTHORIZED.value()
+    if (e.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value()
         && App.APP_MSTEAMS.equals(appName)) {
       return messageSource.getMessage(MSTEAMS_UNAUTHORIZED_MSG_KEY);
     }
     return messageSource.getMessage(
-        SEND_FAILED_STATUS_MSG_KEY, new Object[] {e.getRawStatusCode() + " " + e.getStatusText()});
+        SEND_FAILED_STATUS_MSG_KEY,
+        new Object[] {e.getStatusCode().value() + " " + e.getStatusText()});
   }
 }

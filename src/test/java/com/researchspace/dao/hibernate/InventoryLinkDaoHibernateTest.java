@@ -8,13 +8,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.researchspace.dao.InventoryLinkDao;
 import com.researchspace.dao.NfsDao;
+import com.researchspace.dao.SampleDao;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdPrefix;
+import com.researchspace.model.inventory.Sample;
+import com.researchspace.model.inventory.field.ExtraLinkField;
 import com.researchspace.model.inventory.field.InventoryLink;
+import com.researchspace.model.inventory.field.InventoryLinkField;
+import com.researchspace.model.netfiles.LeadingSlashes;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.testutils.GalleryFilestoreTestUtils;
 import com.researchspace.testutils.SpringTransactionalTest;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Set;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +31,7 @@ public class InventoryLinkDaoHibernateTest extends SpringTransactionalTest {
 
   @Autowired private InventoryLinkDao dao;
   @Autowired private NfsDao nfsDao;
+  @Autowired private SampleDao sampleDao;
 
   @Test
   public void saveAndGenerateId() {
@@ -64,6 +73,19 @@ public class InventoryLinkDaoHibernateTest extends SpringTransactionalTest {
   }
 
   @Test
+  public void savesAndReloadsTheFilesOwnId() {
+    InventoryLink link = new InventoryLink();
+    link.setRelationType("IsSourceOf");
+    link.setFilestoreTarget(savedStore("invlinkfsid"), "/XRD/run.dat", 42L);
+
+    Long id = dao.save(link).getId();
+    flushDatabaseState();
+    sessionFactory.getCurrentSession().clear();
+
+    assertEquals(42L, dao.get(id).getTargetNfsId());
+  }
+
+  @Test
   public void theDatabaseRefusesARowNamingBothTargetKinds() {
     NfsFileStore store = savedStore("invlinkfs2");
     InventoryLink link = newLink("SA123", GlobalIdPrefix.SA, 123L, "References");
@@ -100,6 +122,115 @@ public class InventoryLinkDaoHibernateTest extends SpringTransactionalTest {
                 .setParameter("p", "data/xrd/run.dat")
                 .list())
         .isEmpty();
+  }
+
+  @Test
+  public void findsBothLinkFieldKindsByTheExactFilestorePath() {
+    User user = createInitAndLoginAnyUser();
+    NfsFileStore store = savedStore(user.getUsername());
+    Sample sample = sampleDao.get(createBasicSampleForUser(user).getId());
+    ExtraLinkField extra = new ExtraLinkField();
+    extra.setCreatedBy(user.getUsername());
+    extra.setModifiedBy(user.getUsername());
+    extra.setLink(filestoreLink(store, "/XRD/run.dat"));
+    sample.addExtraField(extra);
+    InventoryLinkField structured = new InventoryLinkField("Raw data");
+    structured.setLink(filestoreLink(store, "/XRD/run.dat"));
+    sample.addSampleField(structured);
+    sampleDao.save(sample);
+    flushDatabaseState();
+    Long fsId = store.getFileSystem().getId();
+
+    assertThat(
+            dao.findLinkFieldsTargetingFilestorePaths(
+                fsId, List.of("data/XRD/run.dat"), null, null))
+        .containsExactly(extra);
+    assertThat(
+            dao.findStructuredLinkFieldsTargetingFilestorePaths(
+                fsId, List.of("data/XRD/run.dat"), null, null))
+        .containsExactly(structured);
+    // the column's collation ignores trailing spaces, which S3 keys keep
+    assertThat(
+            dao.findLinkFieldsTargetingFilestorePaths(
+                fsId, List.of("data/XRD/run.dat "), null, null))
+        .isEmpty();
+    assertThat(
+            dao.findStructuredLinkFieldsTargetingFilestorePaths(
+                fsId, List.of("data/XRD/run.dat "), null, null))
+        .isEmpty();
+  }
+
+  @Test
+  public void skipsDeletedLinkFieldsAndDeletedLinks() {
+    User user = createInitAndLoginAnyUser();
+    NfsFileStore store = savedStore(user.getUsername());
+    Sample sample = sampleDao.get(createBasicSampleForUser(user).getId());
+    ExtraLinkField deletedField = new ExtraLinkField();
+    deletedField.setCreatedBy(user.getUsername());
+    deletedField.setModifiedBy(user.getUsername());
+    deletedField.setLink(filestoreLink(store, "/XRD/run.dat"));
+    deletedField.setDeleted(true);
+    sample.addExtraField(deletedField);
+    InventoryLinkField deletedLink = new InventoryLinkField("Raw data");
+    deletedLink.setLink(filestoreLink(store, "/XRD/run.dat"));
+    deletedLink.getLink().setDeleted(true);
+    sample.addSampleField(deletedLink);
+    sampleDao.save(sample);
+    flushDatabaseState();
+    Long fsId = store.getFileSystem().getId();
+
+    assertThat(
+            dao.findLinkFieldsTargetingFilestorePaths(
+                fsId, List.of("data/XRD/run.dat"), null, null))
+        .isEmpty();
+    assertThat(
+            dao.findStructuredLinkFieldsTargetingFilestorePaths(
+                fsId, List.of("data/XRD/run.dat"), null, null))
+        .isEmpty();
+  }
+
+  @Test
+  public void anOwnerAndLeadingSlashSpellingsNarrowTheFilestoreLinksFound() {
+    User user = createInitAndLoginAnyUser();
+    NfsFileStore root = savedStore(user.getUsername());
+    root.setPath("/");
+    nfsDao.saveNfsFileStore(root);
+    NfsFileStore share =
+        GalleryFilestoreTestUtils.createFileStore("share", user, root.getFileSystem());
+    share.setPath("/share");
+    nfsDao.saveNfsFileStore(share);
+    Sample sample = sampleDao.get(createBasicSampleForUser(user).getId());
+    InventoryLinkField viaRoot = new InventoryLinkField("Raw data");
+    viaRoot.setLink(filestoreLink(root, "/share/run.dat"));
+    sample.addSampleField(viaRoot);
+    ExtraLinkField viaShare = new ExtraLinkField();
+    viaShare.setCreatedBy(user.getUsername());
+    viaShare.setModifiedBy(user.getUsername());
+    viaShare.setLink(filestoreLink(share, "/run.dat"));
+    sample.addExtraField(viaShare);
+    sampleDao.save(sample);
+    flushDatabaseState();
+    Long fsId = root.getFileSystem().getId();
+    List<String> path = List.of("share/run.dat");
+    Set<LeadingSlashes> one = EnumSet.of(LeadingSlashes.ONE);
+    Set<LeadingSlashes> more = EnumSet.of(LeadingSlashes.MORE);
+
+    assertThat(dao.findLinkFieldsTargetingFilestorePaths(fsId, path, user, one))
+        .containsExactly(viaShare);
+    assertThat(dao.findLinkFieldsTargetingFilestorePaths(fsId, path, user, more)).isEmpty();
+    assertThat(dao.findStructuredLinkFieldsTargetingFilestorePaths(fsId, path, user, more))
+        .containsExactly(viaRoot);
+    assertThat(dao.findStructuredLinkFieldsTargetingFilestorePaths(fsId, path, user, one))
+        .isEmpty();
+    User other = createInitAndLoginAnyUser();
+    assertThat(dao.findLinkFieldsTargetingFilestorePaths(fsId, path, other, null)).isEmpty();
+  }
+
+  private InventoryLink filestoreLink(NfsFileStore store, String remotePath) {
+    InventoryLink link = new InventoryLink();
+    link.setRelationType("IsSourceOf");
+    link.setFilestoreTarget(store, remotePath);
+    return link;
   }
 
   private InventoryLink newLink(

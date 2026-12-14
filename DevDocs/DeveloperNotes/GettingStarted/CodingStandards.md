@@ -83,21 +83,48 @@ configurations. Currently, we have duplicated config files in
 `src/test/resources` and `src/main/resources` so that both the application
 and the tests run properly.
 
-There are three profiles:
+There are two main profiles:
 1. `dev` configuration for running tests. This is set automatically when
    you call `mvn test` or `mvn verify`, or run tests through eclipse.
-2. `run` configuration for running the application on localhost. This is
-   set automatically by default when you run the app through `mvn jetty:run`
-   either from command line or Eclipse.
-3. `prod` configuration for production environment. To switch this on,
-   switch the line `<param-value>run</param-value>` in `web.xml` to
-    `<param-value>prod</param-value>`. Or run from the command line
-    with `-Dspring.profiles.active='prod'` argument.
+2. `prod` configuration for production, local runs and e2e runs. It is the
+   default, set by `spring.profiles.default` in `web.xml`, so a server started
+   without `-Dspring.profiles.active` gets the production wiring. The Docker dev
+   stack and e2e CI use it.
+
+When you run `prod` locally, properties set the environment differences, not
+the profile. Examples are `email.enabled`, `license.server.active`,
+`aspose.enabled`, `api.throttling.enabled`, `rs.dev.groupcreation` and
+`rs.dev.seedData`. `rs.dev.groupcreation` creates the dev lab groups when the
+Liquibase `dev-test` seed users exist. It logs in as `sysadmin1` with the
+built-in password, so never set it on a customer server. `rs.dev.seedData=true`
+gives new users dev example content. RSpace creates missing shared forms and
+sample templates at startup, before it accepts user requests, and keeps them
+after you turn the flag off. You can set it before or after the first user is
+created. It changes only users that RSpace seeds after the restart. It is off
+by default.
+Frontend dev mode turns on per-request cache busting and manifest reloads. It is
+on when `reactDevMode=true` or `frontendDevMode=true`.
+
+RSpace picks the profile when the app starts, not when it is built. Passing
+`-Dspring.profiles.active` to `mvn package` does not change the WAR.
+
+`ProdConfigWiringTest` checks the `prod` wiring. It boots the full `prod` Spring
+context and checks the startup initialisers, so a broken prod bean fails the
+Spring test run instead of a deployment. `-Dfast=true` skips it, and it takes
+about a minute. Booting the context runs the prod startup initialisers, as an
+app start would. They write to the database: they create missing built-in forms
+and change system settings. By default the test uses a throwaway MariaDB in Docker.
+If you pass `-Djdbc.url`, point it at a database you can lose. The tests
+themselves only read data:
+
+```bash
+mvn test -Dtest=ProdConfigWiringTest
+```
 
 ##### Further detail
 
 Spring profiles are defined in the package `com.axiope.service.cfg` and are
-activated by the `spring.active.profiles` and `spring.profiles.default` java
+activated by the `spring.profiles.active` and `spring.profiles.default` java
 system properties.
 
 The idea is that bean wiring for different environments is set up
@@ -156,15 +183,16 @@ in separate jobs.
 
 We can review this periodically to see how it works in practice.
 
-#### Testing classes that are only loaded in prod or run profiles
+#### Testing classes that are only loaded in the prod profile
 
 Some classes are only wired in by Spring if a certain profile is active.
 For running tests, the profile is `dev`, therefore, the classes aren't loaded.
 So, how to test in this case?
 
-The answer is to annotate your test class with one of the annotations
-`@ProdProfileTestConfiguration` or `@RunProfileTestConfiguration` which
-will configure your environment for that specific test.
+Annotate the test class with `@ProductionProfileTestConfiguration`, which
+activates `prod`. Booting the prod context seeds data that nothing removes, so
+run the test in its own Maven execution, as `ProdConfigWiringTest` does in
+`unit-tests-production`.
 
 There is a special profile 'prod-test' that is used for testing
 production classes in a development environment, e.g., to test the
@@ -339,7 +367,10 @@ The Java codebase adheres to the [Google Java Style Guide](https://google.github
 Code formatting is applied via the [Spotless Maven Plugin](https://github.com/diffplug/spotless/blob/main/plugin-maven/README.md).
 
 The formatting is applied (if there are any changes) each time rspace-web is compiled, as the plugin is tied to the Maven compile phase.
+It also replaces fully qualified type names, such as `java.util.List`, with an import and the simple name, unless that would clash with another type of the same name.
 Doing so ensures that before a PR is created the formatting is as expected and changesets should therefore only contain actual code changes rather than formatting/whitespace changes.
+
+CI also runs the stricter `-DspotlessStrict` check, which adds CleanThat. On PRs it checks only the files that differ from `main`, including those changed by lower layers of a stacked PR, unless `pom.xml` differs. To run the same check locally, use `./mvnw spotless:check -DspotlessStrict -DratchetFrom=origin/main`, and replace `check` with `apply` to fix violations. Spotless skips unchanged files using indexes in `.spotless/`; the base and strict configurations keep separate indexes.
 
 To sync Intellij formatting with the formatting applied by Spotless, import the [intellij-java-google-style.xml](/intellij-java-google-style.xml) file:
 1. Open File -> Settings

@@ -644,4 +644,22 @@ public class S3NfsClientTest {
     }
     // Stream closed cleanly — verify no exception was thrown by the try-with-resources above
   }
+
+  @Test
+  public void testIsFolder_trueForAFolder_falseForAFile() {
+    when(s3Utilities.getObjectDetails("test/folder"))
+        .thenReturn(new S3FolderContentItem("folder", true, null, null));
+    when(s3Utilities.getObjectDetails("test/file.txt"))
+        .thenReturn(new S3FolderContentItem("file.txt", false, 100L, Instant.now()));
+
+    assertTrue(client.isFolder(new NfsTarget("/test/folder/")));
+    assertFalse(client.isFolder(new NfsTarget("test/file.txt")));
+  }
+
+  @Test
+  public void testIsFolder_notFound_returnsFalse() {
+    when(s3Utilities.getObjectDetails("test/missing")).thenReturn(null);
+
+    assertFalse(client.isFolder(new NfsTarget("test/missing")));
+  }
 }

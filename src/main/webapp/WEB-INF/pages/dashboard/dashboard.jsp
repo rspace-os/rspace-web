@@ -5,6 +5,7 @@
 	<meta name="menu" content="MainMenu" />
 	<link rel="stylesheet" href="<rst:assetUrl value='/styles/pages/messaging/dashboard.css'/>" />
 	<script src="<rst:assetUrl value='/scripts/pages/utils/autocomplete_mod.js'/>"></script>
+	<script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/dompurify.min.js'/>"></script>
 	<script src="<rst:assetUrl value='/scripts/pages/messaging/notifications.js'/>"></script>
 	<script src="<rst:assetUrl value='/scripts/pages/messaging/messages.js'/>"></script>
 	<script src="<rst:assetUrl value='/scripts/pages/messaging/myrequests.js'/>"></script>

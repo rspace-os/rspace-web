@@ -119,7 +119,6 @@ if [ "${RSPACE_E2E_MOCKS:-false}" = "true" ]; then
     "-Ddcd.base.url=${E2E_MOCK_URL}/dcd"
     "-Ddcd.client.id=mock-client"
     "-Ddcd.client.secret=mock-secret"
-    "-Degnyte.client.id=mock-client"
     "-Downcloud.url=${E2E_MOCK_URL}/owncloud"
     "-Downcloud.client.id=mock-client"
     "-Downcloud.secret=mock-secret"
@@ -143,6 +142,8 @@ if [ "${RSPACE_E2E_MOCKS:-false}" = "true" ]; then
     "-Dslack.signing.secret=mock-signing-secret"
     "-Dslack.oauth.authorize.url=${E2E_MOCK_URL}/slack/oauth/authorize"
     "-Dslack.api.base.url=${E2E_MOCK_URL}/slack-api"
+    "-Dslack.webhook.allowed.origins=${E2E_MOCK_URL}"
+    "-Dmsteams.webhook.allowed.origins=${E2E_MOCK_URL}"
     "-Dror.api.url=${E2E_MOCK_URL}/ror"
     "-Dpidinst.lookup.datacite.url=${E2E_MOCK_URL}"
     "-Dpidinst.lookup.b2inst.url=${E2E_MOCK_URL}"
@@ -178,7 +179,7 @@ exec mvn -B jetty:run \
   "${E2E_MOCK_ARGS[@]}" \
   "${MAILPIT_ARGS[@]}" \
   -Denvironment="${DB_MODE}" \
-  -Dspring.profiles.active=run \
+  -Dspring.profiles.active=prod \
   -DreactDevMode=true \
   -DviteDevServerOrigin="${VITE_ORIGIN}" \
   -Djdbc.url="${JDBC_URL}" \

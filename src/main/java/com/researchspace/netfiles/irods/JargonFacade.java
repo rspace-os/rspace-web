@@ -109,16 +109,27 @@ public class JargonFacade {
     return ao.findById(Math.toIntExact(id));
   }
 
+  /**
+   * Whether the path, read as a download reads it, names a collection; false when nothing is there.
+   */
+  public boolean isCollection(String path, IRODSAccount irodsAccount) throws JargonException {
+    return accessObjectFactory
+        .getIRODSFileFactory(irodsAccount)
+        .instanceIRODSFile(getAbsoluteIrodsPath(path, irodsAccount))
+        .isDirectory();
+  }
+
   public DataTransferOperations getDataTransferOperations(IRODSAccount iRodsAccount)
       throws JargonException {
     return accessObjectFactory.getDataTransferOperations(iRodsAccount);
   }
 
   private String getAbsoluteIrodsPath(String path, IRODSAccount irodsAccount) {
-    if (path.startsWith(irodsAccount.getHomeDirectory())) {
-      return path;
-    } else {
-      return irodsAccount.getHomeDirectory() + path;
-    }
+    return absoluteIrodsPath(path, irodsAccount.getHomeDirectory());
+  }
+
+  /** The path as iRODS reads it: as it is when it starts with the home, else after the home. */
+  public static String absoluteIrodsPath(String path, String homeDirectory) {
+    return path.startsWith(homeDirectory) ? path : homeDirectory + path;
   }
 }

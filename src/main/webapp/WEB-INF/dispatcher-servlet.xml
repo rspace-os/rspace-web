@@ -40,7 +40,6 @@
 		<property name="viewResolvers">
 			<list>
 				<!-- These are listed in the same order they are evaluated by their 'order' attributes -->
-				<ref bean="xmlViewResolver" />
 				<ref bean="beanNameViewResolver" />
 				<ref bean="viewResolver" />
 			</list>
@@ -54,13 +53,6 @@
 		<property name="viewClass" value="org.springframework.web.servlet.view.JstlView" />
 		<property name="prefix" value="/WEB-INF/pages/" />
 		<property name="suffix" value=".jsp" />
-	</bean>
-
-	<bean id="xmlViewResolver" class="org.springframework.web.servlet.view.XmlViewResolver">
-		<property name="location">
-			<value>/WEB-INF/pdf-views.xml</value>
-		</property>
-		<property name="order" value="0" />
 	</bean>
 
 	<!-- Add additional controller beans here -->
