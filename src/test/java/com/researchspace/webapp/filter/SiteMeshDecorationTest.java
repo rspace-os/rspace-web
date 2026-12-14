@@ -1,5 +1,6 @@
 package com.researchspace.webapp.filter;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -11,8 +12,10 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -27,9 +30,11 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.core.io.FileSystemResourceLoader;
+import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockFilterConfig;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletContext;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -74,6 +79,41 @@ class SiteMeshDecorationTest {
 
     assertNull(decoratorUsed(response));
     assertEquals(BODY, response.getContentAsString());
+  }
+
+  /* An HTML file downloaded through the API must come back as the stored bytes (RSDEV-1873). */
+  @ParameterizedTest
+  @CsvSource({
+    "/api/v1/files/162/file, true",
+    "/api/v1/files/162/file, false",
+    "/api/inventory/v1/files/7/file, true",
+    "/api/inventory/v1/files/7/file, false"
+  })
+  void apiHtmlFileDownloadIsNotDecorated(String path, boolean withSession) throws Exception {
+    byte[] stored = "<html><body><p>uploaded</p></body></html>".getBytes(StandardCharsets.UTF_8);
+    MockHttpServletRequest request = new MockHttpServletRequest(servletContext, "GET", path);
+    request.setServletPath("/api");
+    request.setPathInfo(path.substring("/api".length()));
+    if (withSession) {
+      request.setSession(new MockHttpSession(servletContext));
+    }
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    FilterChain fileDownload =
+        (req, res) -> {
+          HttpServletResponse download = (HttpServletResponse) res;
+          download.setContentType("text/html");
+          download.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"a.html\"");
+          download.setHeader("X-Content-Type-Options", "nosniff");
+          download.getOutputStream().write(stored);
+        };
+    dispatch(DispatcherType.REQUEST, request, response, fileDownload);
+
+    assertNull(decoratorUsed(response));
+    assertArrayEquals(stored, response.getContentAsByteArray());
+    assertEquals(
+        "attachment; filename=\"a.html\"", response.getHeader(HttpHeaders.CONTENT_DISPOSITION));
+    assertEquals("nosniff", response.getHeader("X-Content-Type-Options"));
   }
 
   @Test

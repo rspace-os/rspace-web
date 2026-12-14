@@ -18,7 +18,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.mock.env.MockEnvironment;
 import org.springframework.mock.web.MockServletContext;
 
-/** Dev mode decided at startup must follow the properties, not only the {@code run} profile. */
+/** Dev mode decided at startup must follow the properties. */
 @ExtendWith(MockitoExtension.class)
 public class StartupListenerFrontendDevModeTest {
 

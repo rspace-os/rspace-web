@@ -37,6 +37,7 @@ import com.researchspace.model.dto.SharingResult;
 import com.researchspace.model.dto.UserPublicInfo;
 import com.researchspace.model.dtos.NotebookCreationResult;
 import com.researchspace.model.dtos.RecordTagData;
+import com.researchspace.model.dtos.SearchOperator;
 import com.researchspace.model.dtos.ShareConfigCommand;
 import com.researchspace.model.dtos.ShareConfigElement;
 import com.researchspace.model.dtos.WorkspaceFilters;
@@ -113,6 +114,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -195,8 +198,17 @@ public class WorkspaceController extends BaseController {
       HttpServletRequest request,
       HttpSession session,
       HttpServletResponse response,
-      WorkspaceSettings workspaceSettings)
+      WorkspaceSettings linkSettings,
+      BindingResult linkBinding)
       throws IOException {
+    if (linkBinding.hasErrors()) {
+      log.warn(
+          "Unreadable Workspace settings in request, using defaults: {}",
+          linkBinding.getFieldErrors().stream()
+              .map(FieldError::getField)
+              .collect(Collectors.joining(", ")));
+    }
+    WorkspaceSettings workspaceSettings = settingsFromLink(linkSettings, linkBinding);
 
     User user = getUserByUsername(principal.getName());
     setAllowPublishOwnDocumentsByRoleAsPIOrByGroupPermission(model, user);
@@ -238,6 +250,36 @@ public class WorkspaceController extends BaseController {
     relist(workspaceSettings, settingsKey, model, request, session, response, user, rootRecord);
     setPublicationAllowed(model, principal.getName());
     return new ModelAndView(ROOT_URL_VIEW);
+  }
+
+  private static final Set<String> WORKSPACE_ORDER_BY_FIELDS =
+      Set.of(
+          SearchUtils.ORDER_BY_NAME,
+          SearchUtils.BASE_RECORD_ORDER_BY_LAST_MODIFIED,
+          SearchUtils.BASE_RECORD_ORDER_BY_CREATED);
+
+  /**
+   * The settings a Workspace link asked for, or the default settings when any of its values could
+   * not be read. An empty operator or sort order, or an unknown sort field, falls back to its
+   * default.
+   */
+  static WorkspaceSettings settingsFromLink(
+      WorkspaceSettings linkSettings, BindingResult linkBinding) {
+    if (linkBinding.hasErrors()) {
+      return new WorkspaceSettings();
+    }
+    WorkspaceSettings settings = linkSettings;
+    if (settings.getOperator() == null) {
+      settings.setOperator(SearchOperator.AND);
+    }
+    if (settings.getSortOrder() == null) {
+      settings.setSortOrder(SortOrder.DESC);
+    }
+    if (settings.getOrderBy() != null
+        && !WORKSPACE_ORDER_BY_FIELDS.contains(settings.getOrderBy())) {
+      settings.setOrderBy(null);
+    }
+    return settings;
   }
 
   private void setAllowPublishOwnDocumentsByRoleAsPIOrByGroupPermission(Model model, User user) {
@@ -974,18 +1016,21 @@ public class WorkspaceController extends BaseController {
       HttpServletResponse response,
       WorkspaceListingConfig input,
       User subject) {
-    ErrorList errors =
-        inputValidator.validateAndGetErrorList(
-            input,
-            new WorkspaceSearchInputValidator(
-                subject,
-                properties.getUserMinSearchTermLength(),
-                properties.getSysadminMinSearchTermLength()));
+    ErrorList errors = getSearchValidationErrors(input, subject);
     if (errors != null && errors.hasErrorMessages()) {
       request.setAttribute("ajax.errors", errors);
       response.setStatus(HttpStatus.INTERNAL_SERVER_ERROR.value());
       throw new IllegalArgumentException(getText("workspace.search.errors.invalidInput"));
     }
+  }
+
+  private ErrorList getSearchValidationErrors(WorkspaceListingConfig input, User subject) {
+    return inputValidator.validateAndGetErrorList(
+        input,
+        new WorkspaceSearchInputValidator(
+            subject,
+            properties.getUserMinSearchTermLength(),
+            properties.getSysadminMinSearchTermLength()));
   }
 
   private List<PaginationObject> generateNewPaginationLinks(
@@ -1235,14 +1280,19 @@ public class WorkspaceController extends BaseController {
   }
 
   /**
-   * Similar to `relist()` but only persists workspace settings. Requires settings key.
+   * Similar to `relist()` but only persists the workspace settings and the current search for the
+   * session's listing. Requires settings key. A search that fails validation is ignored and the
+   * previous search is kept.
    *
-   * @return an empty string always.
+   * @return an empty OK reply, or a bad-request reply with a message when the settings key is
+   *     invalid or the session has no listing.
    */
   @ResponseBody
   @PostMapping("/ajax/saveWorkspaceSettings")
   public ResponseEntity<Object> saveWorkspaceSettings(
       @RequestParam(value = "settingsKey") String settingsKey,
+      @RequestParam(value = "options[]", required = false) String[] options,
+      @RequestParam(value = "terms[]", required = false) String[] terms,
       WorkspaceSettings settings,
       Principal principal,
       HttpSession session) {
@@ -1254,12 +1304,23 @@ public class WorkspaceController extends BaseController {
     if (session.getAttribute(settingsKey) == null) {
       return ResponseEntity.status(HttpStatus.BAD_REQUEST)
           .body(getText("workspace.settings.errors.missingSessionListing"));
-    } else {
-      WorkspaceListingConfig cfg = new WorkspaceListingConfig(settings);
-      session.setAttribute(settingsKey, cfg);
     }
 
     User user = getUserByUsername(principal.getName());
+    WorkspaceListingConfig cfg =
+        new WorkspaceListingConfig(
+            settings,
+            options == null ? new String[] {} : options,
+            terms == null ? new String[] {} : terms);
+    ErrorList errors =
+        WorkspaceSettings.isSearchTermsSet(cfg.getSrchOptions(), cfg.getSrchTerms())
+            ? getSearchValidationErrors(cfg, user)
+            : null;
+    if (errors != null && errors.hasErrorMessages()) {
+      cfg.keepSearchFrom((WorkspaceListingConfig) session.getAttribute(settingsKey));
+    }
+    session.setAttribute(settingsKey, cfg);
+
     workspaceViewModePreferences.setOrGetWorkspaceViewMode(settings.getCurrentViewMode(), user);
     PaginationCriteria<BaseRecord> pgCrit = settings.createPaginationCriteria();
     updateResultsPerPageProperty(user, pgCrit, Preference.WORKSPACE_RESULTS_PER_PAGE);

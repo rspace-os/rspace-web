@@ -170,6 +170,17 @@ Set these mandatory properties before going further. These properties include:
 
 By default, the `deployment.properties` file can be found in the `/etc/rspace` directory.
  
+### Dev example content
+
+`rs.dev.seedData` defaults to `false`. On development and test servers running the
+`prod` Spring profile, set it to `true` and restart to give newly seeded users dev
+example content instead of production example content. Existing users' content
+doesn't change. RSpace creates missing shared forms and sample templates at startup
+and keeps them after you turn the flag off.
+
+Never enable this property on a customer server. RSpace logs a warning at startup
+when it is enabled.
+
 ### Document previews
 
 A separate application is used to generate  document previews of Office/OpenOffice documents. If the application is not installed, then these previews will not be available to users.
@@ -333,7 +344,7 @@ The following optional properties enable RSpace to connect to Github API (if thi
 The following optional properties enable RSpace to connect to Figshare API (if this integration is enabled):
 * **figshare.id** Client id of Figshare App registered for given RSpace instance
 * **figshare.secret** Client secret of Figshare App registered for given RSpace instance
-* **figshare.categories.path** An optional file path of a static json file representing custom figshare categories selectable when making an export to figshare
+* **figshare.categories.path** An optional file path of a static json file representing custom figshare categories selectable when making an export to figshare. A category that is the parent of another category in the file is not offered, because Figshare does not accept a parent category on an item
 * **figshare.licenses.path** The optional file path of a static json file representing custom figshare licenses selectable when making an export to figshare
 
 The following optional properties allow configuring RSpace integration with Dataverse:
@@ -585,6 +596,7 @@ All of these options have sensible defaults.
 * **email.signup.authoriser.emails** Only applicable if  `authorised.signup` is true. A comma separated list of email addresses
 * **liquibase.context** Controls which database changesets are applied. Enterprise/on-prem installations use `run` (the default). You normally do not need to change this unless ResearchSpace advises pre-loading installation-specific data.
 * **licenseserver.poll.cron** Crontab value defining how often to poll license server for updates. Default is every 30 minutes.
+* **labgroup.storage.alert.cron** Crontab value defining when RSpace checks the storage usage of Lab Groups against the storage alert threshold a sysadmin sets on the System > Groups page. Default is 03:30 every day. The check also runs whenever the threshold is saved, and sends no alerts while no threshold is set.
 
 ### Cache configuration
 This is an advanced topic and on initial set up will not require configuration. Regular monitoring

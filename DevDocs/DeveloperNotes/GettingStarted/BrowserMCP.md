@@ -7,19 +7,24 @@ RSpace Docker containers.
 
 ## Prerequisites
 
-Install Node.js 24 LTS with npm/npx, Google Chrome stable, and your chosen agent CLI.
-Make them available on PATH.
+Install standalone pnpm (see [GettingStarted](GettingStarted.md#install-pnpm)),
+Google Chrome stable, and your chosen agent CLI. Make them available on PATH.
 
 ```bash
-node --version
-npx --version
+pnpm --version
 ```
+
+The commands below use `pnpm dlx` and `pnpm view` rather than `npx` and
+`npm view`. Inside this repository, npm requires the exact Node.js version
+pinned in the root `package.json` (`devEngines.runtime`) and fails with
+`EBADDEVENGINES` otherwise, and agent CLIs start MCP servers in the project
+folder. pnpm supplies the pinned Node.js, so any installed Node.js works.
 
 Install the Firefox build matching Playwright MCP's Playwright dependency.
 Desktop Firefox and the repository's test-browser installation may use a different build:
 
 ```bash
-npx --yes "playwright@$(npm view @playwright/mcp@latest dependencies.playwright)" install firefox
+pnpm dlx "playwright@$(pnpm view @playwright/mcp@latest dependencies.playwright)" install firefox
 ```
 
 On Linux, use `install --with-deps firefox` if browser system libraries
@@ -32,9 +37,9 @@ Firefox executable.
 These commands add user-level entries to `~/.codex/config.toml`:
 
 ```bash
-codex mcp add playwright-chrome -- npx -y @playwright/mcp@latest --browser chrome --isolated
-codex mcp add playwright-firefox -- npx -y @playwright/mcp@latest --browser firefox --isolated
-codex mcp add chrome-devtools -- npx -y chrome-devtools-mcp@latest --isolated --no-usage-statistics
+codex mcp add playwright-chrome -- pnpm dlx @playwright/mcp@latest --browser chrome --isolated
+codex mcp add playwright-firefox -- pnpm dlx @playwright/mcp@latest --browser firefox --isolated
+codex mcp add chrome-devtools -- pnpm dlx chrome-devtools-mcp@latest --isolated --no-usage-statistics
 
 codex mcp list
 ```
@@ -47,9 +52,9 @@ The syntax and configuration location follow the [Codex MCP documentation](https
 `--scope project` only to share configuration through a repository's `.mcp.json`.
 
 ```bash
-claude mcp add --scope user --transport stdio playwright-chrome -- npx -y @playwright/mcp@latest --browser chrome --isolated
-claude mcp add --scope user --transport stdio playwright-firefox -- npx -y @playwright/mcp@latest --browser firefox --isolated
-claude mcp add --scope user --transport stdio chrome-devtools -- npx -y chrome-devtools-mcp@latest --isolated --no-usage-statistics
+claude mcp add --scope user --transport stdio playwright-chrome -- pnpm dlx @playwright/mcp@latest --browser chrome --isolated
+claude mcp add --scope user --transport stdio playwright-firefox -- pnpm dlx @playwright/mcp@latest --browser firefox --isolated
+claude mcp add --scope user --transport stdio chrome-devtools -- pnpm dlx chrome-devtools-mcp@latest --isolated --no-usage-statistics
 
 claude mcp list
 ```
