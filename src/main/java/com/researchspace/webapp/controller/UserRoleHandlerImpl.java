@@ -131,13 +131,8 @@ public class UserRoleHandlerImpl implements UserRoleHandler {
               new Object[] {piToDemote.getUsername(), ListFormatUtils.formatList(grpsAsPi)}));
     }
 
-    piToDemote.removeRole(roleMgr.getRole(Constants.PI_ROLE));
-    // ensure always has user role
-    if (!piToDemote.hasRole(Role.USER_ROLE)) {
-      piToDemote.addRole(roleMgr.getRole(Constants.USER_ROLE));
-    }
-    permissionUtils.notifyUserOrGroupToRefreshCache(piToDemote);
-    return userManager.save(piToDemote);
+    // one transaction for the change and its notification (RSDEV-2023)
+    return userManager.revokeGlobalPiRole(piToDemote);
   }
 
   private void sentHtmlEmailLogAnyException(

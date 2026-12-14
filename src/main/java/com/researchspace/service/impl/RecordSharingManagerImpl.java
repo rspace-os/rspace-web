@@ -907,15 +907,13 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
         groupshareRecordDao.removeRecordFromGroupShare(toUnshareWith.getId(), toUnshare.getId());
       }
       PermissionType permType = permissnUtils.createFromString(groupShareCfg.getOperation());
+      // recorded before the change: the sharees' next permission check after this transaction
+      // completes reloads their permissions, so the revoked grant is never served
+      permissnUtils.notifyUserOrGroupToRefreshCache(toUnshareWith);
       toUnshareWith.removePermission(
           permFac.createIdPermission(PermissionDomain.RECORD, permType, toUnshare.getId()));
       saveUserOrGroup(toUnshareWith);
       permissnUtils.refreshCache();
-      // the sharee's cached Shiro authorisation still grants RECORD:READ on the
-      // unshared record; notify them so their next permission-checked request
-      // refreshes the cache (refreshCacheIfNotified) instead of serving the
-      // stale grant until restart
-      permissnUtils.notifyUserOrGroupToRefreshCache(toUnshareWith);
 
       // looked up before any ACL change: its queries flush, so changes would be written twice
       Folder sharedTopLevelFolder = null;
