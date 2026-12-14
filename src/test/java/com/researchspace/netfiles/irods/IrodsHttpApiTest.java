@@ -4,6 +4,7 @@ package com.researchspace.netfiles.irods;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -616,16 +617,19 @@ class IrodsHttpApiTest {
     Files.write(source.toPath(), new byte[chunk + 5]);
     expectLogin(INFO_070.replace("8388608", "1048576"));
     List<Map<String, String>> sent = new ArrayList<>();
-    for (int i = 0; i < 2; i++) {
+    for (long stored : new long[] {chunk, chunk + 5}) {
       server
           .expect(requestTo(BASE + "/data-objects"))
           .andExpect(method(HttpMethod.POST))
           .andExpect(request -> sent.add(multipartFields(request)))
           .andRespond(
               withSuccess("{\"irods_response\":{\"status_code\":0}}", MediaType.APPLICATION_JSON));
+      expectStoredSize("é漢.bin", stored);
     }
 
     api.write(source, "/tempZone/home/alice/é漢.bin");
+
+    server.verify();
 
     assertEquals(
         List.of(
@@ -674,12 +678,70 @@ class IrodsHttpApiTest {
         .andExpect(request -> sent.add(multipartFields(request)))
         .andRespond(
             withSuccess("{\"irods_response\":{\"status_code\":0}}", MediaType.APPLICATION_JSON));
+    expectStoredSize("e.txt", 0L);
 
     api.write(source, "/tempZone/home/alice/e.txt");
 
     server.verify();
     assertEquals("1", sent.get(0).get("truncate"));
     assertEquals("0", sent.get(0).get("bytes"));
+  }
+
+  // null: no such object
+  private void expectStoredSize(String name, Long size) {
+    expectQuery(
+        "SELECT DATA_ID, DATA_NAME, COLL_NAME, DATA_SIZE, DATA_MODIFY_TIME WHERE COLL_NAME ="
+            + " '/tempZone/home/alice' AND DATA_NAME = '"
+            + name
+            + "' LIMIT 50",
+        size == null
+            ? "[]"
+            : "[[\"7\",\""
+                + name
+                + "\",\"/tempZone/home/alice\",\""
+                + size
+                + "\",\"01796997000\"]]");
+  }
+
+  private void expectWrite() {
+    server
+        .expect(requestTo(BASE + "/data-objects"))
+        .andExpect(method(HttpMethod.POST))
+        .andRespond(
+            withSuccess("{\"irods_response\":{\"status_code\":0}}", MediaType.APPLICATION_JSON));
+  }
+
+  private File twoChunkSource(Path dir) throws IOException {
+    File source = dir.resolve("a.bin").toFile();
+    Files.write(source.toPath(), new byte[1024 * 1024 - IrodsHttpApi.MULTIPART_OVERHEAD_BYTES + 5]);
+    expectLogin(INFO_070.replace("8388608", "1048576"));
+    return source;
+  }
+
+  @Test
+  void aChunkStoredShorterThanSentStopsTheUploadBeforeTheNextChunk(@TempDir Path dir)
+      throws IOException {
+    File source = twoChunkSource(dir);
+    expectWrite();
+    expectStoredSize("a.bin", 1000L);
+
+    assertThrows(
+        IrodsHttpApi.IncompleteWriteException.class,
+        () -> api.write(source, "/tempZone/home/alice/a.bin"));
+    server.verify();
+  }
+
+  @Test
+  void aChunkAfterWhichTheObjectIsGoneStopsTheUpload(@TempDir Path dir) throws IOException {
+    File source = twoChunkSource(dir);
+    expectWrite();
+    expectStoredSize("a.bin", null);
+
+    IOException failed =
+        assertThrows(IOException.class, () -> api.write(source, "/tempZone/home/alice/a.bin"));
+
+    assertFalse(failed instanceof IrodsHttpApi.IncompleteWriteException);
+    server.verify();
   }
 
   @Test

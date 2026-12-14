@@ -287,6 +287,10 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
     }
     try {
       api.write(file, target);
+    } catch (IrodsHttpApi.IncompleteWriteException e) {
+      log.warn("iRODS stored {} incompletely", target, e);
+      return failed(
+          recordId, file, removeQuietly(target) ? "incompleteUpload" : "incompleteCopyLeft");
     } catch (IOException e) {
       log.warn("iRODS did not store {}", target, e);
       removePartialObject(target);

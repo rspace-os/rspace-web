@@ -475,6 +475,23 @@ class IrodsHttpClientTest {
   }
 
   @Test
+  void aChunkStoredShorterThanSentIsRemovedAndReportedAsIncomplete(@TempDir Path dir)
+      throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    when(api.dataObjectByPath(DEST + "/a.txt")).thenReturn(Optional.empty());
+    doThrow(new IrodsHttpApi.IncompleteWriteException(3L, 1L))
+        .when(api)
+        .write(source, DEST + "/a.txt");
+
+    ApiExternalStorageOperationInfo info =
+        client.uploadFilesToNfs(DEST, Map.of(1L, source)).getFileInfoDetails().iterator().next();
+
+    assertFalse(info.getSucceeded());
+    assertThat(info.getReason()).contains("was not stored completely and was removed");
+    verify(api).remove(DEST + "/a.txt");
+  }
+
+  @Test
   void aWriteIrodsRefusesIsReportedAndCleanedUp(@TempDir Path dir) throws Exception {
     File source = file(dir, "a.txt", "abc");
     when(api.dataObjectByPath(DEST + "/a.txt"))

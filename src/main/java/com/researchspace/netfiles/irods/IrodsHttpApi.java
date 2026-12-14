@@ -359,8 +359,24 @@ public class IrodsHttpApi {
         form.add("bytes", chunk);
         expectSuccess("write", post("write", headers, form));
         offset += chunk.length;
+        // the server answers success without testing its last block or the close, and the next
+        // chunk at its own offset would hide a lost tail behind the right final size
+        long stored =
+            dataObjectByPath(path)
+                .orElseThrow(() -> new IOException("No iRODS object after a write"))
+                .size();
+        if (stored != offset) {
+          throw new IncompleteWriteException(offset, stored);
+        }
         // an empty file is one request with no bytes
       } while (offset < length && chunk.length > 0);
+    }
+  }
+
+  /** After a write, iRODS holds another number of bytes than were sent so far. */
+  public static final class IncompleteWriteException extends IOException {
+    public IncompleteWriteException(long sent, long stored) {
+      super("iRODS holds " + stored + " bytes of the " + sent + " sent");
     }
   }
 
