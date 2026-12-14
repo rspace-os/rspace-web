@@ -7,6 +7,7 @@
       "failed": "{0} could not complete:<br/>{1}<br/>{2}",
       "noDetails": "No error details in response",
       "status": {
+        "badRequest": "Status: {0} - the request was not valid.",
         "generic": "Status: {0}",
         "serverError": "Status: {0} - server error",
         "unauthorised": "Status: {0} - unauthorised or unavailable resource.",
