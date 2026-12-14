@@ -11,12 +11,18 @@ const MULTI_FIELD_FORM = "Experiment";
  * mediaPlayerHTML.vm markup for an audio/video attachment. `withPlayer` adds the Flash player box
  * that inserts carried before JW Player was removed.
  */
-function audioVideoHtml(fileId: number, linkText: string, extension: string, withPlayer: boolean): string {
+function audioVideoHtml(
+  fileId: number,
+  linkText: string,
+  extension: string,
+  withPlayer: boolean,
+  imgClass: "videoDropped" | "audioDropped" = "videoDropped",
+): string {
   const player = withPlayer
     ? `<div class="mediaDiv" style="border:1px solid; padding:3px; margin: 3px"><div class="videoTemp" id="videoContainer_${fileId}_1">Player not available</div></div>\n`
     : "";
   return `<div class="attachmentDiv mceNonEditable" id="attachmentDiv_${fileId}">
-<img id="0-${fileId}" class="videoDropped attachmentIcon" src="/images/icons/${extension}.png" data-video="${fileId},${linkText},${extension}" height="32" width="32"/>
+<img id="0-${fileId}" class="${imgClass} attachmentIcon" src="/images/icons/${extension}.png" data-video="${fileId},${linkText},${extension}" height="32" width="32"/>
 ${player}<p class="attachmentP"><a id="attachOnText_${fileId}" data-type="Miscellaneous" href="/Streamfile/${fileId}" target="_blank">${linkText}</a></p>
 <div class="attachmentInfoDiv" id="attachmentInfoDiv_${fileId}"><img class="attachmentInfoIcon" src="/images/getInfo12.png"/></div>
 </div>`;
@@ -422,7 +428,7 @@ test.describe("Document CRUD and editing", () => {
     const file = await clientFiles.uploadFile({ name: fileName, mimeType: "audio/wav", buffer: Buffer.from("e2e") });
     const doc = await clientDocuments.create({
       name: uniqueName("e2e-doc-versioned-wav"),
-      fields: [{ content: audioVideoHtml(file.id, fileName, "wav", false) }],
+      fields: [{ content: audioVideoHtml(file.id, fileName, "wav", false, "audioDropped") }],
     });
 
     await pageDocumentRevisions.openForDocument(doc.id);
