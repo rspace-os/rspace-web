@@ -98,7 +98,7 @@ public class ProdConfigWiringTest {
     if (!containsSnippetFolderInit) {
       fail("No init for global group snippets folders");
     }
-    // run seeded dev groups; prod must keep doing so when rs.dev.groupcreation=true
+    // prod seeds the dev groups when rs.dev.groupcreation=true
     assertTrue(containsDevGroupSetup, "No init for developer groups");
     assertThat(inits)
         .filteredOn(init -> AopUtils.getTargetClass(init) == LuceneSearchIndexInitialisor.class)

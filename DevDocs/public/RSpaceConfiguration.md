@@ -176,8 +176,7 @@ By default, the `deployment.properties` file can be found in the `/etc/rspace` d
 `prod` Spring profile, set it to `true` and restart to give newly seeded users dev
 example content instead of production example content. Existing users' content
 doesn't change. RSpace creates missing shared forms and sample templates at startup
-and keeps them after you turn the flag off. The flag doesn't affect the `run`
-profile.
+and keeps them after you turn the flag off.
 
 Never enable this property on a customer server. RSpace logs a warning at startup
 when it is enabled.

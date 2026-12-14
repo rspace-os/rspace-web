@@ -20,10 +20,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
 
-/** Configures a web security manager for run/prod profiles */
+/** Configures a web security manager for the prod profile */
 @Configuration
-@Profile({"run", "prod"})
-public class SecurityRunProdConfig extends SecurityBaseConfig {
+@Profile("prod")
+public class SecurityProdConfig extends SecurityBaseConfig {
 
   @Bean
   public SecurityManager securityManager() {
