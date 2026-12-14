@@ -812,8 +812,9 @@ function _updateAudioVideoPanelsWithLatestInfo(info) {
     if (currentDivId != info.id) {
       return;
     }
-    var $nameDiv = $viewModeAttachmentDiv.find('p.attachmentP a');
+    var $nameDiv = $viewModeAttachmentDiv.find('p.attachmentP a, .attachmentName');
     _setViewModeAttachmentNameAndVersionLabel($nameDiv, info.name, info.version);
+    $viewModeAttachmentDiv.find('.historicalVersionImg').toggle(info.revision != null);
   });
 }
 

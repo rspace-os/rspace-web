@@ -7,12 +7,17 @@ import { alphaNumericUnique, uniqueName } from "@/__tests__/e2e/testData";
 
 const MULTI_FIELD_FORM = "Experiment";
 
-/** The mediaPlayerHTML.vm markup that audio/video inserts got while they still came with the Flash player box. */
-function legacyPlayerHtml(fileId: number, fileName: string, extension: string): string {
+/**
+ * mediaPlayerHTML.vm markup for an audio/video attachment. `withPlayer` adds the Flash player box
+ * that inserts carried before JW Player was removed.
+ */
+function audioVideoHtml(fileId: number, linkText: string, extension: string, withPlayer: boolean): string {
+  const player = withPlayer
+    ? `<div class="mediaDiv" style="border:1px solid; padding:3px; margin: 3px"><div class="videoTemp" id="videoContainer_${fileId}_1">Player not available</div></div>\n`
+    : "";
   return `<div class="attachmentDiv mceNonEditable" id="attachmentDiv_${fileId}">
-<img id="0-${fileId}" class="videoDropped attachmentIcon" src="/images/icons/${extension}.png" data-video="${fileId},${fileName},${extension}" height="32" width="32"/>
-<div class="mediaDiv" style="border:1px solid; padding:3px; margin: 3px"><div class="videoTemp" id="videoContainer_${fileId}_1">Player not available</div></div>
-<p class="attachmentP"><a id="attachOnText_${fileId}" data-type="Miscellaneous" href="/Streamfile/${fileId}" target="_blank">${fileName}</a></p>
+<img id="0-${fileId}" class="videoDropped attachmentIcon" src="/images/icons/${extension}.png" data-video="${fileId},${linkText},${extension}" height="32" width="32"/>
+${player}<p class="attachmentP"><a id="attachOnText_${fileId}" data-type="Miscellaneous" href="/Streamfile/${fileId}" target="_blank">${linkText}</a></p>
 <div class="attachmentInfoDiv" id="attachmentInfoDiv_${fileId}"><img class="attachmentInfoIcon" src="/images/getInfo12.png"/></div>
 </div>`;
 }
@@ -343,7 +348,7 @@ test.describe("Document CRUD and editing", () => {
       mimeType: "video/x-flv",
       buffer: Buffer.from("e2e-fake-flv"),
     });
-    const legacyFlvHtml = legacyPlayerHtml(file.id, fileName, "flv");
+    const legacyFlvHtml = audioVideoHtml(file.id, fileName, "flv", true);
     const doc = await test.step("Given a document holding an FLV with the legacy Flash player markup", () =>
       clientDocuments.create({ name: uniqueName("e2e-doc-legacy-flv"), fields: [{ content: legacyFlvHtml }] }));
 
@@ -371,7 +376,7 @@ test.describe("Document CRUD and editing", () => {
       mimeType: "video/mp4",
       buffer: Buffer.from("e2e-fake-video"),
     });
-    const legacyMp4Html = legacyPlayerHtml(file.id, fileName, "mp4");
+    const legacyMp4Html = audioVideoHtml(file.id, fileName, "mp4", true);
     const doc = await clientDocuments.create({
       name: uniqueName("e2e-doc-legacy-mp4"),
       fields: [{ content: legacyMp4Html }],
@@ -380,9 +385,53 @@ test.describe("Document CRUD and editing", () => {
     const viewed = await pageWorkspace.openDocument(doc.id);
 
     const content = await viewed.getFieldViewContent("", 0);
+    // The view wraps every attachment in .attachmentPanel; waiting for it proves the view code ran.
+    await content.locator(".attachmentPanel").waitFor();
     await expect(content.getByRole("link", { name: fileName, exact: true })).toHaveAttribute(
       "href",
       `/Streamfile/${file.id}`,
+    );
+    await expect(content.getByRole("link", { name: "Download", exact: true })).toHaveCount(0);
+  });
+
+  test("As a user, I see the current name of an audio or video file in a document", async ({
+    pageWorkspace,
+    clientFiles,
+    clientDocuments,
+  }) => {
+    const fileName = `${alphaNumericUnique("e2eDocRenamedMp4")}.mp4`;
+    const file = await clientFiles.uploadFile({ name: fileName, mimeType: "video/mp4", buffer: Buffer.from("e2e") });
+    const doc = await clientDocuments.create({
+      name: uniqueName("e2e-doc-renamed-mp4"),
+      fields: [{ content: audioVideoHtml(file.id, "name-when-inserted.mp4", "mp4", false) }],
+    });
+
+    const viewed = await pageWorkspace.openDocument(doc.id);
+
+    const content = await viewed.getFieldViewContent("", 0);
+    await expect(content.getByText(fileName, { exact: true })).toBeVisible();
+  });
+
+  test("As a user, I can download the audio or video file that an earlier document version used", async ({
+    pageDocument,
+    pageDocumentRevisions,
+    clientFiles,
+    clientDocuments,
+  }) => {
+    const fileName = `${alphaNumericUnique("e2eDocVersionedWav")}.wav`;
+    const file = await clientFiles.uploadFile({ name: fileName, mimeType: "audio/wav", buffer: Buffer.from("e2e") });
+    const doc = await clientDocuments.create({
+      name: uniqueName("e2e-doc-versioned-wav"),
+      fields: [{ content: audioVideoHtml(file.id, fileName, "wav", false) }],
+    });
+
+    await pageDocumentRevisions.openForDocument(doc.id);
+    await pageDocumentRevisions.openVersion(await pageDocumentRevisions.latestVersion());
+
+    const content = await pageDocument.getFieldViewContent("", 0);
+    await expect(content.getByRole("link", { name: "Download", exact: true })).toHaveAttribute(
+      "href",
+      new RegExp(`/Streamfile/${file.id}\\?revision=\\d+$`),
     );
   });
 
