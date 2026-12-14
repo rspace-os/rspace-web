@@ -346,6 +346,22 @@ class IrodsHttpApiTest {
         api.subCollections("/").stream().map(IrodsHttpApi.Collection::path).toList());
   }
 
+  // GenQuery2 repeats a row once per route of access, e.g. the user's own and a group's
+  @Test
+  void aFolderReachedByTwoRoutesIsListedOnce() throws IOException {
+    expectLogin();
+    String query =
+        "SELECT COLL_ID, COLL_NAME, COLL_PARENT_NAME, COLL_MODIFY_TIME WHERE COLL_PARENT_NAME ="
+            + " '/tempZone/home' ORDER BY COLL_ID LIMIT 500 OFFSET ";
+    String shared = "[\"7\",\"/tempZone/home/shared\",\"/tempZone/home\",\"01796997111\"]";
+    expectQuery(query + "0", "[" + shared + "," + shared + "]");
+    expectQuery(query + "2", "[]");
+
+    assertEquals(
+        List.of("/tempZone/home/shared"),
+        api.subCollections("/tempZone/home").stream().map(IrodsHttpApi.Collection::path).toList());
+  }
+
   @ParameterizedTest
   @CsvSource({"0, true", "-170000, false"})
   void statSaysWhetherAPathIsACollection(int statusCode, boolean expected) throws IOException {

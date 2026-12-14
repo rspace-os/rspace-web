@@ -251,6 +251,8 @@ public class IrodsHttpApi {
         .stream()
         // the zone root is its own parent
         .filter(collection -> !collection.path().equals(path))
+        // GenQuery2 repeats a row once per route of access (irods/irods issue 8880)
+        .distinct()
         .toList();
   }
 
