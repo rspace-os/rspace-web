@@ -63,7 +63,6 @@
       <jsp:param name="publicDocument" value="true"/>
     </jsp:include>
     </div>
-  <div id="tempData" style="display: none"></div>
   <script>
     $(window).on('load',function() {
       const publicationSummary = "${publicationSummary}";

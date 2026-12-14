@@ -93,10 +93,6 @@
         "notice": "RSpace will be down for a scheduled maintenance from {0} until {1}. {2}",
         "warning": "Scheduled maintenance is about to start on {0}. Please finish your work and log off"
       },
-      "media": {
-        "loadingPlayer": "Loading the player ...",
-        "playerNotAvailable": "Player not available"
-      },
       "nfs": {
         "actionFailed": "{0} action failed ({1}), if that does not work contact your System Admin",
         "actionLogin": "Login",

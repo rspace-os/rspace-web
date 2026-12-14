@@ -16,8 +16,6 @@ declare function generateIconSrc(
   thumbnailId?: number | null,
   id?: number,
 ): string;
-declare function isPlayableOnJWPlayer(extension?: string | null): boolean;
-declare function setUpJWMediaPlayer(id: number, name: string, extension: string): string;
 declare function insertChemElement(id: number, fieldId: string, fileName: string): Promise<unknown>;
 
 declare global {
@@ -182,7 +180,6 @@ function insertAVFromGallery(mediaType: string, data: WorkspaceRecordInformation
   const json = {
     compositeId: `${fieldId}-${data.id}`,
     imgClass: mediaType === MEDIA_TYPE_VIDEOS ? "videoDropped" : "audioDropped",
-    videoHTML: isPlayableOnJWPlayer(extension) ? setUpJWMediaPlayer(data.id, data.name, extension) : "",
     iconSrc: generateIconSrc(mediaType, extension, data.thumbnailId, data.id),
     filename: data.name,
     extension,
