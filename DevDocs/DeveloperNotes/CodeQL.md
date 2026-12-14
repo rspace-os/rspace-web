@@ -19,15 +19,15 @@ Pull requests and pushes run CodeQL's default query suite.
 Code scanning fails a pull request only for alerts that the pull request introduces. Alerts that
 already exist on `main` show in the Security tab and do not block anyone.
 
-If your change introduces an alert, read the alert's data-flow path on the pull request. Fix it
-when the flow is real. Otherwise ask a repository admin to dismiss it in the Security tab; do not
-suppress it in code. Pick the reason that fits:
+If your change introduces an alert, read the alert's data-flow path on the pull request and fix
+it. Only when one of the reasons below applies, ask a repository admin to dismiss it in the
+Security tab instead; do not suppress it in code. The dismissal comment must let a later reader
+check the decision:
 
 - **False positive**: the flow cannot happen, because the input is sanitised, checked or
-  constrained before it is used.
+  constrained before it is used. Name that sanitiser, check or constraint by class or method name.
 - **Used in tests**: the code runs only in tests or test fixtures.
-- **Won't fix**: the alert is accurate, but fixing it costs more than it is worth.
+- **Won't fix**: the alert is accurate, but fixing it costs more than it is worth. Say why the
+  remaining risk is acceptable.
 - **Mitigated**: the flow is real, but a control outside the code, such as a firewall, blocks it.
-
-The dismissal comment must let a later reader check the decision. For a false positive, name the
-sanitiser, check or constraint by class or method name.
+  Name the control and where it applies.
