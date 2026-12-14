@@ -30,6 +30,12 @@ importArchiveFromServer.folder=/tmp
 sysadmin.delete.user=true
 sysadmin.apikey.generation=true
 rs.dev.groupcreation=true
+# Example content for new users. Restart the app after changing it.
+# false: the production built-ins that customers get.
+# true: the run example content, such as the Selenium form, Experiment 1, Full Notebook,
+# Gallery images and inventory samples, plus the production built-in forms and sample templates.
+# Never set it on a customer server.
+rs.dev.seedData=false
 
 ui.bannerImage.url=/workspace
 ui.bannerImage.loggedOutUrl=https://www.bbc.com/

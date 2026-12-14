@@ -17,7 +17,9 @@ resolved during design. This file is a glossary only — no implementation detai
   read-only to non-owners. The first such instrument template is named
   `Instrument (PIDINST 1.0)`: its fields map 1-to-1 to the PIDINST/B2INST payload.
   For samples the equivalents are the seeded standard templates (Antibody,
-  Bacteria, etc.).
+  Bacteria, etc.). A shared built-in sample template has its built-in name and
+  belongs to the default templates owner. A template that a user owns with the
+  same name is a separate template.
 - **Default templates owner** — the single account that owns the default templates.
   All users have full read of (and therefore may duplicate) any template owned by
   this account.
@@ -681,6 +683,23 @@ resolved during design. This file is a glossary only — no implementation detai
   this check.
   _Avoid_: enabled (that is the user's own per-app toggle)
 
+- **Lab Group storage usage** — the total size of all files owned by the members of a Lab
+  Group, the figure the sysadmin Groups list shows as File Usage. It counts every file of
+  each member, not what is shared with the group, so a user in two Lab Groups counts in
+  full in both; deleting documents or files in RSpace does not lower it. Project Groups
+  and Collaboration Groups have no such figure.
+  _Avoid_: group quota, shared storage, group size (that is the member count)
+
+- **Storage alert threshold** — the one size, a whole number of MB, that a sysadmin sets
+  for the whole instance and against which every Lab Group's storage usage is checked, on
+  a schedule (each day unless the installation changes it) and whenever the threshold is
+  saved. Every sysadmin with an enabled account is told once about each Lab Group that
+  reaches it, by notification and, unless they have switched notification emails off, by
+  email, and not again until that group has dropped below it and reached it again. It
+  warns and never blocks; an empty threshold switches the alert off, which is how every
+  instance starts.
+  _Avoid_: storage limit, quota, size limit
+
 ## Content search (Workspace, Inventory and the API)
 
 - **Search term** — one piece of text RSpace matches against a chosen field: everything,
@@ -721,9 +740,14 @@ resolved during design. This file is a glossary only — no implementation detai
   `run`.
   _Avoid_: run profile (when the context is meant)
 
-- **Example content**: the example documents and notebook RSpace puts in each new user's
-  Examples folder when their account is set up, on creation or first login, and the built-in
-  forms it creates once per server. It is the same built-in set customers get. It is not the
-  test fixtures that the `run` and JUnit `dev` profiles create, such as "Full Notebook",
-  "Other Data" and example images.
-  _Avoid_: seed data, default content, run content
+- **Production example content**: the per-user example documents, Notebook and Chemistry
+  data sheets supplied on customer servers.
+  _Avoid_: default content, seed data
+
+- **Dev example content**: the per-user workspace, gallery and inventory examples used
+  for development and testing, including "Full Notebook", "Other Data" and example images.
+  _Avoid_: run content, seed data
+
+- **Shared built-ins**: the system-wide forms and sample templates shared by users.
+  Dev example content adds to them; neither kind of example content changes or
+  removes them.

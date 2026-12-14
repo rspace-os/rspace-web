@@ -1042,6 +1042,10 @@ public class User extends AbstractUserOrGroupImpl
     if (NotificationType.ARCHIVE_EXPORT_COMPLETED.equals(notificationType)) {
       return true;
     }
+    // sysadmin-only alert with no preference of its own
+    if (NotificationType.LAB_GROUP_STORAGE_ALERT.equals(notificationType)) {
+      return true;
+    }
     String type = notificationType.toString();
     type += "_PREF";
     Preference pref = Preference.valueOf(type);
