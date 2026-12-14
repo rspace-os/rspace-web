@@ -19,6 +19,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Future;
+import javax.xml.parsers.ParserConfigurationException;
+import javax.xml.parsers.SAXParserFactory;
+import javax.xml.transform.sax.SAXSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,6 +31,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.web.client.RestTemplate;
+import org.xml.sax.InputSource;
+import org.xml.sax.SAXException;
+import org.xml.sax.XMLReader;
 
 /**
  * Helper class to process the Office Online WOPI Discovery XML, and convert it into the format we
@@ -112,7 +118,16 @@ public class WopiDiscoveryProcessor {
   public XmlWopiDiscovery parseDiscoveryXml(Reader reader) throws JAXBException {
     JAXBContext jc = JAXBContext.newInstance(XmlWopiDiscovery.class);
     Unmarshaller unmarshaller = jc.createUnmarshaller();
-    return (XmlWopiDiscovery) unmarshaller.unmarshal(reader);
+    SAXParserFactory spf = SAXParserFactory.newInstance();
+    spf.setNamespaceAware(true);
+    try {
+      spf.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
+      XMLReader xmlReader = spf.newSAXParser().getXMLReader();
+      return (XmlWopiDiscovery)
+          unmarshaller.unmarshal(new SAXSource(xmlReader, new InputSource(reader)));
+    } catch (ParserConfigurationException | SAXException e) {
+      throw new JAXBException("Could not set up a safe XML parser", e);
+    }
   }
 
   /**
