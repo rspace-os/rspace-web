@@ -809,7 +809,8 @@ function _updateAudioVideoPanelsWithLatestInfo(info) {
   $('.attachmentPanel').each(function () {
     var $viewModeAttachmentDiv = $(this);
     var currentDivId = $viewModeAttachmentDiv.data('id');
-    if (currentDivId != info.id) {
+    var currentDivRevision = $viewModeAttachmentDiv.data('rsrevision') ?? $viewModeAttachmentDiv.data('revision');
+    if (currentDivId != info.id || currentDivRevision != info.revision) {
       return;
     }
     var $nameDiv = $viewModeAttachmentDiv.find('p.attachmentP a, .attachmentName');
