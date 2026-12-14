@@ -23,6 +23,8 @@ import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
@@ -40,6 +42,9 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
   private static final String FOLDER_NOT_FOUND = "netFileStores.irods.httpApi.folderNotFound";
   private static final String AUTH_FAILED = "netFileStores.irods.httpApi.authFailed";
   private static final String NOT_FOUND = "netFileStores.irods.httpApi.notFound";
+
+  // RSpace runs as one application server, so this process sees every move
+  private static final Set<String> MOVES_IN_FLIGHT = ConcurrentHashMap.newKeySet();
 
   private final String homeDirectory;
 
@@ -276,6 +281,21 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
     if (target.contains("+")) {
       return failed(recordId, file, "plusInUploadPath");
     }
+    // clients are built per request, so two moves of one file (two tabs, two users) only meet here;
+    // both would pass the destination check, and one's clean-up would remove the other's file
+    String move = api.serverKey() + "\n" + target;
+    if (!MOVES_IN_FLIGHT.add(move)) {
+      return failed(recordId, file, "moveInProgress");
+    }
+    try {
+      return uploadToFreeTarget(recordId, file, target);
+    } finally {
+      MOVES_IN_FLIGHT.remove(move);
+    }
+  }
+
+  private ApiExternalStorageOperationInfo uploadToFreeTarget(
+      Long recordId, File file, String target) {
     try {
       // the HTTP API would silently truncate an existing object. The stat honours groups but also
       // answers "free" when it failed; the catalog misses objects reached only through a group

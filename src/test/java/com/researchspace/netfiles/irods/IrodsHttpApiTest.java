@@ -87,11 +87,25 @@ class IrodsHttpApiTest {
     "https://irods.example.org/irods-http-api/0.7.0?, false, false",
     "https://irods.example.org/irods-http-api/0.7.0#top, false, false",
     "https://alice:secret@irods.example.org/irods-http-api/0.7.0, false, false",
+    "https://irods.example.org/research%20storage/irods-http-api/0.7.0, false, false",
     "'', true, false"
   })
   void onlyAFullHttpsUrlIsAcceptableAndHttpOnlyWhenAllowed(
       String url, boolean allowHttp, boolean expected) {
     assertEquals(expected, IrodsHttpApi.isAcceptableUrl(url, allowHttp));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "HTTPS://Irods.Example.org/irods-http-api/0.7.0/,"
+        + " https://irods.example.org/irods-http-api/0.7.0",
+    "https://irods.example.org:443/irods-http-api/0.7.0,"
+        + " https://irods.example.org/irods-http-api/0.7.0",
+    "http://localhost:80/api//, http://localhost/api",
+    "https://irods.example.org:8443/api, https://irods.example.org:8443/api"
+  })
+  void oneServerHasOneKeyHoweverItsUrlIsSpelled(String url, String key) {
+    assertEquals(key, new IrodsHttpApi(url, "alice", "päss", new RestTemplate()).serverKey());
   }
 
   @Test

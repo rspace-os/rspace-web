@@ -17,6 +17,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -89,7 +90,8 @@ public class IrodsHttpApi {
   /**
    * Whether a file system may use this URL for its HTTP API server: a full https URL, or http when
    * the deployment allows it. Endpoint paths are appended to it, so it may carry no query or
-   * fragment, and users log in with their own credentials, so it may carry no user-info.
+   * fragment, and users log in with their own credentials, so it may carry no user-info. Request
+   * building would encode a percent escape in it a second time, so it may carry none.
    */
   public static boolean isAcceptableUrl(String url, boolean allowHttp) {
     if (StringUtils.isBlank(url)) {
@@ -104,9 +106,27 @@ public class IrodsHttpApi {
     String scheme = uri.getScheme();
     return StringUtils.isNotBlank(uri.getHost())
         && uri.getRawUserInfo() == null
+        && !url.contains("%")
         && uri.getRawQuery() == null
         && uri.getRawFragment() == null
         && ("https".equalsIgnoreCase(scheme) || (allowHttp && "http".equalsIgnoreCase(scheme)));
+  }
+
+  /** The server's URL spelled one way, whatever spelling its file system was saved with. */
+  public String serverKey() {
+    URI uri = URI.create(baseUrl);
+    if (uri.getScheme() == null || uri.getHost() == null) {
+      return baseUrl;
+    }
+    String scheme = uri.getScheme().toLowerCase(Locale.ROOT);
+    int port = uri.getPort();
+    boolean defaultPort =
+        port == -1 || port == ("https".equals(scheme) ? 443 : "http".equals(scheme) ? 80 : -1);
+    return scheme
+        + "://"
+        + uri.getHost().toLowerCase(Locale.ROOT)
+        + (defaultPort ? "" : ":" + port)
+        + StringUtils.stripEnd(uri.getRawPath(), "/");
   }
 
   /** What the server says about itself in /info. */

@@ -11,8 +11,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -46,6 +48,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -395,6 +402,73 @@ class IrodsHttpClientTest {
     assertEquals("a.txt", info.getFileName());
     verify(api).write(source, DEST + "/a.txt");
     verify(api, never()).remove(anyString());
+  }
+
+  // clients are built per request, so two moves of one file (two tabs, two users) meet only here
+  @Test
+  void aMoveToAFileAnotherMoveIsWritingIsRefusedWithoutAskingIrods(@TempDir Path dir)
+      throws Exception {
+    File same = file(dir, "a.txt", "abc");
+    File other = file(dir, "b.txt", "abc");
+    IrodsHttpApi otherApi = mock(IrodsHttpApi.class);
+    when(api.serverKey()).thenReturn("https://irods.example.org/api");
+    when(otherApi.serverKey()).thenReturn("https://irods.example.org/api");
+    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
+    when(api.dataObjectByPath(DEST + "/a.txt"))
+        .thenReturn(Optional.empty())
+        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(42L, "a.txt", DEST, 3L, 0L)));
+    when(otherApi.isFreeForNewDataObject(DEST + "/b.txt")).thenReturn(true);
+    when(otherApi.dataObjectByPath(DEST + "/b.txt"))
+        .thenReturn(Optional.empty())
+        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(43L, "b.txt", DEST, 3L, 0L)));
+    CountDownLatch writing = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    doAnswer(
+            call -> {
+              writing.countDown();
+              return release.await(10, TimeUnit.SECONDS);
+            })
+        .when(api)
+        .write(same, DEST + "/a.txt");
+    ExecutorService executor = Executors.newSingleThreadExecutor();
+    try {
+      Future<ApiExternalStorageOperationResult> first =
+          executor.submit(() -> client.uploadFilesToNfs(DEST, Map.of(1L, same)));
+      assertTrue(writing.await(10, TimeUnit.SECONDS));
+      Map<Long, File> batch = new LinkedHashMap<>();
+      batch.put(2L, same);
+      batch.put(3L, other);
+
+      Map<String, ApiExternalStorageOperationInfo> second =
+          new IrodsHttpClient("bob", HOME, otherApi, messages)
+              .uploadFilesToNfs(DEST, batch).getFileInfoDetails().stream()
+                  .collect(Collectors.toMap(ApiExternalStorageOperationInfo::getFileName, i -> i));
+      release.countDown();
+
+      assertFalse(second.get("a.txt").getSucceeded());
+      assertThat(second.get("a.txt").getReason()).contains("is being moved to this folder");
+      verify(otherApi, never()).isFreeForNewDataObject(DEST + "/a.txt");
+      verify(otherApi, never()).write(same, DEST + "/a.txt");
+      assertTrue(second.get("b.txt").getSucceeded());
+      assertTrue(
+          first.get(10, TimeUnit.SECONDS).getFileInfoDetails().iterator().next().getSucceeded());
+    } finally {
+      release.countDown();
+      executor.shutdownNow();
+    }
+  }
+
+  @Test
+  void aMoveThatThrowsLeavesItsFileFreeForTheNextMove(@TempDir Path dir) throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
+    when(api.dataObjectByPath(DEST + "/a.txt")).thenReturn(Optional.empty());
+    doThrow(new IllegalStateException("unexpected")).when(api).write(source, DEST + "/a.txt");
+
+    assertThrows(
+        IllegalStateException.class, () -> client.uploadFilesToNfs(DEST, Map.of(1L, source)));
+    assertThrows(
+        IllegalStateException.class, () -> client.uploadFilesToNfs(DEST, Map.of(1L, source)));
   }
 
   @Test
