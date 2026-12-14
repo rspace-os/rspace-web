@@ -726,8 +726,8 @@ resolved during design. This file is a glossary only — no implementation detai
 
 - **Spring profile**: the named wiring a running RSpace starts with. RSpace picks it at
   startup, not at build time, so the profile isn't built into the WAR. `prod` is the
-  default and the wiring customers run. `run` is a legacy override, kept for comparison
-  until removed. `dev` and the other test profiles exist only for the JUnit suite.
+  default and the wiring customers run. `dev` and the other test profiles exist only for the
+  JUnit suite.
   _Avoid_: compiled with a profile, run build, prod build
 
 - **Deployment property**: a per-server setting that switches a feature on or off, or
@@ -736,8 +736,8 @@ resolved during design. This file is a glossary only — no implementation detai
   _Avoid_: compile flag, profile switch
 
 - **Liquibase context**: a label selecting which database changesets apply (`run`,
-  `dev-test`, `cloud`). Unrelated to the Spring profile, although one context is also named
-  `run`.
+  `dev-test`, `cloud`). Unrelated to Spring profiles, although RSpace once had a Spring
+  profile also named `run`.
   _Avoid_: run profile (when the context is meant)
 
 - **Production example content**: the per-user example documents, Notebook and Chemistry

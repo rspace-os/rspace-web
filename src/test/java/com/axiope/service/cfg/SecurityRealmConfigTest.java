@@ -97,7 +97,7 @@ public class SecurityRealmConfigTest {
   @ContextConfiguration(
       classes = {
         MockDependenciesConfig.class,
-        SecurityRunProdConfig.class,
+        SecurityProdConfig.class,
         DeploymentPropertyConfig.class,
       })
   @WithSpringContext
