@@ -16,6 +16,7 @@ import usePrimaryAction, {
   useImagePreviewOfGalleryFile,
   usePdfPreviewOfGalleryFile,
 } from "../primaryActionHooks";
+import { useAlertPreviewFailed } from "../useGalleryActions";
 import { type GalleryFile, idToString } from "../useGalleryListing";
 import { useGallerySelection } from "../useGallerySelection";
 import { useAsposePreview } from "./CallableAsposePreview";
@@ -68,6 +69,7 @@ const PreviewWrapper = ({
   const { openFolder } = useFolderOpen();
   const { openImagePreview } = useImagePreview();
   const { openPdfPreview } = usePdfPreview();
+  const alertPreviewFailed = useAlertPreviewFailed();
   const { openAsposePreview } = useAsposePreview();
   const { openSnapGenePreview } = useSnapGenePreview();
   const { openSnippetPreview } = useSnippetPreview();
@@ -139,7 +141,7 @@ const PreviewWrapper = ({
               return;
             }
             if (action.tag === "image") {
-              void action.downloadHref().then(openImagePreview);
+              void action.downloadHref().then(openImagePreview).catch(alertPreviewFailed);
               return;
             }
             if (action.tag === "collabora") {
@@ -151,7 +153,7 @@ const PreviewWrapper = ({
               return;
             }
             if (action.tag === "pdf") {
-              void action.downloadHref().then(openPdfPreview);
+              void action.downloadHref().then(openPdfPreview).catch(alertPreviewFailed);
               return;
             }
             if (action.tag === "aspose") {
@@ -174,7 +176,7 @@ const PreviewWrapper = ({
               return;
             }
             if (action.tag === "image") {
-              void action.downloadHref().then(openImagePreview);
+              void action.downloadHref().then(openImagePreview).catch(alertPreviewFailed);
               return;
             }
             if (action.tag === "collabora") {
@@ -186,7 +188,7 @@ const PreviewWrapper = ({
               return;
             }
             if (action.tag === "pdf") {
-              void action.downloadHref().then(openPdfPreview);
+              void action.downloadHref().then(openPdfPreview).catch(alertPreviewFailed);
               return;
             }
             if (action.tag === "aspose") {

@@ -280,13 +280,15 @@ class IrodsHttpApiTest {
     assertEquals("/tempZone/home/alice/beans.jpg", api.dataObjectById(10024L).orElseThrow().path());
   }
 
-  // the values that changed a GenQuery1 query in the live probes, and a real name with a quote
+  // the values that changed a GenQuery1 query in the live probes, a real name with a quote, and
+  // names with a backslash, which GenQuery2 reads as the start of a \xNN byte
   static Stream<Arguments> namesAndTheirLiterals() {
     return Stream.of(
         Arguments.of("inj-a.txt' || = 'inj-b.txt", "'inj-a.txt'' || = ''inj-b.txt'"),
         Arguments.of("nope' || like '%", "'nope'' || like ''%'"),
         Arguments.of("it's.txt", "'it''s.txt'"),
-        Arguments.of("back\\' or DATA_NAME like '%", "'back\\'' or DATA_NAME like ''%'"));
+        Arguments.of("back\\' or DATA_NAME like '%", "'back\\x5c'' or DATA_NAME like ''%'"),
+        Arguments.of("a\\x41.txt", "'a\\x5cx41.txt'"));
   }
 
   @ParameterizedTest
@@ -555,6 +557,34 @@ class IrodsHttpApiTest {
                 "bytes",
                 "5")),
         sent);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"65536", "0"})
+  void aBodyLimitWithNoRoomForBytesFailsBeforeAnythingIsSent(String limit, @TempDir Path dir)
+      throws IOException {
+    File source = Files.writeString(dir.resolve("a.txt"), "abc").toFile();
+    expectLogin(INFO_070.replace("8388608", limit));
+
+    assertThrows(IOException.class, () -> api.write(source, "/tempZone/home/alice/a.txt"));
+  }
+
+  @Test
+  void anEmptyFileIsWrittenAsOneTruncatingRequest(@TempDir Path dir) throws IOException {
+    File source = Files.writeString(dir.resolve("e.txt"), "").toFile();
+    expectLogin();
+    List<Map<String, String>> sent = new ArrayList<>();
+    server
+        .expect(requestTo(BASE + "/data-objects"))
+        .andExpect(request -> sent.add(multipartFields(request)))
+        .andRespond(
+            withSuccess("{\"irods_response\":{\"status_code\":0}}", MediaType.APPLICATION_JSON));
+
+    api.write(source, "/tempZone/home/alice/e.txt");
+
+    server.verify();
+    assertEquals("1", sent.get(0).get("truncate"));
+    assertEquals("0", sent.get(0).get("bytes"));
   }
 
   @Test

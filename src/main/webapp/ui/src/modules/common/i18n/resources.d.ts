@@ -7122,6 +7122,9 @@ export default interface Resources {
         "httpApi": {
           "alreadyExists": "A file with this name already exists in the destination folder.",
           "authFailed": "iRODS did not accept the username or password.",
+          "fileNotFound": "This file is not in iRODS, or your account cannot read it.",
+          "folderNotFound": "This folder is not in iRODS, or your account cannot read it.",
+          "incompleteCopyLeft": "The file was not stored completely, and RSpace could not remove the incomplete copy from iRODS. Remove it there before you try again.",
           "incompleteUpload": "The file was not stored completely and was removed from iRODS. Please try again.",
           "notFound": "No iRODS HTTP API server answered at the URL of this file system. Please contact your System Admin.",
           "plusInPath": "This item cannot be opened: version 0.7.0 of the iRODS HTTP API cannot reach a file or folder with a + in its name or path.",

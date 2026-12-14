@@ -280,10 +280,10 @@ public class IrodsHttpApi {
 
   /**
    * The only way a value enters a query: GenQuery2 reads a value with its quotes doubled as a
-   * literal, and has no other escape (a backslash is an ordinary character).
+   * literal, and reads {@code \xNN} in it as one byte, so a backslash is sent as {@code \x5c}.
    */
   private static String quoted(String value) {
-    return "'" + value.replace("'", "''") + "'";
+    return "'" + value.replace("\\", "\\x5c").replace("'", "''") + "'";
   }
 
   /**
@@ -335,8 +335,11 @@ public class IrodsHttpApi {
    * must have checked that the path is free.
    */
   public void write(File source, String path) throws IOException {
-    int chunkSize =
-        (int) Math.min(TRANSFER_BYTES, info().maxRequestBodyBytes() - MULTIPART_OVERHEAD_BYTES);
+    long room = info().maxRequestBodyBytes() - MULTIPART_OVERHEAD_BYTES;
+    if (room <= 0) {
+      throw new IOException("iRODS HTTP API body limit leaves no room for file bytes");
+    }
+    int chunkSize = (int) Math.min(TRANSFER_BYTES, room);
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(MediaType.MULTIPART_FORM_DATA);
     long length = source.length();

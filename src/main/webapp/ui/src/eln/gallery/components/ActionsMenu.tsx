@@ -42,7 +42,6 @@ import ExportDialog from "../../../Export/ExportDialog";
 import { useDeploymentProperty } from "../../../hooks/api/useDeploymentProperty";
 import AlertContext, { mkAlert } from "../../../stores/contexts/Alert";
 import AnalyticsContext from "../../../stores/contexts/Analytics";
-import { getErrorMessage } from "../../../util/error";
 import * as FetchingData from "../../../util/fetchingData";
 import { Optional } from "../../../util/optional";
 import * as Parsers from "../../../util/parsers";
@@ -60,7 +59,7 @@ import {
   useSnapGenePreviewOfGalleryFile,
 } from "../primaryActionHooks";
 import useFilestoresEndpoint from "../useFilestoresEndpoint";
-import { messageOfFailedBlobRequest, useGalleryActions } from "../useGalleryActions";
+import { useAlertPreviewFailed, useGalleryActions } from "../useGalleryActions";
 import {
   asWritableS3Filestore,
   Filestore,
@@ -311,13 +310,7 @@ function ActionsMenu({ refreshListing, section, folderId, path }: ActionsMenuArg
   const { t } = useTranslation(["gallery", "common"]);
   const canPreviewAsImage = useImagePreviewOfGalleryFile();
   const canEditWithCollabora = useCollaboraEdit();
-
-  async function alertPreviewFailed(error: unknown) {
-    const message = await messageOfFailedBlobRequest(error).catch(() =>
-      getErrorMessage(error, t("errors.unknownError")),
-    );
-    addAlert(mkAlert({ variant: "error", message }));
-  }
+  const alertPreviewFailed = useAlertPreviewFailed();
   const canEditWithOfficeOnline = useOfficeOnlineEdit();
   const canPreviewAsPdf = usePdfPreviewOfGalleryFile();
   const canPreviewWithAspose = useAsposePreviewOfGalleryFile();

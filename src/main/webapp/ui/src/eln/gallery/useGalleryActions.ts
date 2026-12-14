@@ -39,11 +39,23 @@ export type Destination =
  * The message the server gave for a failed request whose response type was a blob: the JSON error
  * body arrives as a Blob. Rejects when there is no such message.
  */
-export async function messageOfFailedBlobRequest(error: unknown): Promise<string> {
+async function messageOfFailedBlobRequest(error: unknown): Promise<string> {
   const data = Parsers.objectPath(["response", "data"], error).elseThrow();
   if (!(data instanceof Blob)) throw new Error("Response is not a blob");
   const json = JSON.parse(await data.text()) as unknown;
   return Parsers.objectPath(["message"], json).flatMap(Parsers.isString).elseThrow();
+}
+
+/** Alerts the reason a preview's download was refused, as the server words it. */
+export function useAlertPreviewFailed(): (error: unknown) => Promise<void> {
+  const { addAlert } = React.useContext(AlertContext);
+  const { t } = useTranslation("gallery");
+  return async (error) => {
+    const message = await messageOfFailedBlobRequest(error).catch(() =>
+      getErrorMessage(error, t("errors.unknownError")),
+    );
+    addAlert(mkAlert({ variant: "error", message }));
+  };
 }
 
 /**

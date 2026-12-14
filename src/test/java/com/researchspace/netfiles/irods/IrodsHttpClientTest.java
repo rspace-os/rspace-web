@@ -176,7 +176,11 @@ class IrodsHttpClientTest {
   void aFolderThatCannotBeReadFailsInsteadOfLookingEmpty() throws Exception {
     when(api.isCollection(HOME + "/secret")).thenReturn(false);
 
-    assertThrows(NfsException.class, () -> client.createFileTree("/secret", "", null));
+    LocalizedIOException failure =
+        assertThrows(LocalizedIOException.class, () -> client.createFileTree("/secret", "", null));
+    assertEquals(
+        "This folder is not in iRODS, or your account cannot read it.",
+        messages.getExceptionMessage(failure));
   }
 
   // a rodsuser cannot stat the zone's home, yet sees their own home and public in it
@@ -259,7 +263,25 @@ class IrodsHttpClientTest {
     when(api.dataObjectById(5L)).thenReturn(Optional.empty());
 
     assertNull(client.queryForNfsFile(new NfsTarget("x", 5L)));
-    assertThrows(NfsException.class, () -> client.queryNfsFileForDownload(new NfsTarget("x", 5L)));
+    LocalizedIOException failure =
+        assertThrows(
+            LocalizedIOException.class,
+            () -> client.queryNfsFileForDownload(new NfsTarget("x", 5L)));
+    assertEquals(
+        "This file is not in iRODS, or your account cannot read it.",
+        messages.getExceptionMessage(failure));
+  }
+
+  @Test
+  void aFolderThatIsNotThereIsAnError() throws Exception {
+    when(api.collectionById(5L)).thenReturn(Optional.empty());
+
+    LocalizedIOException failure =
+        assertThrows(
+            LocalizedIOException.class, () -> client.queryForNfsFolder(new NfsTarget("x", 5L)));
+    assertEquals(
+        "This folder is not in iRODS, or your account cannot read it.",
+        messages.getExceptionMessage(failure));
   }
 
   @Test
@@ -436,6 +458,23 @@ class IrodsHttpClientTest {
   }
 
   @Test
+  void aCutUploadThatCannotBeRemovedSaysTheCopyIsStillThere(@TempDir Path dir) throws Exception {
+    File cut = file(dir, "cut.bin", "abcdef");
+    when(api.dataObjectByPath(DEST + "/cut.bin"))
+        .thenReturn(Optional.empty())
+        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(50L, "cut.bin", DEST, 2L, 0L)));
+    doThrow(new IOException("status -818000")).when(api).remove(DEST + "/cut.bin");
+
+    ApiExternalStorageOperationInfo info =
+        client.uploadFilesToNfs(DEST, Map.of(1L, cut)).getFileInfoDetails().iterator().next();
+
+    assertFalse(info.getSucceeded());
+    assertThat(info.getReason())
+        .contains("could not remove the incomplete copy")
+        .doesNotContain("was removed");
+  }
+
+  @Test
   void aWriteIrodsRefusesIsReportedAndCleanedUp(@TempDir Path dir) throws Exception {
     File source = file(dir, "a.txt", "abc");
     when(api.dataObjectByPath(DEST + "/a.txt"))
@@ -507,5 +546,45 @@ class IrodsHttpClientTest {
     assertEquals(
         "iRODS did not accept the username or password.", messages.getExceptionMessage(refused));
     verify(api, never()).write(any(), anyString());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aLoginThatFailsForAnotherReasonFailsTheWholeRequestWithThatReason(
+      boolean coded, @TempDir Path dir) throws Exception {
+    doThrow(
+            coded
+                ? new LocalizedIOException("netFileStores.irods.httpApi.unsupportedVersion")
+                : new IOException("connection refused"))
+        .when(api)
+        .login();
+    File source = file(dir, "a.txt", "abc");
+
+    LocalizedUnsupportedOperationException refused =
+        assertThrows(
+            LocalizedUnsupportedOperationException.class,
+            () -> client.uploadFilesToNfs(DEST, Map.of(1L, source)));
+
+    assertThat(messages.getExceptionMessage(refused))
+        .startsWith(
+            coded
+                ? "The iRODS HTTP API server of this file system is not version 0.7.0"
+                : "No iRODS HTTP API server answered");
+    verify(api, never()).write(any(), anyString());
+  }
+
+  @Test
+  void aFileIsNeverWrittenWhenItCannotBeCheckedForAnExistingOne(@TempDir Path dir)
+      throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    when(api.dataObjectByPath(DEST + "/a.txt")).thenThrow(new IOException("catalog unreachable"));
+
+    ApiExternalStorageOperationInfo info =
+        client.uploadFilesToNfs(DEST, Map.of(1L, source)).getFileInfoDetails().iterator().next();
+
+    assertFalse(info.getSucceeded());
+    assertThat(info.getReason()).contains("iRODS did not accept the file");
+    verify(api, never()).write(any(), anyString());
+    verify(api, never()).remove(anyString());
   }
 }

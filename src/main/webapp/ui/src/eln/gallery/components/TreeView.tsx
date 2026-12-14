@@ -18,7 +18,7 @@ import * as MapUtils from "../../../util/MapUtils";
 import type { Optional } from "../../../util/optional";
 import { type GallerySection, SELECTED_OR_FOCUS_BORDER } from "../common";
 import usePrimaryAction from "../primaryActionHooks";
-import { folderDestination, useGalleryActions } from "../useGalleryActions";
+import { folderDestination, useAlertPreviewFailed, useGalleryActions } from "../useGalleryActions";
 import { type GalleryFile, useGalleryListing } from "../useGalleryListing";
 import { GallerySelection, useGallerySelection } from "../useGallerySelection";
 import { useAsposePreview } from "./CallableAsposePreview";
@@ -180,6 +180,7 @@ const CustomTreeItem = observer(
     const { trackEvent } = React.useContext(AnalyticsContext);
     const { openImagePreview } = useImagePreview();
     const { openPdfPreview } = usePdfPreview();
+    const alertPreviewFailed = useAlertPreviewFailed();
     const { openAsposePreview } = useAsposePreview();
     const { openSnapGenePreview } = useSnapGenePreview();
     const { openSnippetPreview } = useSnippetPreview();
@@ -192,9 +193,12 @@ const CustomTreeItem = observer(
             openFolder(file);
             break;
           case "image":
-            void action.downloadHref().then((url) => {
-              openImagePreview(url);
-            });
+            void action
+              .downloadHref()
+              .then((url) => {
+                openImagePreview(url);
+              })
+              .catch(alertPreviewFailed);
             break;
           case "collabora":
             window.open(action.url);
@@ -203,9 +207,12 @@ const CustomTreeItem = observer(
             window.open(action.url);
             break;
           case "pdf":
-            void action.downloadHref().then((url) => {
-              openPdfPreview(url);
-            });
+            void action
+              .downloadHref()
+              .then((url) => {
+                openPdfPreview(url);
+              })
+              .catch(alertPreviewFailed);
             break;
           case "aspose":
             void openAsposePreview(file);

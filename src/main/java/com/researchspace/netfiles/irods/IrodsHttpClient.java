@@ -36,6 +36,8 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
   private static final long serialVersionUID = 6043215337401987021L;
 
   private static final String PLUS_IN_PATH = "netFileStores.irods.httpApi.plusInPath";
+  private static final String FILE_NOT_FOUND = "netFileStores.irods.httpApi.fileNotFound";
+  private static final String FOLDER_NOT_FOUND = "netFileStores.irods.httpApi.folderNotFound";
   private static final String AUTH_FAILED = "netFileStores.irods.httpApi.authFailed";
   private static final String NOT_FOUND = "netFileStores.irods.httpApi.notFound";
 
@@ -121,7 +123,7 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
     // unless the folder is there; a folder the user cannot stat, like the zone's home, may still
     // hold items they can see
     if (folders.isEmpty() && files.isEmpty() && !api.isCollection(path)) {
-      throw new NfsException("Not a readable iRODS folder: " + target, null);
+      throw new LocalizedIOException(FOLDER_NOT_FOUND);
     }
     NfsFileTreeNode rootNode = new NfsFileTreeNode();
     rootNode.setOrderType(NfsFileTreeOrderType.parseOrderTypeString(nfsOrder));
@@ -187,8 +189,7 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
   @Override
   public NfsFileDetails queryNfsFileForDownload(NfsTarget nfsTarget) throws IOException {
     IrodsHttpApi.DataObject object =
-        dataObject(nfsTarget)
-            .orElseThrow(() -> new NfsException("No iRODS file for: " + nfsTarget, null));
+        dataObject(nfsTarget).orElseThrow(() -> new LocalizedIOException(FILE_NOT_FOUND));
     refusePlus(object.path());
     NfsFileDetails details = fileDetails(object);
     details.setRemoteInputStream(api.read(object));
@@ -201,7 +202,7 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
         (nfsTarget.getNfsId() != null
                 ? api.collectionById(nfsTarget.getNfsId())
                 : api.collectionByPath(resolve(nfsTarget.getPath())))
-            .orElseThrow(() -> new NfsException("No iRODS folder for: " + nfsTarget, null));
+            .orElseThrow(() -> new LocalizedIOException(FOLDER_NOT_FOUND));
     refusePlus(folder.path());
     NfsFolderDetails details = new NfsFolderDetails(folder.path());
     details.setFileSystemFullPath(folder.path());
@@ -303,8 +304,8 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
       return failed(recordId, file, "writeFailed");
     }
     if (stored.get().size() != file.length()) {
-      removeQuietly(target);
-      return failed(recordId, file, "incompleteUpload");
+      return failed(
+          recordId, file, removeQuietly(target) ? "incompleteUpload" : "incompleteCopyLeft");
     }
     return new ApiExternalStorageOperationInfo(recordId, stored.get().id(), file.getName(), true);
   }
@@ -321,11 +322,13 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
     }
   }
 
-  private void removeQuietly(String path) {
+  private boolean removeQuietly(String path) {
     try {
       api.remove(path);
+      return true;
     } catch (IOException e) {
       log.warn("Could not remove the partial iRODS object {}", path, e);
+      return false;
     }
   }
 
