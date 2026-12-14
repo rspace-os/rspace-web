@@ -13,7 +13,6 @@ import com.researchspace.argos.model.TableRequest;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.dmps.DMPSource;
-import com.researchspace.model.dmps.DMPUser;
 import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.service.DMPManager;
 import com.researchspace.service.MediaManager;
@@ -95,15 +94,10 @@ public class ArgosDMPProvider {
         mediaManager.saveNewDMP(dmpDetails.getLabel() + ".json", is, user, null);
 
     DmpDto dmpDto = new DmpDto(id, dmpDetails.getLabel(), DMPSource.ARGOS, null, null);
-    DMPUser dmpUser =
-        dmpManager.findByDmpId(dmpDto.getDmpId(), user).orElse(new DMPUser(user, dmpDto));
-    dmpUser.adoptSourceIfUnknown(DMPSource.ARGOS);
-    if (file != null) {
-      dmpUser.setDmpDownloadFile(file);
-    } else {
+    if (file == null) {
       log.warn("Unexpected null DMP File - did download work?");
     }
-    dmpManager.save(dmpUser);
+    dmpManager.saveImportedPlan(user, dmpDto, file);
 
     return Boolean.TRUE;
   }

@@ -13,7 +13,6 @@ import com.researchspace.argos.model.ArgosDMP;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.dmps.DMPSource;
-import com.researchspace.model.dmps.DMPUser;
 import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.service.DMPManager;
 import com.researchspace.service.MediaManager;
@@ -21,10 +20,10 @@ import com.researchspace.service.UserManager;
 import com.researchspace.testutils.TestFactory;
 import java.net.URL;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -57,28 +56,12 @@ class ArgosDMPProviderTest {
   }
 
   @Test
-  void reimportSetsSourceOfUnknownPlan() throws Exception {
-    DMPUser existing = existingPlan(DMPSource.UNKNOWN);
-
+  void importSavesThePlanAsAnArgosPlan() throws Exception {
     provider.importDmp(PLAN_ID);
 
-    verify(dmpManager).save(existing);
-    assertEquals(DMPSource.ARGOS, existing.getSource());
-  }
-
-  @Test
-  void reimportKeepsKnownSource() throws Exception {
-    DMPUser existing = existingPlan(DMPSource.DMP_TOOL);
-
-    provider.importDmp(PLAN_ID);
-
-    verify(dmpManager).save(existing);
-    assertEquals(DMPSource.DMP_TOOL, existing.getSource());
-  }
-
-  private DMPUser existingPlan(DMPSource source) {
-    DMPUser existing = new DMPUser(user, new DmpDto(PLAN_ID, "An Argos plan", source, null, null));
-    when(dmpManager.findByDmpId(PLAN_ID, user)).thenReturn(Optional.of(existing));
-    return existing;
+    ArgumentCaptor<DmpDto> imported = ArgumentCaptor.forClass(DmpDto.class);
+    verify(dmpManager).saveImportedPlan(eq(user), imported.capture(), any(EcatDocumentFile.class));
+    assertEquals(PLAN_ID, imported.getValue().getDmpId());
+    assertEquals(DMPSource.ARGOS, imported.getValue().getSource());
   }
 }
