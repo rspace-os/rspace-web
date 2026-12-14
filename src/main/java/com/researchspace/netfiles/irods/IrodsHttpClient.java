@@ -278,7 +278,7 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
     }
     try {
       // the HTTP API would silently truncate an existing object
-      if (api.dataObjectByPath(target).isPresent()) {
+      if (!api.isFreeForNewDataObject(target)) {
         return failed(recordId, file, "alreadyExists");
       }
     } catch (IOException e) {

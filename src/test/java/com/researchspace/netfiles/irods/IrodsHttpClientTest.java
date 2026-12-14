@@ -381,8 +381,8 @@ class IrodsHttpClientTest {
   @Test
   void anUploadedFileComesBackWithItsIrodsId(@TempDir Path dir) throws Exception {
     File source = file(dir, "a.txt", "abc");
+    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
     when(api.dataObjectByPath(DEST + "/a.txt"))
-        .thenReturn(Optional.empty())
         .thenReturn(Optional.of(new IrodsHttpApi.DataObject(42L, "a.txt", DEST, 3L, 0L)));
 
     ApiExternalStorageOperationResult result = client.uploadFilesToNfs(DEST, Map.of(1L, source));
@@ -399,8 +399,7 @@ class IrodsHttpClientTest {
   @Test
   void anExistingFileIsNeverOverwritten(@TempDir Path dir) throws Exception {
     File source = file(dir, "a.txt", "abc");
-    when(api.dataObjectByPath(DEST + "/a.txt"))
-        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(42L, "a.txt", DEST, 9L, 0L)));
+    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(false);
 
     ApiExternalStorageOperationInfo info =
         client.uploadFilesToNfs(DEST, Map.of(1L, source)).getFileInfoDetails().iterator().next();
@@ -427,6 +426,7 @@ class IrodsHttpClientTest {
     assertFalse(info.getSucceeded());
     assertThat(info.getReason()).contains("with a + in its name or in the path of its folder");
     verify(api, never()).dataObjectByPath(anyString());
+    verify(api, never()).isFreeForNewDataObject(anyString());
     verify(api, never()).write(any(), anyString());
   }
 
@@ -434,12 +434,12 @@ class IrodsHttpClientTest {
   void aCutUploadIsRemovedAndReportedAndTheNextFileStillGoes(@TempDir Path dir) throws Exception {
     File cut = file(dir, "cut.bin", "abcdef");
     File fine = file(dir, "fine.txt", "abc");
+    when(api.isFreeForNewDataObject(DEST + "/cut.bin")).thenReturn(true);
     when(api.dataObjectByPath(DEST + "/cut.bin"))
-        .thenReturn(Optional.empty())
         // the partial object the HTTP API leaves behind, marked good
         .thenReturn(Optional.of(new IrodsHttpApi.DataObject(50L, "cut.bin", DEST, 2L, 0L)));
+    when(api.isFreeForNewDataObject(DEST + "/fine.txt")).thenReturn(true);
     when(api.dataObjectByPath(DEST + "/fine.txt"))
-        .thenReturn(Optional.empty())
         .thenReturn(Optional.of(new IrodsHttpApi.DataObject(51L, "fine.txt", DEST, 3L, 0L)));
     Map<Long, File> files = new LinkedHashMap<>();
     files.put(1L, cut);
@@ -460,8 +460,8 @@ class IrodsHttpClientTest {
   @Test
   void aCutUploadThatCannotBeRemovedSaysTheCopyIsStillThere(@TempDir Path dir) throws Exception {
     File cut = file(dir, "cut.bin", "abcdef");
+    when(api.isFreeForNewDataObject(DEST + "/cut.bin")).thenReturn(true);
     when(api.dataObjectByPath(DEST + "/cut.bin"))
-        .thenReturn(Optional.empty())
         .thenReturn(Optional.of(new IrodsHttpApi.DataObject(50L, "cut.bin", DEST, 2L, 0L)));
     doThrow(new IOException("status -818000")).when(api).remove(DEST + "/cut.bin");
 
@@ -478,7 +478,7 @@ class IrodsHttpClientTest {
   void aChunkStoredShorterThanSentIsRemovedAndReportedAsIncomplete(@TempDir Path dir)
       throws Exception {
     File source = file(dir, "a.txt", "abc");
-    when(api.dataObjectByPath(DEST + "/a.txt")).thenReturn(Optional.empty());
+    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
     doThrow(new IrodsHttpApi.IncompleteWriteException(3L, 1L))
         .when(api)
         .write(source, DEST + "/a.txt");
@@ -494,8 +494,8 @@ class IrodsHttpClientTest {
   @Test
   void aWriteIrodsRefusesIsReportedAndCleanedUp(@TempDir Path dir) throws Exception {
     File source = file(dir, "a.txt", "abc");
+    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
     when(api.dataObjectByPath(DEST + "/a.txt"))
-        .thenReturn(Optional.empty())
         // the partial object a refused write can leave behind
         .thenReturn(Optional.of(new IrodsHttpApi.DataObject(60L, "a.txt", DEST, 1L, 0L)));
     doThrow(new IOException("status -175000")).when(api).write(source, DEST + "/a.txt");
@@ -515,10 +515,13 @@ class IrodsHttpClientTest {
   void aFailedWriteNeverRemovesWhatIsNotADataObject(boolean lookupFails, @TempDir Path dir)
       throws Exception {
     File source = file(dir, "a.txt", "abc");
+    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
     OngoingStubbing<Optional<IrodsHttpApi.DataObject>> lookup =
-        when(api.dataObjectByPath(DEST + "/a.txt")).thenReturn(Optional.empty());
+        when(api.dataObjectByPath(DEST + "/a.txt"));
     if (lookupFails) {
       lookup.thenThrow(new IOException("catalog unreachable"));
+    } else {
+      lookup.thenReturn(Optional.empty());
     }
     doThrow(new IOException("status -168000")).when(api).write(source, DEST + "/a.txt");
 
@@ -535,10 +538,13 @@ class IrodsHttpClientTest {
   void aWrittenFileThatCannotBeFoundAgainIsReportedAndNothingIsRemoved(
       boolean lookupFails, @TempDir Path dir) throws Exception {
     File source = file(dir, "a.txt", "abc");
+    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
     OngoingStubbing<Optional<IrodsHttpApi.DataObject>> lookup =
-        when(api.dataObjectByPath(DEST + "/a.txt")).thenReturn(Optional.empty());
+        when(api.dataObjectByPath(DEST + "/a.txt"));
     if (lookupFails) {
       lookup.thenThrow(new IOException("catalog unreachable"));
+    } else {
+      lookup.thenReturn(Optional.empty());
     }
 
     ApiExternalStorageOperationInfo info =
@@ -594,7 +600,7 @@ class IrodsHttpClientTest {
   void aFileIsNeverWrittenWhenItCannotBeCheckedForAnExistingOne(@TempDir Path dir)
       throws Exception {
     File source = file(dir, "a.txt", "abc");
-    when(api.dataObjectByPath(DEST + "/a.txt")).thenThrow(new IOException("catalog unreachable"));
+    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenThrow(new IOException("status -818000"));
 
     ApiExternalStorageOperationInfo info =
         client.uploadFilesToNfs(DEST, Map.of(1L, source)).getFileInfoDetails().iterator().next();

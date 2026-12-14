@@ -184,6 +184,9 @@ public class IrodsHttpApi {
   private static final String COLLECTION_COLUMNS =
       "SELECT COLL_ID, COLL_NAME, COLL_PARENT_NAME, COLL_MODIFY_TIME WHERE ";
 
+  private static final int NOT_A_DATA_OBJECT = -171000;
+  private static final int NO_GOOD_REPLICA = -166000;
+
   // Every path argument below is absolute, without a trailing slash or a doubled slash.
 
   /** Whether the path is a collection the user can read; false when it is anything else. */
@@ -197,6 +200,22 @@ public class IrodsHttpApi {
       return false;
     }
     throw new IOException("iRODS refused a collection stat: status " + status);
+  }
+
+  /**
+   * Whether no data object is at the path, as the iRODS API says, which unlike the catalog queries
+   * honours permissions given through a group. An answer that is neither is an error.
+   */
+  public boolean isFreeForNewDataObject(String path) throws IOException {
+    int status = statusCode(getJson("stat", uri("/data-objects", "op", "stat", "lpath", path)));
+    if (status == NOT_A_DATA_OBJECT) {
+      return true;
+    }
+    // no good replica: an object is there, the server only failed to read its size
+    if (status == 0 || status == NO_GOOD_REPLICA) {
+      return false;
+    }
+    throw new IOException("iRODS refused a data object stat: status " + status);
   }
 
   public Optional<DataObject> dataObjectByPath(String path) throws IOException {

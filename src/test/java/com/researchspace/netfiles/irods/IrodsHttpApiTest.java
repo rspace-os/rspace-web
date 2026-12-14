@@ -380,6 +380,37 @@ class IrodsHttpApiTest {
     assertEquals(expected, api.isCollection("/tempZone/home/alice/x y"));
   }
 
+  private void expectDataObjectStat(int statusCode) {
+    server
+        .expect(
+            requestToPathWithQuery(
+                BASE + "/data-objects",
+                Map.of("op", "stat", "lpath", "/tempZone/home/alice/bob's/a.txt")))
+        .andExpect(method(HttpMethod.GET))
+        .andRespond(
+            withSuccess(
+                "{\"irods_response\":{\"status_code\":" + statusCode + "}}",
+                MediaType.APPLICATION_JSON));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"-171000, true", "0, false", "-166000, false"})
+  void statSaysWhetherAPathIsFreeForANewFile(int statusCode, boolean free) throws IOException {
+    expectLogin();
+    expectDataObjectStat(statusCode);
+
+    assertEquals(free, api.isFreeForNewDataObject("/tempZone/home/alice/bob's/a.txt"));
+  }
+
+  @Test
+  void aDataObjectStatWithAnotherStatusIsNeitherFreeNorTaken() {
+    expectLogin();
+    expectDataObjectStat(-818000);
+
+    assertThrows(
+        IOException.class, () -> api.isFreeForNewDataObject("/tempZone/home/alice/bob's/a.txt"));
+  }
+
   @Test
   void aQueryIrodsRefusesIsAnError() {
     expectLogin();
