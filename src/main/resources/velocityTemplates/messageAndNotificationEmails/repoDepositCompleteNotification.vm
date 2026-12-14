@@ -1,13 +1,13 @@
 $msg.format("email.notification.repoDepositCompleteNotification.response", [$result.succeeded, $!app.label])
 <br/>
-#if($result.message)
+#if($message)
 $msg.getMessage("email.notification.repoDepositCompleteNotification.hereIsMessage")
 <br/>
-$result.message
+$message
 <br/>
 #end
-#if($result.url)
-<a href="$result.url">$result.url</a>
+#if($url)
+<a href="$url">$url</a>
 #else
 <br>$msg.getMessage("email.notification.repoDepositCompleteNotification.noUrlRetrieved")</br>
 #end

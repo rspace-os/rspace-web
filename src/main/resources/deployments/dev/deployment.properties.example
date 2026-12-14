@@ -30,6 +30,12 @@ importArchiveFromServer.folder=/tmp
 sysadmin.delete.user=true
 sysadmin.apikey.generation=true
 rs.dev.groupcreation=true
+# Example content for new users. Restart the app after changing it.
+# false: the production built-ins that customers get.
+# true: the dev example content, such as the Selenium form, Experiment 1, Full Notebook,
+# Gallery images and inventory samples, plus the production built-in forms and sample templates.
+# Never set it on a customer server.
+rs.dev.seedData=false
 
 ui.bannerImage.url=/workspace
 ui.bannerImage.loggedOutUrl=https://www.bbc.com/
@@ -186,8 +192,14 @@ datacite.realConnectionTest.prefix=
 dmptool.realConnectionTest.base.url=
 dmptool.realConnectionTest.client.id=
 dmptool.realConnectionTest.client.secret=
+# an API key for any account registered on demo.dataverse.org; run with -Ddataverse.realConnectionTests=true
+dataverse.realConnectionTest.apiKey=
+# run with -Dfigshare.realConnectionTests=true
+figshare.realConnectionTest.token=
 msteams.realConnectionTest.webhookUrl=
 slack.realConnectionTest.webhookUrl=
+# run with -Dsnapgene.realConnectionTests=true
+snapgene.realConnectionTest.url=
 
 # S3 real connection testing, configs for AWS and Cloudflare S3 buckets
 s3.realConnectionTest.aws.region=

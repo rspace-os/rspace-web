@@ -61,7 +61,6 @@ import com.researchspace.service.RSChemElementManager;
 import com.researchspace.service.RecordManager;
 import com.researchspace.service.ThumbnailManager;
 import com.researchspace.service.chemistry.ChemistryProvider;
-import java.awt.image.BufferedImage;
 import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -81,8 +80,6 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import javax.imageio.ImageIO;
-import org.apache.commons.codec.binary.Base64;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -240,6 +237,30 @@ public class MediaManagerImpl implements MediaManager {
   }
 
   @Override
+  public EcatImage saveNewTiffImage(
+      String displayName,
+      String originalFileName,
+      InputStream inputStream,
+      File tiffPreview,
+      User user,
+      ImportOverride override)
+      throws IOException {
+    return (EcatImage)
+        doSaveMediaFile(
+            inputStream,
+            null,
+            displayName,
+            originalFileName,
+            null,
+            null,
+            null,
+            user,
+            override,
+            null,
+            tiffPreview);
+  }
+
+  @Override
   public EcatDocumentFile saveNewDMP(
       String originalFileName, InputStream inputStream, User user, ImportOverride override)
       throws IOException {
@@ -254,7 +275,8 @@ public class MediaManagerImpl implements MediaManager {
             null,
             user,
             override,
-            MediaUtils.DMP_MEDIA_FLDER_NAME);
+            MediaUtils.DMP_MEDIA_FLDER_NAME,
+            null);
   }
 
   @Override
@@ -276,7 +298,8 @@ public class MediaManagerImpl implements MediaManager {
             description,
             user,
             override,
-            MediaUtils.DMP_MEDIA_FLDER_NAME);
+            MediaUtils.DMP_MEDIA_FLDER_NAME,
+            null);
   }
 
   @Override
@@ -344,6 +367,7 @@ public class MediaManagerImpl implements MediaManager {
         caption,
         user,
         override,
+        null,
         null);
   }
 
@@ -357,7 +381,8 @@ public class MediaManagerImpl implements MediaManager {
       String caption,
       User user,
       ImportOverride override,
-      String mediaFolderType)
+      String mediaFolderType,
+      File tiffPreview)
       throws IOException {
     // are we making new revision of file
     if (mediaFileId != null) {
@@ -376,7 +401,8 @@ public class MediaManagerImpl implements MediaManager {
           caption,
           user,
           override,
-          resolvedMediaFolderType);
+          resolvedMediaFolderType,
+          tiffPreview);
     }
   }
 
@@ -389,7 +415,8 @@ public class MediaManagerImpl implements MediaManager {
       String caption,
       User user,
       ImportOverride override,
-      String mediaFolderType)
+      String mediaFolderType,
+      File tiffPreview)
       throws IOException {
     inputStream =
         MediaFileContentValidator.verifyContentMatchesExtension(inputStream, originalFileName);
@@ -424,7 +451,7 @@ public class MediaManagerImpl implements MediaManager {
         }
         media =
             mediaFactory.generateEcatImage(
-                user, fp, tempFile, extension, originalFileName, override);
+                user, fp, tempFile, extension, originalFileName, override, tiffPreview);
         imageProcessor.transformImageBlobToFileProperty(originalFileName, user, (EcatImage) media);
       }
     } else {
@@ -661,6 +688,14 @@ public class MediaManagerImpl implements MediaManager {
     ImageBlob svgByteBlob = new ImageBlob(svgBytes);
     if (mathId != null) {
       math = mathDao.get(mathId);
+      Optional<BaseRecord> mathRecord = recordAdapter.getAsBaseRecord(math);
+      if (mathRecord.isEmpty()
+          || !permUtils.isPermitted(mathRecord.get(), PermissionType.WRITE, subject)) {
+        throw new AuthorizationException(
+            messages.getMessage(
+                "errors.authorization.failure.saveMathEquation",
+                new Object[] {subject.getUsername()}));
+      }
       math.setLatex(latex);
       math.setMathSvg(svgByteBlob);
     } else {
@@ -733,59 +768,6 @@ public class MediaManagerImpl implements MediaManager {
   }
 
   @Override
-  public EcatImageAnnotation saveSketch(
-      String annotations,
-      String imageBase64,
-      String sketchId,
-      long fieldId,
-      Record record,
-      User subject)
-      throws IOException {
-    if (subject == null) {
-      log.warn("Subject should not be null; this method is authorised");
-    }
-
-    Base64 dec = new Base64();
-    byte[] decodedBytes = dec.decode(imageBase64.split(",")[1]);
-
-    BufferedImage bufferedImage = getImageFromBytes(decodedBytes);
-
-    EcatImageAnnotation ecatImageAnnotation = null;
-    if (!sketchId.isEmpty()) {
-      ecatImageAnnotation = ecatImageAnnotationManager.get(Long.parseLong(sketchId), subject);
-    }
-
-    if (ecatImageAnnotation != null) {
-      // we modify an already existing annotation
-      ecatImageAnnotation.setData(decodedBytes);
-      ecatImageAnnotation.setAnnotations(annotations);
-    } else {
-      ecatImageAnnotation = new EcatImageAnnotation(fieldId, record, decodedBytes, annotations);
-    }
-    if (bufferedImage != null) {
-      ecatImageAnnotation.setHeight(bufferedImage.getHeight());
-      ecatImageAnnotation.setWidth(bufferedImage.getWidth());
-    }
-
-    Record parentRecord = recordManager.get(ecatImageAnnotation.getRecord().getId());
-    if (subject != null && !permUtils.isPermitted(parentRecord, PermissionType.READ, subject)) {
-      throw new AuthorizationException(
-          messages.getMessage(
-              "errors.authorization.failure.saveSketch", new Object[] {subject.getUsername()}));
-    }
-    ecatImageAnnotationManager.save(ecatImageAnnotation, subject);
-    return ecatImageAnnotation;
-  }
-
-  private BufferedImage getImageFromBytes(byte[] decodedBytes) throws IOException {
-    BufferedImage bufferedImage = null;
-    try (ByteArrayInputStream bis = new ByteArrayInputStream(decodedBytes)) {
-      bufferedImage = ImageIO.read(bis);
-    }
-    return bufferedImage;
-  }
-
-  @Override
   public EcatImageAnnotation importSketch(
       InputStream inputStream, String annotations, long fieldId, Record record) throws IOException {
 
@@ -794,60 +776,6 @@ public class MediaManagerImpl implements MediaManager {
         new EcatImageAnnotation(fieldId, record, data, annotations);
     ecatImageAnnotationManager.save(ecatImageAnnotation, null);
     inputStream.close();
-    return ecatImageAnnotation;
-  }
-
-  @Override
-  public EcatImageAnnotation saveImageAnnotation(
-      String annotations,
-      String imageBase64,
-      long parentId,
-      Record record,
-      long imageId,
-      User subject)
-      throws IOException {
-
-    Base64 dec = new Base64();
-    byte[] decodedBytes = dec.decode(imageBase64.split(",")[1]);
-
-    BufferedImage bufferedImage = getImageFromBytes(decodedBytes);
-
-    EcatImageAnnotation ecatImageAnnotation =
-        ecatImageAnnotationManager.getByParentIdAndImageId(parentId, imageId, subject);
-    if (ecatImageAnnotation != null) {
-      Optional<BaseRecord> brOpt = recordAdapter.getAsBaseRecord(ecatImageAnnotation);
-      if (!brOpt.isPresent()
-          || (subject != null
-              && !permUtils.isPermitted(brOpt.get(), PermissionType.WRITE, subject))) {
-        throw new AuthorizationException(
-            messages.getMessage(
-                "errors.authorization.failure.saveAnnotation",
-                new Object[] {subject.getUsername()}));
-      }
-    }
-
-    boolean updatingExistingAnnotation = false;
-    if (ecatImageAnnotation != null) {
-      updatingExistingAnnotation = true;
-      ecatImageAnnotation.setData(decodedBytes);
-      ecatImageAnnotation.setAnnotations(annotations);
-    } else {
-      ecatImageAnnotation = new EcatImageAnnotation(parentId, record, decodedBytes, annotations);
-      ecatImageAnnotation.setImageId(imageId);
-    }
-
-    if (bufferedImage != null) {
-      ecatImageAnnotation.setHeight(bufferedImage.getHeight());
-      ecatImageAnnotation.setWidth(bufferedImage.getWidth());
-    }
-    ecatImageAnnotationManager.save(ecatImageAnnotation, subject);
-
-    if (updatingExistingAnnotation) {
-      // force revision AFTER we've saved the annotation - the document revision will be >
-      // than the annotation revision
-      //	recordManager.forceVersionUpdate(parentId, DeltaType.IMAGE_ANNOTATION, null);
-    }
-
     return ecatImageAnnotation;
   }
 

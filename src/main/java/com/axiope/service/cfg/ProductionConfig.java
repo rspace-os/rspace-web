@@ -20,11 +20,14 @@ import com.researchspace.service.GlobalInitManager;
 import com.researchspace.service.IApplicationInitialisor;
 import com.researchspace.service.IMediaFactory;
 import com.researchspace.service.RemoteLicenseService;
+import com.researchspace.service.impl.AbstractContentInitializer;
 import com.researchspace.service.impl.CommunicationManagerImpl;
+import com.researchspace.service.impl.ContentInitializerForDevRunManager;
 import com.researchspace.service.impl.DeveloperGroupSetup;
 import com.researchspace.service.impl.EcatMediaFactory;
 import com.researchspace.service.impl.GlobalInitManagerImpl;
 import com.researchspace.service.impl.LicenseServerChecker;
+import com.researchspace.service.impl.ProdContentInitializerManager;
 import com.researchspace.service.impl.license.NoCheckLicenseService;
 import com.researchspace.spring.taskexecutors.ShiroThreadBindingSubjectThreadPoolExecutor;
 import com.researchspace.webapp.filter.EASERemoteUserPolicy;
@@ -69,7 +72,25 @@ public class ProductionConfig extends BaseConfig {
   @Value("${figshare.licenses.path:}")
   private String figshareLicensesPath;
 
+  /** Dev only: gives new users dev example content instead of production example content. */
+  @Value("${rs.dev.seedData:false}")
+  private boolean seedDevData;
+
   private @Autowired TaskExecutorConfig taskExecutorConfig;
+
+  /** Chooses the example content new users get; the built-ins unless rs.dev.seedData is true. */
+  @Bean(name = "contentInitializer")
+  public AbstractContentInitializer contentInitializer() {
+    if (!seedDevData) {
+      return new ProdContentInitializerManager();
+    }
+    log.warn(
+        "rs.dev.seedData is true: new users get dev example content. Never set it on a customer"
+            + " server.");
+    ContentInitializerForDevRunManager initializer = new ContentInitializerForDevRunManager();
+    initializer.setAddProductionBuiltIns(true);
+    return initializer;
+  }
 
   @Bean()
   public CommunicationManager communicationManager() {
@@ -205,12 +226,13 @@ public class ProductionConfig extends BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "figshareRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository figshareRepository() {
     FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
     try {
       if (StringUtils.isNotBlank(figshareLicensesPath)
           && StringUtils.isNotBlank(figshareCategoriesPath)) {
-        log.info(
+        log.debug(
             "Setting Figshare categories and licenses from static files, "
                 + "Categories: [{}]  Licenses: {}",
             figshareCategoriesPath,
@@ -218,7 +240,7 @@ public class ProductionConfig extends BaseConfig {
         repo.setStaticFigshareConfig(
             Files.readString(Path.of(figshareLicensesPath)),
             Files.readString(Path.of(figshareCategoriesPath)));
-        log.info("Licenses are: {}", repo.getFigshareLicenses());
+        log.debug("Licenses are: {}", repo.getFigshareLicenses());
       }
     } catch (Exception e) {
       log.error("Error setting static categories and subjects from JSON file: {}", e.getMessage());
@@ -233,6 +255,7 @@ public class ProductionConfig extends BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "dryadRepository")
+  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository dryadRepository() {
     DryadRSpaceRepository repo = new DryadRSpaceRepository();
     logSettingRepositoryImplementation(repo);
@@ -287,6 +310,6 @@ public class ProductionConfig extends BaseConfig {
   }
 
   private void logSettingRepositoryImplementation(IRepository repo) {
-    log.info("Setting in repository implementation {}", repo);
+    log.debug("Setting in repository implementation {}", repo);
   }
 }

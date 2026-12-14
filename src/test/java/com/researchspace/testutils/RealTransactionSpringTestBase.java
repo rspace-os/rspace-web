@@ -492,27 +492,12 @@ public class RealTransactionSpringTestBase extends BaseManagerTestCaseBase
     return chemElement;
   }
 
-  /**
-   * Adds a new image annotation to a a text field
-   *
-   * @param newannnotation
-   * @param imageAnnotationId
-   * @return The EcatImageAnnotation created. The text field is populated with the
-   *     EcatImageAnnotation link
-   * @throws Exception
-   */
+  /** Replaces the annotation markup, adding a revision as an edit in the removed editor did. */
   protected EcatImageAnnotation updateExistingImageAnnotation(
-      Long imageAnnotationId, Field field, User user, String newannnotation) throws Exception {
-
-    String base64Image = getBase64Image();
+      Long imageAnnotationId, User user, String newAnnotation) {
     EcatImageAnnotation ann = imgAnnotationMgr.get(imageAnnotationId, user);
-    return mediaMgr.saveImageAnnotation(
-        newannnotation,
-        base64Image,
-        field.getId(),
-        field.getStructuredDocument(),
-        ann.getImageId(),
-        user);
+    ann.setAnnotations(newAnnotation);
+    return imgAnnotationMgr.save(ann, user);
   }
 
   protected void createRootFolderForUsers(User... users) {

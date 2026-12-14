@@ -2,7 +2,6 @@
 <head>
     <title><spring:message code="signup.title"/></title>
     <meta name="heading" content="<spring:message code='signup.heading'/>"/>
-    <meta name="google-signin-client_id" content="731959816562-p2igqsv375nta4bd0g3c3tkq5r90kpg5.apps.googleusercontent.com">
     <link href="<rst:assetUrl value='/scripts/bower_components/Apprise-v2/apprise-v2.css'/>" rel="stylesheet" />
     <script src="<rst:assetUrl value='/scripts/bower_components/Apprise-v2/apprise-v2.js'/>"></script>
     <script src="<rst:assetUrl value='/scripts/global.js'/>"></script>
@@ -250,7 +249,7 @@
           </div>
           <div class="form-group col-lg-12 rs-field rs-google-signup-menu sign-up">
             <div id="g_id_onload"
-                 data-client_id="731959816562-p2igqsv375nta4bd0g3c3tkq5r90kpg5.apps.googleusercontent.com"
+                 data-client_id="${fn:escapeXml(applicationScope['RS_DEPLOY_PROPS']['googleSigninClientId'])}"
                  data-callback="onSignUp">
             </div>
             <div class="g_id_signin" data-type="standard" 

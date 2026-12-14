@@ -1,5 +1,7 @@
 package com.researchspace.service.impl;
 
+import com.axiope.model.record.init.IBuiltinContent;
+import com.axiope.model.record.init.SampleTemplateBuiltIn;
 import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiContainerInfo.ApiContainerGridLayoutConfig;
 import com.researchspace.api.v1.model.ApiContainerLocationWithContent;
@@ -9,6 +11,7 @@ import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.core.util.MediaUtils;
 import com.researchspace.core.util.imageutils.ImageUtils;
+import com.researchspace.model.AccessControl;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
@@ -32,6 +35,7 @@ import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import org.apache.commons.io.FilenameUtils;
@@ -42,6 +46,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Default initializer for example content */
 @Service("contentInitializer")
@@ -52,10 +57,11 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
   private static final String EXPERIMENT_FORM_NAME = "Experiment";
   public static final String SELENIUM_FORM_NAME = "Selenium";
   public static final String COMPLEX_SAMPLE_TEMPLATE_NAME = "Complex Sample Template";
+  private static final String COMPLEX_SAMPLE_TEMPLATE_2_NAME = "ComplexTemplate2";
 
   // default record/folder names
   public static final String EXAMPLE_EXPERIMENT_RECORD_NAME = "Experiment 1";
-  private static final String EXAMPLE_SELENIUM_RECORD_NAME = "Editable2";
+  static final String EXAMPLE_SELENIUM_RECORD_NAME = "Editable2";
   private static final String LAB_BOOK_FOLDER_NAME = "Lab Book";
   public static final String OTHER_DATA_FOLDER_NAME = "Other Data";
   public static final String EXAMPLE_BASIC_SAMPLE_NAME = "Basic Sample";
@@ -71,53 +77,127 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
 
   private @Autowired PermissionFactory permFactory;
 
-  @Override
-  protected void addCustomForms(User u) {
-    List<RSForm> forms = formDao.getAll();
-    boolean alreadyCreated =
-        forms.stream().filter(t -> t.getName().equals(EXPERIMENT_FORM_NAME)).findAny().isPresent();
-    if (!alreadyCreated) {
-      RSForm form =
-          recordFactory.createExperimentForm(
-              EXPERIMENT_FORM_NAME, " A standard experiment description", u);
-      form.getAccessControl().setWorldPermissionType(PermissionType.READ);
-      formDao.save(form);
-      try {
-        createAndSaveIconEntity("Experiment32.png", form);
-      } catch (IOException e) {
-        log.error("error loading default icons", e);
-      }
-      formDao.save(form);
+  private boolean addProductionBuiltIns = false;
 
-      RSForm seleniumForm =
-          recordFactory.createFormForSeleniumTests(SELENIUM_FORM_NAME, "for selnium tests", u);
-      seleniumForm.getAccessControl().setWorldPermissionType(PermissionType.READ);
-      formDao.save(seleniumForm);
+  /**
+   * When true, startup creates each missing shared form and sample template that the production and
+   * run examples need. Once that succeeds, user seeding only reads them. If it was skipped or
+   * failed, user seeding creates the forms only when Basic Document is missing and run's sample
+   * templates only when none exist, and fails when one it needs is still missing.
+   */
+  public void setAddProductionBuiltIns(boolean addProductionBuiltIns) {
+    this.addProductionBuiltIns = addProductionBuiltIns;
+  }
+
+  @Override
+  @Transactional
+  public void initializeSharedBuiltIns(User user) {
+    createSampleTemplates(user);
+    if (addProductionBuiltIns) {
+      ensureForms(user);
+      ensureSampleTemplates(user);
     }
   }
 
   @Override
-  protected void addCustomSampleTemplates(User u) {
+  protected void addCustomForms(User u) {
+    if (addProductionBuiltIns) {
+      ensureForms(u);
+      return;
+    }
+    List<RSForm> forms = formDao.getAll();
+    boolean alreadyCreated =
+        forms.stream().filter(t -> t.getName().equals(EXPERIMENT_FORM_NAME)).findAny().isPresent();
+    if (!alreadyCreated) {
+      createExperimentForm(u);
+      createSeleniumForm(u);
+    }
+  }
+
+  private void createExperimentForm(User u) {
+    RSForm form =
+        recordFactory.createExperimentForm(
+            EXPERIMENT_FORM_NAME, " A standard experiment description", u);
+    form.getAccessControl().setWorldPermissionType(PermissionType.READ);
+    formDao.save(form);
+    try {
+      createAndSaveIconEntity("Experiment32.png", form);
+    } catch (IOException e) {
+      log.error("error loading default icons", e);
+    }
+  }
+
+  private void createSeleniumForm(User u) {
+    RSForm seleniumForm =
+        recordFactory.createFormForSeleniumTests(SELENIUM_FORM_NAME, "for selenium tests", u);
+    seleniumForm.getAccessControl().setWorldPermissionType(PermissionType.READ);
+    formDao.save(seleniumForm);
+  }
+
+  /**
+   * Adds each missing form in this order: Basic Document, the production built-ins, then run's
+   * Experiment and Selenium. The production built-ins come first, so a missing Experiment form is
+   * the production one.
+   */
+  private void ensureForms(User u) {
+    if (formDao.getBasicDocumentForm() == null) {
+      addStandardForms(u);
+    }
+    // Only shared forms count: a user's private form with a built-in's name mustn't block it.
+    Set<String> names =
+        formDao.getAll().stream()
+            .filter(f -> f.isCurrent() && isWorldReadable(f))
+            .map(RSForm::getName)
+            .collect(Collectors.toSet());
+    for (IBuiltinContent builtin : newBuiltInForms()) {
+      if (names.add(builtin.getBuiltinName())) {
+        createBuiltInForm(builtin, u);
+      }
+    }
+    if (names.add(EXPERIMENT_FORM_NAME)) {
+      createExperimentForm(u);
+    }
+    if (names.add(SELENIUM_FORM_NAME)) {
+      createSeleniumForm(u);
+    }
+  }
+
+  /**
+   * Adds each missing sample template: run's two complex ones, then the production built-ins. The
+   * default templates owner owns them, so every user sees them and later users don't recreate them.
+   */
+  private void ensureSampleTemplates(User u) {
+    User owner = userDao.getUserByUsername(sampleTemplateDao.getDefaultTemplatesOwner());
+    Set<String> names = existingTemplateNames(u, owner.getUsername());
+    for (String name : List.of(COMPLEX_SAMPLE_TEMPLATE_NAME, COMPLEX_SAMPLE_TEMPLATE_2_NAME)) {
+      if (names.add(name)) {
+        createComplexSampleTemplate(owner, name);
+      }
+    }
+    for (SampleTemplateBuiltIn builtin : newBuiltInSampleTemplates()) {
+      if (names.add(builtin.getBuiltinName())) {
+        createBuiltInSampleTemplate(builtin, owner);
+      }
+    }
+  }
+
+  private Set<String> existingTemplateNames(User u, String ownedBy) {
     PaginationCriteria<SampleTemplate> pg =
         PaginationCriteria.createDefaultForClass(SampleTemplate.class);
     pg.setGetAllResults();
-    List<SampleTemplate> sampleTemplates =
-        sampleTemplateDao.getTemplatesForUser(pg, null, null, u).getResults();
-    boolean t1Created =
-        sampleTemplates.stream()
-            .filter(t -> t.getName().equals(COMPLEX_SAMPLE_TEMPLATE_NAME))
-            .findAny()
-            .isPresent();
-    boolean t2Created =
-        sampleTemplates.stream()
-            .filter(t -> t.getName().equals("ComplexTemplate2"))
-            .findAny()
-            .isPresent();
-    if (!t1Created) {
+    return sampleTemplateDao.getTemplatesForUser(pg, ownedBy, null, u).getResults().stream()
+        .map(SampleTemplate::getName)
+        .collect(Collectors.toSet());
+  }
+
+  @Override
+  protected void addCustomSampleTemplates(User u) {
+    Set<String> names = existingTemplateNames(u, null);
+    if (!names.contains(COMPLEX_SAMPLE_TEMPLATE_NAME)) {
       createComplexSampleTemplate(u, COMPLEX_SAMPLE_TEMPLATE_NAME);
     }
-    if (!t2Created) {
-      createComplexSampleTemplate(u, "ComplexTemplate2");
+    if (!names.contains(COMPLEX_SAMPLE_TEMPLATE_2_NAME)) {
+      createComplexSampleTemplate(u, COMPLEX_SAMPLE_TEMPLATE_2_NAME);
     }
   }
 
@@ -136,7 +216,6 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
   protected Folder doInit(User u, UserFolderSetup folders) {
     try {
       log.info("Initializing users's content - adding default example records");
-
       List<RSForm> forms = formDao.getAll();
       String formnames =
           StringUtils.join(
@@ -192,8 +271,11 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
       addChild(projectFolder, lab2, u);
       contentInitialiserUtils.delayForUniqueCreationTime();
 
-      // Only one field include.
-      List<Long> fieldIds = List.of(structuredDocument2.getFields().get(0).getId());
+      // Only one field include: the first text field holds the example text; field 0 if none.
+      List<Field> textFields = structuredDocument2.getTextFields();
+      Field demoField =
+          textFields.isEmpty() ? structuredDocument2.getFields().get(0) : textFields.get(0);
+      List<Long> fieldIds = List.of(demoField.getId());
       recordMgr.createTemplateFromDocument(
           structuredDocument2.getId(), fieldIds, u, "DemoTemplate");
 
@@ -243,16 +325,22 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
     PaginationCriteria<SampleTemplate> allTemplatesPagCrit =
         PaginationCriteria.createDefaultForClass(SampleTemplate.class);
     allTemplatesPagCrit.setResultsPerPage(Integer.MAX_VALUE);
+    // With the flag on, startup ensures the default owner's copy; another user's must not win.
+    String ownedBy = addProductionBuiltIns ? sampleTemplateDao.getDefaultTemplatesOwner() : null;
     Optional<SampleTemplate> complexTemplateOpt =
         sampleTemplateDao
-            .getTemplatesForUser(allTemplatesPagCrit, null, null, u)
+            .getTemplatesForUser(allTemplatesPagCrit, ownedBy, null, u)
             .getResults()
             .stream()
             .filter(st -> st.getName().contentEquals(COMPLEX_SAMPLE_TEMPLATE_NAME))
             .findFirst();
 
     if (complexTemplateOpt.isEmpty()) {
-      throw new IllegalStateException("complex sample template not found for user " + u.getId());
+      throw new IllegalStateException(
+          "complex sample template not found for user "
+              + u.getId()
+              + ". With rs.dev.seedData=true, startup creates it; check the"
+              + " SampleTemplateAppInitialiser startup log.");
     }
     SampleTemplate complexSampleTemplate = complexTemplateOpt.get();
     ApiSampleWithFullSubSamples complexSample = new ApiSampleWithFullSubSamples();
@@ -357,12 +445,29 @@ public class ContentInitializerForDevRunManager extends AbstractContentInitializ
     }
   }
 
+  private static boolean isWorldReadable(RSForm form) {
+    return AccessControl.isAllowed(
+        form.getAccessControl().getWorldPermissionType(), PermissionType.READ);
+  }
+
+  /** Prefers the shared form; legacy run may have only a user's form with this name. */
   private RSForm getCurrentFormByName(List<RSForm> forms, String name) {
-    RSForm form =
+    List<RSForm> current =
         forms.stream()
             .filter(f -> f.getName().equals(name) && f.isCurrent())
+            .collect(Collectors.toList());
+    RSForm form =
+        current.stream()
+            .filter(ContentInitializerForDevRunManager::isWorldReadable)
             .findFirst()
-            .orElseThrow(() -> new IllegalStateException("no current form with name: " + name));
+            .or(() -> current.stream().findFirst())
+            .orElseThrow(
+                () ->
+                    new IllegalStateException(
+                        "no current form with name: "
+                            + name
+                            + ". With rs.dev.seedData=true, startup creates it; check the"
+                            + " SampleTemplateAppInitialiser startup log."));
     return form;
   }
 

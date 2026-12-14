@@ -121,9 +121,8 @@
     "wrongLinkNotice": "We are sorry, it appears you have the wrong link or the link you have is to a document which is no longer published."
   },
   "publishIsDisabled": {
-    "disabledNotice": "Sorry - Admin has disabled all public documents.",
-    "heading": "Public Documents are disabled",
-    "recordLabel": "Publication disabled"
+    "disabledNotice": "Sorry, this published content is no longer available.",
+    "heading": "Published content is not available"
   },
   "remindUsernameEmailSent": {
     "sentNotice": "Your username has been sent to {0}.",

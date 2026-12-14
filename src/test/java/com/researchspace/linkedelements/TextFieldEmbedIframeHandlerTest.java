@@ -40,6 +40,43 @@ public class TextFieldEmbedIframeHandlerTest extends SpringTransactionalTest {
   }
 
   @Test
+  public void incomingInternalParagraphsAreStrippedAfterALeadingFrameset() {
+    String html =
+        "<frameset><p>start</p><p class='"
+            + TextFieldEmbedIframeHandler.KNOWN_IFRAME_PARAGRAPH_CLASS
+            + "' data-src='javascript:alert(1)'></p><p>end</p>";
+
+    String convertedHtml = iframeHandler.encodeKnownIframesAsParagraphs(html);
+    assertFalse(
+        convertedHtml.contains(TextFieldEmbedIframeHandler.KNOWN_IFRAME_PARAGRAPH_CLASS),
+        "was: " + convertedHtml);
+  }
+
+  @Test
+  public void decodeDropsParagraphWithUnknownSrc() {
+    String html =
+        "<p>start</p><p class=\"rsKnownIframeReplacement\""
+            + " data-src=\"javascript:alert(1)\"></p><p>end</p>";
+
+    String restoredHtml = iframeHandler.decodeKnownIframesFromParagraphs(html);
+    assertEquals("<p>start</p>\n<p>end</p>", restoredHtml);
+  }
+
+  @Test
+  public void decodeIgnoresAttributeValuesThatDoNotMatchTheirPattern() {
+    String html =
+        "<p class=\"rsKnownIframeReplacement\""
+            + " data-src=\"https://www.youtube.com/embed/YkRldqVfTJo\""
+            + " data-title='x\" onload=\"alert(1)'></p>";
+
+    String restoredHtml = iframeHandler.decodeKnownIframesFromParagraphs(html);
+    assertTrue(
+        restoredHtml.contains("src=\"https://www.youtube.com/embed/YkRldqVfTJo\""),
+        "was: " + restoredHtml);
+    assertFalse(restoredHtml.contains("onload"), "was: " + restoredHtml);
+  }
+
+  @Test
   public void checkIframeSrcRecognizedAsKnown() {
     // youtube embed code src variants
     assertTrue(iframeHandler.isKnownIframeSrc("https://www.youtube.com/embed/q27r-ZBw9lI"));
@@ -346,6 +383,10 @@ public class TextFieldEmbedIframeHandlerTest extends SpringTransactionalTest {
   @Test
   public void checkAttributeValidityPatterns() {
 
+    assertNull(iframeHandler.getEncodedAttrValue("src", "javascript:alert(1)"));
+    assertEquals(
+        "https://www.youtube.com/embed/YkRldqVfTJo",
+        iframeHandler.getEncodedAttrValue("src", "https://www.youtube.com/embed/YkRldqVfTJo"));
     assertNull(iframeHandler.getEncodedAttrValue("title", "Matt's title"));
     assertEquals("Test Title", iframeHandler.getEncodedAttrValue("title", "Test Title"));
 

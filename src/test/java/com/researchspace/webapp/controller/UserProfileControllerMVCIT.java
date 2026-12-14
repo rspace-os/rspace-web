@@ -745,6 +745,21 @@ public class UserProfileControllerMVCIT extends MVCTestBase {
   }
 
   @Test
+  public void profileEndpointsNotReachableUnderPublicViewPrefix() throws Exception {
+    setPublishing(HierarchicalPermission.ALLOWED);
+    User target = createInitAndLoginAnyUser();
+    logoutCurrentUser();
+    PublicDocumentsUtilities.loginAnonymousUser();
+
+    mockMvc
+        .perform(get("/public/publicView/userform/ajax/miniprofile/{id}", target.getId()))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get("/public/publicView/userform/ajax/userGroupInfo/{id}", target.getId()))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
   public void userAccountEvents() throws Exception {
     User anyUser = createInitAndLoginAnyUser();
     // this event is not set by the above setup test method, so we create an event here

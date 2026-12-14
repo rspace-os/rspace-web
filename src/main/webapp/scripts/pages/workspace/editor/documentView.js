@@ -400,6 +400,26 @@ function setQueryParam(uri, key, value) {
   return uri;
 }
 
+/*
+ * Applies the server's input type for a refreshed Choice field before its values
+ * are ticked, so a radio group never collapses several stored values to one.
+ */
+function syncChoiceInputType(fieldId, shownAsCheckboxes) {
+  $("input[name='fieldSelectedChoicesFinal_" + fieldId + "']").prop("type", shownAsCheckboxes ? "checkbox" : "radio");
+  $("#field_" + fieldId + " .choiceClearButton").toggle(!shownAsCheckboxes);
+}
+
+/*
+ * The live version of ChoiceField.isShownAsCheckboxes for the ticks on the page: a
+ * single-selection field that was showing checkboxes for several stored values gets
+ * radios once the user leaves it at one value or none, without waiting for a refresh.
+ */
+function syncChoiceInputTypeToSelection(fieldId) {
+  var multipleChoice = $("#field_" + fieldId).attr("data-multiple-choice") === "true";
+  var selectedCount = $("input[name='fieldSelectedChoicesFinal_" + fieldId + "']:checked").length;
+  syncChoiceInputType(fieldId, multipleChoice || selectedCount > 1);
+}
+
 function disableLastCheckboxField() {
   if (lastCheckboxEdited != -1) {
     var inputName = "fieldSelectedChoicesFinal_" + lastCheckboxEdited;
@@ -524,6 +544,7 @@ function _updateAutosavedFields(data) {
       return;
     }
     if (attr == "choice") {
+      syncChoiceInputType(value.id, value.shownAsCheckboxes);
       var selectedValues = $field.find(
         "input[name='fieldSelectedChoicesFinal_" + value.id + "']:checked");
       $(selectedValues).prop('checked', false);

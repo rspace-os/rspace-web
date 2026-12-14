@@ -204,6 +204,9 @@ public interface IPropertyHolder extends Versionable {
 
   String getSignupCaptchaSiteKey();
 
+  /** Google OAuth client ID that Community 'Sign in with Google' tokens must be issued to */
+  String getGoogleSigninClientId();
+
   boolean isProfileEmailEditable();
 
   boolean isProfileNameEditable();
@@ -318,4 +321,10 @@ public interface IPropertyHolder extends Versionable {
   boolean isRsDevUnsafeMoveAllowed();
 
   Map<String, String> getUiFooterUrls();
+
+  /**
+   * Returns boolean value of <code>ui.updateBanner.enabled</code> property: whether users see a
+   * banner above the app bar naming the RSpace version the server now runs.
+   */
+  boolean isUpdateBannerEnabled();
 }

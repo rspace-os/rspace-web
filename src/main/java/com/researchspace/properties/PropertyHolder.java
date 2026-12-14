@@ -97,6 +97,10 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Getter
   private Map<String, String> uiFooterUrls;
 
+  @Value("${ui.updateBanner.enabled:false}")
+  @Getter
+  private boolean updateBannerEnabled;
+
   @Value("${ui.bannerImage.loggedOutUrl}")
   @Getter
   private String bannerImageLoggedOutLink;
@@ -139,6 +143,9 @@ public class PropertyHolder implements IMutablePropertyHolder {
 
   @Value("${user.signup.captcha.site.key}")
   private String signupCaptchaSiteKey;
+
+  @Value("${google.signin.client.id}")
+  private String googleSigninClientId;
 
   @Value("${profile.email.editable}")
   private String profileEmailEditable;
@@ -713,6 +720,11 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Override
   public String getSignupCaptchaSiteKey() {
     return signupCaptchaSiteKey;
+  }
+
+  @Override
+  public String getGoogleSigninClientId() {
+    return googleSigninClientId;
   }
 
   @Override

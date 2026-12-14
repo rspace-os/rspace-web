@@ -20,6 +20,7 @@ public final class NotificationTypeMessages {
       case PROCESS_COMPLETED -> "notificationType.processCompleted";
       case PROCESS_FAILED -> "notificationType.processFailed";
       case ARCHIVE_EXPORT_COMPLETED -> "notificationType.archiveExportCompleted";
+      case LAB_GROUP_STORAGE_ALERT -> "notificationType.labGroupStorageAlert";
       default ->
           throw new IllegalArgumentException("No message key mapped for NotificationType " + type);
     };

@@ -75,7 +75,8 @@ var custom_toolbar = {
       let groups = config[key].split(' | ');
   
       for (const group of groups) {
-        row.push(group.split(' '));
+        // saved settings can name tools that were removed since
+        row.push(group.split(' ').filter(tool => tool in actions));
       }
   
       config_array.push(row);

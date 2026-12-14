@@ -186,12 +186,16 @@ public class PublicNotebookEditorControllerIT extends RealTransactionSpringTestB
         setUpNotebookWith2EntriesAndGroupAndPublishRecordWithPublisherHavingRole(
             "standardUser", Constants.USER_ROLE);
     RecordGroupSharing rgs = recShareMgr.getSharedRecordsForUser(setup.user).get(0);
+    logoutCurrentUser();
     when(systemPropertyPermissionManagerMock.isPropertyAllowed(
             any(User.class), eq("public_sharing")))
         .thenReturn(false);
-    controller.openNotebook(rgs.getPublicLink(), null, modelTss, mockRequest, mockResponse);
+    ModelAndView result =
+        controller.openNotebook(rgs.getPublicLink(), null, modelTss, mockRequest, mockResponse);
     String redirect = getRedirectUrl(mockResponse);
     Assertions.assertEquals("/public/publishIsDisabled", redirect);
+    Assertions.assertNull(result);
+    Assertions.assertNull(SecurityUtils.getSubject().getPrincipal());
   }
 
   private String getRedirectUrl(MockHttpServletResponse resp) {

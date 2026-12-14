@@ -7,6 +7,7 @@ import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.Container.ContainerType;
+import java.util.Collection;
 import java.util.List;
 
 /** For DAO operations on Inventory Container. */
@@ -65,4 +66,11 @@ public interface ContainerDao extends GenericDao<Container, Long> {
   Long getWorkbenchIdForUser(User user);
 
   List<Container> getAllUsingImage(FileProperty fileProperty);
+
+  /**
+   * Loads the barcodes of the given containers in one query, skipping containers whose barcodes are
+   * already loaded. Listings that load every candidate before slicing the page call this for the
+   * page's containers, so that a barcode batch does not also load off-page containers.
+   */
+  void loadBarcodes(Collection<Container> containers);
 }

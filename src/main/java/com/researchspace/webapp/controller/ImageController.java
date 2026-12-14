@@ -15,7 +15,6 @@ import com.researchspace.model.ImageBlob;
 import com.researchspace.model.User;
 import com.researchspace.model.audit.AuditedEntity;
 import com.researchspace.model.dto.ImageInfo;
-import com.researchspace.model.field.Field;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.EcatDocumentThumbnailInitializationPolicy;
@@ -23,10 +22,8 @@ import com.researchspace.model.record.IconEntity;
 import com.researchspace.model.record.LinkedFieldsToMediaRecordInitPolicy;
 import com.researchspace.model.record.Record;
 import com.researchspace.service.EcatImageAnnotationManager;
-import com.researchspace.service.FieldManager;
 import com.researchspace.service.IMediaFactory;
 import com.researchspace.service.IconImageManager;
-import com.researchspace.service.MediaManager;
 import jakarta.servlet.http.HttpServletResponse;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
@@ -35,7 +32,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.security.Principal;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -55,7 +51,6 @@ import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -67,8 +62,6 @@ public class ImageController extends BaseController {
 
   private @Autowired EcatImageAnnotationManager ecatImageAnnotationManager;
   private @Autowired IconImageManager iconImageManager;
-  private @Autowired MediaManager mediaManager;
-  private @Autowired FieldManager fieldManager;
   private @Autowired IMediaFactory mediaFactory;
 
   @Autowired
@@ -173,7 +166,7 @@ public class ImageController extends BaseController {
    * the image.
    *
    * @param idComposed parentId-imageId
-   * @param unused - is just a timestamp to refresh the picture after adding annotations
+   * @param unused cache-busting timestamp, ignored
    * @param revision - an optional revision number
    * @return The image bytes
    * @throws IOException
@@ -202,11 +195,11 @@ public class ImageController extends BaseController {
   }
 
   /**
-   * This will retrieve bytes of annotation image. If the revision ID is set, it'll retrieve either
-   * the image annotation at that revision, or the original image.
+   * Serves an existing annotated image, see {@link EcatImageAnnotation}. If the revision ID is set,
+   * it'll retrieve either the image annotation at that revision, or the original image.
    *
    * @param id annotation id
-   * @param unused - is just a timestamp to refresh the picture after adding annotations
+   * @param unused cache-busting timestamp, ignored
    * @param revision - an optional revision number
    * @return The image annotation bytes
    * @throws IOException
@@ -345,61 +338,15 @@ public class ImageController extends BaseController {
     return is;
   }
 
-  /**
-   * @param idComposed parentId-imageId
-   * @param unused - is just a timestamp, it is trick to refresh the picture on Firefox after adding
-   *     annotations
-   * @return
-   * @throws IOException
-   */
-  @GetMapping("/getImageToAnnotate/{id}/{unused}")
-  public ResponseEntity<byte[]> getImageToAnnotate(
-      @PathVariable("id") String idComposed, @PathVariable("unused") String unused)
-      throws IOException {
-
-    validateComposedId(idComposed);
-    long id = Long.parseLong(idComposed.split("-")[1]);
-
-    final HttpHeaders headers = new HttpHeaders();
-    ResponseHeaders.setContentTypeAndPreventSniffing(headers, MediaType.IMAGE_PNG);
-
-    EcatImage ecatImage = recordManager.getEcatImage(id, true);
-    User subject = userManager.getAuthenticatedUserInSession();
-    assertAuthorisation(subject, ecatImage, PermissionType.READ);
-
-    try (InputStream is = getInputStream(ecatImage)) {
-      if (is == null) {
-        log.error("Could not retrieve image bytes for image {}", ecatImage.getId());
-        return createEmptyByte500Response(headers);
-      }
-      byte[] data = IOUtils.toByteArray(is);
-      return new ResponseEntity<>(data, headers, HttpStatus.CREATED);
-    }
-  }
-
   private ResponseEntity<byte[]> createEmptyByte500Response(final HttpHeaders headers) {
     return new ResponseEntity<>(new byte[0], headers, HttpStatus.INTERNAL_SERVER_ERROR);
   }
 
-  private InputStream getInputStream(EcatImage ecatImage) {
-    InputStream is = null;
-    if (ecatImage.getWorkingImageFP() != null) {
-      is = fileStore.retrieve(ecatImage.getWorkingImageFP()).orElse(null);
-    } else if (ecatImage.getWorkingImage() != null) {
-      is = new ByteArrayInputStream(ecatImage.getWorkingImage().getData());
-    } else {
-      is = fileStore.retrieve(ecatImage.getFileProperty()).orElse(null);
-    }
-    return is;
-  }
-
   /**
-   * @param sketchId
-   * @param unused - is just a timestamp, it is trick to refresh the picture on Firefox after adding
-   *     annotations
-   * @param revision
-   * @return
-   * @throws IOException
+   * Serves an existing sketch, see {@link EcatImageAnnotation}.
+   *
+   * @param unused cache-busting timestamp, ignored
+   * @param revision optional revision of the sketch to show
    */
   @GetMapping("/getImageSketch/{id}/{unused}")
   public ResponseEntity<byte[]> getImageSketch(
@@ -411,10 +358,9 @@ public class ImageController extends BaseController {
   }
 
   /**
-   * @param sketchId
-   * @param revision
-   * @return
-   * @throws IOException
+   * Serves an existing sketch, see {@link EcatImageAnnotation}.
+   *
+   * @param revision optional revision of the sketch to show
    */
   @GetMapping("/getImageSketch/{id}")
   public ResponseEntity<byte[]> getImageSketch(
@@ -446,122 +392,6 @@ public class ImageController extends BaseController {
 
     assertAuthorisation(user, ecatImageCurrent.getRecord(), PermissionType.READ);
     return returnBytesAsResponseEntity(ecatImageAnnotation.getData());
-  }
-
-  /**
-   * Loads ecatImage annotation json string when loading sketcher
-   *
-   * @param parentId
-   * @param imageId
-   * @return {@link AjaxReturnObject} of type String with annotation data
-   */
-  @GetMapping("ajax/loadImageAnnotations")
-  @ResponseBody
-  public AjaxReturnObject<String> loadImageAnnotations(
-      @RequestParam("parentId") long parentId,
-      @RequestParam("imageId") long imageId,
-      @RequestParam(value = "revision", required = false) Integer revision) {
-
-    User subject = userManager.getAuthenticatedUserInSession();
-    EcatImageAnnotation annotation =
-        ecatImageAnnotationManager.getByParentIdAndImageId(parentId, imageId, subject);
-    if (revision != null && annotation != null) {
-      annotation =
-          auditManager
-              .getObjectForRevision(EcatImageAnnotation.class, annotation.getId(), revision)
-              .getEntity();
-    }
-    return returnAnnotationData(annotation, subject);
-  }
-
-  /**
-   * Loads sketch json string when loading sketcher
-   *
-   * @param sketchId the id of the sketch.
-   * @param revision an optional revision number
-   * @return {@link AjaxReturnObject} of type String with annotation data
-   */
-  @GetMapping("ajax/loadSketchImageAnnotations")
-  @ResponseBody
-  public AjaxReturnObject<String> loadSketchAnnotations(
-      @RequestParam("sketchId") long sketchId,
-      @RequestParam(value = "revision", required = false) Integer revision) {
-
-    User u = userManager.getAuthenticatedUserInSession();
-    EcatImageAnnotation ecatImageAnnotation = null;
-    if (revision == null) {
-      ecatImageAnnotation = ecatImageAnnotationManager.get(sketchId, null);
-    } else {
-      ecatImageAnnotation =
-          auditManager
-              .getObjectForRevision(EcatImageAnnotation.class, sketchId, revision)
-              .getEntity();
-    }
-    return returnAnnotationData(ecatImageAnnotation, u);
-  }
-
-  private AjaxReturnObject<String> returnAnnotationData(
-      EcatImageAnnotation ecatImageAnnotation, User u) {
-    if (ecatImageAnnotation == null) {
-      return new AjaxReturnObject<>("", null);
-    }
-    Record imageAnnotationRecord = recordManager.get(ecatImageAnnotation.getRecord().getId());
-    assertAuthorisation(u, imageAnnotationRecord, PermissionType.READ);
-    return new AjaxReturnObject<>(ecatImageAnnotation.getAnnotations(), null);
-  }
-
-  /**
-   * Method to save an annotated image (EcatImageAnnotation).
-   *
-   * @param annotations
-   * @param imageBase64
-   * @param fieldId
-   * @param imageId
-   * @return EcatImageAnnotation
-   * @throws IOException
-   */
-  @PostMapping("ajax/saveImageAnnotation")
-  @IgnoreInLoggingInterceptor(ignoreRequestParams = {"image"})
-  @ResponseBody
-  public AjaxReturnObject<EcatImageAnnotation> saveImageAnnotation(
-      @RequestParam("annotations") String annotations,
-      @RequestParam("image") String imageBase64,
-      @RequestParam("parentId") long fieldId,
-      @RequestParam("imageId") long imageId,
-      Principal principal)
-      throws IOException {
-
-    User subject = getUserByUsername(principal.getName());
-    Field field = fieldManager.get(fieldId, subject).get();
-    EcatImageAnnotation ecatImageAnnotation =
-        mediaManager.saveImageAnnotation(
-            annotations, imageBase64, fieldId, field.getStructuredDocument(), imageId, subject);
-    ecatImageAnnotation.setData(null);
-    return new AjaxReturnObject<>(ecatImageAnnotation, null);
-  }
-
-  @PostMapping("ajax/saveSketch")
-  @IgnoreInLoggingInterceptor(ignoreRequestParams = {"image"})
-  @ResponseBody
-  public AjaxReturnObject<EcatImageAnnotation> saveSketch(
-      @RequestParam("annotations") String annotations,
-      @RequestParam("image") String imageBase64,
-      @RequestParam("sketchId") String sketchId,
-      @RequestParam("fieldId") long fieldId)
-      throws Exception {
-
-    User subject = userManager.getAuthenticatedUserInSession();
-    Field field = fieldManager.get(fieldId, subject).get();
-    EcatImageAnnotation ecatImageAnnotation =
-        mediaManager.saveSketch(
-            annotations,
-            imageBase64,
-            sketchId,
-            field.getId(),
-            field.getStructuredDocument(),
-            subject);
-    ecatImageAnnotation.setData(null);
-    return new AjaxReturnObject<>(ecatImageAnnotation, null);
   }
 
   /**

@@ -29,6 +29,8 @@
          and the decorator should not run while the app is failing). 403.jsp/404.jsp are
          intentionally NOT excluded so they get decorated, whatever URL failed. -->
     <mapping path="/error.jsp" exclude="true"/>
+    <!-- API responses are data: an HTML file download must keep its stored bytes. -->
+    <mapping path="/api/**" exclude="true"/>
     <mapping path="*/ajax/*" exclude="true"/>
     <mapping path="/scripts/**" exclude="true"/>
     <mapping path="/ui/dist/**" exclude="true"/>

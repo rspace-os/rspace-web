@@ -16,7 +16,7 @@ Applies repository-wide; nested `AGENTS.md` files take precedence.
 - `DevDocs/DeveloperNotes/` - developer documentation
 - `.agents/skills/` - repository-local playbooks
 
-Core models, utilities, audit-trail code, and test utilities live here. External consumers use `rspace-core-util` 2.0.0 from JitPack. Keep `JacksonUtil`, `TransformerUtils`, and `zipprocessing` frozen; vendor changed classes into consumers.
+Core models, utilities, audit-trail code, and test utilities live here. Keep `JacksonUtil` binary compatible: `snapgene-java-client` is compiled against the copy in `rspace-core-util` 2.0.0 and calls this repo's copy at runtime.
 
 <important if="building, testing, linting, generating code, or running the app">
 
@@ -58,6 +58,15 @@ Never run `mvn install`, `./mvnw install`, `install:install-file`, or deploy goa
 - Put plans and scratch notes in gitignored `.claude/`.
 - Add dependencies only when necessary.
 - Update nearby developer documentation when behavior or workflows change.
+</important>
+
+<important if="working on a security issue or handling customer or user data">
+
+`rspace-os/rspace-web` is public: every commit pushed there is disclosed.
+
+- Put all work on an undisclosed vulnerability, local commits included, in the private `ResearchSpace-ELN/rspace-web-closed-source` repository, branched from `develop`. Contributors without access to it should contact the `rspace-os/rspace-web` maintainers privately before sharing any details.
+- Describe security changes by the behavior they change. Keep exploit steps, payloads, and attack timing figures for private channels.
+- Use made-up data in code, tests, and fixtures. Call a customer "a customer"; keep real user data and production hostnames out.
 </important>
 
 <important if="asked to post or edit a GitHub comment">

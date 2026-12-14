@@ -1,0 +1,1 @@
+{"application":"DMP Assistant","source":"GET /api/v2/plans/12","code":200,"message":"OK","items":[{"dmp":{"title":"Soil plan","dmp_id":{"type":"url","identifier":"https://dmp-pgd.ca/api/v2/plans/12"}}}]}

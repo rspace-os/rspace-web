@@ -2,12 +2,14 @@ package com.researchspace.testutils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.researchspace.service.GlobalInitManager;
 import com.researchspace.service.IApplicationInitialisor;
 import com.researchspace.service.LicenseService;
+import com.researchspace.service.RepositoryFactory;
 import com.researchspace.service.UserManager;
 import com.researchspace.service.impl.DeveloperGroupSetup;
 import com.researchspace.service.impl.GroupSharedSnippetsFolderAppInitialiser;
@@ -17,6 +19,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.aop.framework.AopProxyUtils;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +57,8 @@ public class ProdConfigWiringTest {
   private ShiroThreadBindingSubjectThreadPoolExecutor docConverterTaskExecutor;
 
   @Autowired private GlobalInitManager globalInitManager;
+
+  @Autowired private RepositoryFactory repoFactory;
 
   @Autowired private ApplicationContext context;
 
@@ -92,7 +98,7 @@ public class ProdConfigWiringTest {
     if (!containsSnippetFolderInit) {
       fail("No init for global group snippets folders");
     }
-    // run seeded dev groups; prod must keep doing so when rs.dev.groupcreation=true
+    // prod seeds the dev groups when rs.dev.groupcreation=true
     assertTrue(containsDevGroupSetup, "No init for developer groups");
     assertThat(inits)
         .filteredOn(init -> AopUtils.getTargetClass(init) == LuceneSearchIndexInitialisor.class)
@@ -101,6 +107,19 @@ public class ProdConfigWiringTest {
     assertThat(context.getBeansOfType(IApplicationInitialisor.class).values())
         .filteredOn(init -> AopUtils.getTargetClass(init) == LuceneSearchIndexInitialisor.class)
         .hasSize(1);
+  }
+
+  /** Adapters keep the configured user's client in a field, so they must never be shared. */
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "zenodoRepository",
+        "figshareRepository",
+        "dryadRepository",
+        "digitalCommonsDataRepository"
+      })
+  public void eachRepositoryLookupGetsItsOwnAdapter(String beanName) {
+    assertNotSame(repoFactory.getRepository(beanName), repoFactory.getRepository(beanName));
   }
 
   @Test

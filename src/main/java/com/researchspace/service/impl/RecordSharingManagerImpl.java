@@ -4,10 +4,12 @@ import static com.researchspace.model.comms.NotificationType.NOTIFICATION_DOCUME
 import static com.researchspace.model.comms.NotificationType.NOTIFICATION_DOCUMENT_UNSHARED;
 import static com.researchspace.service.CommunicationNotifyPolicy.ALWAYS_NOTIFY;
 import static java.util.stream.Collectors.toSet;
+import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
 
 import com.ibm.icu.text.ListFormatter;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.ListFormatUtils;
+import com.researchspace.core.util.SearchResultsImpl;
 import com.researchspace.core.util.TransformerUtils;
 import com.researchspace.dao.CommunicationDao;
 import com.researchspace.dao.FolderDao;
@@ -60,8 +62,11 @@ import com.researchspace.service.GroupManager;
 import com.researchspace.service.IContentInitializer;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NotificationConfig;
+import com.researchspace.service.PropertyAudience;
 import com.researchspace.service.RecordSharingManager;
 import com.researchspace.service.ShareRecordMessageOrRequestDTO;
+import com.researchspace.service.SystemPropertyName;
+import com.researchspace.service.SystemPropertyPermissionManager;
 import com.researchspace.service.UserFolderCreator;
 import com.researchspace.service.UserManager;
 import java.util.ArrayList;
@@ -121,6 +126,7 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
   private @Autowired DocumentSharedStateCalculator docSharedStatusCalculator;
   private @Autowired IPropertyHolder properties;
   private @Autowired MessageSourceUtils messages;
+  private @Autowired SystemPropertyPermissionManager systemPropertyPermissionManager;
   private PermissionFactory permFac = new DefaultPermissionFactory();
 
   @Override
@@ -238,7 +244,16 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
   @Override
   public ISearchResults<RecordGroupSharing> listAllPublishedRecordsForInternet(
       PaginationCriteria<RecordGroupSharing> pagCrit) {
-    return groupshareRecordDao.listAllPublishedRecordsForInternet(pagCrit);
+    PropertyAudience publishers =
+        systemPropertyPermissionManager.getPropertyAudience(
+            SystemPropertyName.PUBLIC_SHARING.getPropertyName());
+    if (publishers.isNobody()) {
+      return SearchResultsImpl.emptyResult(pagCrit);
+    }
+    return groupshareRecordDao.listAllPublishedRecordsForInternet(
+        pagCrit,
+        publishers.allowedByDefault() ? null : publishers.allowingCommunityIds(),
+        publishers.denyingCommunityIds());
   }
 
   @Override
@@ -349,7 +364,7 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
   private String createSharingMessage(User subject, BaseRecord recordOrNotebook) {
     return messages.getMessage(
         "sharing.notification.sharedByUser",
-        new Object[] {recordOrNotebook.getName(), subject.getUsername()});
+        new Object[] {escapeHtml4(recordOrNotebook.getName()), subject.getUsername()});
   }
 
   // looks at 1st config element to see if it is autoshare context.
@@ -386,7 +401,7 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
     return String.format(
         "%s stopped sharing %s (%s)",
         unsharing.getUsername(),
-        recordOrNotebook.getName(),
+        escapeHtml4(recordOrNotebook.getName()),
         recordOrNotebook.getGlobalIdentifier());
   }
 
@@ -428,6 +443,13 @@ public class RecordSharingManagerImpl implements RecordSharingManager {
   @Override
   public ErrorList updatePermissionForRecord(Long recordGroupSharing, String action, String uname) {
     RecordGroupSharing rgs = get(recordGroupSharing);
+    if (!permissnUtils.isPermitted(
+        rgs.getShared(), PermissionType.SHARE, userDao.getUserByUsername(uname))) {
+      throw new AuthorizationException(
+          messages.getMessage(
+              "errors.authorization.failure.changeSharePermission",
+              new Object[] {uname, rgs.getShared().getId()}));
+    }
     PermissionType type = permissnUtils.createFromString(action);
 
     AbstractUserOrGroupImpl userOrGroup = rgs.getSharee();

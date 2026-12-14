@@ -20,6 +20,7 @@ import com.researchspace.model.User;
 import com.researchspace.service.impl.ContentInitializerForDevRunManager;
 import com.researchspace.testutils.SpringTransactionalTest;
 import java.io.IOException;
+import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -129,20 +130,19 @@ public class InventorySearchApiControllerTest extends SpringTransactionalTest {
     searchResult =
         searchApi.searchInventoryRecords(pgCrit, searchConfig, mockBindingResult, testUser);
     assertEquals(EXPECTED_TOTAL_HITS, searchResult.getTotalHits().intValue());
-    assertEquals(
-        "zzz aaa sample container", searchResult.getRecords().get(0).getName()); // containers first
-    assertThat(searchResult.getRecords().get(1).getName()).startsWith("sample XYZ aaa-02");
-    assertThat(searchResult.getRecords().get(7).getName()).startsWith("aaa sample");
+    // records made in the same millisecond tie, so check the order rather than positions
+    assertThat(searchResult.getRecords())
+        .extracting(ApiInventoryRecordInfo::getCreatedMillis)
+        .isSortedAccordingTo(Comparator.reverseOrder());
 
     // modification date asc ordering, 10-rec-per-page pagination
     pgCrit = new InventoryApiPaginationCriteria(0, 10, "modificationDate asc");
     searchResult =
         searchApi.searchInventoryRecords(pgCrit, searchConfig, mockBindingResult, testUser);
     assertEquals(EXPECTED_TOTAL_HITS, searchResult.getTotalHits().intValue());
-    assertThat(searchResult.getRecords().get(0).getName()).startsWith("aaa sample");
-    assertThat(searchResult.getRecords().get(5).getName()).startsWith("sample XYZ aaa-02");
-    assertThat(searchResult.getRecords().get(6).getName()).startsWith("sample XYZ aaa-02");
-    assertEquals("zzz aaa sample container", searchResult.getRecords().get(7).getName());
+    assertThat(searchResult.getRecords())
+        .extracting(ApiInventoryRecordInfo::getLastModifiedMillis)
+        .isSorted();
 
     // search within sample (by parentGlobalId)
     searchConfig = new InventoryApiSearchConfig();

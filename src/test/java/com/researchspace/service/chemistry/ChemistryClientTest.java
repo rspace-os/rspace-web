@@ -249,7 +249,7 @@ class ChemistryClientTest {
   public void whenSuccessfulSearchHasNoBody_thenReturnEmptyResults() {
     when(restTemplate.exchange(
             anyString(), any(HttpMethod.class), any(), any(ParameterizedTypeReference.class)))
-        .thenReturn(new ResponseEntity<>(null, HttpStatus.OK));
+        .thenReturn(ResponseEntity.ok().build());
 
     ChemicalSearchResultsDTO actual = chemistryClient.search("CC", "SUBSTRUCTURE");
 

@@ -46,6 +46,8 @@ public class SampleDaoTest extends SpringTransactionalTest {
     assertEquals(createdSample, updatedSample);
 
     assertThat(sampleDao.getAllDistinct()).hasSize(initialCount + 1);
+    // the workbench still holds the subsamples, so take them out before the hard delete
+    updatedSample.getSubSamples().forEach(SubSample::removeFromCurrentParent);
     sampleDao.remove(updatedSample.getId());
     assertThat(sampleDao.getAllDistinct()).hasSize(initialCount);
   }
