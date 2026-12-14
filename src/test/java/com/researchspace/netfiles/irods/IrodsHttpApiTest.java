@@ -519,6 +519,85 @@ class IrodsHttpApiTest {
     }
   }
 
+  private void expectFailedRead(String path, long offset) {
+    server
+        .expect(
+            requestToPathWithQuery(
+                BASE + "/data-objects",
+                Map.of("op", "read", "lpath", path, "offset", String.valueOf(offset))))
+        .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"/tempZone/home/alice, it's.txt", "/tempZone/home/alice/bob's, f.txt"})
+  void aFirstRangeThatFailsOnAQuotedPathNamesTheQuote(String collection, String name)
+      throws IOException {
+    IrodsHttpApi.DataObject object = new IrodsHttpApi.DataObject(5L, name, collection, 10L, 0L);
+    expectLogin();
+    expectFailedRead(object.path(), 0);
+
+    LocalizedIOException refused;
+    try (InputStream in = api.read(object)) {
+      refused = assertThrows(LocalizedIOException.class, in::readAllBytes);
+    }
+
+    assertThat(new MessageSourceUtils(new JsonMessageSource()).getMessage(refused))
+        .contains("a single quote");
+  }
+
+  @Test
+  void aRefusedTokenOnAQuotedPathStaysAnAuthenticationFailure() throws IOException {
+    IrodsHttpApi.DataObject object =
+        new IrodsHttpApi.DataObject(5L, "it's.txt", "/tempZone/home/alice", 10L, 0L);
+    expectLogin();
+    server
+        .expect(requestToPathWithQuery(BASE + "/data-objects", Map.of("op", "read")))
+        .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+    server
+        .expect(requestTo(BASE + "/authenticate"))
+        .andRespond(withSuccess("t2", MediaType.TEXT_PLAIN));
+    server
+        .expect(requestToPathWithQuery(BASE + "/data-objects", Map.of("op", "read")))
+        .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+    try (InputStream in = api.read(object)) {
+      assertThrows(NfsAuthException.class, in::readAllBytes);
+    }
+  }
+
+  @Test
+  void aFirstRangeThatFailsOnAPathWithoutAQuoteKeepsTheReadFailure() throws IOException {
+    IrodsHttpApi.DataObject object =
+        new IrodsHttpApi.DataObject(5L, "f.txt", "/tempZone/home/alice", 10L, 0L);
+    expectLogin();
+    expectFailedRead(object.path(), 0);
+
+    IOException failed;
+    try (InputStream in = api.read(object)) {
+      failed = assertThrows(IOException.class, in::readAllBytes);
+    }
+
+    assertEquals("iRODS HTTP API read failed: HTTP 500", failed.getMessage());
+  }
+
+  @Test
+  void aLaterRangeThatFailsOnAQuotedPathKeepsTheReadFailure() throws IOException {
+    IrodsHttpApi.DataObject object =
+        new IrodsHttpApi.DataObject(
+            5L, "it's.bin", "/tempZone/home/alice", IrodsHttpApi.TRANSFER_BYTES + 3, 0L);
+    expectLogin();
+    expectRead(
+        object.path(), 0, IrodsHttpApi.TRANSFER_BYTES, new byte[IrodsHttpApi.TRANSFER_BYTES]);
+    expectFailedRead(object.path(), IrodsHttpApi.TRANSFER_BYTES);
+
+    IOException failed;
+    try (InputStream in = api.read(object)) {
+      failed = assertThrows(IOException.class, in::readAllBytes);
+    }
+
+    assertEquals("iRODS HTTP API read failed: HTTP 500", failed.getMessage());
+  }
+
   @Test
   void anEmptyFileIsReadWithoutARequest() throws IOException {
     try (InputStream in =

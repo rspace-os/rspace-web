@@ -323,6 +323,7 @@ public class IrodsHttpApi {
     return rows;
   }
 
+  static final String QUOTE_IN_PATH = "netFileStores.irods.httpApi.quoteInPath";
   static final int TRANSFER_BYTES = 4 * 1024 * 1024;
   static final int MULTIPART_OVERHEAD_BYTES = 64 * 1024;
 
@@ -419,7 +420,20 @@ public class IrodsHttpApi {
               String.valueOf(position),
               "count",
               String.valueOf(count));
-      byte[] answer = exchange("read", HttpMethod.GET, uri, null, null).getBody();
+      byte[] answer;
+      try {
+        answer = exchange("read", HttpMethod.GET, uri, null, null).getBody();
+      } catch (NfsAuthException e) {
+        throw e;
+      } catch (IOException e) {
+        // HTTP API 0.7.0 built on iRODS 4.3.x cannot read a path with a single quote; a later range
+        // failing proves this server can, so only the first one is put down to the quote
+        if (position == 0 && object.path().contains("'")) {
+          log.warn("iRODS HTTP API read of a path with a single quote failed: {}", e.toString());
+          throw (IOException) new LocalizedIOException(QUOTE_IN_PATH).initCause(e);
+        }
+        throw e;
+      }
       int received = answer == null ? 0 : answer.length;
       if (received != count) {
         throw new IOException(
