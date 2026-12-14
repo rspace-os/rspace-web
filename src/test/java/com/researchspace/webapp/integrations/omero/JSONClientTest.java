@@ -158,10 +158,26 @@ public class JSONClientTest {
           assertThrows(
               JSONClient.RedirectRefusedException.class,
               () -> jsonClient.getRenderedThumbnail(baseUrl + "/thumb/", 5, 96));
-      assertThat(e.getMessage()).contains(elsewhere.getBaseUrl(), "omero.api.url");
+      assertThat(e.getMessage())
+          .contains(elsewhere.getBaseUrl(), "omero.api.url")
+          .doesNotContain("/secret/");
     } finally {
       elsewhere.stop();
     }
+  }
+
+  @SneakyThrows
+  @Test
+  public void loginRedirectToAnotherServerIsRefusedNotTreatedAsBadCredentials() {
+    mockServer.reset();
+    mockServer.get("/api").respond(withPort(versionJson));
+    mockServer.get("/api/v0").respond(withPort(urlsJson));
+    mockServer.get("/api/v0/token/").respond(tokenJson);
+    mockServer.get("/api/v0/servers/").respond(serversJson);
+    mockServer.post("/api/v0/login/").redirect(ELSEWHERE + "/api/v0/login/", 303);
+    JSONClient client = new JSONClient(baseUrl);
+    assertThrows(
+        JSONClient.RedirectRefusedException.class, () -> client.login("user", "password", 1));
   }
 
   @SneakyThrows

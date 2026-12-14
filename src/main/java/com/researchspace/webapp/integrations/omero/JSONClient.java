@@ -211,6 +211,8 @@ public class JSONClient {
     try {
       JsonObject response = (JsonObject) post(url, params);
       return response.getJsonObject("eventContext");
+    } catch (RedirectRefusedException e) {
+      throw e;
     } catch (Exception e) {
       LOG.error("Error performing POST for login for user: {}", username, e);
     }
@@ -575,7 +577,7 @@ public class JSONClient {
     RedirectRefusedException(URI location) {
       super(
           "OMERO redirected to another server: "
-              + location
+              + URIUtils.extractHost(location).toURI()
               + ". Check that omero.api.url uses the scheme, host and port OMERO is served on.");
     }
   }
