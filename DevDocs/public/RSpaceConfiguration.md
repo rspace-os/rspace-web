@@ -502,7 +502,7 @@ An iRODS file system whose connector is `HTTP` reaches the zone through an iRODS
 
 * one iRODS HTTP API server, version 0.7.0, per zone, running as a single instance (its login tokens are kept in its memory);
 * a rodsadmin account as `proxy_admin_account` in its configuration (with a rodsuser every login fails);
-* TLS in front of it (the server speaks plain HTTP), with a certificate the RSpace JVM trusts;
+* TLS in front of it (the server speaks plain HTTP), with a certificate the RSpace JVM trusts, and a proxy that accepts request bodies as large as the server's `max_size_of_request_body_in_bytes`: RSpace sizes each upload request from it, up to 4 MiB of file data plus multipart overhead, so a proxy limit below that (NGINX's default `client_max_body_size` is 1 MiB) makes Move to iRODS fail with HTTP 413 while login and browsing still work;
 * settings sized for RSpace: `requests.timeout_in_seconds` bounds every request, and RSpace keeps each transfer request to at most 4 MiB, so the default 30 seconds needs a link of about 1 Mbit/s or faster; raise it for slower links.
 
 Only native iRODS passwords work with this connector; PAM stays on Jargon. The iRODS Search Path must be the zone's home (for example `/tempZone/home`) or a folder below it: iRODS hides `/` and `/<zone>` from ordinary users, and unlike Jargon this connector does not build a path to the user's home through them. With such a Search Path a user's login is refused with a message that their account cannot read the folder the file system opens.
