@@ -7132,7 +7132,7 @@ export default interface Resources {
           "quoteInPath": "This file could not be read from iRODS. Its name or path contains a single quote, which some iRODS HTTP API servers cannot read.",
           "targetNotReadable": "iRODS accepted your username and password, but your account cannot read the folder this file system opens. Please contact your System Admin.",
           "unsupportedVersion": "The iRODS HTTP API server of this file system is not version 0.7.0, the only version RSpace supports. Please contact your System Admin.",
-          "urlNotHttps": "The iRODS HTTP API URL must be a full https:// URL, for example https://irods.example.org/irods-http-api/0.7.0",
+          "urlNotHttps": "The iRODS HTTP API URL must be a full https:// URL with no user name or password and nothing after the version (no ? or #), for example https://irods.example.org/irods-http-api/0.7.0",
           "writeFailed": "iRODS did not accept the file. The destination folder may be missing, or you may not be allowed to write to it."
         }
       },

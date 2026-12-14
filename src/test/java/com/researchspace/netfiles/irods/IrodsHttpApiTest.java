@@ -83,6 +83,10 @@ class IrodsHttpApiTest {
     "ftp://irods.example.org/x, true, false",
     "irods.example.org, true, false",
     "https://, true, false",
+    "https://irods.example.org/irods-http-api/0.7.0?zone=a, false, false",
+    "https://irods.example.org/irods-http-api/0.7.0?, false, false",
+    "https://irods.example.org/irods-http-api/0.7.0#top, false, false",
+    "https://alice:secret@irods.example.org/irods-http-api/0.7.0, false, false",
     "'', true, false"
   })
   void onlyAFullHttpsUrlIsAcceptableAndHttpOnlyWhenAllowed(

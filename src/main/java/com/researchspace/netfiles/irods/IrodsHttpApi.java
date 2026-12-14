@@ -88,7 +88,8 @@ public class IrodsHttpApi {
 
   /**
    * Whether a file system may use this URL for its HTTP API server: a full https URL, or http when
-   * the deployment allows it.
+   * the deployment allows it. Endpoint paths are appended to it, so it may carry no query or
+   * fragment, and users log in with their own credentials, so it may carry no user-info.
    */
   public static boolean isAcceptableUrl(String url, boolean allowHttp) {
     if (StringUtils.isBlank(url)) {
@@ -102,6 +103,9 @@ public class IrodsHttpApi {
     }
     String scheme = uri.getScheme();
     return StringUtils.isNotBlank(uri.getHost())
+        && uri.getRawUserInfo() == null
+        && uri.getRawQuery() == null
+        && uri.getRawFragment() == null
         && ("https".equalsIgnoreCase(scheme) || (allowHttp && "http".equalsIgnoreCase(scheme)));
   }
 
