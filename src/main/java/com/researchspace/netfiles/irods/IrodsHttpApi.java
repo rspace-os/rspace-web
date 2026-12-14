@@ -126,7 +126,7 @@ public class IrodsHttpApi {
         + "://"
         + uri.getHost().toLowerCase(Locale.ROOT)
         + (defaultPort ? "" : ":" + port)
-        + StringUtils.stripEnd(uri.getRawPath(), "/");
+        + StringUtils.stripEnd(uri.getRawPath().replaceAll("/+", "/"), "/");
   }
 
   /** What the server says about itself in /info. */
