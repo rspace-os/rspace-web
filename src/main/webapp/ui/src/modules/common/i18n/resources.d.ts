@@ -5775,6 +5775,11 @@ export default interface Resources {
         "search": {
           "help": "Typing `/rs-search [search term]` will look up your search term using RSpace basic search and post the first five results. Search term can be a document name, tag or global ID. For example, `/rs-search Example*`. If you've not already done so, please connect RSpace to Slack from the RSpace Apps tab to set up this feature."
         }
+      },
+      "webhook": {
+        "errors": {
+          "urlNotAllowed": "This webhook URL is not allowed. Use the webhook link copied from Slack or Microsoft Teams. If your organisation uses a different webhook address, ask your System Administrator to allow it."
+        }
       }
     },
     "connect": {
@@ -6002,7 +6007,6 @@ export default interface Resources {
         "sysadminApiOnly": "Only sysadmin can use this API",
         "sysadminCreateSysadminOnly": "Only a sysadmin can create another sysadmin!",
         "sysadminIpRequired": "Sysadmin role with valid IP required for admin operations",
-        "userCreationSysadminOnly": "Creating user accounts requires a sysadmin role",
         "versionHistory": {
           "loginRequired": "Sorry, a Gallery item's version history is only available when you are logged in."
         }
