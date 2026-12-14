@@ -8,7 +8,6 @@ You can find our official changelog at https://documentation.researchspace.com/a
 
 - RSDEV-1998 export to Figshare uses version 3 of the Figshare API, which Figshare now requires. A failed export shows Figshare's own error message. Users whose export fails after the upgrade should disconnect and reconnect Figshare on the Apps page. Institutions whose Figshare portal has not yet been moved by Figshare to its new item-type metadata cannot export until Figshare has migrated them. Figshare subjects that have sub-categories are no longer offered, because Figshare does not accept them.
 - RSDEV-2095 the sketch and image annotation tool in the document editor is removed, together with the Zwibbler drawing library it used. Sketches and annotated images already in documents still display, export and copy as before, but can no longer be edited.
-- RSDEV-2098 newly inserted audio and video files show their name with Download and Info links instead of a "Player not available" box; audio files in earlier document versions now download the version that document used
 
 # 2.29.0 2026-12-08
 
