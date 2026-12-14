@@ -363,22 +363,20 @@ function updateAttachmentDivs($attachmentDivs) {
   $attachmentDivs.each(function () {
     var $thisDiv = $(this);
 
-    // FLV can't be played by any browser, so it is offered as a download (RSDEV-1405).
-    // Its audio/video markup has no a.attachmentLinked and may hold a legacy Flash player.
+    // Audio/video markup has no a.attachmentLinked, so its name and pinned revision come from
+    // the markup itself. No browser plays FLV, so a stored Flash player is ignored for it.
+    const isAvMarkup = $thisDiv.find('img.audioDropped, img.videoDropped').length > 0;
     const avFileName = $thisDiv.find('p.attachmentP a').first().text().trim();
-    const isFlvAttachment = $thisDiv.find('a.attachmentLinked').length === 0 && /\.flv$/i.test(avFileName);
-    if (isFlvAttachment) {
-      $thisDiv.find('.mediaDiv').remove();
-    }
+    const id = getAttachmentIdFrom$Div($thisDiv);
+    const revision = isAvMarkup
+      ? $thisDiv.find('img.attachmentIcon').data('rsrevision')
+      : $thisDiv.find('a.attachmentLinked').data('rsrevision');
 
-    const isAudioVideo = $thisDiv.find('.mediaDiv').length > 0;
-    if (isAudioVideo) {
-      /* for audio/videos we repackage the content into 'attachmentPanel' div,
-       * and leave the rest as it was (av have their own nice player) */
+    const hasStoredPlayer = !/\.flv$/i.test(avFileName) && $thisDiv.find('.mediaDiv').length > 0;
+    if (hasStoredPlayer) {
+      /* audio/video saved with the old player markup keeps its look:
+       * the content is only wrapped into an 'attachmentPanel' div */
       $thisDiv.children().wrapAll('<div class="attachmentPanel"></div>');
-
-      const id = getAttachmentIdFrom$Div($thisDiv);
-      const revision = $thisDiv.find('img.attachmentIcon').data('rsrevision');
 
       let attachmentInfoDiv$ = $thisDiv.find("div.attachmentInfoDiv");
       attachmentInfoDiv$.html("<img class='infoImg' src='/images/info.svg' style='left:2px;top:-1px'/>");
@@ -395,13 +393,9 @@ function updateAttachmentDivs($attachmentDivs) {
       return;
     }
 
-    var id = getAttachmentIdFrom$Div($thisDiv);
-    var revision = isFlvAttachment
-      ? $thisDiv.find('img.attachmentIcon').data('rsrevision')
-      : $thisDiv.find('a.attachmentLinked').data('rsrevision');
     var $attachmentLink = $thisDiv.find('.attachmentLinked');
     var attachmentType = $attachmentLink.data('type');
-    var fileName = isFlvAttachment ? avFileName : $attachmentLink.text();
+    var fileName = isAvMarkup ? avFileName : $attachmentLink.text();
     var extension = fileName.substring(fileName.lastIndexOf('.') + 1);
     var oldIconSrc = $thisDiv.find(".attachmentIcon").attr('src');
     var thumbnailId = _getThumbnailIdFromAttachmentIconSrc(oldIconSrc, id);
