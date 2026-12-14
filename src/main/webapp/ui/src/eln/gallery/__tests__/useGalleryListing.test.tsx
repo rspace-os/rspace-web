@@ -4,6 +4,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import React from "react";
+import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import axios from "@/common/axios";
 import AlertContext from "@/stores/contexts/Alert";
 import * as FetchingData from "../../../util/fetchingData";
@@ -274,6 +275,7 @@ function FilestoreBrowse() {
 
 describe("browsing a filestore", () => {
   test("a failure shows the reason the server gives", async () => {
+    const restoreConsole = silenceConsole(["error"], [/.*/]);
     const reason =
       "This item cannot be opened: version 0.7.0 of the iRODS HTTP API cannot reach a file or folder with a + in its name or path.";
     mockAxios
@@ -294,6 +296,7 @@ describe("browsing a filestore", () => {
     await waitFor(() => {
       expect(addAlert).toHaveBeenCalledWith(expect.objectContaining({ variant: "error", message: reason }));
     });
+    restoreConsole();
   });
 });
 

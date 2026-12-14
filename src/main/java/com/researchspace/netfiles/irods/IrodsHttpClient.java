@@ -277,8 +277,10 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
       return failed(recordId, file, "plusInUploadPath");
     }
     try {
-      // the HTTP API would silently truncate an existing object
-      if (!api.isFreeForNewDataObject(target)) {
+      // the HTTP API would silently truncate an existing object. The stat honours groups but also
+      // answers "free" when it failed; the catalog misses objects reached only through a group
+      // before iRODS 4.3.5. A move starts only when both say the name is free.
+      if (!api.isFreeForNewDataObject(target) || api.dataObjectByPath(target).isPresent()) {
         return failed(recordId, file, "alreadyExists");
       }
     } catch (IOException e) {
