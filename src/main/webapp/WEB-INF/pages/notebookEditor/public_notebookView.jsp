@@ -58,6 +58,7 @@
   <jsp:include page="notebookFooter.jsp" />
 
   <!-- React Scripts -->
+  <rst:bundle bundle="analyticsPageview" />
   <rst:bundle bundle="tinymceSidebarInfo" />
   <rst:bundle bundle="internalLink" />
   <rst:bundle bundle="exportModal" />

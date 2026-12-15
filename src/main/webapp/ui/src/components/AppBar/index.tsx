@@ -206,12 +206,35 @@ const StyledAvatar = ({
  * - If they're operating as another user then a red icon mark is
  *   shown
  */
+/**
+ * Whether the browser failed to load this image. It probes with a detached image, as MUI's Avatar
+ * does, so it learns of a failure even after Avatar has removed its own <img>.
+ */
+function useImageFailed(src: string | null): boolean {
+  const [failedSrc, setFailedSrc] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (src === null) return;
+    let active = true;
+    const image = new Image();
+    image.onerror = () => {
+      if (active) setFailedSrc(src);
+    };
+    image.src = src;
+    return () => {
+      active = false;
+    };
+  }, [src]);
+  return src !== null && src === failedSrc;
+}
+
 const DynamicAvatar = ({
   uiNavigationData,
   size,
+  imageFailed = false,
 }: {
   uiNavigationData: FetchingData.Fetched<UiNavigationData>;
   size?: "small";
+  imageFailed?: boolean;
 }) => {
   return FetchingData.match(uiNavigationData, {
     loading: () => (
@@ -247,14 +270,7 @@ const DynamicAvatar = ({
         );
       }
       return (
-        <StyledAvatar
-          size={size}
-          {...(profileImgSrc !== null
-            ? {
-                src: profileImgSrc,
-              }
-            : {})}
-        >
+        <StyledAvatar size={size} {...(profileImgSrc !== null && !imageFailed ? { src: profileImgSrc } : {})}>
           {fullName[0]}
         </StyledAvatar>
       );
@@ -360,6 +376,13 @@ function GalleryAppBar({
   const leftClipId = React.useId();
   const rightClipId = React.useId();
   const fetchedCurrentUser = useWhoAmI();
+  const profileImgFailed = useImageFailed(
+    FetchingData.match(uiNavigationData, {
+      loading: () => null,
+      error: () => null,
+      success: ({ userDetails }) => userDetails.profileImgSrc,
+    }),
+  );
   const [brandingHref, setBrandingHref] = useSessionStorage<string | null>("brandingHref", null);
   React.useEffect(() => {
     FetchingData.getSuccessValue(uiNavigationData).do(({ bannerImgSrc }) => {
@@ -675,8 +698,20 @@ function GalleryAppBar({
                 onClick={(event) => {
                   setAccountMenuAnchorEl(event.currentTarget);
                 }}
-                icon={<DynamicAvatar uiNavigationData={uiNavigationData} size="small" />}
+                icon={<DynamicAvatar uiNavigationData={uiNavigationData} size="small" imageFailed={profileImgFailed} />}
                 title={t("appBar.accountMenu")}
+                ariaLabel={FetchingData.match(uiNavigationData, {
+                  loading: () => t("appBar.accountMenu"),
+                  error: () => t("appBar.accountMenu"),
+                  // Announce the initial only when the avatar shows it as a letter.
+                  success: ({ operatedAs, userDetails: { fullName, profileImgSrc } }) =>
+                    !operatedAs && (profileImgSrc === null || profileImgFailed)
+                      ? t("appBar.accountMenuAccessible", {
+                          name: fullName,
+                          initials: fullName[0],
+                        })
+                      : t("appBar.accountMenuNamed", { name: fullName }),
+                })}
                 id="account-menu-button"
                 aria-haspopup="menu"
                 aria-controls="account-menu"
@@ -737,6 +772,7 @@ function GalleryAppBar({
                           mt: 1,
                         }}
                       >
+                        {/* Loads the photo itself when the menu opens, so a photo that failed earlier can recover. */}
                         <DynamicAvatar uiNavigationData={uiNavigationData} />
                       </ListItemIcon>
                       <Stack>

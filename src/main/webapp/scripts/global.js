@@ -5,6 +5,27 @@
  * Namespace for global variables and functions
  */
 var RS = window.RS || {};
+/*
+ * Wrapper over analytics.js in case we swap provider in future.
+ *
+ * name - the event name, mandatory
+ * properties - optional object of key-value pairs with additional data about the event
+ */
+RS.trackEvent = function (name, properties) {
+  if (!window.analytics) {
+    window.analytics = {
+      _queue: [],
+      track: function (e, d) {
+        // Bounded: if analytics setup fails, nothing drains the queue for the life of the page.
+        if (this._queue.length < 100) {
+          this._queue.push([e, d]);
+        }
+      }
+    };
+  }
+  window.analytics.track(name, properties || {});
+};
+
 var fadeTime = 400;
 var currentUserMeta = document.querySelector('meta[name="rspace-current-user"]');
 if (currentUserMeta) {
@@ -1085,6 +1106,8 @@ RS.ajaxFailed = function (action, pageWasBlocked, jqxhr, showAsToast) {
   var additionalInfo;
   if (jqxhr.status >= 500) {
     additionalInfo = RS.msg("legacyjs.ajax.status.serverError", jqxhr.status);
+  } else if (jqxhr.status == 400) {
+    additionalInfo = RS.msg("legacyjs.ajax.status.badRequest", jqxhr.status);
   } else if (jqxhr.status >= 400) {
     additionalInfo = RS.msg("legacyjs.ajax.status.unauthorised", jqxhr.status);
   } else if (jqxhr.status == 0) {
@@ -1101,7 +1124,9 @@ RS.ajaxFailed = function (action, pageWasBlocked, jqxhr, showAsToast) {
     console.log("error response: " + responseText);
     responseText = content$.html();
     var errorId$ = doc$.find('#ajaxErrorIdMsg');
-    responseText += "<p/>" + errorId$.html();
+    if (errorId$.length) {
+      responseText += "<p/>" + errorId$.html();
+    }
 
   }
   if (!responseText) {
