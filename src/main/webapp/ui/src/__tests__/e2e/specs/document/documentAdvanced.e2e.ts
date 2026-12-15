@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import { dynamicUserTest } from "@/__tests__/e2e/fixtures/dynamicUser";
 import { test } from "@/__tests__/e2e/fixtures/flows";
 import { alphaNumericUnique, uniqueName } from "@/__tests__/e2e/testData";
@@ -114,6 +114,79 @@ test.describe("Document editor menus and history", () => {
     await page.emulateMedia({ media: "print" });
     await expect(downloadButton).toBeHidden();
     await expect(field.locator(".tableDownloadWrap")).toHaveCSS("padding-bottom", "0px");
+  });
+
+  test("As a user, a table's Download as CSV button stays whole, inside the field and on the table corner for wide, centred, right-aligned and narrow tables", async ({
+    clientDocuments,
+    pageWorkspace,
+  }) => {
+    const document = await clientDocuments.create({
+      name: uniqueName("e2e-table-csv-layout"),
+      fields: [
+        {
+          content: `<table style="width: 2000px;"><tbody><tr><td>Wide</td></tr></tbody></table>
+<table style="width: 300px; margin-left: auto; margin-right: auto;"><tbody><tr><td>Centred</td></tr></tbody></table>
+<table style="width: 300px; float: right;"><tbody><tr><td>Right</td></tr></tbody></table>
+<table style="width: 20px;"><tbody><tr><td>N</td></tr></tbody></table>`,
+        },
+      ],
+    });
+    const viewed = await pageWorkspace.openDocument(document.id);
+    const field = await viewed.getFieldViewContent("", 0);
+    const box = async (locator: Locator) => {
+      const found = await locator.boundingBox();
+      expect(found).not.toBeNull();
+      return found as NonNullable<typeof found>;
+    };
+    const [wide, centred, right, narrow] = [0, 1, 2, 3].map((index) => field.locator(".tableDownloadWrap").nth(index));
+    const csvButton = (wrap: Locator) => wrap.getByRole("button", { name: "Download as CSV", exact: true });
+    const expectWholeInsideField = async (button: Locator, label: string) => {
+      const buttonBox = await box(button);
+      const fieldBox = await box(field);
+      expect.soft(buttonBox.width, `${label}: width`).toBe(32);
+      expect.soft(buttonBox.height, `${label}: height`).toBe(32);
+      expect.soft(buttonBox.x, `${label}: left edge`).toBeGreaterThanOrEqual(fieldBox.x);
+      expect
+        .soft(buttonBox.x + buttonBox.width, `${label}: right edge`)
+        .toBeLessThanOrEqual(fieldBox.x + fieldBox.width);
+    };
+
+    const wideButton = csvButton(wide);
+    await wide.locator("table").hover({ position: { x: 10, y: 5 } });
+    await expect(wideButton).toHaveCSS("opacity", "1");
+    await expectWholeInsideField(wideButton, "wide table before scrolling");
+    await field.evaluate((element) => {
+      element.scrollLeft = element.scrollWidth;
+    });
+    await expectWholeInsideField(wideButton, "wide table scrolled right");
+    await field.evaluate((element) => {
+      element.scrollLeft = 0;
+    });
+
+    for (const [wrap, label] of [
+      [centred, "centred table"],
+      [right, "right-aligned table"],
+    ] as const) {
+      const button = csvButton(wrap);
+      await expectWholeInsideField(button, label);
+      const tableBox = await box(wrap.locator("table"));
+      const buttonBox = await box(button);
+      expect
+        .soft(buttonBox.x + buttonBox.width, `${label}: button on the table corner`)
+        .toBeCloseTo(tableBox.x + tableBox.width - 5, 0);
+      const wrapBox = await box(wrap);
+      if (wrap === centred) {
+        expect
+          .soft(tableBox.x + tableBox.width / 2, `${label}: table centred`)
+          .toBeCloseTo(wrapBox.x + wrapBox.width / 2, 0);
+      } else {
+        expect
+          .soft(tableBox.x + tableBox.width, `${label}: table at the right`)
+          .toBeCloseTo(wrapBox.x + wrapBox.width, 0);
+      }
+    }
+
+    await expectWholeInsideField(csvButton(narrow), "narrow table");
   });
 
   test("As a user, each saved equation revision retains its original LaTeX, and an HTML payload never renders or executes", async ({
