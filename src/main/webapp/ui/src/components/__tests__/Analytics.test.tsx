@@ -126,6 +126,24 @@ it("redacts publication link tokens from PostHog events and replay URLs", async 
       $initial_current_url: "https://rspace.example/public/publishedView/notebook/[redacted]?initialRecordToDisplay=3",
     },
   });
+  expect(
+    beforeSend({
+      event: "$web_vitals",
+      properties: {
+        $web_vitals_LCP_event: { name: "LCP", value: 1200, $current_url: secretUrl, entries: [secretUrl] },
+      },
+    }),
+  ).toEqual({
+    event: "$web_vitals",
+    properties: {
+      $web_vitals_LCP_event: {
+        name: "LCP",
+        value: 1200,
+        $current_url: "https://rspace.example/public/publishedView/notebook/[redacted]?initialRecordToDisplay=3",
+        entries: ["https://rspace.example/public/publishedView/notebook/[redacted]?initialRecordToDisplay=3"],
+      },
+    },
+  });
   const maskRequest = config?.session_recording?.maskCapturedNetworkRequestFn;
   expect(maskRequest?.({ name: secretUrl } as never)).toEqual({
     name: "https://rspace.example/public/publishedView/notebook/[redacted]?initialRecordToDisplay=3",

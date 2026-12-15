@@ -12,8 +12,9 @@ identifies only signed-in users and sends `loggedIn` with the page call.
 
 A publication URL's last path segment grants access to a link-only publication,
 so `redactPublicationLinks` replaces it with `[redacted]` before data leaves the
-page: PostHog's `before_send` rewrites string event properties and `$set` /
-`$set_once` values, its replay `maskCapturedNetworkRequestFn` rewrites recorded
+page: PostHog's `before_send` rewrites strings at any depth in event properties
+and `$set` / `$set_once` (Web Vitals nest the URL in metric objects), skipping
+replay `$snapshot` payloads, its replay `maskCapturedNetworkRequestFn` rewrites recorded
 page URLs, and a Segment source middleware rewrites event properties and
 `context.page`. Failed
 setup leaves analytics unavailable and allows a later mount to retry.

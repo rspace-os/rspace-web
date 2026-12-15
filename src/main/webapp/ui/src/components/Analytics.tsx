@@ -50,10 +50,18 @@ export function redactPublicationLinks(text: string): string {
   return text.replace(PUBLICATION_LINK, "$1[redacted]");
 }
 
-function redactStringValues(record: Record<string, unknown> | undefined): void {
-  if (!record) return;
-  for (const [key, value] of Object.entries(record)) {
-    if (typeof value === "string") record[key] = redactPublicationLinks(value);
+/*
+ * Rewrites strings in place at any depth: providers nest page URLs inside
+ * objects and arrays, such as PostHog's `$web_vitals` metrics.
+ */
+function redactStringValues(container: Record<string, unknown> | unknown[] | undefined): void {
+  if (!container) return;
+  for (const [key, value] of Object.entries(container)) {
+    if (typeof value === "string") {
+      (container as Record<string, unknown>)[key] = redactPublicationLinks(value);
+    } else if (value !== null && typeof value === "object") {
+      redactStringValues(value as Record<string, unknown> | unknown[]);
+    }
   }
 }
 
@@ -242,7 +250,8 @@ function setUpAnalyticsOnce(): Promise<AnalyticsSetup> {
         posthog.init(analyticsServerKey, {
           api_host: analyticsServerHost,
           before_send: (event) => {
-            if (event) {
+            // Replay snapshots are whole DOM trees; their page URLs go through maskCapturedNetworkRequestFn.
+            if (event && event.event !== "$snapshot") {
               redactStringValues(event.properties);
               redactStringValues(event.$set);
               redactStringValues(event.$set_once);
