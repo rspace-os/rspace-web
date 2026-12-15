@@ -56,8 +56,12 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -543,10 +547,45 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
         (long) dbRecords.size(), pgCrit.getPageNumber().intValue(), contentPage, user);
   }
 
+  /**
+   * The page's containers and every container the outgoing records show as a current or former
+   * parent. Container DTOs show their own current and former parents too, so the links are followed
+   * to the end.
+   */
+  private static Collection<Container> containersShownOnPage(
+      List<? extends InventoryRecord> records) {
+    Deque<Container> toVisit = new ArrayDeque<>();
+    for (InventoryRecord record : records) {
+      if (record instanceof Container) {
+        toVisit.add((Container) record);
+      } else if (record instanceof MovableInventoryRecord) {
+        addShownParents((MovableInventoryRecord) record, toVisit);
+      }
+    }
+    Map<Long, Container> shownById = new LinkedHashMap<>();
+    while (!toVisit.isEmpty()) {
+      Container container = toVisit.poll();
+      if (shownById.putIfAbsent(container.getId(), container) == null) {
+        addShownParents(container, toVisit);
+      }
+    }
+    return shownById.values();
+  }
+
+  private static void addShownParents(MovableInventoryRecord record, Deque<Container> toVisit) {
+    if (record.getParentContainer() != null) {
+      toVisit.add(record.getParentContainer());
+    }
+    if (record.getLastNonWorkbenchParent() != null) {
+      toVisit.add(record.getLastNonWorkbenchParent());
+    }
+  }
+
   @Override
   public ApiInventorySearchResult convertToApiInventorySearchResult(
       Long totalHits, Integer pageNumber, List<? extends InventoryRecord> dbRecords, User user) {
 
+    containerDao.loadBarcodes(containersShownOnPage(dbRecords));
     List<ApiInventoryRecordInfo> contentInfos = new ArrayList<>();
     for (InventoryRecord invRec : dbRecords) {
       ApiInventoryRecordInfo apiInvRec = ApiInventoryRecordInfo.fromInventoryRecord(invRec);

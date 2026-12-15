@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { runInThisContext } from "node:vm";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { legacyMsg } from "@/__tests__/helpers/legacyI18n";
+import { runLegacyScript } from "@/__tests__/helpers/runLegacyScript";
 
 type LegacyGlobals = typeof globalThis & {
   $: { fn: Record<string, unknown> };
@@ -15,7 +15,7 @@ type LegacyGlobals = typeof globalThis & {
 const legacy = globalThis as LegacyGlobals;
 
 function loadScript(path: string) {
-  runInThisContext(readFileSync(resolve(__dirname, "../../../scripts", path), "utf8"));
+  runLegacyScript(readFileSync(resolve(__dirname, "../../../scripts", path), "utf8"));
 }
 
 /** Adds a notification the way the page shows it: the stored text, escaped once by the server. */

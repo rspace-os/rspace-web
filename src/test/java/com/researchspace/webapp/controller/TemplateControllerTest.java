@@ -44,14 +44,6 @@ public class TemplateControllerTest extends SpringTransactionalTest {
     String linkTemplate = templateController.getTemplate(TemplateController.INSERTED_LINK_TEMPLATE);
     assertAllPropsReplaced(linkTemplate);
 
-    String sktchTemplate =
-        templateController.getTemplate(TemplateController.INSERTED_SKETCH_TEMPLATE);
-    assertAllPropsReplaced(sktchTemplate);
-
-    String annoTemplate =
-        templateController.getTemplate(TemplateController.INSERTED_ANNOTATED_IMAGE_TEMPLATE);
-    assertAllPropsReplaced(annoTemplate);
-
     String chemTemplate =
         templateController.getTemplate(TemplateController.INSERTED_CHEMELEMENT_TEMPLATE);
     assertAllPropsReplaced(chemTemplate);

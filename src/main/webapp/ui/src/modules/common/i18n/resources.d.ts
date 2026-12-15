@@ -87,9 +87,7 @@ export default interface Resources {
         "noProjects": "No projects found",
         "notSpecified": "Not Specified",
         "search": {
-          "collaborators": "Collaborators",
-          "filters": "Search filters",
-          "funder": "Funder"
+          "filters": "Search filters"
         },
         "selectAllLabel": "Select all DMPs on this page",
         "selectColumn": "Select",
@@ -874,6 +872,8 @@ export default interface Resources {
     "appBar": {
       "aboutRSpace": "About RSpace",
       "accountMenu": "Account Menu",
+      "accountMenuAccessible": "Account Menu {name} ({initials})",
+      "accountMenuNamed": "Account Menu {name}",
       "apps": "Apps",
       "brandingAlt": "branding",
       "closeSidebar": "close sidebar",
@@ -914,6 +914,10 @@ export default interface Resources {
           "subheader": "Notebooks and documents",
           "title": "Workspace"
         }
+      },
+      "updateBanner": {
+        "close": "Close update banner",
+        "message": "Your server has been recently updated to RSpace {version}. Check out the new features <helpDocs docLink=\"changelog\">outlined in our changelog</helpDocs>."
       }
     },
     "confirmationDialog": {
@@ -4826,6 +4830,11 @@ export default interface Resources {
         "title": "Empty {recordType}"
       },
       "errors": {
+        "invalidResultType": {
+          "body": "This link asks for the result type \"{resultType}\", which Inventory cannot list.",
+          "recoveryLink": "Go to Inventory search",
+          "title": "Invalid search link"
+        },
         "performSearchFailed": "Could not perform search.",
         "searchFailed": "Search failed."
       },
@@ -5771,6 +5780,11 @@ export default interface Resources {
         "search": {
           "help": "Typing `/rs-search [search term]` will look up your search term using RSpace basic search and post the first five results. Search term can be a document name, tag or global ID. For example, `/rs-search Example*`. If you've not already done so, please connect RSpace to Slack from the RSpace Apps tab to set up this feature."
         }
+      },
+      "webhook": {
+        "errors": {
+          "urlNotAllowed": "This webhook URL is not allowed. Use the webhook link copied from Slack or Microsoft Teams. If your organisation uses a different webhook address, ask your System Administrator to allow it."
+        }
       }
     },
     "connect": {
@@ -5981,10 +5995,8 @@ export default interface Resources {
           "restoreRevisionOfSignedDocument": "Unauthorized attempt by {0} to restore an earlier revision of a signed document",
           "retrieveJobById": "Unauthorized attempt by {0} to retrieve job by id",
           "revokeGlobalPiRole": "Unauthorized attempt by {0} to revoke the global PI role",
-          "saveAnnotation": "Unauthorized attempt by {0} to save an annotation",
           "saveChemicalStructure": "Unauthorized attempt by {0} to save a chemical structure",
           "saveMathEquation": "Unauthorized attempt by {0} to save a maths equation",
-          "saveSketch": "Unauthorized attempt by {0} to save a sketch",
           "sendExternalMessage": "Unauthorized attempt by {0} to send an external message",
           "shareFolder": "Unauthorized attempt by {0} to share folder {1}",
           "swapGroupPis": "Unauthorized attempt by {0} to swap group PIs",
@@ -6000,7 +6012,6 @@ export default interface Resources {
         "sysadminApiOnly": "Only sysadmin can use this API",
         "sysadminCreateSysadminOnly": "Only a sysadmin can create another sysadmin!",
         "sysadminIpRequired": "Sysadmin role with valid IP required for admin operations",
-        "userCreationSysadminOnly": "Creating user accounts requires a sysadmin role",
         "versionHistory": {
           "loginRequired": "Sorry, a Gallery item's version history is only available when you are logged in."
         }
@@ -6493,6 +6504,7 @@ export default interface Resources {
       "documentEdited": "Document Edited",
       "documentShared": "Document Shared",
       "documentUnshared": "Document Unshared",
+      "labGroupStorageAlert": "Lab Group Storage Alert",
       "processCompleted": "Process Completed",
       "processFailed": "Process Failed",
       "requestStatusChange": "Request Status Change"
@@ -7065,6 +7077,7 @@ export default interface Resources {
         "download": "Couldn't retrieve the file, please try again or contact your System Admin",
         "fileStoreNotFound": "Could not find file store with id: {0}",
         "fileSystemNotActive": "No active filesystem for id: {0}",
+        "fileSystemNotFound": "File system {0} no longer exists. It may have been deleted; reload the page to see the current list.",
         "filestoreNameNotUnique": "User already has a filestore named ''{0}'' - filestore name must be unique",
         "invalidNamePathFormat": "Wrong format of namePath: {0}",
         "invalidUrl": "Invalid connection URL. Try connecting to another Filestore or contact your System Admin",
@@ -7817,6 +7830,7 @@ export default interface Resources {
         "failed": "{0} could not complete:<br/>{1}<br/>{2}",
         "noDetails": "No error details in response",
         "status": {
+          "badRequest": "Status: {0} - the request was not valid.",
           "generic": "Status: {0}",
           "serverError": "Status: {0} - server error",
           "unauthorised": "Status: {0} - unauthorised or unavailable resource.",
@@ -8259,7 +8273,10 @@ export default interface Resources {
           "confirmDeletionConsequences": "Are you sure you want to delete the following group: <strong>{0}</strong>?",
           "groupRemoved": "Group removed",
           "removingGroupAction": "Removing group",
-          "searchingGroupsAction": "Searching groups list"
+          "savingStorageAlertAction": "Saving the storage alert threshold",
+          "searchingGroupsAction": "Searching groups list",
+          "storageAlertRemoved": "Storage alert switched off",
+          "storageAlertSaved": "Storage alert threshold set to {0, number} MB"
         },
         "ldap": {
           "allUsersHaveSid": "all users have non-empty SID assigned.",
@@ -8400,8 +8417,7 @@ export default interface Resources {
           "chemical": "Hint: double-click on the chemical structure to edit",
           "codeSample": "Hint: double-click on code sample to edit",
           "comment": "Hint: double-click on the comment to see the details",
-          "equation": "Hint: double-click on the math equation to edit",
-          "image": "Hint: double-click on the image to open annotation tool"
+          "equation": "Hint: double-click on the math equation to edit"
         },
         "mathjax": {
           "insertFailed": "Inserting formula failed.",
@@ -8426,14 +8442,6 @@ export default interface Resources {
           "retrieveListFailed": "Could not retrieve the list of protocols.",
           "retrieveProtocolFailed": "Could not retrieve protocol {0} from Protocols.io",
           "selectProtocol": "Please select one or more protocols to import"
-        },
-        "sketch": {
-          "largeBrush": "Large brush",
-          "loadAnnotationsFailed": "Loading annotations failed.",
-          "saveFailed": "Saving sketch/annotation failed.",
-          "smallBrush": "Small brush",
-          "zoomIn": "Zoom-In",
-          "zoomOut": "Zoom-out"
         },
         "snip": {
           "createFailed": "Creating new snippet failed.",
@@ -8754,14 +8762,12 @@ export default interface Resources {
           "folderEmpty": "This folder is empty.",
           "importWordFileType": "Word or Open Office",
           "importWordTitle": "Import from Word/Open Office",
-          "listView": "List View",
           "loadingRecords": "Loading records...",
           "openFolderAction": "Opening folder",
           "orderByTitle": "Order by {0}",
           "saveSettingsFailedAction": "Failed to save workspace settings",
           "searchNoResults": "Your search returned no results. Please modify your search or clear it below.",
-          "searchResultsShown": "Showing results of your search.",
-          "treeView": "Tree View"
+          "searchResultsShown": "Showing results of your search."
         },
         "notebookEditor": {
           "ajaxDeleteEntry": "Delete entry",
@@ -9486,7 +9492,15 @@ export default interface Resources {
         },
         "deleteLink": "Delete group",
         "pageTitle": "Lab Groups",
-        "showAllLink": "Show All"
+        "showAllLink": "Show All",
+        "storageAlert": {
+          "errors": {
+            "invalidThreshold": "Enter a whole number of MB from 1 to 999,999,999,999, or leave the field empty to switch the alert off."
+          },
+          "help": "Every sysadmin is notified once when the file usage of a Lab Group reaches this size. Leave the field empty to switch the alert off.",
+          "label": "Storage alert threshold (MB)",
+          "notification": "The members of Lab Group {0} (PI: {1}) are using {2} MB of file storage, which has reached the storage alert threshold of {3} MB. Checked on {4} UTC."
+        }
       },
       "ldap": {
         "authenticationEnabledMessage": "LDAP authentication is enabled.",
@@ -10734,7 +10748,10 @@ export default interface Resources {
     },
     "workspace": {
       "copy": {
-        "unknownName": "Unknown Name_Copy"
+        "errors": {
+          "blankName": "Each copy needs a name.",
+          "nameCount": "Each item to copy needs exactly one new name."
+        }
       },
       "delete": {
         "progress": "Deleting records"
@@ -11065,6 +11082,111 @@ export default interface Resources {
         "onlyOneUser": "Only one user can be unlocked at a time."
       }
     }
+  },
+  "valibot": {
+    "base64": "Invalid Base64: Received {received}",
+    "bic": "Invalid BIC: Received {received}",
+    "bytes": "Invalid bytes: Expected {expected} but received {received}",
+    "check": "Invalid input: Received {received}",
+    "checkAsync": "Invalid input: Received {received}",
+    "checkItems": "Invalid item: Received {received}",
+    "checkItemsAsync": "Invalid item: Received {received}",
+    "codePoints": "Invalid code points: Expected {expected} but received {received}",
+    "creditCard": "Invalid credit card: Received {received}",
+    "cuid2": "Invalid Cuid2: Received {received}",
+    "decimal": "Invalid decimal: Received {received}",
+    "digits": "Invalid digits: Received {received}",
+    "domain": "Invalid domain: Received {received}",
+    "email": "Invalid email: Received {received}",
+    "emoji": "Invalid emoji: Received {received}",
+    "empty": "Invalid length: Expected {expected} but received {received}",
+    "endsWith": "Invalid end: Expected {expected} but received {received}",
+    "entries": "Invalid entries: Expected {expected} but received {received}",
+    "everyItem": "Invalid item: Received {received}",
+    "excludes": "Invalid content: Expected {expected} but received {received}",
+    "finite": "Invalid finite: Received {received}",
+    "graphemes": "Invalid graphemes: Expected {expected} but received {received}",
+    "gtValue": "Invalid value: Expected {expected} but received {received}",
+    "guard": "Invalid input: Received {received}",
+    "hash": "Invalid hash: Received {received}",
+    "hexColor": "Invalid hex color: Received {received}",
+    "hexadecimal": "Invalid hexadecimal: Received {received}",
+    "imei": "Invalid IMEI: Received {received}",
+    "includes": "Invalid content: Expected {expected} but received {received}",
+    "integer": "Invalid integer: Received {received}",
+    "ip": "Invalid IP: Received {received}",
+    "ipv4": "Invalid IPv4: Received {received}",
+    "ipv6": "Invalid IPv6: Received {received}",
+    "isbn": "Invalid ISBN: Received {received}",
+    "isoDate": "Invalid date: Received {received}",
+    "isoDateTime": "Invalid date-time: Received {received}",
+    "isoDateTimeSecond": "Invalid date-time-second: Received {received}",
+    "isoTime": "Invalid time: Received {received}",
+    "isoTimeSecond": "Invalid time-second: Received {received}",
+    "isoTimestamp": "Invalid timestamp: Received {received}",
+    "isoWeek": "Invalid week: Received {received}",
+    "isrc": "Invalid ISRC: Received {received}",
+    "jwsCompact": "Invalid JWS compact: Received {received}",
+    "ksuid": "Invalid KSUID: Received {received}",
+    "length": "Invalid length: Expected {expected} but received {received}",
+    "ltValue": "Invalid value: Expected {expected} but received {received}",
+    "mac": "Invalid MAC: Received {received}",
+    "mac48": "Invalid 48-bit MAC: Received {received}",
+    "mac64": "Invalid 64-bit MAC: Received {received}",
+    "maxBytes": "Invalid bytes: Expected {expected} but received {received}",
+    "maxCodePoints": "Invalid code points: Expected {expected} but received {received}",
+    "maxEntries": "Invalid entries: Expected {expected} but received {received}",
+    "maxGraphemes": "Invalid graphemes: Expected {expected} but received {received}",
+    "maxLength": "Invalid length: Expected {expected} but received {received}",
+    "maxSize": "Invalid size: Expected {expected} but received {received}",
+    "maxValue": "Invalid value: Expected {expected} but received {received}",
+    "maxWords": "Invalid words: Expected {expected} but received {received}",
+    "mimeType": "Invalid MIME type: Expected {expected} but received {received}",
+    "minBytes": "Invalid bytes: Expected {expected} but received {received}",
+    "minCodePoints": "Invalid code points: Expected {expected} but received {received}",
+    "minEntries": "Invalid entries: Expected {expected} but received {received}",
+    "minGraphemes": "Invalid graphemes: Expected {expected} but received {received}",
+    "minLength": "Invalid length: Expected {expected} but received {received}",
+    "minSize": "Invalid size: Expected {expected} but received {received}",
+    "minValue": "Invalid value: Expected {expected} but received {received}",
+    "minWords": "Invalid words: Expected {expected} but received {received}",
+    "multipleOf": "Invalid multiple: Expected {expected} but received {received}",
+    "nanoid": "Invalid Nano ID: Received {received}",
+    "nonEmpty": "Invalid length: Expected {expected} but received {received}",
+    "notBytes": "Invalid bytes: Expected {expected} but received {received}",
+    "notCodePoints": "Invalid code points: Expected {expected} but received {received}",
+    "notEntries": "Invalid entries: Expected {expected} but received {received}",
+    "notGraphemes": "Invalid graphemes: Expected {expected} but received {received}",
+    "notLength": "Invalid length: Expected {expected} but received {received}",
+    "notSize": "Invalid size: Expected {expected} but received {received}",
+    "notValue": "Invalid value: Expected {expected} but received {received}",
+    "notValues": "Invalid value: Expected {expected} but received {received}",
+    "notWords": "Invalid words: Expected {expected} but received {received}",
+    "octal": "Invalid octal: Received {received}",
+    "parseBoolean": "Invalid boolean: Expected {expected} but received {received}",
+    "parseJson": "Invalid JSON: Received {received}",
+    "partialCheck": "Invalid input: Received {received}",
+    "rawCheck": "Invalid input: Received {received}",
+    "rawTransform": "Invalid input: Received {received}",
+    "regex": "Invalid format: Expected {expected} but received {received}",
+    "rfcEmail": "Invalid email: Received {received}",
+    "safeInteger": "Invalid safe integer: Received {received}",
+    "schema": "Invalid type: Expected {expected} but received {received}",
+    "size": "Invalid size: Expected {expected} but received {received}",
+    "slug": "Invalid slug: Received {received}",
+    "someItem": "Invalid item: Received {received}",
+    "startsWith": "Invalid start: Expected {expected} but received {received}",
+    "stringifyJson": "Invalid JSON: Received {received}",
+    "toBigint": "Invalid bigint: Received {received}",
+    "toDate": "Invalid date: Received {received}",
+    "toNumber": "Invalid number: Received {received}",
+    "toString": "Invalid string: Received {received}",
+    "ulid": "Invalid ULID: Received {received}",
+    "url": "Invalid URL: Received {received}",
+    "uuid": "Invalid UUID: Received {received}",
+    "value": "Invalid value: Expected {expected} but received {received}",
+    "values": "Invalid value: Expected {expected} but received {received}",
+    "words": "Invalid words: Expected {expected} but received {received}"
   },
   "workspace": {
     "export": {
@@ -11648,6 +11770,35 @@ export default interface Resources {
         "readError": "Could not read all of the documents",
         "title": "Export Documents to CSV",
         "unknownError": "Unknown reason"
+      },
+      "defaultSearch": {
+        "criteriaAnd": "{left} AND {right}",
+        "criteriaOr": "{left} OR {right}",
+        "criteriaWithFilters": "{criteria}; {filters}",
+        "criterion": "{label}: {term}",
+        "dateAny": "… to …",
+        "dateFrom": "{from} to …",
+        "dateRange": "{from} to {to}",
+        "dateUntil": "… to {to}",
+        "invalidSearch": "This search link is not valid, so the folder is shown instead.",
+        "isDefault": "This is your default search",
+        "linkFailedReason": "This search link could not be run: {reason}",
+        "linkNetworkError": "Could not run the search. Check your connection and reload.",
+        "options": "Default search options",
+        "remove": "Clear default search",
+        "removeConfirm": "Remove",
+        "removeFailed": "Could not remove default search",
+        "removeMessage": "Another tab has changed your default search. This removes it:",
+        "removeTitle": "Remove default search?",
+        "removed": "Default search removed",
+        "replaceConfirm": "Replace",
+        "replaceMessage": "This replaces your current default search:",
+        "replaceTitle": "Replace default search?",
+        "run": "Default search",
+        "save": "Save as default search",
+        "saveFailed": "Could not save default search",
+        "saved": "Default search saved",
+        "withinRecords": "Within records"
       },
       "filePicker": {
         "clickToSelect": "Click on the folder icon to select records.",

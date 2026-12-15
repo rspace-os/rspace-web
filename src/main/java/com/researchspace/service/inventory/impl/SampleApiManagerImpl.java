@@ -294,6 +294,9 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
       ApiSampleWithFullSubSamples apiSample,
       SampleTemplate sampleTemplate,
       User user) {
+    // Look the workbench up before any subsample joins a managed container: the query
+    // auto-flushes, and ORM 7 rejects a cascaded subsample whose sample is still transient.
+    Container workbench = containerDao.getWorkbenchForUser(user);
     Sample sample =
         sampleTemplate != null
             ? recordFactory.createSample(sampleName, user, sampleTemplate)
@@ -346,7 +349,7 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
       }
       sample.setSubSamples(newSubSamples);
     }
-    setWorkbenchAsParentForNewSubSamples(sample, user);
+    setWorkbenchAsParentForNewSubSamples(sample, workbench);
     sample.recalculateTotalQuantity();
 
     InventoryFieldNameUniquenessValidator.assertNoDuplicateFieldNames(sample);
@@ -379,8 +382,7 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
     }
   }
 
-  private void setWorkbenchAsParentForNewSubSamples(Sample sample, User user) {
-    Container workbench = containerDao.getWorkbenchForUser(user);
+  private void setWorkbenchAsParentForNewSubSamples(Sample sample, Container workbench) {
     for (SubSample ss : sample.getSubSamples()) {
       setWorkbenchAsParentForNewInventoryRecord(workbench, ss);
     }
@@ -984,7 +986,7 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
     SampleEntity copy;
     if (dbSample.isSample()) {
       Sample sampleCopy = ((Sample) dbSample).copy(user);
-      setWorkbenchAsParentForNewSubSamples(sampleCopy, user);
+      setWorkbenchAsParentForNewSubSamples(sampleCopy, containerDao.getWorkbenchForUser(user));
       copy = sampleDao.persistNewSample(sampleCopy);
     } else {
       SampleTemplate templateCopy = ((SampleTemplate) dbSample).copy(user);

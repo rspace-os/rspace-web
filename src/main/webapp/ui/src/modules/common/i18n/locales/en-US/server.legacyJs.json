@@ -7,6 +7,7 @@
       "failed": "{0} could not complete:<br/>{1}<br/>{2}",
       "noDetails": "No error details in response",
       "status": {
+        "badRequest": "Status: {0} - the request was not valid.",
         "generic": "Status: {0}",
         "serverError": "Status: {0} - server error",
         "unauthorised": "Status: {0} - unauthorised or unavailable resource.",
@@ -449,7 +450,10 @@
         "confirmDeletionConsequences": "Are you sure you want to delete the following group: <strong>{0}</strong>?",
         "groupRemoved": "Group removed",
         "removingGroupAction": "Removing group",
-        "searchingGroupsAction": "Searching groups list"
+        "savingStorageAlertAction": "Saving the storage alert threshold",
+        "searchingGroupsAction": "Searching groups list",
+        "storageAlertRemoved": "Storage alert switched off",
+        "storageAlertSaved": "Storage alert threshold set to {0, number} MB"
       },
       "ldap": {
         "allUsersHaveSid": "all users have non-empty SID assigned.",
@@ -590,8 +594,7 @@
         "chemical": "Hint: double-click on the chemical structure to edit",
         "codeSample": "Hint: double-click on code sample to edit",
         "comment": "Hint: double-click on the comment to see the details",
-        "equation": "Hint: double-click on the math equation to edit",
-        "image": "Hint: double-click on the image to open annotation tool"
+        "equation": "Hint: double-click on the math equation to edit"
       },
       "mathjax": {
         "insertFailed": "Inserting formula failed.",
@@ -616,14 +619,6 @@
         "retrieveListFailed": "Could not retrieve the list of protocols.",
         "retrieveProtocolFailed": "Could not retrieve protocol {0} from Protocols.io",
         "selectProtocol": "Please select one or more protocols to import"
-      },
-      "sketch": {
-        "largeBrush": "Large brush",
-        "loadAnnotationsFailed": "Loading annotations failed.",
-        "saveFailed": "Saving sketch/annotation failed.",
-        "smallBrush": "Small brush",
-        "zoomIn": "Zoom-In",
-        "zoomOut": "Zoom-out"
       },
       "snip": {
         "createFailed": "Creating new snippet failed.",
@@ -944,14 +939,12 @@
         "folderEmpty": "This folder is empty.",
         "importWordFileType": "Word or Open Office",
         "importWordTitle": "Import from Word/Open Office",
-        "listView": "List View",
         "loadingRecords": "Loading records...",
         "openFolderAction": "Opening folder",
         "orderByTitle": "Order by {0}",
         "saveSettingsFailedAction": "Failed to save workspace settings",
         "searchNoResults": "Your search returned no results. Please modify your search or clear it below.",
-        "searchResultsShown": "Showing results of your search.",
-        "treeView": "Tree View"
+        "searchResultsShown": "Showing results of your search."
       },
       "notebookEditor": {
         "ajaxDeleteEntry": "Delete entry",

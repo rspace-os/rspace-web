@@ -43,7 +43,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 
-/** Only active in 'run' mode to facilitate API tests */
 @ApiController
 public class FormsApiController extends BaseApiController implements FormsApi {
 

@@ -11,8 +11,8 @@ import java.util.Optional;
  * com.researchspace.service.impl.license.NoCheckLicenseService} so that tests need not concern
  * themselves with licensing.
  *
- * <p>For running the application in 'run' or 'prod' profiles, a Web service implementation is
- * provided. The location and key to access the license server is defined in the relevant
+ * <p>For running the application in the 'prod' profile, a Web service implementation is provided.
+ * The location and key to access the license server is defined in the relevant
  * deployment.properties file.
  */
 public interface LicenseService {

@@ -25,7 +25,7 @@ const mockAxios = new MockAdapter(axios);
  */
 function mockNetwork() {
   // Analytics provider
-  mockAxios.onGet("/session/ajax/analyticsProperties").reply(200, { analyticsEnabled: false });
+  mockAxios.onGet("/public/analyticsProperties").reply(200, { analyticsEnabled: false });
 
   // UiPreferences provider
   mockAxios.onGet("/userform/ajax/preference").reply(200, {});

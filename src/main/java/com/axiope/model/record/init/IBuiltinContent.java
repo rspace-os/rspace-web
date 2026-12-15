@@ -48,4 +48,7 @@ public interface IBuiltinContent {
   String getFormIconName();
 
   boolean isForm(String formName);
+
+  /** The name of the form or sample template this content creates. */
+  String getBuiltinName();
 }

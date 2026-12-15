@@ -133,6 +133,8 @@
   "appBar": {
     "aboutRSpace": "About RSpace",
     "accountMenu": "Account Menu",
+    "accountMenuAccessible": "Account Menu {name} ({initials})",
+    "accountMenuNamed": "Account Menu {name}",
     "apps": "Apps",
     "brandingAlt": "branding",
     "closeSidebar": "close sidebar",
@@ -173,6 +175,10 @@
         "subheader": "Notebooks and documents",
         "title": "Workspace"
       }
+    },
+    "updateBanner": {
+      "close": "Close update banner",
+      "message": "Your server has been recently updated to RSpace {version}. Check out the new features <helpDocs docLink=\"changelog\">outlined in our changelog</helpDocs>."
     }
   },
   "confirmationDialog": {

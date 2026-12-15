@@ -20,9 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
-import org.springframework.stereotype.Component;
 
-@Component("loadUsersFromCSVOnStartUpInitialisor")
 @Deprecated // this is not used in production and doesn't create a useful ser.
 //  admin users to bootstrap system are now created through liquibase
 public class LoadUsersFromCSVOnStartUpInitialisor extends AbstractAppInitializor {

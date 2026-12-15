@@ -9,8 +9,8 @@ import { browserslistToTargets } from "lightningcss";
 import type { Alias, Plugin, PluginOption, UserConfig } from "vite";
 import { normalizePath } from "vite";
 import { configDefaults, defineConfig } from "vitest/config";
-import bundleEntries from "./bundleEntries.json";
-import { flattenMessages } from "./src/modules/common/i18n/flattenMessages";
+import bundleEntries from "./bundleEntries.json" with { type: "json" };
+import { flattenMessages } from "./src/modules/common/i18n/flattenMessages.ts";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -394,19 +394,28 @@ export default defineConfig(async ({ mode }) => {
       projects: [
         {
           extends: true,
-          test: { name: "node", environment: "node", setupFiles: [], include: nodeTestFiles },
+          // `vitest doctor` measured these pure-utility files 64% faster without per-file
+          // isolation, and they passed its shuffled-order shared-state check.
+          // Files in this project share state. Keep them free of module mocks and global mutations.
+          test: { name: "node", environment: "node", setupFiles: [], include: nodeTestFiles, isolate: false },
         },
         {
           extends: true,
           test: {
             name: "jsdom",
             environment: "jsdom",
+            // `vitest doctor` measured vmForks 68% faster than forks on a GitHub-hosted-sized runner.
+            pool: "vmForks",
             setupFiles: ["./src/__tests__/setup.ts"],
             include: ["**/?*.test.(js|cjs|mjs|jsx|ts|tsx)"],
             exclude: [...configDefaults.exclude, ...nodeTestFiles],
           },
         },
       ],
+      // VM contexts leak memory, so recycle each worker at this heap size; recycling a fork is cheap.
+      // Vitest reads this only from the root config, and its default share of system memory ran an
+      // 8 GB machine out of memory.
+      vmMemoryLimit: "1GB",
       testTimeout: 20000,
       reporters: ["default", "junit"],
       outputFile: {

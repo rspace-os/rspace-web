@@ -10,13 +10,11 @@ import java.io.IOException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import org.springframework.stereotype.Service;
 
 /***
  * Dummy implementation of ChemistryProvider. Used as a default with no functionality when no other chemistry is used
  * and for integration tests.
  */
-@Service
 public class DefaultChemistryProvider implements ChemistryProvider {
 
   private String chemString = "";

@@ -547,27 +547,6 @@ public class GalleryControllerMVCIT extends MVCTestBase {
   }
 
   @Test
-  public void viewerImages() throws Exception {
-    RecordInformation imageInfo = uploadImageToGallery();
-    byte[] data =
-        mockMvc
-            .perform(getViewerImage(imageInfo).principal(owner::getUsername))
-            .andExpect(status().is2xxSuccessful())
-            .andReturn()
-            .getResponse()
-            .getContentAsByteArray();
-    BufferedImage image = getImageFromBytes(data);
-    assertEquals(644, image.getWidth());
-    // unauthorised can't view
-    User other = createInitAndLoginAnyUser();
-    MvcResult result =
-        mockMvc
-            .perform(getViewerImage(imageInfo).principal(new MockPrincipal(other.getUsername())))
-            .andReturn();
-    assertAuthorizationException(result);
-  }
-
-  @Test
   public void createCopyAndDeleteSnippet_RSPAC_1270() throws Exception {
     User user = createInitAndLoginAnyUser();
     StructuredDocument doc =
@@ -843,10 +822,6 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     return get("/gallery/getThumbnail/{id}/{unused}", imageInfo.getId() + "", "12334");
   }
 
-  private MockHttpServletRequestBuilder getViewerImage(RecordInformation imageInfo) {
-    return get("/gallery/getViewerImage/{id}", imageInfo.getId() + "", "12334");
-  }
-
   private BufferedImage getImageFromBytes(byte[] fullImageBytes) throws IOException {
     return ImageIO.read(new ByteArrayInputStream(fullImageBytes));
   }
@@ -895,7 +870,8 @@ public class GalleryControllerMVCIT extends MVCTestBase {
             "standardUser", Constants.USER_ROLE, false, 1);
     StructuredDocument doc =
         createBasicDocumentInRootFolderWithText(setup.user, "published text with image");
-    EcatImage image = addImageToField(doc.getFields().get(0), setup.user);
+    Field field = doc.getFields().get(0);
+    EcatImage image = addImageToField(field, setup.user);
     publishAndRegisterForCleanup(setup.user, doc.getId());
 
     logoutCurrentUser();
@@ -905,8 +881,13 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     // refusal below cannot be a plain missing-READ denial — deleting the guest guard from
     // MediaManagerImpl.getIdsOfLinkedDocuments turns the assertion after this one red
     mockMvc
-        .perform(get("/public/publicView/gallery/getViewerImage/" + image.getId()))
-        .andExpect(status().is2xxSuccessful());
+        .perform(
+            get(
+                "/public/publicView/image/getImage/{id}/{unused}",
+                field.getId() + "-" + image.getId(),
+                "1"))
+        .andExpect(status().is2xxSuccessful())
+        .andExpect(result -> assertNull(result.getResolvedException()));
 
     MvcResult guestResult =
         mockMvc

@@ -29,6 +29,4 @@ public interface EcatImageAnnotationManager {
   EcatImageAnnotation getByParentIdAndImageId(long parentId, long imageId, User user);
 
   void delete(long id, User user) throws Exception;
-
-  String removeBackgroundImageNodesFromZwibblerAnnotation(String annotations);
 }

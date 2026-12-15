@@ -118,6 +118,11 @@ public class UserDeletionDaoHibernate implements UserDeletionDao {
     deleteGroupMembershipEvent(userId, session);
     deleteExternalStorageLocation(userId, session);
 
+    // The deletes above are native SQL, so anything this session already loaded (the user's
+    // records, forms, folders) is still managed and still points at the user. Drop it before
+    // removing the user, or the flush rejects those references.
+    session.flush();
+    session.clear();
     userDao.remove(userId);
 
     return new ServiceOperationResult<>(toDelete, true, "Temporary [" + userId + "] deleted");

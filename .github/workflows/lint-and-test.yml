@@ -61,6 +61,8 @@ jobs:
               - 'package.json'
               - 'pnpm-lock.yaml'
               - 'pnpm-workspace.yaml'
+              - 'scripts/*.ts'
+              - 'scripts/tsconfig.json'
               - '.github/workflows/**'
             java:
               - 'src/main/java/**'
