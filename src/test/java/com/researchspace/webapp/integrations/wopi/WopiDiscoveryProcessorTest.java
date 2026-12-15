@@ -28,6 +28,16 @@ class WopiDiscoveryProcessorTest {
   }
 
   @Test
+  void discoveryXmlWithAnyDoctypeIsRejected() {
+    String xml =
+        "<?xml version=\"1.0\"?>"
+            + "<!DOCTYPE wopi-discovery>"
+            + "<wopi-discovery><net-zone/></wopi-discovery>";
+
+    assertThrows(JAXBException.class, () -> processor.parseDiscoveryXml(new StringReader(xml)));
+  }
+
+  @Test
   void sameDiscoveryXmlWithoutTheEntityParses() throws Exception {
     String xml =
         "<?xml version=\"1.0\"?>"

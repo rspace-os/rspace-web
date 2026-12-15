@@ -577,8 +577,12 @@ public class JSONClient {
     RedirectRefusedException(URI location) {
       super(
           "OMERO redirected to another server: "
-              + URIUtils.extractHost(location).toURI()
+              + describe(URIUtils.extractHost(location))
               + ". Check that omero.api.url uses the scheme, host and port OMERO is served on.");
+    }
+
+    private static String describe(HttpHost host) {
+      return host == null ? "an address with no valid host" : host.toURI();
     }
   }
 

@@ -166,6 +166,16 @@ public class JSONClientTest {
     }
   }
 
+  @Test
+  public void redirectWithNoHostIsRefused() {
+    mockServer.get("/thumb/5/96/").redirect("file:///x");
+    JSONClient.RedirectRefusedException e =
+        assertThrows(
+            JSONClient.RedirectRefusedException.class,
+            () -> jsonClient.getRenderedThumbnail(baseUrl + "/thumb/", 5, 96));
+    assertThat(e.getMessage()).contains("no valid host");
+  }
+
   @SneakyThrows
   @Test
   public void loginRedirectToAnotherServerIsRefusedNotTreatedAsBadCredentials() {
