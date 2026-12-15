@@ -1,5 +1,5 @@
 import { pick } from "es-toolkit";
-import { action, computed, makeObservable, observable } from "mobx";
+import { action, computed, makeObservable, observable, observableRef } from "mobx";
 import type React from "react";
 import { isMobile } from "react-device-detect";
 import i18n from "@/modules/common/i18n";
@@ -47,6 +47,19 @@ export default class UiStore {
   // @ts-expect-error It is set by the constructor's call to updateViewportSize
   viewportSize: (typeof breakpoints)[keyof typeof breakpoints];
   dirty: boolean = false;
+  /*
+   * The request last shown on the Requests page, kept here (like the search pages' activeResult in
+   * SearchStore) so that leaving the page and returning to it, e.g. with the browser's Back and
+   * Forward buttons, shows the same request again.
+   */
+  lastSelectedSampleRequestId: number | null = null;
+  /*
+   * Which Requests pane was last shown, so that returning to the page in a single-column layout
+   * reopens the details only when the user left with them visible. Recorded by the Requests page's
+   * own pane switches rather than read from visiblePanel on leaving, as navigating away resets
+   * visiblePanel before the page unmounts.
+   */
+  lastSampleRequestsPanel: Panel = "left";
   discardChangesCallback: () => Promise<void> = async () => {};
 
   /*
@@ -75,9 +88,13 @@ export default class UiStore {
       infoVisible: observable,
       dialogVisiblePanel: observable,
       confirmPageNavigation: observable,
-      confirmationDialogProps: observable.ref,
+      confirmationDialogProps: observableRef,
       viewportSize: observable,
       dirty: observable,
+      lastSelectedSampleRequestId: observable,
+      setLastSelectedSampleRequestId: action,
+      lastSampleRequestsPanel: observable,
+      setSampleRequestsPanel: action,
       updateViewportSize: action,
       addAlert: observable,
       toggleSidebar: action,
@@ -166,6 +183,16 @@ export default class UiStore {
     this.visiblePanel = panel;
   }
 
+  setLastSelectedSampleRequestId(id: number | null) {
+    this.lastSelectedSampleRequestId = id;
+  }
+
+  /** Shows a Requests page pane, remembering it for the next visit (see lastSampleRequestsPanel). */
+  setSampleRequestsPanel(panel: Panel) {
+    this.visiblePanel = panel;
+    this.lastSampleRequestsPanel = panel;
+  }
+
   setDialogVisiblePanel(panel: Panel) {
     this.dialogVisiblePanel = panel;
   }
@@ -219,7 +246,7 @@ export default class UiStore {
           message,
           yesLabel,
           noLabel,
-          yes: () => {
+          yes: action(() => {
             const returnYes = action(() => {
               this.closeConfirmationDialog();
               resolve(true);
@@ -231,7 +258,7 @@ export default class UiStore {
             } else {
               returnYes();
             }
-          },
+          }),
           no: () => {
             this.closeConfirmationDialog();
             resolve(false);

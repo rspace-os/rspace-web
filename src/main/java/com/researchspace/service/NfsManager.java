@@ -50,6 +50,12 @@ public interface NfsManager {
 
   List<NfsFileSystemInfo> getActiveFileSystemInfos(User user);
 
+  /**
+   * Creates a file system when its id is null, otherwise updates the existing one.
+   *
+   * @throws IllegalArgumentException if the id is set but no such file system exists, for example
+   *     because another sysadmin deleted it
+   */
   void saveNfsFileSystem(NfsFileSystem fileSystem);
 
   boolean deleteNfsFileSystem(Long id);

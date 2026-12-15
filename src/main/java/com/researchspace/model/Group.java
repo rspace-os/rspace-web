@@ -42,6 +42,7 @@ import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
 import org.apache.shiro.authz.Permission;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Formula;
 
 /** A Group of users. */
@@ -78,6 +79,7 @@ public class Group extends AbstractUserOrGroupImpl
   private Long communityId = Community.DEFAULT_COMMUNITY_ID;
   private Set<Community> communities = new HashSet<>();
   private boolean selfService = false;
+  private boolean storageAlertSent;
   private int memberCount = 0;
   private UserRaid raid;
 
@@ -158,6 +160,21 @@ public class Group extends AbstractUserOrGroupImpl
     this.publicationAllowed = publicationAllowed;
   }
 
+  /**
+   * True while sysadmins have been alerted about this Lab Group's storage usage and it has not
+   * dropped below the threshold since. Only GroupDao.setStorageAlertSent writes it, so saving a
+   * Group loaded before an alert run cannot reset it.
+   */
+  @Column(insertable = false, updatable = false)
+  public boolean isStorageAlertSent() {
+    return storageAlertSent;
+  }
+
+  // private so request binding cannot set it; GroupDao.setStorageAlertSent changes it
+  private void setStorageAlertSent(boolean storageAlertSent) {
+    this.storageAlertSent = storageAlertSent;
+  }
+
   public void setAutoshareEnabled(boolean autoshareEnabled) {
     this.autoshareEnabled = autoshareEnabled;
   }
@@ -192,6 +209,7 @@ public class Group extends AbstractUserOrGroupImpl
       mappedBy = "group",
       orphanRemoval = true,
       fetch = FetchType.EAGER)
+  @BatchSize(size = 50)
   public Set<UserGroup> getUserGroups() {
     return userGroups;
   }

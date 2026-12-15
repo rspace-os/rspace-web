@@ -7,6 +7,7 @@ import TagListing from "../../../components/Tags/TagListing";
 import NavigateContext from "../../../stores/contexts/Navigate";
 import type { HasEditableFields } from "../../../stores/definitions/Editable";
 import type { Tag } from "../../../stores/definitions/Tag";
+import { tagSearchUrl } from "../../Search/tagSearchUrl";
 import BatchFormField from "../Inputs/BatchFormField";
 
 const MAX_TOTAL = 8000;
@@ -53,7 +54,7 @@ function Tags<
         // id prop is ignored because there is no singular HTMLInputElement to attach it to
         <TagListing
           onClick={(tag) => {
-            navigate(`/inventory/search?query=l: (tags:"${tag.value}")`);
+            navigate(tagSearchUrl(tag.value));
           }}
           tags={fieldOwner.fieldValues.tags}
           {...(fieldOwner.isFieldEditable("tags")

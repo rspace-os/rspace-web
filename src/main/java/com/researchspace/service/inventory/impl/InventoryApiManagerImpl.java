@@ -56,8 +56,12 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.Deque;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -191,9 +195,8 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
       User user,
       boolean omittedLinkPreservesExisting) {
     ApiInventoryLink apiLink = apiField.getLink();
-    String target = apiLink == null ? null : apiLink.getTargetGlobalId();
     InventoryLink existing = field.getLink();
-    if (StringUtils.isBlank(target)) {
+    if (apiLink == null || !apiLink.hasTarget()) {
       if (existing == null) {
         return false;
       }
@@ -203,26 +206,39 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
       field.setLink(null); // orphanRemoval hard-deletes the dereferenced row at flush
       return true;
     }
-    Long effectivePin =
-        apiLink.derivedVersionPin() != null ? apiLink.derivedVersionPin() : apiLink.getVersionPin();
-    // compare on the parsed base id: the row holds the unsuffixed id (the pin lives in versionPin),
-    // so a suffixed "SA2v4" would never compare equal and every save would fire a spurious update
-    GlobalIdentifier incoming = parseTargetOrNull(target);
     if (existing != null
-        && incoming != null
-        && incoming.getPrefix() == existing.getTargetPrefix()
-        && Objects.equals(incoming.getDbId(), existing.getTargetDbId())
-        && Objects.equals(effectivePin, existing.getVersionPin())
+        && isSameTarget(apiLink, existing)
         && Objects.equals(apiLink.getRelationType(), existing.getRelationType())) {
       return false;
     }
     assertRelationAllowed(field, apiLink.getRelationType());
+    if (existing != null && apiLink.hasFilestoreTarget() && isSameTarget(apiLink, existing)) {
+      // only the owner passes the target check, so a colleague, or the owner once the filestore is
+      // removed, could not change the relation of a link they did not repoint (ADR 0016)
+      existing.setRelationType(apiLink.getRelationType());
+      return true;
+    }
     if (existing != null) {
       field.setLink(inventoryLinkManager.updateLink(existing, apiLink, user));
     } else {
       field.setLink(inventoryLinkManager.createLink(apiLink, user));
     }
     return true;
+  }
+
+  private boolean isSameTarget(ApiInventoryLink apiLink, InventoryLink existing) {
+    if (apiLink.hasFilestoreTarget()) {
+      return InventoryLinkValidator.isSameFilestoreTarget(apiLink, existing);
+    }
+    Long effectivePin =
+        apiLink.derivedVersionPin() != null ? apiLink.derivedVersionPin() : apiLink.getVersionPin();
+    // compare on the parsed base id: the row holds the unsuffixed id (the pin lives in versionPin),
+    // so a suffixed "SA2v4" would never compare equal and every save would fire a spurious update
+    GlobalIdentifier incoming = parseTargetOrNull(apiLink.getTargetGlobalId());
+    return incoming != null
+        && incoming.getPrefix() == existing.getTargetPrefix()
+        && Objects.equals(incoming.getDbId(), existing.getTargetDbId())
+        && Objects.equals(effectivePin, existing.getVersionPin());
   }
 
   /**
@@ -266,6 +282,9 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
                           && Objects.equals(f.getId(), apiField.getId()))
               .findFirst();
       if (dbFieldOpt.isPresent()) {
+        if (isTemplate) {
+          rejectFilestoreTargetOnTemplate(apiField.getLink());
+        }
         rejectSelfLink(apiField.getLink(), dbRecord);
         changed |=
             applyLinkFieldValue((InventoryLinkField) dbFieldOpt.get(), apiField, user, isTemplate);
@@ -286,8 +305,16 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
       InventoryRecord dbTemplate,
       User user) {
     if (toAdd instanceof InventoryLinkField linkField) {
+      rejectFilestoreTargetOnTemplate(apiField.getLink());
       rejectSelfLink(apiField.getLink(), dbTemplate);
       applyLinkFieldValue(linkField, apiField, user, true);
+    }
+  }
+
+  /** ADR 0016: a default link would stamp one user's personal filestore onto everyone's items. */
+  private void rejectFilestoreTargetOnTemplate(ApiInventoryLink apiLink) {
+    if (apiLink != null && apiLink.hasFilestoreTarget()) {
+      throw new ApiRuntimeException("errors.inventory.field.linkFilestoreTargetOnTemplate");
     }
   }
 
@@ -520,10 +547,45 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
         (long) dbRecords.size(), pgCrit.getPageNumber().intValue(), contentPage, user);
   }
 
+  /**
+   * The page's containers and every container the outgoing records show as a current or former
+   * parent. Container DTOs show their own current and former parents too, so the links are followed
+   * to the end.
+   */
+  private static Collection<Container> containersShownOnPage(
+      List<? extends InventoryRecord> records) {
+    Deque<Container> toVisit = new ArrayDeque<>();
+    for (InventoryRecord record : records) {
+      if (record instanceof Container) {
+        toVisit.add((Container) record);
+      } else if (record instanceof MovableInventoryRecord) {
+        addShownParents((MovableInventoryRecord) record, toVisit);
+      }
+    }
+    Map<Long, Container> shownById = new LinkedHashMap<>();
+    while (!toVisit.isEmpty()) {
+      Container container = toVisit.poll();
+      if (shownById.putIfAbsent(container.getId(), container) == null) {
+        addShownParents(container, toVisit);
+      }
+    }
+    return shownById.values();
+  }
+
+  private static void addShownParents(MovableInventoryRecord record, Deque<Container> toVisit) {
+    if (record.getParentContainer() != null) {
+      toVisit.add(record.getParentContainer());
+    }
+    if (record.getLastNonWorkbenchParent() != null) {
+      toVisit.add(record.getLastNonWorkbenchParent());
+    }
+  }
+
   @Override
   public ApiInventorySearchResult convertToApiInventorySearchResult(
       Long totalHits, Integer pageNumber, List<? extends InventoryRecord> dbRecords, User user) {
 
+    containerDao.loadBarcodes(containersShownOnPage(dbRecords));
     List<ApiInventoryRecordInfo> contentInfos = new ArrayList<>();
     for (InventoryRecord invRec : dbRecords) {
       ApiInventoryRecordInfo apiInvRec = ApiInventoryRecordInfo.fromInventoryRecord(invRec);

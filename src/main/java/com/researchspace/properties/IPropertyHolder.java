@@ -204,6 +204,9 @@ public interface IPropertyHolder extends Versionable {
 
   String getSignupCaptchaSiteKey();
 
+  /** Google OAuth client ID that Community 'Sign in with Google' tokens must be issued to */
+  String getGoogleSigninClientId();
+
   boolean isProfileEmailEditable();
 
   boolean isProfileNameEditable();
@@ -242,13 +245,6 @@ public interface IPropertyHolder extends Versionable {
 
   /** Folder that archives imported by server path must sit inside; blank means none is set. */
   String getImportArchiveFromServerFolder();
-
-  /**
-   * Filestore implementation used by this RSpace instance.
-   *
-   * @return 'LOCAL' for standard filestore, but may be other.
-   */
-  String getFileStoreType();
 
   /**
    * Boolean value of the property <code>sysadmin.limitedIpAddresses.enabled</code>
@@ -325,4 +321,10 @@ public interface IPropertyHolder extends Versionable {
   boolean isRsDevUnsafeMoveAllowed();
 
   Map<String, String> getUiFooterUrls();
+
+  /**
+   * Returns boolean value of <code>ui.updateBanner.enabled</code> property: whether users see a
+   * banner above the app bar naming the RSpace version the server now runs.
+   */
+  boolean isUpdateBannerEnabled();
 }

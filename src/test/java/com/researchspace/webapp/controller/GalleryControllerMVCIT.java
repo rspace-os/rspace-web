@@ -28,6 +28,7 @@ import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.GalleryFilterCriteria;
 import com.researchspace.model.field.Field;
+import com.researchspace.model.preference.HierarchicalPermission;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.RecordInformation;
@@ -546,27 +547,6 @@ public class GalleryControllerMVCIT extends MVCTestBase {
   }
 
   @Test
-  public void viewerImages() throws Exception {
-    RecordInformation imageInfo = uploadImageToGallery();
-    byte[] data =
-        mockMvc
-            .perform(getViewerImage(imageInfo).principal(owner::getUsername))
-            .andExpect(status().is2xxSuccessful())
-            .andReturn()
-            .getResponse()
-            .getContentAsByteArray();
-    BufferedImage image = getImageFromBytes(data);
-    assertEquals(644, image.getWidth());
-    // unauthorised can't view
-    User other = createInitAndLoginAnyUser();
-    MvcResult result =
-        mockMvc
-            .perform(getViewerImage(imageInfo).principal(new MockPrincipal(other.getUsername())))
-            .andReturn();
-    assertAuthorizationException(result);
-  }
-
-  @Test
   public void createCopyAndDeleteSnippet_RSPAC_1270() throws Exception {
     User user = createInitAndLoginAnyUser();
     StructuredDocument doc =
@@ -842,16 +822,13 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     return get("/gallery/getThumbnail/{id}/{unused}", imageInfo.getId() + "", "12334");
   }
 
-  private MockHttpServletRequestBuilder getViewerImage(RecordInformation imageInfo) {
-    return get("/gallery/getViewerImage/{id}", imageInfo.getId() + "", "12334");
-  }
-
   private BufferedImage getImageFromBytes(byte[] fullImageBytes) throws IOException {
     return ImageIO.read(new ByteArrayInputStream(fullImageBytes));
   }
 
   @Test
   public void getLinkedDocumentsRequiresReadPermissionOnMediaFile_RSDEV1329() throws Exception {
+    setPublishing(HierarchicalPermission.ALLOWED);
     RecordInformation imageInfo = uploadImageToGallery();
 
     // the endpoint resolves the subject from the Shiro session
@@ -883,6 +860,7 @@ public class GalleryControllerMVCIT extends MVCTestBase {
 
   @Test
   public void getLinkedDocumentsRefusesPublishedViewGuest_RSDEV1329() throws Exception {
+    setPublishing(HierarchicalPermission.ALLOWED);
     // The route a real anonymous visitor takes: the published view logs in the anonymous guest
     // account, and the guest gains READ on media embedded in the published document (via
     // isPermittedViaMediaLinksToRecords). The linked-documents list must still be refused, and
@@ -892,7 +870,8 @@ public class GalleryControllerMVCIT extends MVCTestBase {
             "standardUser", Constants.USER_ROLE, false, 1);
     StructuredDocument doc =
         createBasicDocumentInRootFolderWithText(setup.user, "published text with image");
-    EcatImage image = addImageToField(doc.getFields().get(0), setup.user);
+    Field field = doc.getFields().get(0);
+    EcatImage image = addImageToField(field, setup.user);
     publishAndRegisterForCleanup(setup.user, doc.getId());
 
     logoutCurrentUser();
@@ -902,8 +881,13 @@ public class GalleryControllerMVCIT extends MVCTestBase {
     // refusal below cannot be a plain missing-READ denial — deleting the guest guard from
     // MediaManagerImpl.getIdsOfLinkedDocuments turns the assertion after this one red
     mockMvc
-        .perform(get("/public/publicView/gallery/getViewerImage/" + image.getId()))
-        .andExpect(status().is2xxSuccessful());
+        .perform(
+            get(
+                "/public/publicView/image/getImage/{id}/{unused}",
+                field.getId() + "-" + image.getId(),
+                "1"))
+        .andExpect(status().is2xxSuccessful())
+        .andExpect(result -> assertNull(result.getResolvedException()));
 
     MvcResult guestResult =
         mockMvc

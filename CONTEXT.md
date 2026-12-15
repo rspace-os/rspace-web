@@ -17,7 +17,9 @@ resolved during design. This file is a glossary only — no implementation detai
   read-only to non-owners. The first such instrument template is named
   `Instrument (PIDINST 1.0)`: its fields map 1-to-1 to the PIDINST/B2INST payload.
   For samples the equivalents are the seeded standard templates (Antibody,
-  Bacteria, etc.).
+  Bacteria, etc.). A shared built-in sample template has its built-in name and
+  belongs to the default templates owner. A template that a user owns with the
+  same name is a separate template.
 - **Default templates owner** — the single account that owns the default templates.
   All users have full read of (and therefore may duplicate) any template owned by
   this account.
@@ -377,6 +379,26 @@ resolved during design. This file is a glossary only — no implementation detai
   entries are skipped as another server's.
   _Avoid_: dropped entry, lost link, failed link, unresolved identifier
 
+## Publications
+
+- **Publication** — an ELN document or notebook made viewable without signing
+  in, through its publication link. A notebook's publication covers all its
+  current and future entries. Every signed-in user can read any publication,
+  whichever kind it is.
+  _Avoid_: public share
+- **Publication link** — the unguessable token that addresses a publication's
+  public page; whoever holds it can view the publication. Distinct from the
+  Public link suffix of an Inventory identifier.
+  _Avoid_: public link, capability URL
+- **Internet publication** — a publication made with "Publish on the internet":
+  listed on RSpace's public list of published documents and open to search
+  engines, so its publication link is no secret.
+  _Avoid_: listed publication, public document
+- **Link-only publication** — a publication made with "Publish a link": not
+  listed, and search engines are told not to index it. RSpace never hands a
+  visitor who is not signed in its publication link by Global ID.
+  _Avoid_: unlisted publication, private publication
+
 ## Record version history
 
 - **Revision** — a single audit row: one recorded change to a record, identified
@@ -405,7 +427,7 @@ resolved during design. This file is a glossary only — no implementation detai
 - **Local Gallery item** — a Gallery item whose bytes RSpace itself stores. The
   only kind that has a version history, because only these are audited.
 - **Filestore item** — a Gallery item that lives on an external store (S3, iRODS,
-  Samba) and is only referenced by RSpace. Has no version history at all: RSpace
+  Samba, SFTP) and is only referenced by RSpace. Has no version history at all: RSpace
   never recorded its changes and cannot.
 - **Pinned version view** — a record displayed as it was at one past version,
   reached by a shareable link and never editable. The version history lists
@@ -419,6 +441,50 @@ resolved during design. This file is a glossary only — no implementation detai
   references shown beside a pinned version view are the item's, not that
   version's, and must be worded so no one reads them as the latter.
   _Avoid_: backlink to a version, version reference
+
+## Filestore links
+
+- **Filestore link** — a reference from the text of an ELN document to a
+  Filestore item, a file or a folder. A document may hold several, and one item
+  may be linked from many documents. An Inventory item refers to a Filestore
+  item differently: through a Link field whose Link target is that item.
+  _Avoid_: nfs link, remote file link, netfiles link
+- **Linked document** — an ELN document whose current, non-deleted content holds
+  a Filestore link to a given item. The Gallery Info panel lists "Linked
+  Documents" for local Gallery items and Filestore items alike; for a Filestore
+  item the metadata sidecar and the filestores API report the same thing. On a
+  file system where each user signs in with their own login, only links made
+  through the user's own filestores count, since two logins can see different
+  files at one path, and only links whose path the file system opens as the same
+  file as the item's, leading slashes included; the same holds for the Inventory
+  items linking the item.
+  _Avoid_: linking document, referencing document
+- **Filestore link index** — RSpace's own record of every Filestore link in
+  current document content, kept in step with the documents so that the Linked
+  documents of a Filestore item can be answered without reading every document.
+  _Avoid_: link table, nfs link table
+- **Metadata sidecar** — the DataCite-style YAML record RSpace composes for the
+  files of an S3 folder and can save next to them; the Gallery action that
+  creates it is labelled "Generate Data Record". It names, by their Global ID
+  page, the folder's Linked documents and the Inventory items whose Link target
+  is the folder or one of its files.
+  _Avoid_: data record (outside the UI label), sidecar file
+
+## Inventory links
+
+- **Link field** — a field of an Inventory item, either a Custom field of its
+  template or an Extra field, that holds one link: a relation type from the
+  DataCite vocabulary and a Link target. A template's Link field may restrict
+  the relation types and carry a default link for the items created from it.
+  _Avoid_: reference field, relation field
+- **Link target** — what a Link field points at. Either an RSpace record named
+  by its Global ID (an Inventory item or template, an ELN document, a notebook
+  or a Local Gallery item), optionally pinned to one of its versions, or a
+  Filestore item named by the filestore it is reached through and its path
+  there. A Filestore item has no version to pin and cannot be a template's
+  default link; only the owner of that filestore can choose it as a target or
+  be told its name, while a copy or a transfer of the item keeps the link.
+  _Avoid_: linked record (a Filestore item is not a record), link destination
 
 ## Internationalization (i18n)
 
@@ -617,6 +683,23 @@ resolved during design. This file is a glossary only — no implementation detai
   this check.
   _Avoid_: enabled (that is the user's own per-app toggle)
 
+- **Lab Group storage usage** — the total size of all files owned by the members of a Lab
+  Group, the figure the sysadmin Groups list shows as File Usage. It counts every file of
+  each member, not what is shared with the group, so a user in two Lab Groups counts in
+  full in both; deleting documents or files in RSpace does not lower it. Project Groups
+  and Collaboration Groups have no such figure.
+  _Avoid_: group quota, shared storage, group size (that is the member count)
+
+- **Storage alert threshold** — the one size, a whole number of MB, that a sysadmin sets
+  for the whole instance and against which every Lab Group's storage usage is checked, on
+  a schedule (each day unless the installation changes it) and whenever the threshold is
+  saved. Every sysadmin with an enabled account is told once about each Lab Group that
+  reaches it, by notification and, unless they have switched notification emails off, by
+  email, and not again until that group has dropped below it and reached it again. It
+  warns and never blocks; an empty threshold switches the alert off, which is how every
+  instance starts.
+  _Avoid_: storage limit, quota, size limit
+
 ## Content search (Workspace, Inventory and the API)
 
 - **Search term** — one piece of text RSpace matches against a chosen field: everything,
@@ -638,3 +721,33 @@ resolved during design. This file is a glossary only — no implementation detai
   term length, refuses wildcard terms and returns at most 500 results.
   _Avoid_: sysadmin search, admin search, global search (that is the simple "All" search
   anyone runs)
+
+## Runtime configuration
+
+- **Spring profile**: the named wiring a running RSpace starts with. RSpace picks it at
+  startup, not at build time, so the profile isn't built into the WAR. `prod` is the
+  default and the wiring customers run. `dev` and the other test profiles exist only for the
+  JUnit suite.
+  _Avoid_: compiled with a profile, run build, prod build
+
+- **Deployment property**: a per-server setting that switches a feature on or off, or
+  points it at a fake, for example licence checks, email sending or document conversion. It
+  is the one way an environment may differ from production.
+  _Avoid_: compile flag, profile switch
+
+- **Liquibase context**: a label selecting which database changesets apply (`run`,
+  `dev-test`, `cloud`). Unrelated to Spring profiles, although RSpace once had a Spring
+  profile also named `run`.
+  _Avoid_: run profile (when the context is meant)
+
+- **Production example content**: the per-user example documents, Notebook and Chemistry
+  data sheets supplied on customer servers.
+  _Avoid_: default content, seed data
+
+- **Dev example content**: the per-user workspace, gallery and inventory examples used
+  for development and testing, including "Full Notebook", "Other Data" and example images.
+  _Avoid_: run content, seed data
+
+- **Shared built-ins**: the system-wide forms and sample templates shared by users.
+  Dev example content adds to them; neither kind of example content changes or
+  removes them.

@@ -55,6 +55,7 @@ import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.shiro.authz.Permission;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Cache;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 import org.hibernate.annotations.ColumnDefault;
@@ -848,6 +849,7 @@ public class User extends AbstractUserOrGroupImpl
    * @return
    */
   @OneToMany(fetch = FetchType.EAGER, mappedBy = "user")
+  @BatchSize(size = 50)
   public Set<UserGroup> getUserGroups() {
     return userGroups;
   }
@@ -1038,6 +1040,10 @@ public class User extends AbstractUserOrGroupImpl
     // ignore user prefs for background notifications as the the only way to access
     // the export is through the notification RSPAC-1970
     if (NotificationType.ARCHIVE_EXPORT_COMPLETED.equals(notificationType)) {
+      return true;
+    }
+    // sysadmin-only alert with no preference of its own
+    if (NotificationType.LAB_GROUP_STORAGE_ALERT.equals(notificationType)) {
       return true;
     }
     String type = notificationType.toString();

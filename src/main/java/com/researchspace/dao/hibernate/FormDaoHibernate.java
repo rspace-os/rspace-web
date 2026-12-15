@@ -8,6 +8,7 @@ import com.researchspace.dao.FormDao;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.Role;
 import com.researchspace.model.User;
+import com.researchspace.model.field.FieldForm;
 import com.researchspace.model.permissions.ConstraintBasedPermission;
 import com.researchspace.model.permissions.GroupConstraint;
 import com.researchspace.model.permissions.PermissionDomain;
@@ -489,9 +490,14 @@ public class FormDaoHibernate extends AbstractFormDaoImpl<RSForm> implements For
 
   @Override
   public boolean removeFieldsFromForm(Long formId) {
-    Query<?> q = getSession().createQuery("delete from FieldForm where form.id=:formId");
-    q.setParameter("formId", formId);
-    q.executeUpdate();
+    // Not a bulk delete: that bypasses the session, leaving loaded field forms managed and still
+    // pointing at the form, which the flush then rejects once the form itself is removed.
+    Session session = getSession();
+    session
+        .createQuery("from FieldForm where form.id=:formId", FieldForm.class)
+        .setParameter("formId", formId)
+        .list()
+        .forEach(session::remove);
     return true;
   }
 

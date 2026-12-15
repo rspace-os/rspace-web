@@ -131,6 +131,11 @@ public abstract class BuiltinContent implements IBuiltinContent {
   protected abstract String getFormName();
 
   @Override
+  public String getBuiltinName() {
+    return getFormName();
+  }
+
+  @Override
   public List<StructuredDocument> createExamples(
       User createdBy, UserFolderSetup folders, StructuredDocument linkTo) {
     return createExamples(createdBy, folders);

@@ -34,7 +34,7 @@ import AnalyticsContext from "../../../stores/contexts/Analytics";
 import * as FetchingData from "../../../util/fetchingData";
 import * as Parsers from "../../../util/parsers";
 import Result from "../../../util/result";
-import { type GallerySection, gallerySectionIcon } from "../common";
+import { type GallerySection, gallerySectionIcon, translateGallerySectionLabel } from "../common";
 import { useGalleryActions } from "../useGalleryActions";
 import { asWritableS3Filestore, type GalleryFile, type Id, RemoteFile } from "../useGalleryListing";
 import AddFilestoreDialog from "./AddFilestoreDialog";
@@ -343,6 +343,8 @@ type SidebarArgs = {
   path: ReadonlyArray<GalleryFile> | null;
   refreshListing: () => Promise<void>;
   id: string;
+  /** Shows this section's tab alone and no Create menu, as in a picker limited to one section. */
+  onlySection?: GallerySection;
 };
 const Sidebar = ({
   selectedSection,
@@ -353,6 +355,7 @@ const Sidebar = ({
   path,
   refreshListing,
   id,
+  onlySection,
 }: SidebarArgs): React.ReactNode => {
   const sidebarRef = useLandmark("Navigation");
   const [newMenuAnchorEl, setNewMenuAnchorEl] = React.useState<HTMLElement | null>(null);
@@ -370,7 +373,7 @@ const Sidebar = ({
     .flatMap(Parsers.isTrue)
     .orElse(false);
   const { getTabIndex, getRef, eventHandlers } = useOneDimensionalRovingTabIndex<HTMLDivElement>({
-    max: showFilestores ? 9 : 8,
+    max: onlySection ? 0 : showFilestores ? 9 : 8,
   });
   return (
     <Drawer
@@ -392,93 +395,97 @@ const Sidebar = ({
         },
       }}
     >
-      <Box
-        sx={{
-          width: "100%",
-          p: 1.5,
-        }}
-      >
-        <Button
-          onClick={(e) => setNewMenuAnchorEl(e.currentTarget)}
-          fullWidth
-          aria-haspopup="menu"
-          variant="contained"
-          color="callToAction"
-          startIcon={
-            <AddIcon
-              sx={{
-                marginLeft: drawerOpen ? "0px" : "11px",
+      {!onlySection && (
+        <>
+          <Box
+            sx={{
+              width: "100%",
+              p: 1.5,
+            }}
+          >
+            <Button
+              onClick={(e) => setNewMenuAnchorEl(e.currentTarget)}
+              fullWidth
+              aria-haspopup="menu"
+              variant="contained"
+              color="callToAction"
+              startIcon={
+                <AddIcon
+                  sx={{
+                    marginLeft: drawerOpen ? "0px" : "11px",
+                  }}
+                />
+              }
+              sx={{ minWidth: "unset", overflowX: "hidden", height: "32px" }}
+            >
+              {drawerOpen && <div>{t("common:actions.create")}</div>}
+            </Button>
+            <SidebarCreateMenu
+              anchorEl={newMenuAnchorEl}
+              onClose={() => {
+                if (viewport.isViewportSmall) setDrawerOpen(false);
+                setNewMenuAnchorEl(null);
+              }}
+            >
+              <UploadMenuItem
+                key={"upload"}
+                folderId={FetchingData.getSuccessValue(folderId)}
+                onUploadComplete={() => {
+                  void refreshListing();
+                  setNewMenuAnchorEl(null);
+                  if (viewport.isViewportSmall) setDrawerOpen(false);
+                }}
+                onCancel={() => {
+                  setNewMenuAnchorEl(null);
+                  if (viewport.isViewportSmall) setDrawerOpen(false);
+                }}
+              />
+              <NewFolderMenuItem
+                key={"newFolder"}
+                folderId={FetchingData.getSuccessValue(folderId)}
+                path={path}
+                onDialogClose={(success) => {
+                  if (success) void refreshListing();
+                  setNewMenuAnchorEl(null);
+                  if (viewport.isViewportSmall) setDrawerOpen(false);
+                }}
+              />
+              <AddFilestoreMenuItem
+                onMenuClose={(success) => {
+                  if (success) void refreshListing();
+                  setNewMenuAnchorEl(null);
+                  if (viewport.isViewportSmall) setDrawerOpen(false);
+                }}
+              />
+              {/* Keep other menu items visible while DMP translations load. */}
+              <Suspense fallback={null}>
+                <DmpImportMenuSection
+                  onSelect={(target) => {
+                    setDmpImportTarget(target);
+                  }}
+                />
+              </Suspense>
+            </SidebarCreateMenu>
+            {/* Render dialogs outside the menu so closing the menu does not unmount them. */}
+            <DmpImportDialogs
+              target={dmpImportTarget}
+              onClose={() => {
+                setDmpImportTarget(null);
+                setNewMenuAnchorEl(null);
+                if (viewport.isViewportSmall) setDrawerOpen(false);
+              }}
+              onImport={() => {
+                if (selectedSection === "DMPs") {
+                  void refreshListing();
+                } else {
+                  setSelectedSection("DMPs");
+                }
               }}
             />
-          }
-          sx={{ minWidth: "unset", overflowX: "hidden", height: "32px" }}
-        >
-          {drawerOpen && <div>{t("common:actions.create")}</div>}
-        </Button>
-        <SidebarCreateMenu
-          anchorEl={newMenuAnchorEl}
-          onClose={() => {
-            if (viewport.isViewportSmall) setDrawerOpen(false);
-            setNewMenuAnchorEl(null);
-          }}
-        >
-          <UploadMenuItem
-            key={"upload"}
-            folderId={FetchingData.getSuccessValue(folderId)}
-            onUploadComplete={() => {
-              void refreshListing();
-              setNewMenuAnchorEl(null);
-              if (viewport.isViewportSmall) setDrawerOpen(false);
-            }}
-            onCancel={() => {
-              setNewMenuAnchorEl(null);
-              if (viewport.isViewportSmall) setDrawerOpen(false);
-            }}
-          />
-          <NewFolderMenuItem
-            key={"newFolder"}
-            folderId={FetchingData.getSuccessValue(folderId)}
-            path={path}
-            onDialogClose={(success) => {
-              if (success) void refreshListing();
-              setNewMenuAnchorEl(null);
-              if (viewport.isViewportSmall) setDrawerOpen(false);
-            }}
-          />
-          <AddFilestoreMenuItem
-            onMenuClose={(success) => {
-              if (success) void refreshListing();
-              setNewMenuAnchorEl(null);
-              if (viewport.isViewportSmall) setDrawerOpen(false);
-            }}
-          />
-          {/* Keep other menu items visible while DMP translations load. */}
-          <Suspense fallback={null}>
-            <DmpImportMenuSection
-              onSelect={(target) => {
-                setDmpImportTarget(target);
-              }}
-            />
-          </Suspense>
-        </SidebarCreateMenu>
-        {/* Render dialogs outside the menu so closing the menu does not unmount them. */}
-        <DmpImportDialogs
-          target={dmpImportTarget}
-          onClose={() => {
-            setDmpImportTarget(null);
-            setNewMenuAnchorEl(null);
-            if (viewport.isViewportSmall) setDrawerOpen(false);
-          }}
-          onImport={() => {
-            if (selectedSection === "DMPs") {
-              void refreshListing();
-            } else {
-              setSelectedSection("DMPs");
-            }
-          }}
-        />
-      </Box>
-      <Divider />
+          </Box>
+          <Divider />
+        </>
+      )}
       <Box
         {...eventHandlers}
         sx={{
@@ -489,152 +496,172 @@ const Sidebar = ({
       >
         {/** biome-ignore lint/a11y/useSemanticElements: initial biome migration */}
         <div role="navigation">
-          <List
-            sx={{
-              position: "static",
-            }}
-          >
-            <DrawerTab
-              label={t("sections.images")}
-              icon={gallerySectionIcon.Images}
-              index={0}
-              tabIndex={getTabIndex(0)}
-              ref={getRef(0)}
-              drawerOpen={drawerOpen}
-              selected={selectedSection === "Images"}
-              onClick={() => {
-                setSelectedSection("Images");
-                if (viewport.isViewportSmall) setDrawerOpen(false);
-              }}
-            />
-            <DrawerTab
-              label={t("sections.audios")}
-              icon={gallerySectionIcon.Audios}
-              index={1}
-              tabIndex={getTabIndex(1)}
-              ref={getRef(1)}
-              drawerOpen={drawerOpen}
-              selected={selectedSection === "Audios"}
-              onClick={() => {
-                setSelectedSection("Audios");
-                if (viewport.isViewportSmall) setDrawerOpen(false);
-              }}
-            />
-            <DrawerTab
-              label={t("sections.videos")}
-              icon={gallerySectionIcon.Videos}
-              index={2}
-              tabIndex={getTabIndex(2)}
-              ref={getRef(2)}
-              drawerOpen={drawerOpen}
-              selected={selectedSection === "Videos"}
-              onClick={() => {
-                setSelectedSection("Videos");
-                if (viewport.isViewportSmall) setDrawerOpen(false);
-              }}
-            />
-            <DrawerTab
-              label={t("sections.documents")}
-              icon={gallerySectionIcon.Documents}
-              index={3}
-              tabIndex={getTabIndex(3)}
-              ref={getRef(3)}
-              drawerOpen={drawerOpen}
-              selected={selectedSection === "Documents"}
-              onClick={() => {
-                setSelectedSection("Documents");
-                if (viewport.isViewportSmall) setDrawerOpen(false);
-              }}
-            />
-            <DrawerTab
-              label={t("sections.chemistry")}
-              icon={gallerySectionIcon.Chemistry}
-              index={4}
-              tabIndex={getTabIndex(4)}
-              ref={getRef(4)}
-              drawerOpen={drawerOpen}
-              selected={selectedSection === "Chemistry"}
-              onClick={() => {
-                setSelectedSection("Chemistry");
-                if (viewport.isViewportSmall) setDrawerOpen(false);
-              }}
-            />
-            <DrawerTab
-              label={t("sections.miscellaneous")}
-              icon={gallerySectionIcon.Miscellaneous}
-              index={5}
-              tabIndex={getTabIndex(5)}
-              ref={getRef(5)}
-              drawerOpen={drawerOpen}
-              selected={selectedSection === "Miscellaneous"}
-              onClick={() => {
-                setSelectedSection("Miscellaneous");
-                if (viewport.isViewportSmall) setDrawerOpen(false);
-              }}
-            />
-            <DrawerTab
-              label={t("sections.snippets")}
-              icon={gallerySectionIcon.Snippets}
-              index={6}
-              tabIndex={getTabIndex(6)}
-              ref={getRef(6)}
-              drawerOpen={drawerOpen}
-              selected={selectedSection === "Snippets"}
-              onClick={() => {
-                setSelectedSection("Snippets");
-                if (viewport.isViewportSmall) setDrawerOpen(false);
-              }}
-            />
-          </List>
-          <Divider />
-          <List
-            sx={{
-              position: "static",
-            }}
-          >
-            {showFilestores && (
+          {onlySection ? (
+            <List sx={{ position: "static" }}>
               <DrawerTab
-                key={null}
-                label={t("sections.networkFiles")}
-                icon={gallerySectionIcon.NetworkFiles}
-                index={7}
-                tabIndex={getTabIndex(7)}
-                ref={getRef(7)}
+                label={translateGallerySectionLabel(onlySection, t)}
+                icon={gallerySectionIcon[onlySection]}
+                index={0}
+                tabIndex={getTabIndex(0)}
+                ref={getRef(0)}
                 drawerOpen={drawerOpen}
-                selected={selectedSection === "NetworkFiles"}
+                selected
                 onClick={() => {
-                  setSelectedSection("NetworkFiles");
+                  setSelectedSection(onlySection);
                   if (viewport.isViewportSmall) setDrawerOpen(false);
                 }}
               />
-            )}
-            <DrawerTab
-              label={t("sections.dmps")}
-              icon={gallerySectionIcon.DMPs}
-              index={showFilestores ? 8 : 7}
-              tabIndex={getTabIndex(showFilestores ? 8 : 7)}
-              ref={getRef(showFilestores ? 8 : 7)}
-              drawerOpen={drawerOpen}
-              selected={selectedSection === "DMPs"}
-              onClick={() => {
-                setSelectedSection("DMPs");
-                if (viewport.isViewportSmall) setDrawerOpen(false);
-              }}
-            />
-            <DrawerTab
-              label={t("sections.pdfDocuments")}
-              icon={gallerySectionIcon.PdfDocuments}
-              index={showFilestores ? 9 : 8}
-              tabIndex={getTabIndex(showFilestores ? 9 : 8)}
-              ref={getRef(showFilestores ? 9 : 8)}
-              drawerOpen={drawerOpen}
-              selected={selectedSection === "PdfDocuments"}
-              onClick={() => {
-                setSelectedSection("PdfDocuments");
-                if (viewport.isViewportSmall) setDrawerOpen(false);
-              }}
-            />
-          </List>
+            </List>
+          ) : (
+            <>
+              <List
+                sx={{
+                  position: "static",
+                }}
+              >
+                <DrawerTab
+                  label={t("sections.images")}
+                  icon={gallerySectionIcon.Images}
+                  index={0}
+                  tabIndex={getTabIndex(0)}
+                  ref={getRef(0)}
+                  drawerOpen={drawerOpen}
+                  selected={selectedSection === "Images"}
+                  onClick={() => {
+                    setSelectedSection("Images");
+                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                  }}
+                />
+                <DrawerTab
+                  label={t("sections.audios")}
+                  icon={gallerySectionIcon.Audios}
+                  index={1}
+                  tabIndex={getTabIndex(1)}
+                  ref={getRef(1)}
+                  drawerOpen={drawerOpen}
+                  selected={selectedSection === "Audios"}
+                  onClick={() => {
+                    setSelectedSection("Audios");
+                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                  }}
+                />
+                <DrawerTab
+                  label={t("sections.videos")}
+                  icon={gallerySectionIcon.Videos}
+                  index={2}
+                  tabIndex={getTabIndex(2)}
+                  ref={getRef(2)}
+                  drawerOpen={drawerOpen}
+                  selected={selectedSection === "Videos"}
+                  onClick={() => {
+                    setSelectedSection("Videos");
+                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                  }}
+                />
+                <DrawerTab
+                  label={t("sections.documents")}
+                  icon={gallerySectionIcon.Documents}
+                  index={3}
+                  tabIndex={getTabIndex(3)}
+                  ref={getRef(3)}
+                  drawerOpen={drawerOpen}
+                  selected={selectedSection === "Documents"}
+                  onClick={() => {
+                    setSelectedSection("Documents");
+                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                  }}
+                />
+                <DrawerTab
+                  label={t("sections.chemistry")}
+                  icon={gallerySectionIcon.Chemistry}
+                  index={4}
+                  tabIndex={getTabIndex(4)}
+                  ref={getRef(4)}
+                  drawerOpen={drawerOpen}
+                  selected={selectedSection === "Chemistry"}
+                  onClick={() => {
+                    setSelectedSection("Chemistry");
+                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                  }}
+                />
+                <DrawerTab
+                  label={t("sections.miscellaneous")}
+                  icon={gallerySectionIcon.Miscellaneous}
+                  index={5}
+                  tabIndex={getTabIndex(5)}
+                  ref={getRef(5)}
+                  drawerOpen={drawerOpen}
+                  selected={selectedSection === "Miscellaneous"}
+                  onClick={() => {
+                    setSelectedSection("Miscellaneous");
+                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                  }}
+                />
+                <DrawerTab
+                  label={t("sections.snippets")}
+                  icon={gallerySectionIcon.Snippets}
+                  index={6}
+                  tabIndex={getTabIndex(6)}
+                  ref={getRef(6)}
+                  drawerOpen={drawerOpen}
+                  selected={selectedSection === "Snippets"}
+                  onClick={() => {
+                    setSelectedSection("Snippets");
+                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                  }}
+                />
+              </List>
+              <Divider />
+              <List
+                sx={{
+                  position: "static",
+                }}
+              >
+                {showFilestores && (
+                  <DrawerTab
+                    key={null}
+                    label={t("sections.networkFiles")}
+                    icon={gallerySectionIcon.NetworkFiles}
+                    index={7}
+                    tabIndex={getTabIndex(7)}
+                    ref={getRef(7)}
+                    drawerOpen={drawerOpen}
+                    selected={selectedSection === "NetworkFiles"}
+                    onClick={() => {
+                      setSelectedSection("NetworkFiles");
+                      if (viewport.isViewportSmall) setDrawerOpen(false);
+                    }}
+                  />
+                )}
+                <DrawerTab
+                  label={t("sections.dmps")}
+                  icon={gallerySectionIcon.DMPs}
+                  index={showFilestores ? 8 : 7}
+                  tabIndex={getTabIndex(showFilestores ? 8 : 7)}
+                  ref={getRef(showFilestores ? 8 : 7)}
+                  drawerOpen={drawerOpen}
+                  selected={selectedSection === "DMPs"}
+                  onClick={() => {
+                    setSelectedSection("DMPs");
+                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                  }}
+                />
+                <DrawerTab
+                  label={t("sections.pdfDocuments")}
+                  icon={gallerySectionIcon.PdfDocuments}
+                  index={showFilestores ? 9 : 8}
+                  tabIndex={getTabIndex(showFilestores ? 9 : 8)}
+                  ref={getRef(showFilestores ? 9 : 8)}
+                  drawerOpen={drawerOpen}
+                  selected={selectedSection === "PdfDocuments"}
+                  onClick={() => {
+                    setSelectedSection("PdfDocuments");
+                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                  }}
+                />
+              </List>
+            </>
+          )}
         </div>
       </Box>
     </Drawer>

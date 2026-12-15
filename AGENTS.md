@@ -2,6 +2,8 @@
 
 RSpace is a Java/Spring application (built for Java 17, runs on 17 or 21) with a React/TypeScript frontend, MUI, Axios, pnpm, Liquibase, Hibernate, and MariaDB.
 
+RSpace runs as a single application server against one database. Don't add handling, tests, or deployment steps for multiple application nodes. Concurrency within one server (several tabs, users, or transactions) still applies.
+
 Applies repository-wide; nested `AGENTS.md` files take precedence.
 
 ## Project map
@@ -14,7 +16,7 @@ Applies repository-wide; nested `AGENTS.md` files take precedence.
 - `DevDocs/DeveloperNotes/` - developer documentation
 - `.agents/skills/` - repository-local playbooks
 
-Core models, utilities, audit-trail code, and test utilities live here. External consumers use `rspace-core-util` 2.0.0 from JitPack. Keep `JacksonUtil`, `TransformerUtils`, and `zipprocessing` frozen; vendor changed classes into consumers.
+Core models, utilities, audit-trail code, and test utilities live here. Keep `JacksonUtil` binary compatible: `snapgene-java-client` is compiled against the copy in `rspace-core-util` 2.0.0 and calls this repo's copy at runtime.
 
 <important if="building, testing, linting, generating code, or running the app">
 
@@ -23,7 +25,7 @@ Run frontend commands from the repository root. Scripts enter `src/main/webapp/u
 | Command | Purpose |
 |---|---|
 | `pnpm install --frozen-lockfile` | Install frontend dependencies |
-| `pnpm test` | Run Vitest/jsdom unit tests |
+| `pnpm test` | Run Vitest unit tests (jsdom, plus a Node project for pure utilities) |
 | `pnpm test src/components/MyComponent/__tests__/MyComponent.test.tsx` | Run one unit-test file |
 | `pnpm test --verbose <filter>` | Run tests with an option and filter |
 | `pnpm test-browser` | Run Browser Mode tests in Chromium, Firefox, and WebKit |
@@ -39,8 +41,8 @@ Run frontend commands from the repository root. Scripts enter `src/main/webapp/u
 | `mvn test -Dtest=MyClassName -Dfast=true` | Run one pure backend unit-test class |
 | `mvn clean test -Dfast=true` | Run all pure backend unit tests |
 | `mvn test -Dtest=MyClassName` | Run one Spring transactional test class |
-| `mvn clean test` | Run unit and Spring tests; requires a database |
-| `mvn clean verify -Denvironment=drop-recreate-db` | Run verification including `*IT`; resets the database |
+| `mvn clean test` | Run unit and Spring tests; DB-backed tests use a throwaway MariaDB in Docker |
+| `mvn clean verify` | Run verification including `*IT`; DB-backed tests use a throwaway MariaDB in Docker |
 | `mvn clean package -DgenerateReactDist -DskipTests=true` | Build a WAR with the frontend |
 
 Never run `mvn install`, `./mvnw install`, `install:install-file`, or deploy goals; local artifacts can shadow JitPack. Use `compile`, `package`, `test`, or `verify`. For sibling-project changes, push, wait for the remote build, then update the pinned commit hash.
@@ -51,10 +53,20 @@ Never run `mvn install`, `./mvnw install`, `install:install-file`, or deploy goa
 - Keep changes scoped; preserve unrelated work.
 - Read nested `AGENTS.md` files before editing.
 - Use `rg` and `rg --files` for searches.
+- Use explicit Java imports, including static imports. Avoid wildcard imports.
 - Only edit vendored code, minified files, build output, `target/`, `dist/`, or `node_modules/` when explicitly targeted.
 - Put plans and scratch notes in gitignored `.claude/`.
 - Add dependencies only when necessary.
 - Update nearby developer documentation when behavior or workflows change.
+</important>
+
+<important if="working on a security issue or handling customer or user data">
+
+`rspace-os/rspace-web` is public: every commit pushed there is disclosed.
+
+- Put all work on an undisclosed vulnerability, local commits included, in the private `ResearchSpace-ELN/rspace-web-closed-source` repository, branched from `develop`. Contributors without access to it should contact the `rspace-os/rspace-web` maintainers privately before sharing any details.
+- Describe security changes by the behavior they change. Keep exploit steps, payloads, and attack timing figures for private channels.
+- Use made-up data in code, tests, and fixtures. Call a customer "a customer"; keep real user data and production hostnames out.
 </important>
 
 <important if="asked to post or edit a GitHub comment">
@@ -71,6 +83,8 @@ Backend dependencies flow downward: `Controller -> Service (*Manager) -> DAO -> 
 - Other services may use `@Transactional`; `TransactionAdviceStartupCheck` verifies advice at startup.
 - DAOs require an active transaction.
 - Keep imports consistent with this downward dependency flow.
+- Add, remove or move folders and notebooks that have content through `FolderManager`; `Folder.addChild`/`removeChild` update only the child's own ACL.
+- Load and change each record in one pass: queries flush the session and a loaded document usually counts as changed, so a document loaded before a query and changed after it is written twice (see `DevDocs/DeveloperNotes/Transactions.md`).
 </important>
 
 <important if="changing frontend code">
@@ -107,7 +121,7 @@ Use React functional components with TypeScript. Prefer React Query for new serv
 
 <important if="changing user-visible behavior">
 
-- Put backend user-facing text in `src/main/resources/bundles/` or `ApplicationResources.properties`; resolve through the injected message source. Exempt logs and internal messages.
+- Put backend user-facing text in the `server.*.json` catalogs under `src/main/webapp/ui/src/modules/common/i18n/locales/en-US/`; resolve through the injected message source. Do not add properties bundles. Exempt logs and internal messages.
 - Frontend English catalogs live in `src/main/webapp/ui/src/modules/common/i18n/locales/en-US/`; use semantic keys. Follow `DevDocs/DeveloperNotes/i18n.md`.
 - New frontend text: use `t()` with literal `defaultValue`, run `pnpm run i18n:extract --sync-primary`, review catalogs, remove `defaultValue`, then run `pnpm run i18n:types`, `pnpm run i18n:lint`, and `pnpm run tsc`. Never use `--sync-all`.
 - Wrap raw JSX text in `t()` before extraction. Use ICU syntax for interpolation and plurals.
@@ -137,10 +151,10 @@ Remove duplicate tests and comments that restate code. Keep a minimal check for 
 
 <important if="verifying runtime behavior">
 
-Use both MCP tools against this worktree's Docker Dev Stack:
+Use both MCP servers against this worktree's Docker Dev Stack. Tool-name prefixes come from each user's MCP config, so find the tools by server:
 
-- Playwright `mcp__playwright__browser_*` for repeatable flows and accessibility snapshots.
-- Chrome DevTools `mcp__chrome_devtools__*` for console/network errors, layout/reflow, performance traces, and Lighthouse.
+- Playwright MCP (`@playwright/mcp`) for repeatable flows and accessibility snapshots.
+- Chrome DevTools MCP (`chrome-devtools-mcp`) for console/network errors, layout/reflow, performance traces, and Lighthouse.
 
 Cover happy paths and likely regressions, including accessibility, failed requests, layout shifts, responsiveness, and performance. Report unavailable tools; do not claim full browser verification without both. Fixture and settings changes are allowed in this throwaway stack.
 </important>

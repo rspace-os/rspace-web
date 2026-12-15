@@ -7,8 +7,6 @@ import static com.researchspace.service.IntegrationsHandler.DIGITAL_COMMONS_DATA
 import static com.researchspace.service.IntegrationsHandler.DIGITAL_COMMONS_DATA_USER_TOKEN;
 import static com.researchspace.service.IntegrationsHandler.DMPASSISTANT_APP_NAME;
 import static com.researchspace.service.IntegrationsHandler.DSW_APP_NAME;
-import static com.researchspace.service.IntegrationsHandler.EGNYTE_APP_NAME;
-import static com.researchspace.service.IntegrationsHandler.EGNYTE_DOMAIN_SETTING;
 import static com.researchspace.service.IntegrationsHandler.GITHUB_APP_NAME;
 import static com.researchspace.service.IntegrationsHandler.MSTEAMS_APP_NAME;
 import static com.researchspace.service.IntegrationsHandler.MSTEAMS_WEBHOOK_URL;
@@ -49,6 +47,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.extmessages.base.WebhookUrlNotAllowedException;
 import com.researchspace.model.PropertyDescriptor;
 import com.researchspace.model.User;
 import com.researchspace.model.UserPreference;
@@ -90,6 +89,8 @@ import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -118,6 +119,8 @@ public class IntegrationsHandlerTest {
     handler.setUserConnectionManager(userConnectionManager);
     ReflectionTestUtils.setField(
         handler, "messages", new MessageSourceUtils(new JsonMessageSource()));
+    ReflectionTestUtils.setField(handler, "msTeamsAllowedOrigins", "https://teams.example");
+    ReflectionTestUtils.invokeMethod(handler, "initMsTeamsWebhookPolicy");
   }
 
   @Test
@@ -447,6 +450,35 @@ public class IntegrationsHandlerTest {
   }
 
   @Test
+  public void teamsWebhookOutsideTheAllowedOriginsIsNotSaved() {
+    Map<String, String> settings =
+        Map.of(MSTEAMS_WEBHOOK_URL, "http://127.0.0.1:9988/x?sig=s3cret");
+
+    WebhookUrlNotAllowedException e =
+        assertThrows(
+            WebhookUrlNotAllowedException.class,
+            () -> handler.saveAppOptions(42L, settings, MSTEAMS_APP_NAME, false, subject));
+
+    String userMessage = new MessageSourceUtils(new JsonMessageSource()).getMessage(e);
+    assertThat(userMessage).doesNotContain("127.0.0.1", "s3cret").doesNotStartWith("apps.");
+    verifyNoInteractions(appCfgMgr, userConnectionManager);
+  }
+
+  @Test
+  public void teamsSaveWithoutANewWebhookSkipsTheOriginCheck() {
+    Map<String, String> keepSecret = new HashMap<>();
+    keepSecret.put("MSTEAMS_CHANNEL_LABEL", "general");
+    keepSecret.put(MSTEAMS_WEBHOOK_URL, null);
+    handler.saveAppOptions(42L, keepSecret, MSTEAMS_APP_NAME, false, subject);
+
+    Map<String, String> deleteSecret = Map.of(MSTEAMS_WEBHOOK_URL, "");
+    handler.saveAppOptions(42L, deleteSecret, MSTEAMS_APP_NAME, false, subject);
+
+    verify(userConnectionManager)
+        .deleteByUserAndProvider(subject.getUsername(), MSTEAMS_APP_NAME, "42");
+  }
+
+  @Test
   public void newConfigurationsRequireNonBlankCredentials() {
     Map<String, String> credentials =
         Map.of(
@@ -490,7 +522,11 @@ public class IntegrationsHandlerTest {
             MSTEAMS_APP_NAME, MSTEAMS_WEBHOOK_URL);
     for (Map.Entry<String, String> credential : credentials.entrySet()) {
       Map<String, String> options = new HashMap<>();
-      options.put(credential.getValue(), "new-credential");
+      options.put(
+          credential.getValue(),
+          MSTEAMS_APP_NAME.equals(credential.getKey())
+              ? "https://teams.example/hook"
+              : "new-credential");
       if (DSW_APP_NAME.equals(credential.getKey())) {
         options.put(DSW_ALIAS, "dswAlias");
       }
@@ -537,48 +573,6 @@ public class IntegrationsHandlerTest {
     handler.updateIntegrationInfo(subject, info);
     assertTrue(slackConfig.isEnabled()); // handler should update slackConfig to enable the app
     Mockito.verify(appCfgMgr, times(1)).save(slackConfig);
-  }
-
-  @Test
-  public void testUpdateEgnyteAppConfigOption() {
-    IntegrationInfo info = new IntegrationInfo();
-    info.setAvailable(true);
-    info.setName(EGNYTE_APP_NAME);
-
-    String testEgnyteDomain = "url://egnyte_domain";
-    Map<String, Object> options = new HashMap<>();
-    options.put(EGNYTE_DOMAIN_SETTING, testEgnyteDomain);
-    options.put("unknown_option", "unknown_value");
-    info.setOptions(options);
-
-    // mock egnyte app in the system
-    App app = new App(EGNYTE_APP_NAME, "Egnyte", false);
-    UserAppConfig egnyteConfig = new UserAppConfig(subject, app, false);
-    when(appCfgMgr.getByAppName("app.egnyte", subject)).thenReturn(egnyteConfig);
-
-    handler.updateIntegrationInfo(subject, info);
-
-    Map<String, String> expectedOptions = new HashMap<>();
-    expectedOptions.put(EGNYTE_DOMAIN_SETTING, testEgnyteDomain);
-    Mockito.verify(appCfgMgr, times(1))
-        .saveAppConfigElementSet(expectedOptions, null, false, subject, "app.egnyte");
-  }
-
-  @Test
-  public void enablingEgnyteWithoutADomainLeavesItsOptionsAlone() {
-    IntegrationInfo info = new IntegrationInfo();
-    info.setAvailable(true);
-    info.setEnabled(true);
-    info.setName(EGNYTE_APP_NAME);
-    UserAppConfig egnyteConfig =
-        new UserAppConfig(subject, new App(EGNYTE_APP_NAME, "Egnyte", false), false);
-    when(appCfgMgr.getByAppName("app.egnyte", subject)).thenReturn(egnyteConfig);
-
-    handler.updateIntegrationInfo(subject, info);
-
-    assertTrue(egnyteConfig.isEnabled());
-    Mockito.verify(appCfgMgr, never())
-        .saveAppConfigElementSet(any(), any(), anyBoolean(), any(), anyString());
   }
 
   @Test
@@ -816,6 +810,38 @@ public class IntegrationsHandlerTest {
     assertThat(((Map<String, String>) options.get("null"))).containsEntry(PYRAT_APIKEY, null);
     assertThat(((Map<String, String>) options.get("null")))
         .containsEntry(PYRAT_URL, "http://pyrat1.server.com/");
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "https://dsw.example.org, https://dsw.example.org",
+    "https://dsw.example.org/, https://dsw.example.org",
+    "'  https://dsw.example.org//  ', https://dsw.example.org",
+    "'https://example.org/dsw/ /', https://example.org/dsw",
+    "'https://example.org/a\tb', 'https://example.org/a\tb'"
+  })
+  void normalisesDswUrl(String savedUrl, String expected) {
+    Map<String, String> options = new HashMap<>();
+    options.put(DSW_URL, savedUrl);
+
+    assertEquals(expected, IntegrationsHandlerImpl.withNormalisedDswUrl(options).get(DSW_URL));
+  }
+
+  @Test
+  void savingDswOptionsStoresUrlWithoutTrailingSlash() {
+    when(appCfgMgr.findByAppConfigElementSetId(1L)).thenReturn(Optional.empty());
+    Map<String, String> dswOptions = new HashMap<>();
+    dswOptions.put(DSW_ALIAS, "dswAlias");
+    dswOptions.put(DSW_URL, "https://dsw.example.org/ ");
+    dswOptions.put(DSW_APIKEY, null);
+
+    handler.saveAppOptions(1L, dswOptions, DSW_APP_NAME, false, subject);
+
+    @SuppressWarnings("unchecked")
+    ArgumentCaptor<Map<String, String>> saved = ArgumentCaptor.forClass(Map.class);
+    verify(appCfgMgr)
+        .saveAppConfigElementSet(saved.capture(), eq(1L), eq(false), eq(subject), anyString());
+    assertEquals("https://dsw.example.org", saved.getValue().get(DSW_URL));
   }
 
   @Test

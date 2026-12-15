@@ -91,7 +91,9 @@ public class UserGroup implements Permissable, Serializable {
     this.user = user;
   }
 
-  @ManyToOne(fetch = FetchType.LAZY, optional = false)
+  // Eager because hashCode() uses the group. On Hibernate 7, loading a lazy group while Hibernate
+  // fills a set of memberships re-enters that load and throws ConcurrentModificationException.
+  @ManyToOne(optional = false)
   @JoinColumn(name = "group_id")
   @XmlElement
   @XmlIDREF
@@ -158,6 +160,7 @@ public class UserGroup implements Permissable, Serializable {
    *
    * @return <code>true</code> if is enabled, false otherwise
    */
+  @XmlElement
   public boolean isAdminViewDocsEnabled() {
     return adminViewDocsEnabled;
   }

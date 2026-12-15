@@ -262,11 +262,11 @@ public class B2instConnectorImpl implements B2instConnector {
       }
       log.warn(
           "No usable failure reason in B2INST error response (HTTP {}): {}",
-          restError.getRawStatusCode(),
+          restError.getStatusCode().value(),
           StringUtils.abbreviate(redactToken(restError.getResponseBodyAsString()), 500));
       return messages.getMessage(
           "errors.inventory.identifier.b2instHttpStatus",
-          new Object[] {restError.getRawStatusCode(), restError.getStatusText()});
+          new Object[] {restError.getStatusCode().value(), restError.getStatusText()});
     }
     log.warn(
         "Could not reach B2INST: {}", redactToken(StringUtils.defaultString(e.getMessage())), e);
@@ -293,7 +293,7 @@ public class B2instConnectorImpl implements B2instConnector {
       return parsed != null
           ? redactToken(parsed)
           : "B2INST returned HTTP "
-              + restError.getRawStatusCode()
+              + restError.getStatusCode().value()
               + " "
               + restError.getStatusText();
     }

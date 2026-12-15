@@ -77,16 +77,6 @@
 			</td>
 		</tr>
 
-		<tr>
-			<td>
-				<label><spring:message code="form.fieldEditor.isPassword"/> </label>
-			</td>
-			<td>
-				<input type="radio" name="fieldIfPassword" value="yes" <c:if test="${fieldTemplate.ifPassword eq true}"> checked </c:if> > <spring:message code="common:actions.yes"/><br>
-				<input type="radio" name="fieldIfPassword" value="no" <c:if test="${fieldTemplate.ifPassword eq false}"> checked </c:if> > <spring:message code="common:actions.no"/><br>
-			</td>
-		</tr>
-	
 	</c:when>
 	<c:when test='${fieldTemplate.type.type eq "Text"}'>
 		<tr>
@@ -163,8 +153,8 @@
 				<label><spring:message code="form.fieldEditor.multiple"/></label>
 			</td>
 			<td>
-				<input type="radio" name="fieldMultipleAllowed" value="yes" <c:if test="${fieldTemplate.multipleChoice eq true}"> checked </c:if> > <spring:message code="form.fieldEditor.multipleAllowedYes"/> <br/>
-				<input type="radio" name="fieldMultipleAllowed" value="no" <c:if test="${fieldTemplate.multipleChoice eq false}"> checked </c:if> > <spring:message code="form.fieldEditor.multipleAllowedNo"/>
+				<label style="font-weight: normal;"><input type="radio" name="fieldMultipleAllowed" value="yes" <c:if test="${fieldTemplate.multipleChoice eq true}"> checked </c:if> > <spring:message code="form.fieldEditor.multipleAllowedYes"/></label> <br/>
+				<label style="font-weight: normal;"><input type="radio" name="fieldMultipleAllowed" value="no" <c:if test="${fieldTemplate.multipleChoice eq false}"> checked </c:if> > <spring:message code="form.fieldEditor.multipleAllowedNo"/></label>
 			</td>
 		</tr>
 		<tr>
@@ -175,6 +165,7 @@
 				<span class="bootstrap-custom-flat">
 				    <button type="button" class="btn btn-default" id="addChoice"><spring:message code="form.fieldEditor.addNew"/></button>
 				</span>
+				<c:set var="choiceDefaultInputType" value="${fieldTemplate.shownAsCheckboxes ? 'checkbox' : 'radio'}" />
 				<ul id="choiceFields">
 				<c:forEach var="fieldChoice" items="${fieldTemplate.choiceOptionAsList}">
 					<c:set var="isSelected" value="false" scope="page" />
@@ -183,9 +174,14 @@
 								<c:set var="isSelected" value="true" scope="page" />
 							</c:if>
 						</c:forEach>
-					<li><input type="checkbox" name="fieldSelectedChoices" value="${fieldChoice}" <c:if test="${isSelected eq 'true'}">checked</c:if>> <input type="hidden" name="fieldChoices" value="${fieldChoice}"> ${fieldChoice} <a href="#" style="font-weight:bold;" class="deleteChoice"><spring:message code="form.fieldEditor.deleteOption"/></a></li>
+					<li><label style="font-weight: normal;"><input type="${choiceDefaultInputType}" name="fieldSelectedChoices" value="${fieldChoice}" <c:if test="${isSelected eq 'true'}">checked</c:if>> <input type="hidden" name="fieldChoices" value="${fieldChoice}"> ${fieldChoice}</label> <a href="#" style="font-weight:bold;" class="deleteChoice"><spring:message code="form.fieldEditor.deleteOption"/></a></li>
 				</c:forEach>
 				</ul>
+				<span class="bootstrap-custom-flat">
+				    <%-- LinkText is the browser's link blue, matching the (Delete) links above --%>
+				    <button type="button" class="btn btn-link btn-xs" id="clearChoiceDefault"
+				      style="color: LinkText;<c:if test="${fieldTemplate.shownAsCheckboxes}"> display: none;</c:if>"><spring:message code="form.fieldEditor.clearDefault"/></button>
+				</span>
 			</td>
 		</tr>
 	</c:when>

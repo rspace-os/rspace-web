@@ -2,7 +2,6 @@
 <head>
     <title><spring:message code="login.title"/></title>
     <meta name="heading" content="<spring:message code='login.heading'/>"/>
-    <meta name="google-signin-client_id" content="731959816562-p2igqsv375nta4bd0g3c3tkq5r90kpg5.apps.googleusercontent.com">
 
     <script src="<rst:assetUrl value='/scripts/bower_components/bootstrap/dist/js/bootstrap.js'/>"></script>
   <script>
@@ -43,31 +42,7 @@
 <div class="page">
 
   <%-- BEGIN: navigation --%>
-  <div id="browser-warning" class="bootstrap-custom-flat">
-    <h4><spring:message code="signup.browserWarning.heading"/></h4>
-    <p><spring:message code="signup.browserWarning.notice1"/></p>
-    <p><spring:message code="signup.browserWarning.notice2"/></p>
-    <div class="row">
-      <a href="https://www.google.co.uk/chrome/" target="_blank" rel="noopener">
-        <div class="col-md-4 browser-container">
-          <img src="/images/icons/chrome-icon.png" alt="<spring:message code='signup.browserWarning.chrome'/>"><br />
-          <spring:message code="signup.browserWarning.chrome"/>
-        </div>
-      </a>
-      <a href="https://www.mozilla.org/en-GB/firefox/" target="_blank" rel="noopener">
-        <div class="col-md-4 browser-container">
-          <img src="/images/icons/firefox-icon.png" alt="<spring:message code='signup.browserWarning.firefox'/>"><br />
-          <spring:message code="signup.browserWarning.firefox"/>
-        </div>
-      </a>
-      <a href="https://www.apple.com/uk/safari/" target="_blank" rel="noopener">
-        <div class="col-md-4 browser-container">
-          <img src="/images/icons/safari-icon.png" alt="<spring:message code='signup.browserWarning.safari'/>"><br />
-          <spring:message code="signup.browserWarning.safari"/>
-        </div>
-      </a>
-    </div>
-  </div>
+  <%@ include file="/common/browserWarning.jspf" %>
 
   <jsp:include page="/common/externalPagesNavbar.jsp" />
 
@@ -170,7 +145,7 @@
           <div class="form-group col-lg-12 rs-field rs-google-signup-menu log-in">
             <%--<div class="g-signin2 rs-google-signin-button" data-onsuccess="onSignIn">  </div>--%>
             <div id="g_id_onload"
-                 data-client_id="731959816562-p2igqsv375nta4bd0g3c3tkq5r90kpg5.apps.googleusercontent.com"
+                 data-client_id="${fn:escapeXml(applicationScope['RS_DEPLOY_PROPS']['googleSigninClientId'])}"
                  data-itp_support="true" data-callback="onSignIn">
             </div>
             <div class="g_id_signin" data-type="standard"

@@ -1,16 +1,19 @@
 # Transactions
 
-This document describes how database transactions are he handled in
-RSpace.
+This document describes how RSpace defines database transaction boundaries.
 
 ## Transaction declarations
 
-Transactions are normally declared using Spring AOP configuration to wrap all
-service classes matching the pointcut
+Spring AOP configuration wraps service methods in transactions. The main
+manager pointcut is:
+
+```xml
+pointcut="execution(* *..service.*Manager.*(..))"
 ```
-pointcut="execution(* *..service.**Manager.**(..))" '
-```
-with a TransactionManager.
+
+Separate pointcuts cover managers in the archive, inventory, and fieldmark
+packages, as well as selected validators and adapters. See
+`src/main/resources/applicationContext-service.xml` for the complete rules.
 
 When writing a new service interface in `com.researchspace.service`, prefer the
 `Manager` suffix so it is covered by this pointcut automatically.
@@ -51,10 +54,15 @@ come with the pattern and are easy to lose in a later refactor:
 Older programmatic uses exist in `AbstractCustomLiquibaseUpdater` and
 `BlobMigrationBase`, which run outside the normal request lifecycle.
 
+`UserManager.setPreference` runs at `READ_COMMITTED` (see `userManagerTxAdvice`)
+so its upsert reads back a row committed by a concurrent same-value write. This
+requires `ROW` or `MIXED` `binlog_format` on MariaDB deployments with binary
+logging; `STATEMENT` rejects these writes with error 1665.
+
 ### Transaction behaviour
 
-Uses Spring defaults which is `Transaction.REQUIRED`. This enables service
-methods to call each other without generating new transactions.
+The default propagation is `REQUIRED`. Service methods join the caller's
+transaction when one exists.
 
 ## Creating transactions
 
@@ -111,6 +119,36 @@ unit test in `TransactionScopedVersionBumpGuardTest`.
 
 Never call `increaseVersion()` on an inventory record directly; route bumps
 through the helper.
+
+## Notification delivery
+
+`CommunicationManager` saves notifications in the caller's transaction and
+delivers their effects only after that transaction commits:
+
+- **Commit-only delivery.** Broadcasts and unread-count updates run after
+  commit. A rollback suppresses them. Nested transactions deliver independently.
+- **One recount per user per transaction.** Each affected recipient's unread
+  count is recounted once, from committed data, in a new transaction.
+  Mark-read operations join the same batch.
+- **No stale overwrite.** A recount or login never replaces a count published
+  after its query started.
+- **No database work under a lock.** The tracker's per-user lock covers only
+  in-memory publication, never a query or connection acquisition.
+- **Isolated failures.** A failed broadcast or recount is logged at WARN and
+  cannot fail the committed request or skip other recipients.
+
+## Queries flush the session
+
+Before a query, Hibernate flushes pending changes to the tables it reads (auto-flush), so a
+content query inside a loop writes every record changed so far. A `StructuredDocument` usually
+counts as changed as soon as it is loaded, because `StructuredDocumentLoadListener` clears its
+delta. A document loaded before a query and changed after it is therefore written twice: once by
+the query's flush and again at commit.
+
+Load and change each record in one pass. Run lookups before the first change, and finish
+changing everything one query returned before running the next: `FolderManagerImpl`, for
+example, updates all children of a folder before descending into its subfolders. To check,
+count updates with `SpringTransactionalTest.entityStatisticsFor`.
 
 ## Transactions in tests
 

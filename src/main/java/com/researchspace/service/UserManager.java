@@ -119,6 +119,7 @@ public interface UserManager extends GenericManager<User, Long> {
    *
    * @param user the user's information
    * @throws UserExistsException thrown when user already exists (either by username or by email)
+   * @throws IllegalArgumentException if the user already has an id
    * @return user the updated user object
    */
   User saveNewUser(User user) throws UserExistsException;
@@ -313,12 +314,14 @@ public interface UserManager extends GenericManager<User, Long> {
   void checkEmailUnique(String email) throws UserExistsException;
 
   /**
-   * Updates a user preference
+   * Inserts or updates a user preference atomically. Preference and integration caches are
+   * invalidated after the transaction commits. Cached reads within the same transaction can
+   * therefore retain their previous value until commit.
    *
    * @param preference
    * @param value - must be a valid value for preference type
    * @param subject - the username
-   * @return the newly created preference
+   * @return the persisted preference
    * @throws IllegalArgumentException if preference value isn't a valid value
    */
   UserPreference setPreference(Preference preference, String value, String subject);

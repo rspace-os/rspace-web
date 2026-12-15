@@ -1,13 +1,15 @@
+import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
 import Box from "@mui/material/Box";
+import Link from "@mui/material/Link";
 import { observer } from "mobx-react-lite";
 import React, { useContext, useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { globalId } from "@/stores/definitions/BaseRecord";
 import { UiPreferences } from "../../hooks/api/useUiPreference";
 import { mkAlert } from "../../stores/contexts/Alert";
 import NavigateContext, { type UseLocation } from "../../stores/contexts/Navigate";
 import SearchContext from "../../stores/contexts/Search";
-import type { CoreFetcherArgs, PermalinkType } from "../../stores/definitions/Search";
+import type { CoreFetcherArgs } from "../../stores/definitions/Search";
 import { parseCoreFetcherArgsFromUrl } from "../../stores/models/Fetcher/CoreFetcher";
 import useStores from "../../stores/use-stores";
 import { getErrorMessage, UserCancelledAction } from "../../util/error";
@@ -15,23 +17,15 @@ import Header from "../components/Layout/Header";
 import Layout from "../components/Layout/Layout2x1";
 import Sidebar from "../components/Layout/Sidebar";
 import Main from "../Main";
+import { invalidResultType } from "./invalidResultType";
 import LeftPanelView from "./LeftPanelView";
 import MainSearchNavigationContext from "./MainSearchNavigationContext";
+import { permalinkGlobalId } from "./permalinkGlobalId";
 import RightPanelView from "./RightPanelView";
 
 type SearchRouterArgs = {
   paramsOverride?: CoreFetcherArgs;
 };
-
-// PermalinkType uses URL-lowercase names; globalId expects camelCase keys
-const permalinkTypeToGlobalIdType = {
-  sample: "sample",
-  container: "container",
-  subsample: "subsample",
-  sampletemplate: "sampleTemplate",
-  instrument: "instrument",
-  instrumenttemplate: "instrumentTemplate",
-} as const satisfies Record<PermalinkType, Parameters<typeof globalId>[0]["type"]>;
 
 const SearchRouter = observer(({ paramsOverride }: SearchRouterArgs) => {
   const { t } = useTranslation("inventory");
@@ -41,9 +35,11 @@ const SearchRouter = observer(({ paramsOverride }: SearchRouterArgs) => {
   const { useNavigate, useLocation } = useContext(NavigateContext);
   const navigate = useNavigate();
   const location: UseLocation = useLocation();
+  const invalidType = paramsOverride ? null : invalidResultType(new URLSearchParams(location.search));
 
   useEffect(() => {
     void (async () => {
+      if (invalidType !== null) return;
       const params = paramsOverride ?? parseCoreFetcherArgsFromUrl(new URLSearchParams(location.search));
 
       try {
@@ -86,10 +82,7 @@ const SearchRouter = observer(({ paramsOverride }: SearchRouterArgs) => {
       <title>
         {paramsOverride?.permalink
           ? t("pageTitleWithContext", {
-              pageContext: globalId({
-                type: permalinkTypeToGlobalIdType[paramsOverride.permalink.type],
-                id: paramsOverride.permalink.id,
-              }),
+              pageContext: permalinkGlobalId(paramsOverride.permalink),
             })
           : t("pageTitle")}
       </title>
@@ -97,7 +90,25 @@ const SearchRouter = observer(({ paramsOverride }: SearchRouterArgs) => {
       <Box sx={{ display: "flex", height: "calc(100% - 48px)" }}>
         <Sidebar id={sidebarId} />
         <Main>
-          <Layout colLeft={<LeftPanelView />} colRight={<RightPanelView />} />
+          {invalidType === null ? (
+            <Layout colLeft={<LeftPanelView />} colRight={<RightPanelView />} />
+          ) : (
+            <Box sx={{ p: 2 }}>
+              <Alert severity="error">
+                <AlertTitle>{t("search.errors.invalidResultType.title")}</AlertTitle>
+                {t("search.errors.invalidResultType.body", { resultType: invalidType })}{" "}
+                <Link
+                  href="/inventory/search"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    navigate("/inventory/search");
+                  }}
+                >
+                  {t("search.errors.invalidResultType.recoveryLink")}
+                </Link>
+              </Alert>
+            </Box>
+          )}
         </Main>
       </Box>
     </>

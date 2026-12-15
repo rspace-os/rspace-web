@@ -7,6 +7,7 @@ import static com.researchspace.model.comms.NotificationType.NOTIFICATION_DOCUME
 import static com.researchspace.model.record.BaseRecord.DEFAULT_VARCHAR_LENGTH;
 import static com.researchspace.model.record.Folder.EXPORTS_FOLDER_NAME;
 import static org.apache.commons.lang3.StringUtils.trim;
+import static org.apache.commons.text.StringEscapeUtils.escapeHtml4;
 
 import com.axiope.search.SearchUtils;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -85,6 +86,7 @@ import com.researchspace.service.DefaultRecordContext;
 import com.researchspace.service.DocumentAlreadyEditedException;
 import com.researchspace.service.DocumentCopyManager;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.NfsFieldLinkManager;
 import com.researchspace.service.NotificationConfig;
 import com.researchspace.service.RecordContext;
 import com.researchspace.service.RecordManager;
@@ -100,6 +102,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -138,6 +141,7 @@ public class RecordManagerImpl implements RecordManager {
   private @Autowired FieldLinksEntitiesSynchronizer fieldContentSynchroniser;
   private @Autowired FormDao formDao;
   private @Autowired MessageSourceUtils messages;
+  private @Autowired NfsFieldLinkManager nfsFieldLinkManager;
   private @Autowired RecordGroupSharingDao recordGroupSharingDao;
   private @Autowired RecordUserFavoritesDao recordUserFavoritesDao;
   private @Autowired IRecordFactory recordFactory;
@@ -252,12 +256,14 @@ public class RecordManagerImpl implements RecordManager {
     return JacksonUtil.toJson(el);
   }
 
-  public boolean canMove(BaseRecord original, Folder targetParent, User user) {
-    if (targetParent == null || original == null) {
-      log.warn("newparent[{}] or original [{}] was null", targetParent, original);
-      return false;
+  @Override
+  public Map<Long, Boolean> canMove(
+      Collection<? extends BaseRecord> originals, Folder targetParent, User user) {
+    if (targetParent == null || originals == null || originals.isEmpty()) {
+      log.warn("newparent[{}] or originals were null or empty", targetParent);
+      return Collections.emptyMap();
     }
-    return movePermissionChecker.checkMovePermissions(user, targetParent, original);
+    return movePermissionChecker.checkMovePermissions(user, targetParent, originals);
   }
 
   public ServiceOperationResult<BaseRecord> move(
@@ -276,10 +282,6 @@ public class RecordManagerImpl implements RecordManager {
         moved = toMove.move(currparent, newparent, user);
       }
       if (moved) {
-        if (currparent.isFolder()) {
-          folderDao.save(currparent);
-        }
-        folderDao.save(newparent);
         recordDao.save(toMove);
         return new ServiceOperationResult<>(toMove, true);
       }
@@ -305,35 +307,21 @@ public class RecordManagerImpl implements RecordManager {
   @RequiresActiveLicense
   @Override
   public StructuredDocument createNewStructuredDocument(Long parentId, Long formID, User user) {
-    return createNewStructuredDocument(
-        parentId, formID, "", user, new DefaultRecordContext(), false);
-  }
-
-  @RequiresActiveLicense
-  @Override
-  public StructuredDocument createNewStructuredDocument(
-      Long parentId, Long formID, User user, boolean skipAddingToChildren) {
-    return createNewStructuredDocument(
-        parentId, formID, "", user, new DefaultRecordContext(), skipAddingToChildren);
+    return createNewStructuredDocument(parentId, formID, "", user, new DefaultRecordContext());
   }
 
   @RequiresActiveLicense
   @Override
   public StructuredDocument createNewStructuredDocument(
       Long parentId, Long formID, User user, RecordContext context, ImportOverride override) {
-    return doCreateDocument(parentId, formID, "", user, context, override, false);
+    return doCreateDocument(parentId, formID, "", user, context, override);
   }
 
   @RequiresActiveLicense
   @Override
   public StructuredDocument createNewStructuredDocument(
-      Long parentId,
-      Long formID,
-      String name,
-      User user,
-      RecordContext context,
-      boolean skipAddingToChildren) {
-    return doCreateDocument(parentId, formID, name, user, context, null, skipAddingToChildren);
+      Long parentId, Long formID, String name, User user, RecordContext context) {
+    return doCreateDocument(parentId, formID, name, user, context, null);
   }
 
   private StructuredDocument doCreateDocument(
@@ -342,8 +330,7 @@ public class RecordManagerImpl implements RecordManager {
       String name,
       User user,
       RecordContext context,
-      ImportOverride override,
-      boolean skipAddingToChildren) {
+      ImportOverride override) {
     Validate.notNull(formID, "FormId can't be null!");
     Validate.notNull(user, "User can't be null!");
 
@@ -391,13 +378,7 @@ public class RecordManagerImpl implements RecordManager {
 
     if (parentFolder != null) {
       recordDao.save(rc);
-      parentFolder.addChild(rc, user, skipAddingToChildren);
-      if (!skipAddingToChildren) {
-        folderDao.save(parentFolder);
-      } else {
-        recordDao.save(rc);
-        parentFolder = folderDao.get(parentId);
-      }
+      parentFolder.addChild(rc, user);
     }
     recordDao.save(rc);
     formDao.save(rc.getForm());
@@ -432,7 +413,6 @@ public class RecordManagerImpl implements RecordManager {
 
     Folder snippetGaleryFolder = getGalleryMediaFolderForUser(Folder.SNIPPETS_FOLDER, user);
     snippetGaleryFolder.addChild(snippet, user);
-    folderDao.save(snippetGaleryFolder);
 
     String updatedContent = copyMgr.copyElementsInContent(null, snippet, content, user);
     snippet.setContent(updatedContent);
@@ -623,6 +603,10 @@ public class RecordManagerImpl implements RecordManager {
 
   @Override
   public StructuredDocument saveTemporaryDocument(Field currField, User subject, String data) {
+    // The next editor loads this draft, and callers such as the API commit it before
+    // saveStructuredDocument checks write access, so check here too.
+    permissnUtils.assertIsPermitted(
+        currField.getStructuredDocument(), PermissionType.WRITE, subject, "save document");
     // collect some info as this might be slow
     StopWatch sw = new StopWatch();
     sw.start();
@@ -781,7 +765,7 @@ public class RecordManagerImpl implements RecordManager {
         userEditor,
         structuredDocument,
         cfg,
-        structuredDocument.getName() + " edited by " + userEditor.getUsername());
+        escapeHtml4(structuredDocument.getName()) + " edited by " + userEditor.getUsername());
     return new FolderRecordPair(structuredDocument, parentFolder);
   }
 
@@ -911,6 +895,7 @@ public class RecordManagerImpl implements RecordManager {
       if (!fieldIds.contains(fidx)) {
         Field fldx = fields.get(j);
         fldx.setData("");
+        nfsFieldLinkManager.reindex(fldx, "");
       }
     }
 
@@ -941,7 +926,6 @@ public class RecordManagerImpl implements RecordManager {
             galleryRoot.getName());
         return null;
       }
-      folderDao.save(galleryRoot);
       folderDao.save(newFolder);
 
       return newFolder;

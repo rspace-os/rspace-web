@@ -16,9 +16,11 @@ import com.researchspace.api.v1.model.ApiUiNavigationData.ApiUiNavigationUserDet
 import com.researchspace.api.v1.model.ApiUiNavigationData.ApiUiNavigationVisibleTabs;
 import com.researchspace.api.v1.model.ApiUser;
 import com.researchspace.model.User;
+import com.researchspace.properties.IPropertyHolder;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MvcResult;
@@ -27,9 +29,12 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 @WebAppConfiguration
 @TestPropertySource(
     properties = {
-      "ui.footer.urls={'linkName1':'http://www.url.com/example1','linkName2':'http://www.url.com/example2'}"
+      "ui.footer.urls={'linkName1':'http://www.url.com/example1','linkName2':'http://www.url.com/example2'}",
+      "ui.updateBanner.enabled=true"
     })
 public class UserDetailsApiControllerMVCIT extends API_MVC_TestBase {
+
+  @Autowired private IPropertyHolder properties;
 
   @BeforeEach
   public void setup() throws Exception {
@@ -213,6 +218,7 @@ public class UserDetailsApiControllerMVCIT extends API_MVC_TestBase {
     assertEquals("/public/banner", retrievedData.getBannerImgSrc());
     assertNull(retrievedData.getNextMaintenance());
     assertFalse(retrievedData.isOperatedAs());
+    assertEquals(properties.getWebappVersion(), retrievedData.getUpdateBannerVersion());
 
     ApiUiNavigationVisibleTabs visibleTabs = retrievedData.getVisibleTabs();
     assertTrue(visibleTabs.isInventory());

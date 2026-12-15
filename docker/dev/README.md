@@ -35,7 +35,11 @@ are reused across worktrees so you only download dependencies once.
 On first run `rspace-dev` also creates the git-ignored
 `src/main/resources/deployments/dev/deployment.properties` from the checked-in
 `deployment.properties.example`, since Spring will not start without it. Edit the copy to add your
-local credentials.
+local credentials or to set flags, then run `rspace-dev restart`. For example,
+`rs.dev.seedData=true` gives new users dev example content. It defaults to
+`false`. With it on, RSpace creates missing shared forms and sample templates
+at startup, before it accepts user requests. Existing users' content doesn't
+change, and the shared built-ins stay after you turn the flag off.
 
 ## Prerequisites
 
@@ -237,7 +241,7 @@ Going further (rarely needed):
 
 ```bash
 # Remove the locally-built dev images too (next up rebuilds them):
-docker image rm rspace-dev-app:local rspace-dev-frontend:local
+docker image rm rspace-dev-app:jbr21 rspace-dev-frontend:local
 
 # Remove the SHARED caches — affects EVERY worktree (they will re-download
 # Maven/npm deps on next up). Only do this to reclaim disk or force a clean cache:
@@ -395,7 +399,7 @@ HotSpot HotSwap). The existing bean runs the new code; it is not re-created.
 > - HotswapAgent's **Spring, Hibernate, and Proxy plugins are disabled** (see
 >   `hotswap-agent.properties`). On RSpace's large XML/AOP context they break:
 >   the Hibernate plugin breaks transaction binding at startup, the Spring plugin
->   throws mid-reload, and the Proxy plugin hits a Java 17 module error. So
+>   throws mid-reload, and the Proxy plugin hits a JDK module-access error. So
 >   **code** in existing beans reloads, but **bean definitions/wiring** do not.
 > - There is **no in-container "recompile" command**: Maven's incremental build
 >   does not work over the bind mount (a one-line edit recompiles ~2000 classes),
@@ -480,8 +484,8 @@ is the quick lookup.
   MariaDB uses a smaller InnoDB buffer pool than `rspace-docker` for local use
   (see `db/db-config.cnf`). Vite uses a large Node heap; give Docker Desktop a
   generous memory limit.
-- **Image/tool overrides**: `DB_IMAGE`, `MAVEN_IMAGE`, `NODE_IMAGE`, and
-  `MAVEN_OPTS` can be set in `.env` (see `.env.example`).
+- **Image/tool overrides**: `DB_IMAGE`, `NODE_IMAGE`, and `MAVEN_OPTS` can be
+  set in `.env` (see `.env.example`).
 - **Session cookies**: each instance names its session cookie
   `JSESSIONID_<app port>` (via the `rs.session.cookie.name` system property),
   so concurrent localhost logins don't evict each other. Override with
@@ -493,7 +497,7 @@ is the quick lookup.
 
 The stack reproduces the documented local workflow, just containerized:
 
-- backend: `mvn jetty:run -Dspring.profiles.active=run -DreactDevMode=true`
+- backend: `mvn jetty:run -Dspring.profiles.active=prod -DreactDevMode=true`,
   with the DB pointed at the `db` service and the Vite dev-server proxy pointed
   at `localhost:5173`. The app container shares the `frontend` container's
   network namespace, so "localhost" reaches Vite; this is also why Vite accepts
@@ -504,3 +508,8 @@ The stack reproduces the documented local workflow, just containerized:
   MariaDB 10.11. Set `DB_IMAGE=mariadb:10.11` in `docker/dev/.env` before the
   first `up` to run the dev stack against that version. Use a separate worktree
   for each version; do not reuse a database volume across MariaDB major versions.
+
+If your database was created under the old `run` profile, each new user gets one
+example (Experiment) instead of four, because `run` never created the Lab
+Protocol, RT-PCR and ELISA forms. To get all four, rebuild the database with
+`rspace-dev reset-db`, which deletes its data.

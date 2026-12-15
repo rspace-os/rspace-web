@@ -194,6 +194,35 @@ describe("useGalleryListing", () => {
   });
 });
 
+function FilestoresListing({ withoutCreateMenu }: { withoutCreateMenu?: boolean }) {
+  const listingOf = React.useMemo(() => ({ tag: "section" as const, section: "NetworkFiles" as const, path: [] }), []);
+  const { galleryListing } = useGalleryListing({
+    listingOf,
+    searchTerm: "",
+    sortOrder: "DESC",
+    orderBy: "modificationDate",
+    withoutCreateMenu,
+  });
+  return FetchingData.match(galleryListing, {
+    loading: () => "loading",
+    error: () => "error",
+    success: (listing) => (listing.tag === "empty" ? listing.reason : "list"),
+  });
+}
+
+describe("an empty Filestores section", () => {
+  test.each([
+    ["points to the Create menu beside it", undefined, "gallery:listing.empty.addFilestore"],
+    ["points to the Gallery when the Create menu is hidden", true, "gallery:listing.empty.addFilestoreInGallery"],
+  ])("%s", async (_label, withoutCreateMenu, hint) => {
+    mockAxios.onGet(/gallery\/filestores$/).reply(200, []);
+
+    render(<FilestoresListing withoutCreateMenu={withoutCreateMenu} />);
+
+    expect(await screen.findByText(hint)).toBeInTheDocument();
+  });
+});
+
 function makeFilestore(filesystemType: string, canWrite = true): Filestore {
   return new Filestore({
     id: 42,

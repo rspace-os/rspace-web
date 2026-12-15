@@ -14,7 +14,7 @@ $(document).ready(function() {
 
     $.get(createURL("/dashboard/ajax/allMessages"), function (data) {
       $(dashboardContainer).html(data);
-      unescapeMessageContent();
+      renderMessageListHtml();
     });
   });
   

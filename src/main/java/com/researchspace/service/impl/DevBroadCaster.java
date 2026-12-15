@@ -6,10 +6,8 @@ import com.researchspace.service.Broadcaster;
 import java.util.Set;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.springframework.stereotype.Service;
 
 /** Stub broadcaster that just logs a communication event. */
-@Service("devBroadcaster")
 public class DevBroadCaster implements Broadcaster {
 
   private String source;

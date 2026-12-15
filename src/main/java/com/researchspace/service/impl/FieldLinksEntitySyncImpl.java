@@ -12,6 +12,7 @@ import com.researchspace.model.field.Field;
 import com.researchspace.model.record.RecordInformation;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.FieldManager;
+import com.researchspace.service.NfsFieldLinkManager;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -30,6 +31,7 @@ public class FieldLinksEntitySyncImpl implements FieldLinksEntitiesSynchronizer 
   private @Autowired FieldManager fieldManager;
   private @Autowired FieldParser fieldParser;
   private @Autowired InternalLinkDao internalLinkDao;
+  private @Autowired NfsFieldLinkManager nfsFieldLinkManager;
 
   @Override
   public FieldContentDelta syncFieldWithEntitiesOnautosave(
@@ -55,6 +57,9 @@ public class FieldLinksEntitySyncImpl implements FieldLinksEntitiesSynchronizer 
 
     updateInternalLinks(permanentField, subject, incomingChangesRelativeToTempField, newFieldData);
     logSyncStageTime(sw, "updating internal links");
+
+    nfsFieldLinkManager.reindex(permanentField, newFieldData);
+    logSyncStageTime(sw, "updating filestore link index");
 
     return incomingChangesRelativeToTempField;
   }
@@ -176,58 +181,57 @@ public class FieldLinksEntitySyncImpl implements FieldLinksEntitiesSynchronizer 
 
   private void updateFieldAttachments(
       final Field persistentField, User subject, FieldContentDelta delta, String newFieldData) {
-    FieldContents addedContent = delta.getAdded();
-    if (addedContent.hasAnyElements()) {
-      for (EcatMediaFile emf : addedContent.getAllMediaFiles().getElements()) {
-        fieldManager.addMediaFileLink(emf.getId(), subject, persistentField.getId(), false);
-      }
+    List<EcatMediaFile> addedMediaFiles = delta.getAdded().getAllMediaFiles().getElements();
+    for (EcatMediaFile emf : addedMediaFiles) {
+      fieldManager.addMediaFileLink(emf.getId(), subject, persistentField.getId(), false);
     }
     FieldContents removedContent = delta.getRemoved();
-    if (removedContent.hasAnyElements()) {
+    if (!removedContent.hasAnyElements()) {
+      return;
+    }
+    List<EcatMediaFile> removedemfsFromField = removedContent.getAllMediaFiles().getElements();
+    // set of candidates for deletion. This is in a separate collection so we can remove items
+    // from this set
+    // while iterating over removedemfs. Items remaining in candidatesToRemoveFromDb
+    // after examining whole document for links are then mark as deleted or removed from db.
+    Set<EcatMediaFile> candidatesToRemoveFromDb = new HashSet<>(removedemfsFromField);
+    // Annotating an image changes its URL while still referencing the same Gallery image.
+    candidatesToRemoveFromDb.removeAll(addedMediaFiles);
+    if (candidatesToRemoveFromDb.isEmpty()) {
+      return;
+    }
 
-      // are the removed links in the persistent field?
-      FieldContentDelta newChangesRelativeToFixedField =
-          fieldParser.findFieldElementChanges(persistentField.getFieldData(), newFieldData);
+    // are the removed links in the persistent field?
+    FieldContentDelta newChangesRelativeToFixedField =
+        fieldParser.findFieldElementChanges(persistentField.getFieldData(), newFieldData);
 
-      List<EcatMediaFile> removedemfsFromField = removedContent.getAllMediaFiles().getElements();
-      // set of candidates for deletion. This is in a separate collection so we can remove items
-      // from this set
-      // while iterating over removedemfs. Items remaining in candidatesToRemoveFromDb
-      // after examining whole document for links are then mark as deleted or removed from db.
-      Set<EcatMediaFile> candidatesToRemoveFromDb = new HashSet<>(removedemfsFromField);
+    String data =
+        persistentField.getTempField() != null
+            ? persistentField.getTempField().getFieldData()
+            : persistentField.getFieldData();
 
-      String data =
-          persistentField.getTempField() != null
-              ? persistentField.getTempField().getFieldData()
-              : persistentField.getFieldData();
-
-      FieldContents remainingElementsInField = fieldParser.findFieldElementsInContent(data);
-      List<EcatMediaFile> remainingemfsInField =
-          remainingElementsInField.getAllMediaFiles().getElements(); // check here
-      if (!candidatesToRemoveFromDb.isEmpty()) {
-        for (EcatMediaFile removedFromField : removedemfsFromField) {
-
-          if (someMoreemfsRemainInField(
-              removedemfsFromField, remainingemfsInField, removedFromField)) {
-            candidatesToRemoveFromDb.remove(removedFromField);
-          }
-        }
+    FieldContents remainingElementsInField = fieldParser.findFieldElementsInContent(data);
+    List<EcatMediaFile> remainingemfsInField =
+        remainingElementsInField.getAllMediaFiles().getElements(); // check here
+    for (EcatMediaFile removedFromField : removedemfsFromField) {
+      if (someMoreemfsRemainInField(removedemfsFromField, remainingemfsInField, removedFromField)) {
+        candidatesToRemoveFromDb.remove(removedFromField);
       }
-      for (EcatMediaFile emf : candidatesToRemoveFromDb) {
-        // if the attachment was already saved into the fixed,persistent field
-        // (rather than autosaved into temp field), we jsut mark it as deleted, so
-        // revision history still works
-        if (removedItemIsInFixedField(newChangesRelativeToFixedField, emf)) {
-          persistentField.setMediaFileLinkDeleted(emf, true);
-          // else the association was just a temporary one in the temp field, we can
-          // delete it.
-        } else {
-          persistentField
-              .removeMediaFileLink(emf)
-              .ifPresent(fa -> fieldDao.deleteFieldAttachment(fa));
-        }
-        fieldDao.save(persistentField);
+    }
+    for (EcatMediaFile emf : candidatesToRemoveFromDb) {
+      // if the attachment was already saved into the fixed,persistent field
+      // (rather than autosaved into temp field), we jsut mark it as deleted, so
+      // revision history still works
+      if (removedItemIsInFixedField(newChangesRelativeToFixedField, emf)) {
+        persistentField.setMediaFileLinkDeleted(emf, true);
+        // else the association was just a temporary one in the temp field, we can
+        // delete it.
+      } else {
+        persistentField
+            .removeMediaFileLink(emf)
+            .ifPresent(fa -> fieldDao.deleteFieldAttachment(fa));
       }
+      fieldDao.save(persistentField);
     }
   }
 
@@ -255,22 +259,37 @@ public class FieldLinksEntitySyncImpl implements FieldLinksEntitiesSynchronizer 
     if (delta.isUnchanged()) {
       return delta;
     }
+    nfsFieldLinkManager.reindex(field, field.getFieldData());
     // if we've added some links, we should delete the fieldMedia items, since we're
     // reverting to previous state - this won't be in the revision history, so we
     // can delete the row from the DB.
-    FieldContents addedContent = delta.getAdded();
-    if (addedContent.hasAnyElements()) {
-      for (EcatMediaFile emf : addedContent.getAllMediaFiles().getElements()) {
+    FieldContents removedContent = delta.getRemoved();
+    List<EcatMediaFile> addedMediaFiles = delta.getAdded().getAllMediaFiles().getElements();
+    if (!addedMediaFiles.isEmpty()) {
+      List<EcatMediaFile> savedMediaFiles =
+          fieldParser
+              .findFieldElementsInContent(field.getFieldData())
+              .getAllMediaFiles()
+              .getElements();
+      for (EcatMediaFile emf : addedMediaFiles) {
+        // The saved content can still use a file that the delta lists as added: the file's link
+        // has different markup there (for example the revision an earlier cancel added), or the
+        // file was inserted a second time. The saved content shares its link record with the
+        // draft, so keep it. The undelete below restores it if the autosave marked it deleted.
+        if (savedMediaFiles.contains(emf)) {
+          continue;
+        }
         field.removeMediaFileLink(emf).ifPresent(fa -> fieldDao.deleteFieldAttachment(fa));
         fieldDao.save(field);
       }
     }
-    FieldContents removedContent = delta.getRemoved();
     if (removedContent.hasAnyElements()) {
+      // Only undelete links the autosave marked deleted. Creating a link here would skip the
+      // permission checks a save makes, and could link a file the user cannot read.
       for (EcatMediaFile emf : removedContent.getAllMediaFiles().getElements()) {
-        field.addMediaFileLink(emf);
-        fieldDao.save(field);
+        field.setMediaFileLinkDeleted(emf, false);
       }
+      fieldDao.save(field);
     }
     return delta;
   }

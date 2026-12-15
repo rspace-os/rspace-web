@@ -272,7 +272,7 @@ public class RealTransactionSpringTestBase extends BaseManagerTestCaseBase
    * @throws Exception
    */
   protected StructuredDocument getADocumentFromFolder(Folder root, User user) {
-    for (BaseRecord br : root.getChildrens()) {
+    for (BaseRecord br : folderDao.getChildren(root)) {
       if (br.isStructuredDocument()) {
         return recordMgr.getRecordWithFields(br.getId(), user).asStrucDoc();
       }
@@ -492,27 +492,12 @@ public class RealTransactionSpringTestBase extends BaseManagerTestCaseBase
     return chemElement;
   }
 
-  /**
-   * Adds a new image annotation to a a text field
-   *
-   * @param newannnotation
-   * @param imageAnnotationId
-   * @return The EcatImageAnnotation created. The text field is populated with the
-   *     EcatImageAnnotation link
-   * @throws Exception
-   */
+  /** Replaces the annotation markup, adding a revision as an edit in the removed editor did. */
   protected EcatImageAnnotation updateExistingImageAnnotation(
-      Long imageAnnotationId, Field field, User user, String newannnotation) throws Exception {
-
-    String base64Image = getBase64Image();
+      Long imageAnnotationId, User user, String newAnnotation) {
     EcatImageAnnotation ann = imgAnnotationMgr.get(imageAnnotationId, user);
-    return mediaMgr.saveImageAnnotation(
-        newannnotation,
-        base64Image,
-        field.getId(),
-        field.getStructuredDocument(),
-        ann.getImageId(),
-        user);
+    ann.setAnnotations(newAnnotation);
+    return imgAnnotationMgr.save(ann, user);
   }
 
   protected void createRootFolderForUsers(User... users) {
@@ -1144,7 +1129,10 @@ public class RealTransactionSpringTestBase extends BaseManagerTestCaseBase
 
               if (expectSharing) {
                 assertNotNull(indiSharedItemsFolder);
-                assertTrue(indiSharedItemsFolder.getChildrens().contains(documentOrNotebook));
+                assertTrue(
+                    folderDao
+                        .getFolderChildrenIds(indiSharedItemsFolder)
+                        .contains(documentOrNotebook.getId()));
               } else {
                 assertNull(indiSharedItemsFolder);
               }
@@ -1162,7 +1150,10 @@ public class RealTransactionSpringTestBase extends BaseManagerTestCaseBase
               if (grp.isLabGroup()) {
                 Folder groupFolder = folderDao.getSharedFolderForGroup(grp);
                 assertNotNull(groupFolder);
-                assertTrue(groupFolder.getChildrens().contains(documentOrNotebook));
+                assertTrue(
+                    folderDao
+                        .getFolderChildrenIds(groupFolder)
+                        .contains(documentOrNotebook.getId()));
               }
             }
           }
