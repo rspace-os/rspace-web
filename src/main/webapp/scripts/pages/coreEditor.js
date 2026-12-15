@@ -1753,8 +1753,16 @@ function addDownloadButtonToTables($tables) {
         }
       }
     });
+    // TinyMCE centres a table with auto side margins and right-aligns it with a float, which a flex item ignores;
+    // the legacy align attribute does the same.
+    var align = $table.attr('align');
+    var isCentred = align === 'center' || (this.style.marginLeft === 'auto' && this.style.marginRight === 'auto');
+    var isRight = align === 'right' || this.style.cssFloat === 'right';
     $table.wrap("<div class='tableDownloadWrap'></div>");
-    $table.parent().append($tableDownloadButton);
+    $table.parent()
+        .toggleClass('tableDownloadWrapCentred', isCentred)
+        .toggleClass('tableDownloadWrapRight', isRight)
+        .append($tableDownloadButton);
   });
 }
 

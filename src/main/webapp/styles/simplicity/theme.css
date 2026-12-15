@@ -363,6 +363,7 @@ div.imageDownloadButton, div.imageDownloadButtonSmallMargin, button.tableDownloa
 
 button.tableDownloadButton {
   position: sticky;
+  left: 0;
   right: 5px;
   align-self: flex-end;
   flex: 0 0 32px;
@@ -374,6 +375,18 @@ button.tableDownloadButton {
   background-color: transparent;
   opacity: 0;
   pointer-events: none; }
+
+/* Align the table and its button together, so the button stays on the table corner. */
+.tableDownloadWrapCentred {
+  justify-content: safe center; }
+
+.tableDownloadWrapRight {
+  justify-content: safe flex-end; }
+
+/* The table's own auto margins would otherwise take all the free space and push the button to the field edge. */
+.tableDownloadWrapCentred > table {
+  margin-left: 0 !important;
+  margin-right: 0 !important; }
 
 .tableDownloadWrap:hover > .tableDownloadButton,
 .tableDownloadButton:focus {
