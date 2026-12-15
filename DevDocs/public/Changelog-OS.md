@@ -4,6 +4,21 @@ The intended audience is on-prem RSpace technical administrators who maintain RS
 
 You can find our official changelog at https://documentation.researchspace.com/article/mx11qvqg0i-changelog
 
+## 2.29.1 2026-12-16
+
+### ELN Features
+
+- RSDEV-2095 the Zwibbler-based sketch and image annotation tool is removed; existing sketches and annotated images still display, but can't be edited
+
+### ELN Bugfix
+
+- RSDEV-2064 stricter checks on dashboard and live notification requests
+- RSDEV-2127 stricter checks on encoded characters in request URLs
+
+### Inventory Bugfix
+
+- RSDEV-2064 barcode API limits the generated image size
+
 # 2.29.0 2026-12-08
 
 ### Server
