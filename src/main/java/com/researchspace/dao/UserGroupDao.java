@@ -6,4 +6,6 @@ import java.util.List;
 public interface UserGroupDao extends GenericDao<UserGroup, Long> {
 
   List<UserGroup> findByUserId(Long userId);
+
+  long countByUserId(Long userId);
 }

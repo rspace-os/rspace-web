@@ -4,6 +4,7 @@ import static com.researchspace.core.util.TransformerUtils.toList;
 import static java.util.Collections.emptyList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -25,6 +26,7 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -34,6 +36,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 @ExtendWith(MockitoExtension.class)
@@ -95,7 +99,6 @@ public class FigshareRSpaceRepositoryTest {
             new RelatedMaterial(
                 "https://dmponline.dcc.ac.uk/api/v1/plans/12", "URL", "IsDocumentedBy", null)),
         repoAdapter.toPost.getRelatedMaterials());
-    assertThat(repoAdapter.toPost.getReferences()).isEmpty();
   }
 
   @Test
@@ -121,7 +124,6 @@ public class FigshareRSpaceRepositoryTest {
     repoAdapter.submitDeposit(null, new File("any"), createMetadata(), null);
 
     assertThat(repoAdapter.toPost.getRelatedMaterials()).isEmpty();
-    assertThat(repoAdapter.toPost.getReferences()).isEmpty();
   }
 
   @Test
@@ -198,10 +200,10 @@ public class FigshareRSpaceRepositoryTest {
     ArticlePost toPost = ArticlePost.builder().title("title").build();
     Location loc =
         new Location(
-            new URL("https://api.figshare.com/v2/account/articles/1234"), emptyList(), "1234");
+            new URL("https://api.figshare.com/v3/account/items/1234"), emptyList(), "1234");
     when(figshare.createArticle(toPost)).thenReturn(loc);
     when(figshare.createPrivateArticleLink(loc.getId()))
-        .thenReturn(new PrivateArticleLink(new URL("https://api.figshare.com/v2/s/abc123")));
+        .thenReturn(new PrivateArticleLink(new URL("https://figshare.com/s/abc123"), null));
     FigshareError error = new FigshareError();
     error.setMessage("Item is missing a category");
     when(figshare.publishArticle(loc.getId())).thenReturn(new FigshareResponse<>(null, error));
@@ -215,6 +217,65 @@ public class FigshareRSpaceRepositoryTest {
     assertEquals(
         "Deposit succeeded, but publishing failed: Item is missing a category",
         result.getMessage());
+  }
+
+  @Test
+  void publishRefusedByAnExceptionStillReportsTheDepositWithItsLink() throws MalformedURLException {
+    FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
+    repo.setFigshare(figshare);
+    repo.setMessages(new MessageSourceUtils(new JsonMessageSource()));
+    ArticlePost toPost = ArticlePost.builder().title("title").build();
+    Location loc =
+        new Location(
+            new URL("https://api.figshare.com/v3/account/items/1234"), emptyList(), "1234");
+    when(figshare.createArticle(toPost)).thenReturn(loc);
+    when(figshare.createPrivateArticleLink(loc.getId()))
+        .thenReturn(new PrivateArticleLink(new URL("https://figshare.com/s/abc123"), null));
+    when(figshare.publishArticle(loc.getId()))
+        .thenThrow(new HttpClientErrorException(HttpStatus.FORBIDDEN, "Not your item"));
+    SubmissionMetadata meta = new SubmissionMetadata();
+    meta.setPublish(true);
+
+    RepositoryOperationResult result =
+        repo.doPost(new File("src/test/resources/test.txt"), toPost, meta);
+
+    assertTrue(result.isSucceeded());
+    assertEquals("https://figshare.com/s/abc123", result.getUrl().toString());
+    assertEquals(
+        "Deposit succeeded, but publishing failed: 403 Not your item", result.getMessage());
+  }
+
+  private List<Author> postedAuthors(String... names) {
+    List<IDepositor> authors = new ArrayList<>();
+    for (String name : names) {
+      authors.add(new Depositor("a@b.com", name, emptyList()));
+    }
+    SubmissionMetadata meta = new SubmissionMetadata();
+    meta.setAuthors(authors);
+    meta.setTitle("title");
+    meta.setDescription("desc");
+    meta.setSubjects(toList("subject"));
+    when(figshare.getCategories(false)).thenReturn(categories);
+    repoAdapter.submitDeposit(null, new File("any"), meta, null);
+    return repoAdapter.toPost.getAuthors();
+  }
+
+  @Test
+  @DisplayName("Author names are split on the last space")
+  void authorNamesAreSplitOnTheLastSpace() {
+    assertThat(postedAuthors("Ada Lovelace", "Mary Ann Evans", "Plato", "  Ada   Lovelace "))
+        .containsExactly(
+            new Author("Ada", "Lovelace"),
+            new Author("Mary Ann", "Evans"),
+            new Author(null, "Plato"),
+            new Author("Ada", "Lovelace"));
+  }
+
+  @Test
+  @DisplayName("Authors without a name are not sent")
+  void authorsWithoutANameAreNotSent() {
+    assertThat(postedAuthors(" ", null, "\u0001", " \u0001 ", "Ada Lovelace"))
+        .containsExactly(new Author("Ada", "Lovelace"));
   }
 
   private SubmissionMetadata createMetadata() {
@@ -240,7 +301,8 @@ public class FigshareRSpaceRepositoryTest {
     List<FigshareCategory> categories = repoAdapter.getFigshareCategories();
     List<FigshareLicense> licenses = repoAdapter.getFigshareLicenses();
 
-    assertTrue(categories.size() == 5);
+    assertEquals(4, categories.size());
+    assertThat(categories).extracting(FigshareCategory::getTitle).doesNotContain("Defence");
     assertTrue(categories.stream().anyMatch(s -> s.getTitle().equals("Science")));
 
     assertTrue(licenses.size() == 17);
@@ -260,6 +322,48 @@ public class FigshareRSpaceRepositoryTest {
     assertThat(repoAdapter.getLicenseConfigInfo().getLicenses())
         .extracting(l -> l.getLicenseDefinition().getName())
         .containsExactly("Alpha", "Zeta");
+  }
+
+  @Test
+  void parentCategoriesAreNotOfferedAsSubjects() {
+    FigshareCategory parent = new FigshareCategory(PARENT_CATEGORY_ID, 0L, "parent");
+    FigshareCategory noParentId = new FigshareCategory(4L, null, "c4");
+
+    repoAdapter.setCategories(List.of(parent, C2, noParentId, C1));
+
+    assertThat(repoAdapter.getFigshareCategories()).containsExactly(C1, C2, noParentId);
+    assertThat(repoAdapter.getSubjects())
+        .extracting(Subject::getName)
+        .containsExactly("c1", "c2", "c4");
+  }
+
+  @Test
+  void aSubjectNamedLikeItsParentIsSentAsTheChild() {
+    FigshareCategory parent = new FigshareCategory(10L, 0L, "Theology");
+    FigshareCategory child = new FigshareCategory(11L, 10L, "Theology");
+    repoAdapter.setCategories(List.of(parent, child));
+    SubmissionMetadata meta = createMetadata();
+    meta.setSubjects(toList("Theology"));
+
+    repoAdapter.submitDeposit(null, new File("any"), meta, null);
+
+    assertThat(repoAdapter.toPost.getCategories()).containsExactly(11L);
+  }
+
+  @Test
+  void depositFailsWhenFigshareReturnsNoLocation() {
+    FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
+    repo.setFigshare(figshare);
+    repo.setMessages(new MessageSourceUtils(new JsonMessageSource()));
+    ArticlePost toPost = ArticlePost.builder().title("title").build();
+    when(figshare.createArticle(toPost)).thenReturn(null);
+
+    RepositoryOperationResult result =
+        repo.doPost(new File("src/test/resources/test.txt"), toPost, new SubmissionMetadata());
+
+    assertFalse(result.isSucceeded());
+    assertEquals(
+        "Deposit to Figshare failed: Figshare could not create the article.", result.getMessage());
   }
 
   private FigshareLicense license(String name) throws MalformedURLException {

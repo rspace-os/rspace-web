@@ -564,12 +564,13 @@ RS.blockingProgressBar = (function () {
 
 /**
  * Alternative page blocker that takes an option to show a cancel button with id 'blockUICancel'.
- * Blocks whole page by default, or just a passed $element
+ * Blocks whole page by default, or just a passed $element. Optional overlayOptions are merged
+ * into the blockUI settings.
  */
-RS.blockPage = function (message, showCancelButton, $element) {
+RS.blockPage = function (message, showCancelButton, $element, overlayOptions) {
   var temp = $('#blockUIContentTemplate').html();
   var html = Mustache.render(temp, message);
-  var blockSettings = { message: html };
+  var blockSettings = $.extend({ message: html }, overlayOptions);
 
   if ($element) {
     $element.block(blockSettings);
@@ -1056,6 +1057,8 @@ RS.ajaxFailed = function (action, pageWasBlocked, jqxhr, showAsToast) {
   var additionalInfo;
   if (jqxhr.status >= 500) {
     additionalInfo = RS.msg("legacyjs.ajax.status.serverError", jqxhr.status);
+  } else if (jqxhr.status == 400) {
+    additionalInfo = RS.msg("legacyjs.ajax.status.badRequest", jqxhr.status);
   } else if (jqxhr.status >= 400) {
     additionalInfo = RS.msg("legacyjs.ajax.status.unauthorised", jqxhr.status);
   } else if (jqxhr.status == 0) {
@@ -1072,7 +1075,9 @@ RS.ajaxFailed = function (action, pageWasBlocked, jqxhr, showAsToast) {
     console.log("error response: " + responseText);
     responseText = content$.html();
     var errorId$ = doc$.find('#ajaxErrorIdMsg');
-    responseText += "<p/>" + errorId$.html();
+    if (errorId$.length) {
+      responseText += "<p/>" + errorId$.html();
+    }
 
   }
   if (!responseText) {

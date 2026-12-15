@@ -2,7 +2,6 @@ package com.researchspace.webapp.controller;
 
 import com.researchspace.core.util.DefaultURLPaginator;
 import com.researchspace.core.util.ISearchResults;
-import com.researchspace.core.util.MediaUtils;
 import com.researchspace.core.util.PaginationObject;
 import com.researchspace.core.util.PaginationUtil;
 import com.researchspace.core.util.ResponseUtil;
@@ -236,36 +235,6 @@ public class GalleryController extends BaseController {
     return new AjaxReturnObject<>(galleryData, null);
   }
 
-  /**
-   * This method is used to retrieve a list of image ids from the root image folder. This method is
-   * used in the sketcher (Zwibbler) to load the images.
-   *
-   * @return AjaxReturnObject<List<Long>>
-   */
-  @ResponseBody
-  @GetMapping("/getImageListFromRootImageFolder")
-  public AjaxReturnObject<List<Long>> getImageListFromRootImageFolder() {
-    User user = userManager.getAuthenticatedUserInSession();
-    Folder galleryItemParent =
-        recordManager.getGalleryMediaFolderForUser(MediaUtils.IMAGES_MEDIA_FLDER_NAME, user);
-
-    PaginationCriteria<BaseRecord> pg = new PaginationCriteria<>();
-    pg.setResultsPerPage(Integer.MAX_VALUE);
-
-    ISearchResults<BaseRecord> records =
-        recordManager.getGalleryItems(
-            galleryItemParent.getId(), pg, null, RecordTypeFilter.GALLERY_FILTER, user);
-    List<Long> results = new ArrayList<>();
-    for (BaseRecord baseRecord : records.getResults()) {
-      if (baseRecord instanceof EcatImage) {
-        RecordInformation recordInfo = baseRecord.toRecordInfo();
-        results.add(recordInfo.getId());
-      }
-    }
-
-    return new AjaxReturnObject<>(results, null);
-  }
-
   private int getNumberOfRecordsOnGalleryPage(boolean isOnRoot) {
     int numberOfRecords = NUMBER_OF_RECORDS_ON_GALERY_PAGE;
     if (!isOnRoot) {
@@ -350,46 +319,6 @@ public class GalleryController extends BaseController {
     } catch (MediaContentMismatchException e) {
       return new AjaxReturnObject<>(null, ErrorList.of(messages.getExceptionMessage(e)));
     }
-  }
-
-  /**
-   * Called when annotating image or sketching, and loads the Gallery images into RHS of sketcher
-   * bar.
-   *
-   * @param id the image ID
-   * @throws AuthorizationException if not resource access not authorized
-   */
-  @GetMapping("/getViewerImage/{id}")
-  public ResponseEntity<byte[]> getViewerImage(@PathVariable("id") String id) throws IOException {
-
-    User user = userManager.getAuthenticatedUserInSession();
-    long imageId = Long.parseLong(id);
-    EcatImage ecatImage = recordManager.getEcatImage(imageId, true);
-    assertAuthorisation(user, ecatImage, PermissionType.READ);
-
-    try (InputStream is = getWorkingOrOriginalImgInputStream(ecatImage)) {
-      final HttpHeaders headers = new HttpHeaders();
-      ResponseHeaders.setContentTypeAndPreventSniffing(
-          headers, ResponseHeaders.getContentTypeForImageExtension(ecatImage.getExtension()));
-      setCacheTimeInBrowser(ResponseUtil.YEAR, ecatImage.getModificationDateAsDate(), headers);
-      log.info("Loading viewer picture " + id);
-      byte[] data = IOUtils.toByteArray(is);
-      return new ResponseEntity<>(data, headers, HttpStatus.CREATED);
-    }
-  }
-
-  // tries in order:
-  // WorkingImageFP, Working ImageBlob, OriginalImage
-  private InputStream getWorkingOrOriginalImgInputStream(EcatImage ecatImage) {
-    InputStream is;
-    if (ecatImage.getWorkingImageFP() != null) {
-      is = getFPInputStream(ecatImage.getWorkingImageFP());
-    } else if (ecatImage.getWorkingImage() != null) {
-      is = new ByteArrayInputStream(ecatImage.getWorkingImage().getData());
-    } else { // return the original image
-      is = getFPInputStream(ecatImage.getFileProperty());
-    }
-    return is;
   }
 
   private InputStream getThumbnailImgInputStream(EcatImage ecatImage) {

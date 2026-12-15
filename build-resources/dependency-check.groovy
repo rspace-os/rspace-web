@@ -8,14 +8,11 @@ pipeline {
         cron(env.BRANCH_NAME == 'main' ? 'H 9 * * *' : '')
     }
 
-    options { disableConcurrentBuilds() }
+    // Every branch is listed but most builds skip all stages; only those that run check out the repo.
+    options { disableConcurrentBuilds(); skipDefaultCheckout() }
 
     parameters {
         booleanParam(name: 'DEPENDENCY_CHECK', defaultValue: false, description: 'Run dependency check on a non-main branch (always runs on main)')
-    }
-
-    environment {
-        APP_VERSION = readMavenPom().getVersion()
     }
 
     stages {
@@ -27,12 +24,13 @@ pipeline {
                 }
             }
             steps {
+                checkout scm
                 echo "Analysing branch"
                 sh '''
                     echo "PATH = ${PATH}"
                     ./mvnw -v
-                    echo "App version: ${APP_VERSION}"
                 '''
+                echo "App version: ${readMavenPom().getVersion()}"
                 /* we build the package, to figure actually-bundled runtime Java deps (WEB-INF/lib)
                    and the vendored/legacy non-react JS bundled as static resources */
                 sh './mvnw clean package -Dmaven.test.skip=true'
