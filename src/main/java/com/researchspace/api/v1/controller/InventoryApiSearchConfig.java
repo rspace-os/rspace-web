@@ -149,11 +149,18 @@ public class InventoryApiSearchConfig extends ApiSearchConfig {
     if (requestable != null) {
       rc.add("requestable", requestable.toString());
     }
-    if (!StringUtils.isBlank(chemQuery)) {
-      rc.add("chemQuery", chemQuery);
-    }
     if (chemSearchType != null) {
       rc.add("chemSearchType", chemSearchType);
+    }
+    return rc;
+  }
+
+  /** The structure, whose SMILES may contain '+' (a positive charge). */
+  @Override
+  public MultiValueMap<String, String> toOpaqueMap() {
+    LinkedMultiValueMap<String, String> rc = new LinkedMultiValueMap<>();
+    if (!StringUtils.isBlank(chemQuery)) {
+      rc.add("chemQuery", chemQuery);
     }
     return rc;
   }

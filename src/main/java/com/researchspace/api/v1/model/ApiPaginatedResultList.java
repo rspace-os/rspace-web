@@ -1,6 +1,8 @@
 /** RSpace API Access your RSpace documents programmatically. */
 package com.researchspace.api.v1.model;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.researchspace.api.v1.controller.ApiPaginationCriteria;
 import com.researchspace.api.v1.controller.ApiSearchConfig;
@@ -13,7 +15,10 @@ import java.util.function.Function;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.util.UriComponents;
 import org.springframework.web.util.UriComponentsBuilder;
+import org.springframework.web.util.UriUtils;
 
 /** Common fields for paginated API search results. */
 @Data
@@ -76,14 +81,24 @@ public abstract class ApiPaginatedResultList<T extends LinkableApiObject>
 
   protected String buildNavigationLinks(
       UriComponentsBuilder apiBaseURI, ApiPaginationCriteria pgCrit, ApiSearchConfig srchConfig) {
-    return apiBaseURI
-        .cloneBuilder()
-        .path(getSearchEndpoint())
-        .queryParams(pgCrit.toMap())
-        .queryParams(srchConfig != null ? srchConfig.toMap() : new LinkedMultiValueMap<>())
-        .build()
-        .encode()
-        .toUriString();
+    UriComponents encoded =
+        apiBaseURI
+            .cloneBuilder()
+            .path(getSearchEndpoint())
+            .queryParams(pgCrit.toMap())
+            .queryParams(srchConfig != null ? srchConfig.toMap() : new LinkedMultiValueMap<>())
+            .build()
+            .encode();
+    MultiValueMap<String, String> opaque =
+        srchConfig != null ? srchConfig.toOpaqueMap() : new LinkedMultiValueMap<>();
+    if (opaque.isEmpty()) {
+      return encoded.toUriString();
+    }
+    UriComponentsBuilder withOpaque = UriComponentsBuilder.newInstance().uriComponents(encoded);
+    opaque.forEach(
+        (name, values) ->
+            values.forEach(value -> withOpaque.queryParam(name, UriUtils.encode(value, UTF_8))));
+    return withOpaque.build(true).toUriString();
   }
 
   /**
