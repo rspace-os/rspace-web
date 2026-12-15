@@ -251,10 +251,13 @@ function setUpAnalyticsOnce(): Promise<AnalyticsSetup> {
         return "disabled";
       }
       if (analyticsServerType === "posthog") {
+        const publicationPage = isPublicationPage();
         posthog.init(analyticsServerKey, {
           api_host: analyticsServerHost,
-          // Replay would record a link-only publication's content; its redacted pageview is enough.
-          disable_session_recording: isPublicationPage(),
+          // Replay would record a link-only publication's content, and heatmap data is keyed by the
+          // unredacted page URL; the redacted pageview is enough. Elsewhere the project setting applies.
+          disable_session_recording: publicationPage,
+          ...(publicationPage ? { capture_heatmaps: false } : {}),
           before_send: (event) => {
             // Replay snapshots are whole DOM trees; their page URLs go through maskCapturedNetworkRequestFn.
             if (event && event.event !== "$snapshot") {

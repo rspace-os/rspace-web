@@ -16,8 +16,10 @@ page: PostHog's `before_send` rewrites strings at any depth in event properties
 and `$set` / `$set_once` (Web Vitals nest the URL in metric objects), skipping
 replay `$snapshot` payloads, its replay `maskCapturedNetworkRequestFn` rewrites recorded
 page URLs, and a Segment source middleware rewrites event properties and
-`context.page`. PostHog session replay is turned off on publication pages, so
-a link-only publication's content is never recorded. Failed
+`context.page`. PostHog session replay and heatmaps are turned off on
+publication pages, so a link-only publication's content is never recorded and
+its link never reaches heatmap data, which is keyed by the unredacted page URL.
+Other pages keep the project's heatmap setting. Failed
 setup leaves analytics unavailable and allows a later mount to retry.
 PostHog uses the pinned, bundled `posthog-js` dependency. Segment loads its
 analytics.js script and configures Intercom, identifies the user, and records

@@ -106,7 +106,8 @@ it("redacts publication link tokens from PostHog events and replay URLs", async 
     </Analytics>,
   );
   await screen.findByRole("button", { name: "true" });
-  const [, config] = vi.mocked(posthog.init).mock.calls[0];
+  const init = posthog.init;
+  const [, config] = vi.mocked(init).mock.calls[0];
   const beforeSend = config?.before_send as (event: unknown) => unknown;
   const secretUrl = "https://rspace.example/public/publishedView/notebook/s3cret?initialRecordToDisplay=3";
   expect(
@@ -145,13 +146,14 @@ it("redacts publication link tokens from PostHog events and replay URLs", async 
     },
   });
   expect(config?.disable_session_recording).toBe(false);
+  expect(config).not.toHaveProperty("capture_heatmaps");
   const maskRequest = config?.session_recording?.maskCapturedNetworkRequestFn;
   expect(maskRequest?.({ name: secretUrl } as never)).toEqual({
     name: "https://rspace.example/public/publishedView/notebook/[redacted]?initialRecordToDisplay=3",
   });
 });
 
-it("turns off session replay on publication pages", async () => {
+it("turns off session replay and heatmaps on publication pages", async () => {
   server.use(
     http.get("/public/analyticsProperties", () =>
       HttpResponse.json({
@@ -171,7 +173,11 @@ it("turns off session replay on publication pages", async () => {
       </Analytics>,
     );
     await screen.findByRole("button", { name: "true" });
-    expect(vi.mocked(posthog.init).mock.calls[0][1]?.disable_session_recording).toBe(true);
+    const init = posthog.init;
+    expect(vi.mocked(init).mock.calls[0][1]).toMatchObject({
+      disable_session_recording: true,
+      capture_heatmaps: false,
+    });
   } finally {
     window.history.pushState({}, "", "/");
   }
