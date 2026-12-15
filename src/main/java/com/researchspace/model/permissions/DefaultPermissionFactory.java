@@ -36,7 +36,7 @@ public class DefaultPermissionFactory implements PermissionFactory {
 
     addGroupLeaderPermissions(rc, groupConstraint);
     // Request Join LabGroup
-    ConstraintBasedPermission inviteNewUser = addRequestJoinLabGroupPermission(rc);
+    ConstraintBasedPermission inviteNewUser = addRequestJoinLabGroupPermission();
     inviteNewUser.setGroupConstraint(groupConstraint);
     rc.add(inviteNewUser);
     // Request Join Existing CollabGroup
@@ -75,7 +75,7 @@ public class DefaultPermissionFactory implements PermissionFactory {
 
     addGroupLeaderPermissions(rc, groupConstraint);
     // Request Join LabGroup
-    ConstraintBasedPermission inviteNewUser = addRequestJoinLabGroupPermission(rc);
+    ConstraintBasedPermission inviteNewUser = addRequestJoinLabGroupPermission();
     inviteNewUser.setGroupConstraint(groupConstraint);
     rc.add(inviteNewUser);
     return rc;
@@ -107,7 +107,7 @@ public class DefaultPermissionFactory implements PermissionFactory {
     // Request external share
     addRequestExternalSharePermission(rc);
     // Request Join LabGroup
-    addRequestJoinLabGroupPermission(rc);
+    addRequestJoinLabGroupPermission();
     // Request Join Existing CollabGroup
     addRequestJoinExistingCollabGroupPermission(rc);
 
@@ -178,8 +178,7 @@ public class DefaultPermissionFactory implements PermissionFactory {
    *
    * @param rc
    */
-  private ConstraintBasedPermission addRequestJoinLabGroupPermission(
-      Set<ConstraintBasedPermission> rc) {
+  private ConstraintBasedPermission addRequestJoinLabGroupPermission() {
     ConstraintBasedPermission requestJoinLabGroup =
         createRequestPermissionForMsgType(MessageType.REQUEST_JOIN_LAB_GROUP);
     return requestJoinLabGroup;

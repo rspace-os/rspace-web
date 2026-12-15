@@ -158,7 +158,7 @@ public class ListOfMaterialsApiManagerImpl implements ListOfMaterialsApiManager 
     ListOfMaterials savedLom = lomDao.save(newLom);
     fieldManager.save(elnField, user);
 
-    publishNewDocRevisionAfterLomChange(elnField, savedLom, user);
+    publishNewDocRevisionAfterLomChange(elnField, user);
     publisher.publishEvent(
         new ListOfMaterialsCreationEvent(savedLom, user, elnField.getStructuredDocument()));
 
@@ -175,7 +175,7 @@ public class ListOfMaterialsApiManagerImpl implements ListOfMaterialsApiManager 
       for (MaterialUsage mu : storedLom.getMaterials()) {
         invPermissions.assertUserCanReadOrLimitedReadInventoryRecord(mu.getInventoryRecord(), user);
       }
-      publishNewDocRevisionAfterLomChange(storedLom.getElnField(), storedLom, user);
+      publishNewDocRevisionAfterLomChange(storedLom.getElnField(), user);
       publisher.publishEvent(
           new ListOfMaterialsEditingEvent(
               storedLom, user, storedLom.getElnField().getStructuredDocument(), originalMaterials));
@@ -195,12 +195,12 @@ public class ListOfMaterialsApiManagerImpl implements ListOfMaterialsApiManager 
     fieldManager.save(elnField, user);
     lomDao.remove(lom.getId());
 
-    publishNewDocRevisionAfterLomChange(elnField, lom, user);
+    publishNewDocRevisionAfterLomChange(elnField, user);
     publisher.publishEvent(
         new ListOfMaterialsDeleteEvent(lom, user, elnField.getStructuredDocument()));
   }
 
-  private void publishNewDocRevisionAfterLomChange(Field elnField, ListOfMaterials lom, User user) {
+  private void publishNewDocRevisionAfterLomChange(Field elnField, User user) {
     recordManager.forceVersionUpdate(
         elnField.getStructuredDocument().getId(),
         DeltaType.LIST_OF_MATERIALS_CHG,

@@ -296,8 +296,7 @@ public class InventoryIdentifierApiManagerImpl implements InventoryIdentifierApi
       throw new IllegalArgumentException(
           "record " + invRecOid.toString() + " has no identifier to delete");
     }
-    return updateInventoryRecordWithDoiUpdate(
-        user, invRec, createUpdateWithDeleteDoi(invRec, user));
+    return updateInventoryRecordWithDoiUpdate(user, invRec, createUpdateWithDeleteDoi(invRec));
   }
 
   @Override
@@ -321,8 +320,7 @@ public class InventoryIdentifierApiManagerImpl implements InventoryIdentifierApi
           "record " + invRecOid.toString() + " has no identifier to publish");
     }
     assertNotLinked(invRec.getActiveIdentifiers().get(0));
-    return updateInventoryRecordWithDoiUpdate(
-        user, invRec, createUpdateWithPublishedDoi(invRec, user));
+    return updateInventoryRecordWithDoiUpdate(user, invRec, createUpdateWithPublishedDoi(invRec));
   }
 
   @Override
@@ -334,8 +332,7 @@ public class InventoryIdentifierApiManagerImpl implements InventoryIdentifierApi
           "record " + invRecOid.toString() + " has no identifier to publish");
     }
     assertNotLinked(invRec.getActiveIdentifiers().get(0));
-    return updateInventoryRecordWithDoiUpdate(
-        user, invRec, createUpdateWithRetractedDoi(invRec, user));
+    return updateInventoryRecordWithDoiUpdate(user, invRec, createUpdateWithRetractedDoi(invRec));
   }
 
   @Override
@@ -580,7 +577,7 @@ public class InventoryIdentifierApiManagerImpl implements InventoryIdentifierApi
   }
 
   @SneakyThrows
-  private ApiInventoryDOI createUpdateWithDeleteDoi(InventoryRecord invRec, User user) {
+  private ApiInventoryDOI createUpdateWithDeleteDoi(InventoryRecord invRec) {
 
     DigitalObjectIdentifier doi = invRec.getActiveIdentifiers().get(0);
     // Deleting a linked identifier is unlinking: a purely local change, because RSpace never
@@ -635,7 +632,7 @@ public class InventoryIdentifierApiManagerImpl implements InventoryIdentifierApi
   }
 
   @SneakyThrows
-  private ApiInventoryDOI createUpdateWithPublishedDoi(InventoryRecord invRec, User user) {
+  private ApiInventoryDOI createUpdateWithPublishedDoi(InventoryRecord invRec) {
 
     DigitalObjectIdentifier doi = invRec.getActiveIdentifiers().get(0);
     if (isB2inst(doi.getType())) {
@@ -669,10 +666,10 @@ public class InventoryIdentifierApiManagerImpl implements InventoryIdentifierApi
   }
 
   @SneakyThrows
-  private ApiInventoryDOI createUpdateWithRetractedDoi(InventoryRecord invRec, User user) {
+  private ApiInventoryDOI createUpdateWithRetractedDoi(InventoryRecord invRec) {
     DigitalObjectIdentifier doi = invRec.getActiveIdentifiers().get(0);
     if (isB2inst(doi.getType())) {
-      return createUpdateWithRetractedB2instDoi(doi);
+      return createUpdateWithRetractedB2instDoi();
     }
     String rorAffiliationID = rorService.getSystemRoRValue();
     String rorAffiliationName = rorService.getRorNameForSystemRoRValue();
@@ -826,7 +823,7 @@ public class InventoryIdentifierApiManagerImpl implements InventoryIdentifierApi
         : null;
   }
 
-  private ApiInventoryDOI createUpdateWithRetractedB2instDoi(DigitalObjectIdentifier doi) {
+  private ApiInventoryDOI createUpdateWithRetractedB2instDoi() {
     /*
      * B2INST/Invenio has no retract operation at all, so refuse before touching the connector, whose
      * UnsupportedOperationException would reach the user as developer-facing English. ApiRuntimeException

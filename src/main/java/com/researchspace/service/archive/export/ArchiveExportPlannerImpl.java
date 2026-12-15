@@ -147,7 +147,7 @@ public class ArchiveExportPlannerImpl implements ArchiveExportPlanner {
       if (aconfig.getMaxLinkLevel() > 0) {
         scanLinkedRecordsAndAttachments(exportList, idsToExport, aconfig, currRecordId, 0);
       } else {
-        scanAttachmentsOnly(exportList, idsToExport, aconfig, currRecordId);
+        scanAttachmentsOnly(exportList, aconfig, currRecordId);
       }
     }
 
@@ -180,7 +180,6 @@ public class ArchiveExportPlannerImpl implements ArchiveExportPlanner {
 
   private void scanAttachmentsOnly(
       ExportRecordList exportList,
-      List<GlobalIdentifier> idsToExport,
       IArchiveExportConfig aconfig,
       GlobalIdentifier currentRecordOid) {
     textFieldStream(currentRecordOid, aconfig)
@@ -262,7 +261,7 @@ public class ArchiveExportPlannerImpl implements ArchiveExportPlanner {
             scanLinkedRecordsAndAttachments(
                 exportList, idsToExport, aconfig, linkedRecGlobalId, currentLinkLevel + 1);
           } else {
-            scanAttachmentsOnly(exportList, idsToExport, aconfig, linkedRecGlobalId);
+            scanAttachmentsOnly(exportList, aconfig, linkedRecGlobalId);
           }
         }
       }

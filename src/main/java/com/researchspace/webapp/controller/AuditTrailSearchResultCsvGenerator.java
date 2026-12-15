@@ -72,7 +72,7 @@ public class AuditTrailSearchResultCsvGenerator {
         new CsvBeanWriter(swStringWriter, CsvPreference.STANDARD_PREFERENCE)) {
 
       beanWriter.writeHeader(getDisplayHeader());
-      beanWriter.writeComment(createComment(inputSearchConfig, res));
+      beanWriter.writeComment(createComment(res));
 
       List<AuditTrailSearchResult> auditEntries = res.getResults();
       log.info("Retrieved {} audit events ", auditEntries.size());
@@ -191,8 +191,7 @@ public class AuditTrailSearchResultCsvGenerator {
     return rc;
   }
 
-  private String createComment(
-      AuditTrailUISearchConfig inputSearchConfig, ISearchResults<AuditTrailSearchResult> res) {
+  private String createComment(ISearchResults<AuditTrailSearchResult> res) {
     String comment =
         messages.getMessage(
             "export.audit.csv.commentGeneratedAt",

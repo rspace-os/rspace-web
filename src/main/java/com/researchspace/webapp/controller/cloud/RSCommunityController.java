@@ -468,7 +468,7 @@ public class RSCommunityController extends BaseController {
 
     cloudNotificationManager.sendShareRecordRequest(sharing, invitedUser, id, e.getOperation());
 
-    String name = getSharedRecordName(sharing, id);
+    String name = getSharedRecordName(id);
     cloudNotificationManager.sendShareRecordInvitationEmail(sharing, invitedUser, name, request);
   }
 
@@ -477,7 +477,7 @@ public class RSCommunityController extends BaseController {
    * @param id
    * @return
    */
-  private String getSharedRecordName(User sharing, Long id) {
+  private String getSharedRecordName(Long id) {
     String name;
     if (recordManager.exists(id)) {
       name = recordManager.get(id).getName();

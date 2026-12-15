@@ -99,15 +99,12 @@ public class SysAdminGroupsManagerImpl extends AbstractSysadminMgr implements Sy
     log.info("Listing groups");
     ISearchResults<Group> results = grpMgr.list(admin, pgCrit);
 
-    addGroupUsageInfo(groupinfo, totalUsage, results.getResults(), pgCrit);
+    addGroupUsageInfo(groupinfo, totalUsage, results.getResults());
     return createGrpSearchResults(groupinfo, results);
   }
 
   private void addGroupUsageInfo(
-      List<GroupUsageInfo> groupinfo,
-      Long totalUsage,
-      List<Group> results,
-      PaginationCriteria<Group> pgCrit) {
+      List<GroupUsageInfo> groupinfo, Long totalUsage, List<Group> results) {
     log.info("Calculating group file usage info - total usage is {}", totalUsage);
     List<DatabaseUsageByGroupGroupByResult> groupUsage =
         fileDao.getTotalFileUsageForGroups(results);
