@@ -50,8 +50,7 @@ public class AnalyticsPropertiesController {
       // count as signed in. Read the Shiro subject rather than the session user, so that no
       // session is created for anonymous visitors.
       Object principal = SecurityUtils.getSubject().getPrincipal();
-      boolean loggedIn =
-          principal != null && !RecordGroupSharing.ANONYMOUS_USER.equals(principal);
+      boolean loggedIn = principal != null && !RecordGroupSharing.ANONYMOUS_USER.equals(principal);
       result.put("loggedIn", loggedIn);
       HttpSession session = request.getSession(false);
       if (loggedIn && session != null) {
