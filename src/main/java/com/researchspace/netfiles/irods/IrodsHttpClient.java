@@ -327,7 +327,7 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
     try {
       api.rename(partial, target);
     } catch (IrodsHttpApi.NameTakenException e) {
-      log.warn("iRODS refused to rename {} to {}, a name that is now taken", partial, target, e);
+      log.warn("iRODS refused to rename {} to {}, a name that is now taken", partial, target);
       return failed(recordId, file, "alreadyExists", partial);
     } catch (IOException e) {
       // the answer can be lost although iRODS renamed: the lookup by id decides
