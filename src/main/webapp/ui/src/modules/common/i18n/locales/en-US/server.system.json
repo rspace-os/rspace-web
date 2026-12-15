@@ -462,7 +462,7 @@
         "groupAutosharingAvailable": "Enables the management of group-wide autosharing.Enables PIs and lab admins with the 'View All' permission to manage the autoshare status for non-PI lab members.",
         "inventoryAvailable": "Enables Inventory module.",
         "inventoryOperationsAvailable": "Makes the Inventory operations wizard and its API available.",
-        "irodsHttpAvailable": "Lets a sysadmin choose the HTTP connector (iRODS HTTP API) when adding an iRODS file system in Institutional File Systems. Switching it off stops new HTTP file systems only: existing ones keep working.",
+        "irodsHttpAvailable": "Lets a sysadmin choose the HTTP connector (iRODS HTTP API) when adding an iRODS file system in Institutional File Systems. Only Allowed switches it on: Denied By Default means off too. Switching it off stops new HTTP file systems only: existing ones keep working.",
         "msTeamsAvailable": "Makes MS Teams integration available to the users. After enabling the integration, user can connect to their MS Teams channels to send messages or forward notifications",
         "nextcloudAvailable": "Makes Nextcloud integration available to the users. After enabling the integration, users can link to Nextcloud in text field editor",
         "omeroAvailable": "Makes Omero integration available. After enabling the integration, users can link to Omero image data.",
