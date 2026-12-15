@@ -46,6 +46,10 @@ const ONE_MINUTE_IN_MS = 60 * 60 * 1000;
  */
 const PUBLICATION_LINK = /(\/public\/publishedView\/(?:document|notebook)\/)[^/?#\s]+/g;
 
+function isPublicationPage(): boolean {
+  return /^\/public\/publishedView\/(?:document|notebook)\//.test(window.location.pathname);
+}
+
 export function redactPublicationLinks(text: string): string {
   return text.replace(PUBLICATION_LINK, "$1[redacted]");
 }
@@ -249,6 +253,8 @@ function setUpAnalyticsOnce(): Promise<AnalyticsSetup> {
       if (analyticsServerType === "posthog") {
         posthog.init(analyticsServerKey, {
           api_host: analyticsServerHost,
+          // Replay would record a link-only publication's content; its redacted pageview is enough.
+          disable_session_recording: isPublicationPage(),
           before_send: (event) => {
             // Replay snapshots are whole DOM trees; their page URLs go through maskCapturedNetworkRequestFn.
             if (event && event.event !== "$snapshot") {

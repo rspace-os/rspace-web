@@ -144,10 +144,37 @@ it("redacts publication link tokens from PostHog events and replay URLs", async 
       },
     },
   });
+  expect(config?.disable_session_recording).toBe(false);
   const maskRequest = config?.session_recording?.maskCapturedNetworkRequestFn;
   expect(maskRequest?.({ name: secretUrl } as never)).toEqual({
     name: "https://rspace.example/public/publishedView/notebook/[redacted]?initialRecordToDisplay=3",
   });
+});
+
+it("turns off session replay on publication pages", async () => {
+  server.use(
+    http.get("/public/analyticsProperties", () =>
+      HttpResponse.json({
+        analyticsEnabled: true,
+        analyticsServerType: "posthog",
+        analyticsServerKey: "test-key",
+        loggedIn: false,
+      }),
+    ),
+  );
+  window.history.pushState({}, "", "/public/publishedView/document/s3cret");
+  try {
+    const { Analytics, Status } = await loadAnalytics();
+    render(
+      <Analytics>
+        <Status />
+      </Analytics>,
+    );
+    await screen.findByRole("button", { name: "true" });
+    expect(vi.mocked(posthog.init).mock.calls[0][1]?.disable_session_recording).toBe(true);
+  } finally {
+    window.history.pushState({}, "", "/");
+  }
 });
 
 it("replays legacy events queued before initialization and captures subsequent events", async () => {
