@@ -17,7 +17,9 @@ resolved during design. This file is a glossary only — no implementation detai
   read-only to non-owners. The first such instrument template is named
   `Instrument (PIDINST 1.0)`: its fields map 1-to-1 to the PIDINST/B2INST payload.
   For samples the equivalents are the seeded standard templates (Antibody,
-  Bacteria, etc.).
+  Bacteria, etc.). A shared built-in sample template has its built-in name and
+  belongs to the default templates owner. A template that a user owns with the
+  same name is a separate template.
 - **Default templates owner** — the single account that owns the default templates.
   All users have full read of (and therefore may duplicate) any template owned by
   this account.
@@ -724,8 +726,8 @@ resolved during design. This file is a glossary only — no implementation detai
 
 - **Spring profile**: the named wiring a running RSpace starts with. RSpace picks it at
   startup, not at build time, so the profile isn't built into the WAR. `prod` is the
-  default and the wiring customers run. `run` is a legacy override, kept for comparison
-  until removed. `dev` and the other test profiles exist only for the JUnit suite.
+  default and the wiring customers run. `dev` and the other test profiles exist only for the
+  JUnit suite.
   _Avoid_: compiled with a profile, run build, prod build
 
 - **Deployment property**: a per-server setting that switches a feature on or off, or
@@ -734,13 +736,18 @@ resolved during design. This file is a glossary only — no implementation detai
   _Avoid_: compile flag, profile switch
 
 - **Liquibase context**: a label selecting which database changesets apply (`run`,
-  `dev-test`, `cloud`). Unrelated to the Spring profile, although one context is also named
-  `run`.
+  `dev-test`, `cloud`). Unrelated to Spring profiles, although RSpace once had a Spring
+  profile also named `run`.
   _Avoid_: run profile (when the context is meant)
 
-- **Example content**: the example documents and notebook RSpace puts in each new user's
-  Examples folder when their account is set up, on creation or first login, and the built-in
-  forms it creates once per server. It is the same built-in set customers get. It is not the
-  test fixtures that the `run` and JUnit `dev` profiles create, such as "Full Notebook",
-  "Other Data" and example images.
-  _Avoid_: seed data, default content, run content
+- **Production example content**: the per-user example documents, Notebook and Chemistry
+  data sheets supplied on customer servers.
+  _Avoid_: default content, seed data
+
+- **Dev example content**: the per-user workspace, gallery and inventory examples used
+  for development and testing, including "Full Notebook", "Other Data" and example images.
+  _Avoid_: run content, seed data
+
+- **Shared built-ins**: the system-wide forms and sample templates shared by users.
+  Dev example content adds to them; neither kind of example content changes or
+  removes them.

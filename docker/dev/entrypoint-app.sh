@@ -24,9 +24,6 @@ LEGACY_ASSET_CACHE_BUSTING="${RSPACE_LEGACY_ASSET_CACHE_BUSTING:-true}"
 # Rebuild the Lucene full-text index on startup (default off — it slows boot and
 # is rarely needed in dev). Set RSPACE_INDEX_ON_STARTUP=true to force a reindex.
 INDEX_ON_STARTUP="${RSPACE_INDEX_ON_STARTUP:-false}"
-# Spring profile (default prod, the same wiring customers run). Set
-# RSPACE_SPRING_PROFILE=run to compare against the legacy dev wiring.
-SPRING_PROFILE="${RSPACE_SPRING_PROFILE:-prod}"
 # Browsers scope cookies by host only, so concurrent worktree instances on
 # different localhost ports would overwrite each other's JSESSIONID and log
 # each other out. Each instance therefore gets a session cookie named after
@@ -118,7 +115,7 @@ if [ "${RSPACE_E2E_MOCKS:-false}" = "true" ]; then
     "-Dclustermarket.web.url=${E2E_MOCK_URL}/calira-web/"
     "-Dclustermarket.client.id=mock-client"
     "-Dclustermarket.secret=mock-secret"
-    "-Dargos.url=${E2E_MOCK_URL}/argos-api/public"
+    "-Dargos.url=${E2E_MOCK_URL}/argos-api"
     "-Ddcd.base.url=${E2E_MOCK_URL}/dcd"
     "-Ddcd.client.id=mock-client"
     "-Ddcd.client.secret=mock-secret"
@@ -145,6 +142,8 @@ if [ "${RSPACE_E2E_MOCKS:-false}" = "true" ]; then
     "-Dslack.signing.secret=mock-signing-secret"
     "-Dslack.oauth.authorize.url=${E2E_MOCK_URL}/slack/oauth/authorize"
     "-Dslack.api.base.url=${E2E_MOCK_URL}/slack-api"
+    "-Dslack.webhook.allowed.origins=${E2E_MOCK_URL}"
+    "-Dmsteams.webhook.allowed.origins=${E2E_MOCK_URL}"
     "-Dror.api.url=${E2E_MOCK_URL}/ror"
     "-Dpidinst.lookup.datacite.url=${E2E_MOCK_URL}"
     "-Dpidinst.lookup.b2inst.url=${E2E_MOCK_URL}"
@@ -180,7 +179,7 @@ exec mvn -B jetty:run \
   "${E2E_MOCK_ARGS[@]}" \
   "${MAILPIT_ARGS[@]}" \
   -Denvironment="${DB_MODE}" \
-  -Dspring.profiles.active="${SPRING_PROFILE}" \
+  -Dspring.profiles.active=prod \
   -DreactDevMode=true \
   -DviteDevServerOrigin="${VITE_ORIGIN}" \
   -Djdbc.url="${JDBC_URL}" \

@@ -87,9 +87,7 @@ export default interface Resources {
         "noProjects": "No projects found",
         "notSpecified": "Not Specified",
         "search": {
-          "collaborators": "Collaborators",
-          "filters": "Search filters",
-          "funder": "Funder"
+          "filters": "Search filters"
         },
         "selectAllLabel": "Select all DMPs on this page",
         "selectColumn": "Select",
@@ -874,6 +872,8 @@ export default interface Resources {
     "appBar": {
       "aboutRSpace": "About RSpace",
       "accountMenu": "Account Menu",
+      "accountMenuAccessible": "Account Menu {name} ({initials})",
+      "accountMenuNamed": "Account Menu {name}",
       "apps": "Apps",
       "brandingAlt": "branding",
       "closeSidebar": "close sidebar",
@@ -4830,6 +4830,11 @@ export default interface Resources {
         "title": "Empty {recordType}"
       },
       "errors": {
+        "invalidResultType": {
+          "body": "This link asks for the result type \"{resultType}\", which Inventory cannot list.",
+          "recoveryLink": "Go to Inventory search",
+          "title": "Invalid search link"
+        },
         "performSearchFailed": "Could not perform search.",
         "searchFailed": "Search failed."
       },
@@ -5775,6 +5780,11 @@ export default interface Resources {
         "search": {
           "help": "Typing `/rs-search [search term]` will look up your search term using RSpace basic search and post the first five results. Search term can be a document name, tag or global ID. For example, `/rs-search Example*`. If you've not already done so, please connect RSpace to Slack from the RSpace Apps tab to set up this feature."
         }
+      },
+      "webhook": {
+        "errors": {
+          "urlNotAllowed": "This webhook URL is not allowed. Use the webhook link copied from Slack or Microsoft Teams. If your organisation uses a different webhook address, ask your System Administrator to allow it."
+        }
       }
     },
     "connect": {
@@ -6002,7 +6012,6 @@ export default interface Resources {
         "sysadminApiOnly": "Only sysadmin can use this API",
         "sysadminCreateSysadminOnly": "Only a sysadmin can create another sysadmin!",
         "sysadminIpRequired": "Sysadmin role with valid IP required for admin operations",
-        "userCreationSysadminOnly": "Creating user accounts requires a sysadmin role",
         "versionHistory": {
           "loginRequired": "Sorry, a Gallery item's version history is only available when you are logged in."
         }
@@ -7821,6 +7830,7 @@ export default interface Resources {
         "failed": "{0} could not complete:<br/>{1}<br/>{2}",
         "noDetails": "No error details in response",
         "status": {
+          "badRequest": "Status: {0} - the request was not valid.",
           "generic": "Status: {0}",
           "serverError": "Status: {0} - server error",
           "unauthorised": "Status: {0} - unauthorised or unavailable resource.",
@@ -10738,7 +10748,10 @@ export default interface Resources {
     },
     "workspace": {
       "copy": {
-        "unknownName": "Unknown Name_Copy"
+        "errors": {
+          "blankName": "Each copy needs a name.",
+          "nameCount": "Each item to copy needs exactly one new name."
+        }
       },
       "delete": {
         "progress": "Deleting records"

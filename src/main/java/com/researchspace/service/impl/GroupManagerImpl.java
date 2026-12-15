@@ -1219,6 +1219,11 @@ public class GroupManagerImpl implements GroupManager {
   }
 
   @Override
+  public long countByUserId(Long userId) {
+    return ugDao.countByUserId(userId);
+  }
+
+  @Override
   public List<GroupMembershipEvent> getGroupEventsForUser(User sessionUser, User toRetrieve) {
     return groupMembershipEventDao.getGroupEventsForUser(toRetrieve);
   }

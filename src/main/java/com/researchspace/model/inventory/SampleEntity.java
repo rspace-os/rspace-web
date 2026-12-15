@@ -46,6 +46,7 @@ import lombok.Getter;
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.envers.Audited;
 import org.hibernate.envers.RelationTargetAuditMode;
 import org.hibernate.search.mapper.pojo.automaticindexing.ReindexOnUpdate;
@@ -316,6 +317,7 @@ public abstract class SampleEntity extends InventoryRecord
    */
   @OneToMany(mappedBy = "sample", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy(value = "columnIndex")
+  @BatchSize(size = 20)
   protected List<InventoryEntityField> getFields() {
     return fields;
   }
@@ -514,13 +516,16 @@ public abstract class SampleEntity extends InventoryRecord
   @OneToMany(mappedBy = "sample", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy(value = "id")
   @Override
+  @BatchSize(size = 20)
   protected List<ExtraField> getExtraFields() {
     return extraFields;
   }
 
   protected void setExtraFields(List<ExtraField> extraFields) {
     this.extraFields = extraFields;
-    refreshActiveExtraFields();
+    // Unlike Container, SubSample and InstrumentEntity, don't refresh here: that would load the bag
+    // per sample during hydration, before all samples are available for batch fetching.
+    clearActiveExtraFieldsCache();
   }
 
   /**
@@ -528,6 +533,7 @@ public abstract class SampleEntity extends InventoryRecord
    */
   @OneToMany(mappedBy = "sample", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy(value = "id")
+  @BatchSize(size = 20)
   @Override
   protected List<Barcode> getBarcodes() {
     return barcodes;
@@ -540,6 +546,7 @@ public abstract class SampleEntity extends InventoryRecord
 
   @OneToMany(mappedBy = "sample", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy(value = "id")
+  @BatchSize(size = 20)
   @Override
   protected List<DigitalObjectIdentifier> getIdentifiers() {
     return identifiers;
@@ -555,6 +562,7 @@ public abstract class SampleEntity extends InventoryRecord
    */
   @OneToMany(mappedBy = "sample", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy(value = "id")
+  @BatchSize(size = 20)
   protected List<InventoryFile> getFiles() {
     return files;
   }

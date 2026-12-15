@@ -501,13 +501,11 @@ public class WorkspaceController extends BaseController {
    * Copies one or more records, all with the same parent.
    *
    * @param idToCopy A Long [] of record ids of records to copy
-   * @param newName A String of new names for the records
    * @return A {@link ModelAndView}
    */
   @PostMapping("/ajax/copy")
   public ModelAndView copy(
       @RequestParam("idToCopy[]") Long[] idToCopy,
-      @RequestParam("newName[]") String[] newName,
       @RequestParam(value = "settingsKey", required = false) String settingsKey,
       WorkspaceSettings workspaceSettings,
       Model model,
@@ -518,19 +516,30 @@ public class WorkspaceController extends BaseController {
       throws IOException {
 
     User subject = getUserByUsername(principal.getName());
+    // Read repeated values directly: binding a single String to String[] splits names on commas.
+    String[] newName = request.getParameterValues("newName[]");
+    String validationError = null;
+    if (newName == null || newName.length != idToCopy.length) {
+      validationError = "workspace.copy.errors.nameCount";
+    } else if (Arrays.stream(newName).anyMatch(StringUtils::isBlank)) {
+      validationError = "workspace.copy.errors.blankName";
+    }
+    if (validationError != null) {
+      ModelAndView error = new ModelAndView(ControllerExceptionHandler.AJAX_ERROR_VIEW_NAME);
+      error.setStatus(HttpStatus.BAD_REQUEST);
+      error.addObject("exceptionMessage", getText(validationError));
+      return error;
+    }
 
     RecordCopyResult result = null;
     Long currentIdToCopy = null;
     String currentNewName = null;
     for (int indx = 0; indx < idToCopy.length; indx++) {
       currentIdToCopy = idToCopy[indx];
-      currentNewName = newName[indx];
-      boolean isRecord = isRecord(currentIdToCopy);
-      if (currentNewName == null) {
-        currentNewName = getText("workspace.copy.unknownName");
-      }
       // RSPAC-1558
       fitNameToMaxSize(newName, indx);
+      currentNewName = newName[indx];
+      boolean isRecord = isRecord(currentIdToCopy);
       BaseRecord oldRecord = baseRecordManager.get(currentIdToCopy, subject);
       if (isRecord) {
         result = recordManager.copy(currentIdToCopy, currentNewName, subject, null);
@@ -548,10 +557,13 @@ public class WorkspaceController extends BaseController {
     return new ModelAndView(WORKSPACE_AJAX);
   }
 
+  // The name column holds DEFAULT_VARCHAR_LENGTH characters; count code points so a name that fits
+  // keeps every emoji, and a shortened one never ends in half of one.
   void fitNameToMaxSize(String[] newname, int indx) {
-    if (newname[indx].length() > BaseRecord.DEFAULT_VARCHAR_LENGTH) {
-      newname[indx] =
-          StringUtils.substring(newname[indx], 0, BaseRecord.DEFAULT_VARCHAR_LENGTH - 6) + "_Copy";
+    String name = newname[indx];
+    if (name.codePointCount(0, name.length()) > BaseRecord.DEFAULT_VARCHAR_LENGTH) {
+      int end = name.offsetByCodePoints(0, BaseRecord.DEFAULT_VARCHAR_LENGTH - 6);
+      newname[indx] = name.substring(0, end) + "_Copy";
     }
   }
 

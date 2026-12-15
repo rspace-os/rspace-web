@@ -11,7 +11,9 @@ import com.researchspace.model.User;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.Container.ContainerType;
 import com.researchspace.model.record.IRecordFactory;
+import jakarta.persistence.PersistenceUnitUtil;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.hibernate.query.Query;
@@ -185,6 +187,27 @@ public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, 
                 + " locationsImageFileProperty=:fileProperty",
             Container.class)
         .setParameter("fileProperty", fileProperty)
+        .list();
+  }
+
+  @Override
+  public void loadBarcodes(Collection<Container> containers) {
+    PersistenceUnitUtil persistenceUtil = sessionFactory.getPersistenceUnitUtil();
+    List<Long> unloadedIds =
+        containers.stream()
+            .filter(container -> !persistenceUtil.isLoaded(container, "barcodes"))
+            .map(Container::getId)
+            .distinct()
+            .collect(Collectors.toList());
+    if (unloadedIds.isEmpty()) {
+      return;
+    }
+    sessionFactory
+        .getCurrentSession()
+        .createQuery(
+            "select c from Container c left join fetch c.barcodes where c.id in (:ids)",
+            Container.class)
+        .setParameterList("ids", unloadedIds)
         .list();
   }
 }
