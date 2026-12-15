@@ -511,11 +511,11 @@ Move to iRODS never replaces or removes a file that is already in iRODS. It writ
 
 While a move runs, its partial file is visible to anyone who can read the folder, in RSpace and in other iRODS clients. Zone policies that act on a file's name when it is created see the temporary name, and the real name only at the rename.
 
-A partial file can stay behind when RSpace is restarted, or iRODS becomes unreachable, in the middle of a move. It may be incomplete, and RSpace does not use it again. To list them, as a rodsadmin:
+A partial file can stay behind when RSpace is restarted, or iRODS becomes unreachable, in the middle of a move. It may be incomplete, and RSpace does not use it again. To list the candidates, as a rodsadmin:
 
-    iquest "%s/%s modified %s" "SELECT COLL_NAME, DATA_NAME, DATA_MODIFY_TIME WHERE DATA_NAME LIKE 'rspace-move-%.part'"
+    iquest "%s/%s modified %s" "SELECT COLL_NAME, DATA_NAME, DATA_MODIFY_TIME WHERE DATA_NAME LIKE 'rspace-move-%.part'" | grep -E '/rspace-move-[0-9a-f]{32}\.part modified '
 
-One modified in the last day may belong to a move that is still running. Remove the older ones with `irm -f <path>`.
+The filter keeps only names of the exact shape RSpace uses. A user's own file can still have such a name, so check each one before removing it. One modified in the last day may belong to a move that is still running. Remove the older ones with `irm <path>`, which moves them to the iRODS trash where the zone has one.
 
 Only native iRODS passwords work with this connector; PAM stays on Jargon. On iRODS 5.1, a user whose password is stored only in the hashed form (`password_storage_mode` set to `hashed` and the legacy password removed) cannot log in through HTTP API 0.7.0, which checks passwords against the legacy store only; RSpace then reports wrong credentials. The iRODS Search Path must be the zone's home (for example `/tempZone/home`) or a folder below it: iRODS hides `/` and `/<zone>` from ordinary users, and unlike Jargon this connector does not build a path to the user's home through them. With such a Search Path a user's login is refused with a message that their account cannot read the folder the file system opens.
 
