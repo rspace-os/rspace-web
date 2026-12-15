@@ -95,7 +95,7 @@ interface LoadedContentProps {
 const LoadedContent = observer(({ container }: LoadedContentProps) => {
   const { t } = useTranslation("inventory");
   const { search } = React.useContext(SearchContext);
-  const { moveStore } = useStores();
+  const { moveStore, peopleStore } = useStores();
   const columnsUnderHover = useLocalObservable(() => new Set<number>());
 
   /*
@@ -274,11 +274,11 @@ const LoadedContent = observer(({ container }: LoadedContentProps) => {
             const selectionOnly = search.uiConfig.dragAndDropDisabled;
             if (e.key === " " && !selectionOnly && !inKeyboardDragAndDropMode) {
               const focused = focusCoord && container.findLocation(focusCoord.x, focusCoord.y);
-              if (focused && canStartDrag(container, focused, search, moveStore)) {
+              if (focused && canStartDrag(container, focused, search, moveStore, peopleStore)) {
                 setInKeyboardDragAndDropMode(true);
               } else {
                 e.preventDefault();
-                announce(t("container.content.keyboard.nothingToMove"));
+                announce(peopleStore.inventoryReadOnlyReason ?? t("container.content.keyboard.nothingToMove"));
               }
               return;
             }

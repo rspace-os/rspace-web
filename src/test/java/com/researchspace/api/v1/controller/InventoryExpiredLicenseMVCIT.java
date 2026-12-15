@@ -107,6 +107,22 @@ public class InventoryExpiredLicenseMVCIT extends API_MVC_InventoryTestBase {
   }
 
   @Test
+  public void stockDeductionFromStoichiometryIsRejected() throws Exception {
+    expireLicense();
+
+    MvcResult result =
+        mockMvc
+            .perform(
+                preparePostOrPutRequestBody(
+                    post("/api/v1/stoichiometry/link/deductStock"),
+                    "{ \"stoichiometryId\": 1, \"linkIds\": [1] }",
+                    user,
+                    apiKey))
+            .andReturn();
+    assertLicenseExpired(result);
+  }
+
+  @Test
   public void readsSearchBarcodesAndCsvExportStillWork() throws Exception {
     expireLicense();
 
