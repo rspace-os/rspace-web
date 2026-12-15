@@ -14,7 +14,7 @@ type SegmentAnalytics = {
   load: (key: string, options?: unknown) => void;
   identify: (userId: string) => void;
   track: (event: string, properties?: Record<string, unknown>) => void;
-  page: () => void;
+  page: (properties?: Record<string, unknown>) => void;
   _loadOptions: unknown;
   _writeKey: string;
   SNIPPET_VERSION: string;
@@ -36,9 +36,11 @@ const ONE_MINUTE_IN_MS = 60 * 60 * 1000;
 function loadIntercom({
   analyticsServerKey,
   analyticsUserId,
+  loggedIn,
 }: {
   analyticsServerKey: string;
-  analyticsUserId: string;
+  analyticsUserId?: string;
+  loggedIn: boolean;
 }): Promise<void> {
   return new Promise((resolve, reject) => {
     try {
@@ -140,8 +142,8 @@ function loadIntercom({
         // load the tools you've enabled for your account. Boosh!
         analytics.load(analyticsServerKey);
 
-        analytics.identify(analyticsUserId);
-        analytics.page();
+        if (analyticsUserId) analytics.identify(analyticsUserId);
+        analytics.page({ loggedIn });
       })();
 
       queuedEvents?.forEach(([event, properties]) => {
@@ -182,17 +184,25 @@ function setUpAnalyticsOnce(): Promise<AnalyticsSetup> {
   if (!analyticsSetup) {
     analyticsSetup = (async () => {
       const api = axios.create({
-        baseURL: "/session/ajax",
+        baseURL: "/public",
         timeout: ONE_MINUTE_IN_MS,
       });
       const {
-        data: { analyticsEnabled, analyticsServerType, analyticsServerHost, analyticsServerKey, analyticsUserId },
+        data: {
+          analyticsEnabled,
+          analyticsServerType,
+          analyticsServerHost,
+          analyticsServerKey,
+          analyticsUserId,
+          loggedIn,
+        },
       } = await api.get<{
         analyticsEnabled: boolean;
         analyticsServerType: "posthog" | "segment";
         analyticsServerHost: string;
         analyticsServerKey: string;
-        analyticsUserId: string;
+        analyticsUserId?: string;
+        loggedIn: boolean;
       }>("/analyticsProperties");
       if (!analyticsEnabled) {
         // Drop events queued by RS.trackEvent and ignore later ones: the cached result never drains them.
@@ -201,6 +211,8 @@ function setUpAnalyticsOnce(): Promise<AnalyticsSetup> {
       }
       if (analyticsServerType === "posthog") {
         posthog.init(analyticsServerKey, { api_host: analyticsServerHost });
+        // Sent with every event, including pageviews, so signed-in and anonymous visits can be told apart.
+        posthog.register({ loggedIn });
         const analytics = window.analytics;
         const queuedEvents = analytics && "_queue" in analytics ? analytics._queue : undefined;
         window.analytics = {
@@ -211,7 +223,7 @@ function setUpAnalyticsOnce(): Promise<AnalyticsSetup> {
         });
         return "posthog";
       }
-      await loadIntercom({ analyticsServerKey, analyticsUserId });
+      await loadIntercom({ analyticsServerKey, analyticsUserId, loggedIn });
       return "segment";
     })().catch((error: unknown) => {
       analyticsSetup = undefined;

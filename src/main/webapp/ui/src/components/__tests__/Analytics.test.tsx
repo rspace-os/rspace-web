@@ -10,7 +10,7 @@ import { server } from "@/__tests__/mswServer";
 // Keeps one React instance across vi.resetModules(), which each test uses to
 // reset the module-level setup promise in Analytics.tsx.
 vi.mock("react", async (importOriginal) => importOriginal());
-vi.mock("posthog-js", () => ({ default: { init: vi.fn(), capture: vi.fn() } }));
+vi.mock("posthog-js", () => ({ default: { init: vi.fn(), capture: vi.fn(), register: vi.fn() } }));
 
 beforeEach(() => {
   vi.resetModules();
@@ -46,13 +46,14 @@ async function loadAnalytics() {
 it("shares properties and PostHog initialization across Analytics trees", async () => {
   let requests = 0;
   server.use(
-    http.get("/session/ajax/analyticsProperties", () => {
+    http.get("/public/analyticsProperties", () => {
       requests++;
       return HttpResponse.json({
         analyticsEnabled: true,
         analyticsServerType: "posthog",
         analyticsServerHost: "https://analytics.example.com",
         analyticsServerKey: "test-key",
+        loggedIn: false,
       });
     }),
   );
@@ -79,13 +80,14 @@ it("shares properties and PostHog initialization across Analytics trees", async 
   const buttons = screen.getAllByRole("button", { name: "true" });
   expect(requests).toBe(1);
   expect(posthog.init).toHaveBeenCalledExactlyOnceWith("test-key", { api_host: "https://analytics.example.com" });
+  expect(posthog.register).toHaveBeenCalledExactlyOnceWith({ loggedIn: false });
   await user.click(buttons[0]);
   expect(posthog.capture).toHaveBeenCalledWith("React event", { source: "test" });
 });
 
 it("replays legacy events queued before initialization and captures subsequent events", async () => {
   server.use(
-    http.get("/session/ajax/analyticsProperties", () =>
+    http.get("/public/analyticsProperties", () =>
       HttpResponse.json({
         analyticsEnabled: true,
         analyticsServerType: "posthog",
@@ -115,7 +117,7 @@ it("replays legacy events queued before initialization and captures subsequent e
 });
 
 it("keeps analytics unavailable when disabled and stops queueing legacy events", async () => {
-  server.use(http.get("/session/ajax/analyticsProperties", () => HttpResponse.json({ analyticsEnabled: false })));
+  server.use(http.get("/public/analyticsProperties", () => HttpResponse.json({ analyticsEnabled: false })));
   const queue: Array<[string, Record<string, unknown> | undefined]> = [];
   window.analytics = {
     _queue: queue,
@@ -141,7 +143,7 @@ it("keeps analytics unavailable when disabled and stops queueing legacy events",
 it("handles a failed properties request and lets a later mount retry", async () => {
   let requests = 0;
   server.use(
-    http.get("/session/ajax/analyticsProperties", () => {
+    http.get("/public/analyticsProperties", () => {
       requests++;
       return requests === 1
         ? new HttpResponse(null, { status: 503 })
@@ -178,12 +180,13 @@ it("handles a failed properties request and lets a later mount retry", async () 
 
 it("replays legacy events through Segment and loads its script once across mounts", async () => {
   server.use(
-    http.get("/session/ajax/analyticsProperties", () =>
+    http.get("/public/analyticsProperties", () =>
       HttpResponse.json({
         analyticsEnabled: true,
         analyticsServerType: "segment",
         analyticsServerKey: "segment-key",
         analyticsUserId: "test-user",
+        loggedIn: true,
       }),
     ),
   );
@@ -219,7 +222,7 @@ it("replays legacy events through Segment and loads its script once across mount
     expect(window.analytics).toEqual(
       expect.arrayContaining([
         ["identify", "test-user"],
-        ["page"],
+        ["page", { loggedIn: true }],
         ["track", "Before init", { queued: true }],
         ["track", "React event", { source: "test" }],
         ["track", "After init", { queued: false }],

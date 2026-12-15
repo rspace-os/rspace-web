@@ -1,8 +1,13 @@
 # Analytics
 
 `ui/src/components/Analytics.tsx` owns setup for both PostHog and Segment.
-Its shared setup promise fetches `/session/ajax/analyticsProperties` once across
-React islands and initializes the configured provider once per page. Failed
+Its shared setup promise fetches `/public/analyticsProperties` once across
+React islands and initializes the configured provider once per page. The
+endpoint is public so published pages can record visits from people who are not
+signed in. It reports `loggedIn` from the existing session without creating one,
+and includes `analyticsUserId` only for signed-in users. PostHog registers
+`loggedIn` as a property on every event, pageviews included; Segment identifies
+only signed-in users and sends `loggedIn` with the page call. Failed
 setup leaves analytics unavailable and allows a later mount to retry.
 PostHog uses the pinned, bundled `posthog-js` dependency. Segment loads its
 analytics.js script and configures Intercom, identifies the user, and records
@@ -29,13 +34,12 @@ supplies, so each sets `window.currentUser` to an empty string after loading
 used to. Other pages that load `global.js` without `default.jsp` still skip it.
 
 `WEB-INF/decorators/default.jsp` includes `common/header.jsp`, which loads the
-AppBar entrypoint wrapped in Analytics. The public structured document page
-loads `analyticsPageview`, which mounts Analytics on load so each visit records a
-pageview, as the removed `segment.js` did there. Other pages that load
-`exportModal` (including the published notebook view, which never loaded
-`segment.js`) set up analytics only when the export dialog opens. Public pages
-also load `PreviewInfo`, which wraps stoichiometry previews in Analytics when
-those previews render. The Omero, Clustermarket, and Galaxy TinyMCE tracking calls live
+AppBar entrypoint wrapped in Analytics. The published structured
+document and notebook pages load `analyticsPageview`, which mounts Analytics on
+load so every visit, signed in or not, records a pageview (RSDEV-2135). Other
+pages that load `exportModal` set up analytics only when the export dialog
+opens. Public pages also load `PreviewInfo`, which wraps stoichiometry previews
+in Analytics when those previews render. The Omero, Clustermarket, and Galaxy TinyMCE tracking calls live
 in each `plugin.min.js` and run in the editor page, where Analytics initializes,
 rather than in the dialog iframe. Each of those dialog entrypoints also wraps its
 UI in Analytics, so opening a dialog records its own pageview, as the removed
