@@ -32,7 +32,6 @@ import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import lombok.SneakyThrows;
 import org.apache.http.HttpHost;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -64,9 +63,8 @@ public class JSONClientTest {
     mockServer = null;
   }
 
-  @SneakyThrows
   @BeforeEach
-  public void setUp() {
+  public void setUp() throws Exception {
     mockServer.reset();
     mockServer.get("/api").once().respond(withPort(versionJson));
     mockServer.get("/api/v0").respond(withPort(urlsJson));
@@ -88,9 +86,9 @@ public class JSONClientTest {
     assertEquals(baseUrl, client.getRootUrl());
   }
 
-  @SneakyThrows
   @Test
-  public void serverListAndRootUrlStayOnConfiguredServerWhenServersUrlPointsElsewhere() {
+  public void serverListAndRootUrlStayOnConfiguredServerWhenServersUrlPointsElsewhere()
+      throws Exception {
     mockServer.reset();
     mockServer.get("/api").respond(withPort(versionJson));
     mockServer
@@ -176,9 +174,8 @@ public class JSONClientTest {
     assertThat(e.getMessage()).contains("no valid host");
   }
 
-  @SneakyThrows
   @Test
-  public void loginRedirectToAnotherServerIsRefusedNotTreatedAsBadCredentials() {
+  public void loginRedirectToAnotherServerIsRefusedNotTreatedAsBadCredentials() throws Exception {
     mockServer.reset();
     mockServer.get("/api").respond(withPort(versionJson));
     mockServer.get("/api/v0").respond(withPort(urlsJson));
@@ -190,9 +187,8 @@ public class JSONClientTest {
         JSONClient.RedirectRefusedException.class, () -> client.login("user", "password", 1));
   }
 
-  @SneakyThrows
   @Test
-  public void loginStaysOnConfiguredServerWhenLoginUrlPointsElsewhere() {
+  public void loginStaysOnConfiguredServerWhenLoginUrlPointsElsewhere() throws Exception {
     mockServer.reset();
     mockServer.get("/api").respond(withPort(versionJson));
     mockServer
@@ -213,9 +209,8 @@ public class JSONClientTest {
     assertEquals(baseUrl, jsonClient.getRootUrl());
   }
 
-  @SneakyThrows
   @Test
-  public void testListProjects() {
+  public void testListProjects() throws Exception {
     mockServer
         .get("/api/v0/m/projects/")
         .query("childCount", "true")
@@ -225,9 +220,8 @@ public class JSONClientTest {
     assertThat(projects).hasSize(113);
   }
 
-  @SneakyThrows
   @Test
-  public void testListScreens() {
+  public void testListScreens() throws Exception {
     mockServer
         .get("/api/v0/m/screens/")
         .query("childCount", "true")
@@ -237,9 +231,8 @@ public class JSONClientTest {
     assertThat(screens).hasSize(97);
   }
 
-  @SneakyThrows
   @Test
-  public void testListDatasetsForProject() {
+  public void testListDatasetsForProject() throws Exception {
     mockServer.get("/api/v0/m/projects/51").respond(projectJson);
     mockServer
         .get("/webclient/api/datasets/")
@@ -251,9 +244,8 @@ public class JSONClientTest {
     assertThat(datasets).hasSize(10);
   }
 
-  @SneakyThrows
   @Test
-  public void testListImagesForDataset() {
+  public void testListImagesForDataset() throws Exception {
     mockServer.get("/api/v0/m/datasets/51").respond(withPort(datasetJson));
     mockServer
         .get("/api/v0/m/datasets/51/images/")
@@ -264,9 +256,8 @@ public class JSONClientTest {
     assertThat(images).hasSize(33);
   }
 
-  @SneakyThrows
   @Test // plate has no actual plate acquisition, so we create a fake
-  public void testWellsForFakePlateAcquisition() {
+  public void testWellsForFakePlateAcquisition() throws Exception {
     mockServer.get("/api/v0/m/plates/422").query("childCount", "true").respond(withPort(plateJson));
     mockServer
         .get("/api/v0/m/plates/422/wellsampleindex/0/wells/")
@@ -277,9 +268,8 @@ public class JSONClientTest {
     assertThat(wells).hasSize(96);
   }
 
-  @SneakyThrows
   @Test
-  public void testPlatesForScreen() {
+  public void testPlatesForScreen() throws Exception {
     mockServer.get("/api/v0/m/screens/51").respond(screenJson);
     mockServer
         .get("/webclient/api/plates/")
@@ -293,9 +283,8 @@ public class JSONClientTest {
 
   // All data responses larger than 'limit' (omero sets limit at 200), are handled by common code.
   // Therefore this test covers the 'getBatchesOfData' functionality in JsonClient
-  @SneakyThrows
   @Test
-  public void testListLargeData() {
+  public void testListLargeData() throws Exception {
     mockServer
         .get("/api/v0/m/projects/")
         .query("childCount", "true")
@@ -315,9 +304,8 @@ public class JSONClientTest {
     assertThat(projects).hasSize(410);
   }
 
-  @SneakyThrows
   @Test
-  public void testGetAnnotations() {
+  public void testGetAnnotations() throws Exception {
     mockServer
         .get("/webclient/api/annotations/")
         .query("screen", "102")
