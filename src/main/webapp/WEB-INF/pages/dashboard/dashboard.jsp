@@ -40,17 +40,15 @@
 	<div id="requestHeader">
 		<a class="dashboardOptions" id="mynotifications" href="#">
 		    <spring:message code="messaging.newNotificationsTitle"/>
-	<c:if test="${not empty notificationList}">
-                <span class="badge" id="notificationsBadge">${fn:length(notificationList)}</span>
-            </c:if>
+                <span class="badge" id="notificationsBadge"<c:if test="${notificationTotal == 0}"> style="display: none"</c:if>>${notificationTotal}</span>
 		</a>
 		<a class="dashboardOptions" id="mor" href="#">
 		<spring:message code="dashboard.received.header"/>
-	<c:if test="${not empty messages}">
-                <span class="badge" id="messagesBadge">${fn:length(messages)}</span>
-            </c:if>
+                <span class="badge" id="messagesBadge"<c:if test="${receivedMessageTotal == 0}"> style="display: none"</c:if>>${receivedMessageTotal}</span>
 		</a>
-		<a class="dashboardOptions" id="myrequests" href="#"><spring:message code="dashboard.sent.header"/>  </a>
+		<a class="dashboardOptions" id="myrequests" href="#"><spring:message code="dashboard.sent.header"/>
+                <span class="badge" id="sentRequestsBadge"<c:if test="${sentRequestTotal == 0}"> style="display: none"</c:if>>${sentRequestTotal}</span>
+		</a>
     <a class="dashboardOptions" id="createCalendarEntryDlgLink" href="#"><spring:message code="dashboard.new.calendar.entry"/>  </a>
     <jsp:include page="../workspace/calendarDialog.jsp" />
 	</div>

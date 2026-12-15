@@ -20,20 +20,6 @@
 	*
   */
     $(document).ready(function (){
-      
-      function decrementMessagesBadge() {
-        const badge = $('#messagesBadge');
-        if (badge.length > 0) {
-            let count = parseInt(badge.text(), 10);
-            if (count > 0) {
-                count--;
-                badge.text(count);
-                if (count === 0) {
-                    badge.hide();
-                }
-            }
-        }
-      }
 
     	// handles order-by pagination
     	$('body').on("click", '.morOrderBy', function(event) {
@@ -42,10 +28,15 @@
     			return;
     		}
     		var orderBy = $(this).attr('id').split("_")[1];
+    		var ticket = startMessagingListingRequest(contentDiv$);
     		$.get(createURL('/dashboard/ajax/allMessages?orderBy='+orderBy+'&sortOrder='+'DESC'),
     				function (xhr) {
+    			if (!isCurrentMessagingListing(contentDiv$, ticket)) {
+    				return;
+    			}
     			contentDiv$.html(xhr);
     			renderMessageListHtml();
+    			syncMessagingBadge(contentDiv$);
     		});
     	});
     	
@@ -56,10 +47,15 @@
     			return;
     		}
     		var link = $(this).attr('id').split("_")[1];
+    		var ticket = startMessagingListingRequest(contentDiv$);
     		$.get(createURL(link),
     				function (xhr) {
+    			if (!isCurrentMessagingListing(contentDiv$, ticket)) {
+    				return;
+    			}
     			contentDiv$.html(xhr);
     			renderMessageListHtml();
+    			syncMessagingBadge(contentDiv$);
     		});
     	});
     
@@ -86,26 +82,27 @@
 			};
     		$.post(createURL('/dashboard/ajax/messageStatus'), postData,
 				function (xhr) {
+					completeMessagingChange(contentDiv$);
 					tr$.hide("fade", function () {
-						if( $('tr.notificationRow').filter(":visible").size() == 0 ){
-		contentDiv$.html(RS.msg("legacyjs.messaging.noActiveMessages"));
-        	  }  
+						if (contentDiv$.find('tr.notificationRow').filter(":visible").size() == 0) {
+							reloadMessagingListing(contentDiv$, renderMessageListHtml);
+						}
 					});
-          decrementMessagesBadge();
+					decrementMessagingBadge('messagesBadge');
 				}
     		);
     	});
     	
     	$('body').on('click', '.replyMsgLink', function (e){
     		e.preventDefault();
-    		if (_replyMessageTooLong()) {
+    		var link$= $(this);
+    		var tr$ = link$.closest('tr');
+    		if (_replyMessageTooLong(tr$)) {
     		    return;
     		}
 
-    		var link$= $(this);
     		// progress indicator
 		link$.parent().append("<p>" + RS.msg("legacyjs.messaging.updating") + "</p>");
-    		var tr$ = link$.closest('tr');
     		var id = getNotificnIDArrayFromRows (tr$);
     		var postData = {
 				messageOrRequestId:id[0],
@@ -121,7 +118,8 @@
 				function (xhr) {
 					link$.siblings(":last").remove();
 					if (xhr.data != 'Success') {
-						apprise(RS.msg("legacyjs.messaging.replyFailed"));
+						apprise(xhr.errorMsg ? getValidationErrorString(xhr.errorMsg, null, true)
+							: RS.msg("legacyjs.messaging.replyFailed"));
 					} else {
 						tr$.find('.repliedMsg').show('fade');
 					}
@@ -134,11 +132,11 @@
     	// handles status update of request
     	$('body').on("click", '.updateReplyLink', function (event) {
     		event.preventDefault();
-            if (_replyMessageTooLong()) {
-                return;
-            }
             var link$= $(this);
     		var tr$ = link$.closest('tr');
+            if (_replyMessageTooLong(tr$)) {
+                return;
+            }
     		tr$.find('.temp').remove();
     		var id = getNotificnIDArrayFromRows (tr$);
     		var curStatus=tr$.find('.currentStatus').val();
@@ -174,6 +172,8 @@
     					} else if (isYesNo && status=='REJECTED') {
     						RS.defaultConfirm(RS.msg("legacyjs.messaging.requestDeclined"));
     					}
+				    } else if (xhr.errorMsg) {
+				        apprise(getValidationErrorString(xhr.errorMsg, null, true));
 				    }
 				}
     		);
@@ -223,8 +223,8 @@
 		    }).get();
     }
 
-    function _replyMessageTooLong() {
-        var messageLength = $('.replyMessageArea').val().length;
+    function _replyMessageTooLong(row$) {
+        var messageLength = row$.find('.replyMessageArea').val().length;
         if (messageLength > 2000) {
             apprise(RS.msg("legacyjs.messaging.replyMessageTooLong", messageLength));
             return true;
