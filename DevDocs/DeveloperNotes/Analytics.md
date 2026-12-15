@@ -30,10 +30,12 @@ used to. Other pages that load `global.js` without `default.jsp` still skip it.
 
 `WEB-INF/decorators/default.jsp` includes `common/header.jsp`, which loads the
 AppBar entrypoint wrapped in Analytics. The public structured document page
-loads `exportModal`, whose entrypoint wraps both its initial closed export UI and its
-opened dialog in Analytics. It also
-loads `PreviewInfo`, which wraps stoichiometry previews in Analytics when those
-previews render. The Omero, Clustermarket, and Galaxy TinyMCE tracking calls live
+loads `analyticsPageview`, which mounts Analytics on load so each visit records a
+pageview, as the removed `segment.js` did there. Other pages that load
+`exportModal` (including the published notebook view, which never loaded
+`segment.js`) set up analytics only when the export dialog opens. Public pages
+also load `PreviewInfo`, which wraps stoichiometry previews in Analytics when
+those previews render. The Omero, Clustermarket, and Galaxy TinyMCE tracking calls live
 in each `plugin.min.js` and run in the editor page, where Analytics initializes,
 rather than in the dialog iframe. Each of those dialog entrypoints also wraps its
 UI in Analytics, so opening a dialog records its own pageview, as the removed
