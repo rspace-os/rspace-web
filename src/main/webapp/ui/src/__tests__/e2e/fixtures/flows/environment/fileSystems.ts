@@ -26,8 +26,8 @@ export async function withIrodsHttpFlag<T>(
 ): Promise<T> {
   await config.open();
   const original = (await config.getSetting(IRODS_HTTP_FLAG)).trim() as SystemPropertyValue;
-  await config.ensureSetting(IRODS_HTTP_FLAG, value);
   try {
+    await config.ensureSetting(IRODS_HTTP_FLAG, value);
     return await run();
   } finally {
     await config.open();
