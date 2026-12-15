@@ -210,6 +210,8 @@ public class IrodsHttpApi {
 
   private static final int NOT_A_DATA_OBJECT = -171000;
   private static final int NO_GOOD_REPLICA = -166000;
+  private static final int CAT_NAME_EXISTS_AS_DATAOBJ = -834000;
+  private static final int CATALOG_ALREADY_HAS_ITEM_BY_THAT_NAME = -809000;
 
   // Every path argument below is absolute, without a trailing slash or a doubled slash.
 
@@ -377,10 +379,11 @@ public class IrodsHttpApi {
 
   /**
    * Stores the file at the path in chunks under the server's body limit (over it, the server closes
-   * the connection without an answer). The first chunk truncates, the rest append, so the caller
-   * must have checked that the path is free.
+   * the connection without an answer). The first chunk truncates, the rest append, so the path must
+   * be a name nothing else uses: the caller passes a partial file's name. Returns the object as
+   * found after the last chunk.
    */
-  public void write(File source, String path) throws IOException {
+  public DataObject write(File source, String path) throws IOException {
     long room = info().maxRequestBodyBytes() - MULTIPART_OVERHEAD_BYTES;
     if (room <= 0) {
       throw new IOException("iRODS HTTP API body limit leaves no room for file bytes");
@@ -392,6 +395,7 @@ public class IrodsHttpApi {
     try (InputStream in = new FileInputStream(source)) {
       long offset = 0;
       byte[] chunk;
+      DataObject stored;
       do {
         chunk = in.readNBytes(chunkSize);
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
@@ -404,15 +408,15 @@ public class IrodsHttpApi {
         offset += chunk.length;
         // the server answers success without testing its last block or the close, and the next
         // chunk at its own offset would hide a lost tail behind the right final size
-        long stored =
+        stored =
             dataObjectByPath(path)
-                .orElseThrow(() -> new IOException("No iRODS object after a write"))
-                .size();
-        if (stored != offset) {
-          throw new IncompleteWriteException(offset, stored);
+                .orElseThrow(() -> new IOException("No iRODS object after a write"));
+        if (stored.size() != offset) {
+          throw new IncompleteWriteException(offset, stored.size());
         }
         // an empty file is one request with no bytes
       } while (offset < length && chunk.length > 0);
+      return stored;
     }
   }
 
@@ -433,6 +437,35 @@ public class IrodsHttpApi {
     form.add("catalog-only", "0");
     form.add("no-trash", "1");
     expectSuccess("remove", post("remove", headers, form));
+  }
+
+  /**
+   * Gives the data object a new path; its id stays. iRODS refuses a new path that a data object
+   * already has, whatever the user's permissions on it, and replaces nothing.
+   *
+   * @throws NameTakenException when a data object already has the new path
+   */
+  public void rename(String oldPath, String newPath) throws IOException {
+    HttpHeaders headers = new HttpHeaders();
+    headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+    MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+    form.add("op", "rename");
+    form.add("old-lpath", oldPath);
+    form.add("new-lpath", newPath);
+    int status = statusCode(post("rename", headers, form));
+    if (status == CAT_NAME_EXISTS_AS_DATAOBJ || status == CATALOG_ALREADY_HAS_ITEM_BY_THAT_NAME) {
+      throw new NameTakenException();
+    }
+    if (status != 0) {
+      throw new IOException("iRODS refused a rename: status " + status);
+    }
+  }
+
+  /** A rename was refused because a data object already has the new path. */
+  public static final class NameTakenException extends IOException {
+    public NameTakenException() {
+      super("iRODS already has a data object of that name");
+    }
   }
 
   private JsonNode post(String operation, HttpHeaders headers, Object form) throws IOException {

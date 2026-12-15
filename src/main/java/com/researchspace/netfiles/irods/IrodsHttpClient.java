@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -254,8 +255,10 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
   }
 
   /**
-   * Stores each file in turn, never over an existing one, and checks the stored size: the HTTP API
-   * can cut a slow upload and leave a partial object marked good, which is removed again.
+   * Stores each file in turn as a partial file in the destination folder, checks its size (the HTTP
+   * API can cut a slow upload and still mark it good), then renames it into place. iRODS refuses
+   * the rename when the name exists, so a move never replaces a file, and a failed move removes
+   * only its own partial file.
    */
   @Override
   public ApiExternalStorageOperationResult uploadFilesToNfs(
@@ -282,7 +285,7 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
       return failed(recordId, file, "plusInUploadPath");
     }
     // clients are built per request, so two moves of one file (two tabs, two users) only meet here;
-    // both would pass the destination check, and one's clean-up would remove the other's file
+    // the second would upload everything only to have its rename refused
     String move = api.serverKey() + "\n" + target;
     if (!MOVES_IN_FLIGHT.add(move)) {
       return failed(recordId, file, "moveInProgress");
@@ -297,9 +300,9 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
   private ApiExternalStorageOperationInfo uploadToFreeTarget(
       Long recordId, File file, String target) {
     try {
-      // the HTTP API would silently truncate an existing object. The stat honours groups but also
-      // answers "free" when it failed; the catalog misses objects reached only through a group
-      // before iRODS 4.3.5. A move starts only when both say the name is free.
+      // an early refusal before any byte is sent; the rename is what keeps an existing file safe.
+      // The stat honours groups but also answers "free" when it failed; the catalog misses objects
+      // reached only through a group before iRODS 4.3.5. A move starts only when both say free.
       if (!api.isFreeForNewDataObject(target) || api.dataObjectByPath(target).isPresent()) {
         return failed(recordId, file, "alreadyExists");
       }
@@ -307,53 +310,59 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
       log.warn("Could not check whether iRODS already has {}", target, e);
       return failed(recordId, file, "writeFailed");
     }
+    String partial = partialPath(target);
+    IrodsHttpApi.DataObject stored;
     try {
-      api.write(file, target);
+      stored = api.write(file, partial);
     } catch (IrodsHttpApi.IncompleteWriteException e) {
-      log.warn("iRODS stored {} incompletely", target, e);
-      return failed(
-          recordId, file, removeQuietly(target) ? "incompleteUpload" : "incompleteCopyLeft");
+      log.warn("iRODS stored {} incompletely", partial, e);
+      return failed(recordId, file, "incompleteUpload", partial);
     } catch (IOException e) {
-      log.warn("iRODS did not store {}", target, e);
-      removePartialObject(target);
-      return failed(recordId, file, "writeFailed");
+      log.warn("iRODS did not store {}", partial, e);
+      return failed(recordId, file, "writeFailed", partial);
     }
-    Optional<IrodsHttpApi.DataObject> stored;
+    if (stored.size() != file.length()) {
+      return failed(recordId, file, "incompleteUpload", partial);
+    }
     try {
-      stored = api.dataObjectByPath(target);
+      api.rename(partial, target);
+    } catch (IrodsHttpApi.NameTakenException e) {
+      log.warn("iRODS refused to rename {} to {}, a name that is now taken", partial, target, e);
+      return failed(recordId, file, "alreadyExists", partial);
     } catch (IOException e) {
-      // the file may be there; a retry then says it already exists
-      log.warn("Could not check the size iRODS stored for {}", target, e);
-      return failed(recordId, file, "writeFailed");
+      // the answer can be lost although iRODS renamed: the lookup by id decides
+      log.warn("iRODS did not confirm the rename of {} to {}", partial, target, e);
     }
-    if (stored.isEmpty()) {
-      return failed(recordId, file, "writeFailed");
-    }
-    if (stored.get().size() != file.length()) {
-      return failed(
-          recordId, file, removeQuietly(target) ? "incompleteUpload" : "incompleteCopyLeft");
-    }
-    return new ApiExternalStorageOperationInfo(recordId, stored.get().id(), file.getName(), true);
-  }
-
-  // remove deletes for good, so it is sent only for a data object a lookup has just found there:
-  // never for a folder of the same name, and never when the lookup fails
-  private void removePartialObject(String path) {
     try {
-      if (api.dataObjectByPath(path).isPresent()) {
-        api.remove(path);
+      // the rename keeps the id; an answer of status 0 alone is no proof the file is at its name
+      Optional<IrodsHttpApi.DataObject> moved = api.dataObjectById(stored.id());
+      if (moved.isPresent() && moved.get().path().equals(target)) {
+        return new ApiExternalStorageOperationInfo(recordId, stored.id(), file.getName(), true);
       }
     } catch (IOException e) {
-      log.warn("Could not remove a partial iRODS object at {}", path, e);
+      log.warn("Could not find {} again after renaming it to {}", partial, target, e);
     }
+    return failed(recordId, file, "writeFailed", partial);
   }
 
-  private boolean removeQuietly(String path) {
+  // nothing of the file's own name: the partial file must never be mistaken for a moved file
+  private static String partialPath(String target) {
+    return target.substring(0, target.lastIndexOf('/') + 1)
+        + "rspace-move-"
+        + UUID.randomUUID().toString().replace("-", "")
+        + ".part";
+  }
+
+  // remove deletes for good, so it is sent only for this move's partial file, and only when a
+  // lookup has just found it. True when nothing of the move is left.
+  private boolean removePartialFile(String partial) {
     try {
-      api.remove(path);
+      if (api.dataObjectByPath(partial).isPresent()) {
+        api.remove(partial);
+      }
       return true;
     } catch (IOException e) {
-      log.warn("Could not remove the partial iRODS object {}", path, e);
+      log.warn("Could not remove the partial file {}", partial, e);
       return false;
     }
   }
@@ -364,5 +373,18 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
         file.getName(),
         false,
         messages.getMessage("netFileStores.irods.httpApi." + reason));
+  }
+
+  private ApiExternalStorageOperationInfo failed(
+      Long recordId, File file, String reason, String partial) {
+    String message = messages.getMessage("netFileStores.irods.httpApi." + reason);
+    if (!removePartialFile(partial)) {
+      message +=
+          " "
+              + messages.getMessage(
+                  "netFileStores.irods.httpApi.partialFileLeft",
+                  new Object[] {partial.substring(partial.lastIndexOf('/') + 1)});
+    }
+    return new ApiExternalStorageOperationInfo(recordId, file.getName(), false, message);
   }
 }
