@@ -1,5 +1,6 @@
 package com.researchspace.model.test;
 
+import com.researchspace.dao.hibernate.RSpaceMariaDBDialect;
 import com.researchspace.search.impl.RSpaceLuceneAnalysisConfigurer;
 import java.util.Properties;
 import org.hibernate.SessionFactory;
@@ -49,7 +50,7 @@ public class HibernateUtils {
         "hibernate.search.backend.analysis.configurer",
         RSpaceLuceneAnalysisConfigurer.class.getName());
 
-    settings.put(Environment.DIALECT, "org.hibernate.dialect.MariaDBDialect");
+    settings.put(Environment.DIALECT, RSpaceMariaDBDialect.class.getName());
     settings.put(Environment.MAX_FETCH_DEPTH, "2");
     settings.put(Environment.SHOW_SQL, "true");
     settings.put(Environment.CURRENT_SESSION_CONTEXT_CLASS, "thread");

@@ -59,7 +59,7 @@ public class HibernateConfigurationTest extends BaseDaoTestCase {
     assertEquals(2, sessionFactoryImplementor().getSessionFactoryOptions().getMaximumFetchDepth());
   }
 
-  // Connector/J 8 cannot report a MariaDB version Hibernate can use, so the dialect pins it.
+  // The dialect pins 10.6 whatever version the server reports.
   @Test
   public void dialectRunsAsMariaDb106() {
     DatabaseVersion version =
