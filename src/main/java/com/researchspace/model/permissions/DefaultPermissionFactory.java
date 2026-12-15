@@ -173,11 +173,7 @@ public class DefaultPermissionFactory implements PermissionFactory {
     rc.add(requestExternalShare);
   }
 
-  /**
-   * Adds permission to invite another user to join the lab group.
-   *
-   * @param rc
-   */
+  /** Adds permission to invite another user to join the lab group. */
   private ConstraintBasedPermission addRequestJoinLabGroupPermission() {
     ConstraintBasedPermission requestJoinLabGroup =
         createRequestPermissionForMsgType(MessageType.REQUEST_JOIN_LAB_GROUP);

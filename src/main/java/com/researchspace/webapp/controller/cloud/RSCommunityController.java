@@ -472,11 +472,6 @@ public class RSCommunityController extends BaseController {
     cloudNotificationManager.sendShareRecordInvitationEmail(sharing, invitedUser, name, request);
   }
 
-  /**
-   * @param sharing
-   * @param id
-   * @return
-   */
   private String getSharedRecordName(Long id) {
     String name;
     if (recordManager.exists(id)) {
