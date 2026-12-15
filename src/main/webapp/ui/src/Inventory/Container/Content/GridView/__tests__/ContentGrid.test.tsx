@@ -8,8 +8,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { prepareContainer } from "@/Inventory/components/Operations/placement";
 import SearchContext from "@/stores/contexts/Search";
+import { personAttrs } from "@/stores/models/__tests__/PersonModel/mocking";
 import { makeMockSubSample } from "@/stores/models/__tests__/SubSampleModel/mocking";
 import type ContainerModel from "@/stores/models/ContainerModel";
+import PersonModel from "@/stores/models/PersonModel";
+import getRootStore from "@/stores/stores/getRootStore";
 import materialTheme from "@/theme";
 import ContentGrid from "../ContentGrid";
 import { boxWithA1Taken, emptyBox, resetMove, stageMove } from "./gridFixtures";
@@ -57,6 +60,25 @@ describe("ContentGrid", () => {
       prepareContainer(box, 1);
       renderGrid(box);
       expect(draggableIn(cells()[0])).toHaveAttribute("aria-disabled", "true");
+    });
+
+    describe("while Inventory is read-only", () => {
+      const setCurrentUser = (user: PersonModel | null) =>
+        runInAction(() => {
+          getRootStore().peopleStore.currentUser = user;
+        });
+      afterEach(() => setCurrentUser(null));
+
+      it("is off, and Space says why instead of starting a drag", async () => {
+        const user = userEvent.setup();
+        setCurrentUser(new PersonModel(personAttrs({ licenseActive: false })));
+        renderGrid(boxWithA1Taken());
+        expect(draggableIn(cells()[0])).toHaveAttribute("aria-disabled", "true");
+        await user.tab();
+        await user.keyboard(" ");
+        expect(screen.getByText("inventory:licenseExpired.readOnly").parentElement).toHaveAttribute("role", "status");
+        expect(screen.queryByText("inventory:container.content.keyboard.dragTips")).not.toBeInTheDocument();
+      });
     });
   });
 

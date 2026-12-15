@@ -3344,6 +3344,16 @@ paths:
                   message:
                     type: string
                     example: Unauthorized
+        "403":
+          description: Inventory is read-only because the RSpace license has expired
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Inventory is read-only as the license has expired
         "500":
           description: Unexpected server error
           content:

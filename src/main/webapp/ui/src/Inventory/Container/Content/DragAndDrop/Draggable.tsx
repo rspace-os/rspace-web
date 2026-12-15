@@ -49,18 +49,22 @@ function areAnyOfTheSelectedLocationsEmpty(container: Container): boolean {
 
 /**
  * Whether the content of `location` can be dragged, by pointer or with Space.
+ * A drop moves the content straight away, so nothing can be dragged while
+ * Inventory is read-only.
  */
 export function canStartDrag(
   container: Container,
   location: Location,
   search: { uiConfig: { dragAndDropDisabled: boolean } },
   moveStore: { isMoving: boolean },
+  peopleStore: { inventoryReadOnlyReason: string | null },
 ): boolean {
   return (
     location.content !== null &&
     !areAnyOfTheSelectedLocationsEmpty(container) &&
     !moveStore.isMoving &&
-    !search.uiConfig.dragAndDropDisabled
+    !search.uiConfig.dragAndDropDisabled &&
+    !peopleStore.inventoryReadOnlyReason
   );
 }
 
@@ -128,7 +132,7 @@ export const Draggable = observer(function Draggable({
   hasFocus,
   children,
 }: DraggableProps): ReactNode {
-  const { moveStore } = useStores();
+  const { moveStore, peopleStore } = useStores();
   const { thisLocationIsTheOrigin, dragAndDropInProgress, numberOfItemsBeingDragged } = useHelpers();
 
   /*
@@ -144,7 +148,7 @@ export const Draggable = observer(function Draggable({
    * should be, and then re-attempt the A to B move.
    */
   const { search } = React.useContext(SearchContext);
-  const disabled = !canStartDrag(container, location, search, moveStore);
+  const disabled = !canStartDrag(container, location, search, moveStore, peopleStore);
 
   const { attributes, listeners, setNodeRef, transform } = useDraggable({
     disabled,
