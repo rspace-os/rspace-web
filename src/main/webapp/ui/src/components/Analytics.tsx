@@ -15,10 +15,16 @@ type SegmentAnalytics = {
   identify: (userId: string) => void;
   track: (event: string, properties?: Record<string, unknown>) => void;
   page: (properties?: Record<string, unknown>) => void;
+  addSourceMiddleware: (middleware: SegmentSourceMiddleware) => void;
   _loadOptions: unknown;
   _writeKey: string;
   SNIPPET_VERSION: string;
 };
+
+type SegmentSourceMiddleware = (context: {
+  payload: { obj: { properties?: Record<string, unknown>; context?: { page?: Record<string, unknown> } } };
+  next: (payload: unknown) => void;
+}) => void;
 
 type AnalyticsBridge = {
   track: SegmentAnalytics["track"];
@@ -32,6 +38,24 @@ declare global {
 }
 
 const ONE_MINUTE_IN_MS = 60 * 60 * 1000;
+
+/*
+ * A publication link's last path segment is a secret: for a link-only
+ * publication, anyone with the URL can read it. Analytics providers record
+ * page URLs by default, so replace that segment before anything is sent.
+ */
+const PUBLICATION_LINK = /(\/public\/publishedView\/(?:document|notebook)\/)[^/?#\s]+/g;
+
+export function redactPublicationLinks(text: string): string {
+  return text.replace(PUBLICATION_LINK, "$1[redacted]");
+}
+
+function redactStringValues(record: Record<string, unknown> | undefined): void {
+  if (!record) return;
+  for (const [key, value] of Object.entries(record)) {
+    if (typeof value === "string") record[key] = redactPublicationLinks(value);
+  }
+}
 
 function loadIntercom({
   analyticsServerKey,
@@ -142,6 +166,11 @@ function loadIntercom({
         // load the tools you've enabled for your account. Boosh!
         analytics.load(analyticsServerKey);
 
+        analytics.addSourceMiddleware(({ payload, next }) => {
+          redactStringValues(payload.obj.properties);
+          redactStringValues(payload.obj.context?.page);
+          next(payload);
+        });
         if (analyticsUserId) analytics.identify(analyticsUserId);
         analytics.page({ loggedIn });
       })();
@@ -210,7 +239,20 @@ function setUpAnalyticsOnce(): Promise<AnalyticsSetup> {
         return "disabled";
       }
       if (analyticsServerType === "posthog") {
-        posthog.init(analyticsServerKey, { api_host: analyticsServerHost });
+        posthog.init(analyticsServerKey, {
+          api_host: analyticsServerHost,
+          before_send: (event) => {
+            if (event) {
+              redactStringValues(event.properties);
+              redactStringValues(event.$set);
+              redactStringValues(event.$set_once);
+            }
+            return event;
+          },
+          session_recording: {
+            maskCapturedNetworkRequestFn: (request) => ({ ...request, name: redactPublicationLinks(request.name) }),
+          },
+        });
         // Sent with every event, including pageviews, so signed-in and anonymous visits can be told apart.
         posthog.register({ loggedIn });
         const analytics = window.analytics;

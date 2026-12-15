@@ -79,10 +79,57 @@ it("shares properties and PostHog initialization across Analytics trees", async 
   await waitFor(() => expect(screen.getAllByRole("button", { name: "true" })).toHaveLength(2));
   const buttons = screen.getAllByRole("button", { name: "true" });
   expect(requests).toBe(1);
-  expect(posthog.init).toHaveBeenCalledExactlyOnceWith("test-key", { api_host: "https://analytics.example.com" });
+  expect(posthog.init).toHaveBeenCalledExactlyOnceWith(
+    "test-key",
+    expect.objectContaining({ api_host: "https://analytics.example.com" }),
+  );
   expect(posthog.register).toHaveBeenCalledExactlyOnceWith({ loggedIn: false });
   await user.click(buttons[0]);
   expect(posthog.capture).toHaveBeenCalledWith("React event", { source: "test" });
+});
+
+it("redacts publication link tokens from PostHog events and replay URLs", async () => {
+  server.use(
+    http.get("/public/analyticsProperties", () =>
+      HttpResponse.json({
+        analyticsEnabled: true,
+        analyticsServerType: "posthog",
+        analyticsServerKey: "test-key",
+        loggedIn: false,
+      }),
+    ),
+  );
+  const { Analytics, Status } = await loadAnalytics();
+  render(
+    <Analytics>
+      <Status />
+    </Analytics>,
+  );
+  await screen.findByRole("button", { name: "true" });
+  const [, config] = vi.mocked(posthog.init).mock.calls[0];
+  const beforeSend = config?.before_send as (event: unknown) => unknown;
+  const secretUrl = "https://rspace.example/public/publishedView/notebook/s3cret?initialRecordToDisplay=3";
+  expect(
+    beforeSend({
+      event: "$pageview",
+      properties: { $current_url: secretUrl, $pathname: "/public/publishedView/document/s3cret", loggedIn: false },
+      $set_once: { $initial_current_url: secretUrl },
+    }),
+  ).toEqual({
+    event: "$pageview",
+    properties: {
+      $current_url: "https://rspace.example/public/publishedView/notebook/[redacted]?initialRecordToDisplay=3",
+      $pathname: "/public/publishedView/document/[redacted]",
+      loggedIn: false,
+    },
+    $set_once: {
+      $initial_current_url: "https://rspace.example/public/publishedView/notebook/[redacted]?initialRecordToDisplay=3",
+    },
+  });
+  const maskRequest = config?.session_recording?.maskCapturedNetworkRequestFn;
+  expect(maskRequest?.({ name: secretUrl } as never)).toEqual({
+    name: "https://rspace.example/public/publishedView/notebook/[redacted]?initialRecordToDisplay=3",
+  });
 });
 
 it("replays legacy events queued before initialization and captures subsequent events", async () => {
@@ -229,6 +276,26 @@ it("replays legacy events through Segment and loads its script once across mount
       ]),
     );
     expect(queue).toEqual([["Before init", { queued: true }]]);
+    const middlewareCall = (window.analytics as unknown as unknown[][]).find(
+      ([method]) => method === "addSourceMiddleware",
+    );
+    const middleware = middlewareCall?.[1] as (context: { payload: unknown; next: (payload: unknown) => void }) => void;
+    const next = vi.fn();
+    middleware({
+      payload: {
+        obj: {
+          properties: { url: "https://rspace.example/public/publishedView/document/s3cret", loggedIn: true },
+          context: { page: { path: "/public/publishedView/document/s3cret", title: "Doc" } },
+        },
+      },
+      next,
+    });
+    expect(next).toHaveBeenCalledExactlyOnceWith({
+      obj: {
+        properties: { url: "https://rspace.example/public/publishedView/document/[redacted]", loggedIn: true },
+        context: { page: { path: "/public/publishedView/document/[redacted]", title: "Doc" } },
+      },
+    });
     expect(
       document.querySelectorAll('script[src="https://cdn.segment.com/analytics.js/v1/segment-key/analytics.min.js"]'),
     ).toHaveLength(1);

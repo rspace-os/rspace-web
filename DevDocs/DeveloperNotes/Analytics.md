@@ -4,10 +4,18 @@
 Its shared setup promise fetches `/public/analyticsProperties` once across
 React islands and initializes the configured provider once per page. The
 endpoint is public so published pages can record visits from people who are not
-signed in. It reports `loggedIn` from the existing session without creating one,
-and includes `analyticsUserId` only for signed-in users. PostHog registers
-`loggedIn` as a property on every event, pageviews included; Segment identifies
-only signed-in users and sends `loggedIn` with the page call. Failed
+signed in. It reports `loggedIn` from the Shiro subject without creating a
+session; the shared anonymous guest that publications sign visitors in as counts
+as signed out. It includes `analyticsUserId` only for signed-in users. PostHog
+registers `loggedIn` as a property on every event, pageviews included; Segment
+identifies only signed-in users and sends `loggedIn` with the page call.
+
+A publication URL's last path segment grants access to a link-only publication,
+so `redactPublicationLinks` replaces it with `[redacted]` before data leaves the
+page: PostHog's `before_send` rewrites string event properties and `$set` /
+`$set_once` values, its replay `maskCapturedNetworkRequestFn` rewrites recorded
+page URLs, and a Segment source middleware rewrites event properties and
+`context.page`. Failed
 setup leaves analytics unavailable and allows a later mount to retry.
 PostHog uses the pinned, bundled `posthog-js` dependency. Segment loads its
 analytics.js script and configures Intercom, identifies the user, and records

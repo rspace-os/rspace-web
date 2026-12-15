@@ -1,11 +1,13 @@
 package com.researchspace.webapp.controller;
 
+import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.session.SessionAttributeUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import java.util.HashMap;
 import java.util.Map;
+import org.apache.shiro.SecurityUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,12 +46,15 @@ public class AnalyticsPropertiesController {
     Map<String, Object> result = new HashMap<>();
     result.put("analyticsEnabled", analyticsEnabled);
     if (analyticsEnabled) {
-      // Don't create a session for anonymous visitors to public pages.
-      HttpSession session = request.getSession(false);
+      // Opening a publication signs visitors in as the shared anonymous guest, which doesn't
+      // count as signed in. Read the Shiro subject rather than the session user, so that no
+      // session is created for anonymous visitors.
+      Object principal = SecurityUtils.getSubject().getPrincipal();
       boolean loggedIn =
-          session != null && session.getAttribute(SessionAttributeUtils.USER) != null;
+          principal != null && !RecordGroupSharing.ANONYMOUS_USER.equals(principal);
       result.put("loggedIn", loggedIn);
-      if (loggedIn) {
+      HttpSession session = request.getSession(false);
+      if (loggedIn && session != null) {
         result.put(
             "analyticsUserId", session.getAttribute(SessionAttributeUtils.ANALYTICS_USER_ID));
       }
