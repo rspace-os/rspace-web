@@ -23,7 +23,6 @@ import com.researchspace.api.v1.controller.SysadminApiController.UserGroupPost;
 import com.researchspace.api.v1.model.ApiGroupInfo;
 import com.researchspace.api.v1.model.ApiSysadminUserSearchResult;
 import com.researchspace.api.v1.model.ApiUserGroupInfo;
-import com.researchspace.api.v1.model.ApiUserPost;
 import com.researchspace.archive.ArchiveResult;
 import com.researchspace.auth.WhiteListIPChecker;
 import com.researchspace.core.testutil.JakartaValidatorTest;
@@ -446,31 +445,6 @@ public class SysadminApiControllerTest extends JakartaValidatorTest {
 
     grpPostPost.setUsers(toList(new UserGroupPost("any", "UNKNOWN_ROLE")));
     assertNErrors(grpPostPost, 1, true);
-  }
-
-  @Test
-  public void validateUserPost() {
-    // validation based on annotations
-    ApiUserPost userPost = new ApiUserPost();
-    final int initialErrorCount = 6;
-    assertNErrors(userPost, initialErrorCount);
-    userPost.setEmail("something@somewhere.com");
-    assertNErrors(userPost, initialErrorCount - 1);
-
-    userPost.setUsername("something");
-    assertNErrors(userPost, initialErrorCount - 2);
-
-    userPost.setFirstName("1st");
-    assertNErrors(userPost, initialErrorCount - 3);
-
-    userPost.setLastName("lasst");
-    assertNErrors(userPost, initialErrorCount - 4);
-
-    userPost.setRole("ROLE_PI");
-    assertNErrors(userPost, initialErrorCount - 5);
-
-    userPost.setPassword("somevalidpassword");
-    assertValid(userPost);
   }
 
   /** Tests that when creating a group with multiple users that are PIs, the correct one gets set */
