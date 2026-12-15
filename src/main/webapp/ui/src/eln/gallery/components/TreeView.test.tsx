@@ -16,7 +16,7 @@ beforeEach(() => {
    * useDeploymentProperty, usePrimaryAction) and the per-folder
    * useGalleryListing fetches actually fire on mount.
    */
-  mockAxios.onGet("/session/ajax/analyticsProperties").reply(200, { analyticsEnabled: false });
+  mockAxios.onGet("/public/analyticsProperties").reply(200, { analyticsEnabled: false });
   mockAxios.onGet("/deploymentproperties/ajax/property").reply(200, false);
   // usePrimaryAction fetches the office-suite supported extensions on mount.
   mockAxios.onGet("/collaboraOnline/supportedExts").reply(200, {});

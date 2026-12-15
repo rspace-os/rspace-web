@@ -23,15 +23,6 @@ public class SessionController extends BaseController {
 
   private @Autowired TimezoneAdjuster timeZone;
 
-  @Value("${analytics.server.type}")
-  private String analyticsServerType;
-
-  @Value("${analytics.server.host}")
-  private String analyticsServerHost;
-
-  @Value("${analytics.server.key}")
-  private String analyticsServerKey;
-
   @Value("${livechat.enabled}")
   private String livechatEnabled;
 
@@ -65,26 +56,6 @@ public class SessionController extends BaseController {
     response.put("email", user.getEmail());
 
     return new AjaxReturnObject<>(response, null);
-  }
-
-  @GetMapping("/ajax/analyticsProperties")
-  @ResponseBody
-  public Map<String, Object> getAnalyticsProps(HttpSession session) {
-
-    User user = userManager.getAuthenticatedUserInSession();
-    Map<String, Object> result = new HashMap<>();
-
-    Boolean analyticsEnabled = Boolean.valueOf(properties.getAnalyticsEnabled());
-    result.put("analyticsEnabled", analyticsEnabled);
-    result.put("currentUser", user.getUsername());
-
-    if (analyticsEnabled) {
-      result.put("analyticsUserId", session.getAttribute("analyticsUserId"));
-      result.put("analyticsServerKey", analyticsServerKey);
-      result.put("analyticsServerType", analyticsServerType);
-      result.put("analyticsServerHost", analyticsServerHost);
-    }
-    return result;
   }
 
   @GetMapping("/ajax/livechatProperties")
