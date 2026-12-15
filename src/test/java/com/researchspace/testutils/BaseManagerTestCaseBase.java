@@ -938,6 +938,23 @@ public abstract class BaseManagerTestCaseBase {
     return "data:image/png;base64," + FileUtils.readFileToString(base64, Charset.defaultCharset());
   }
 
+  /**
+   * Replaces the content of a text field with two copies of one new Gallery image: an annotated
+   * copy followed by a raw copy.
+   *
+   * @return the annotation of the first copy
+   */
+  protected EcatImageAnnotation addAnnotatedAndRawCopiesOfImageToField(Field field, User user)
+      throws IOException {
+    EcatImage image = addImageToGallery(user);
+    EcatImageAnnotation annotation = importImageAnnotation(image, field);
+    field.setFieldData(
+        richTextUpdater.generateAnnotatedImageElement(annotation, field.getId() + "")
+            + richTextUpdater.generateRawImageElement(image, field.getId() + ""));
+    recordMgr.save(field.getStructuredDocument(), user);
+    return annotation;
+  }
+
   /** Creates an image annotation the way archive import does, without adding it to field text. */
   protected EcatImageAnnotation importImageAnnotation(EcatImage image, Field field)
       throws IOException {
