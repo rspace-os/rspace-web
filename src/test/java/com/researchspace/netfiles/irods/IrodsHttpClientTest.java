@@ -513,8 +513,28 @@ class IrodsHttpClientTest {
     onlyThePartialFileWasRemoved(partialOf(source));
   }
 
-  // a name of its own per move: a second move cannot truncate or remove the first one's partial
-  // file
+  // something cut the partial file between the size check and the rename: the destination name is
+  // never removed, so the user is told what is left there
+  @Test
+  void aFileFoundAtItsNameWithAnotherSizeIsAnIncompleteMoveThatRemovesNothing(@TempDir Path dir)
+      throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameAndAWriteThatStores(source, 42L, 3L);
+    when(api.dataObjectById(42L))
+        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(42L, "a.txt", DEST, 1L, 0L)));
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertEquals(
+        "The file was not stored completely. Please try again. RSpace could not remove the"
+            + " incomplete copy it left in the destination folder, a.txt. It can be deleted in"
+            + " iRODS.",
+        info.getReason());
+    verify(api, never()).remove(anyString());
+  }
+
+  // a name of its own per move: a second move cannot truncate or remove another's partial file
   @Test
   void everyMoveWritesUnderAPartialNameOfItsOwn(@TempDir Path dir) throws Exception {
     File source = file(dir, "a.txt", "abc");

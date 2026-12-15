@@ -337,7 +337,12 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
       // the rename keeps the id; an answer of status 0 alone is no proof the file is at its name
       Optional<IrodsHttpApi.DataObject> moved = api.dataObjectById(stored.id());
       if (moved.isPresent() && moved.get().path().equals(target)) {
-        return new ApiExternalStorageOperationInfo(recordId, stored.id(), file.getName(), true);
+        if (moved.get().size() == file.length()) {
+          return new ApiExternalStorageOperationInfo(recordId, stored.id(), file.getName(), true);
+        }
+        // cut after the size check; the destination name is never removed, so it is named instead
+        log.warn("iRODS holds {} of {} bytes at {}", moved.get().size(), file.length(), target);
+        return failedLeaving(recordId, file, "incompleteUpload", target);
       }
     } catch (IOException e) {
       log.warn("Could not find {} again after renaming it to {}", partial, target, e);
@@ -377,14 +382,21 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
 
   private ApiExternalStorageOperationInfo failed(
       Long recordId, File file, String reason, String partial) {
-    String message = messages.getMessage("netFileStores.irods.httpApi." + reason);
-    if (!removePartialFile(partial)) {
-      message +=
-          " "
-              + messages.getMessage(
-                  "netFileStores.irods.httpApi.partialFileLeft",
-                  new Object[] {partial.substring(partial.lastIndexOf('/') + 1)});
-    }
-    return new ApiExternalStorageOperationInfo(recordId, file.getName(), false, message);
+    return removePartialFile(partial)
+        ? failed(recordId, file, reason)
+        : failedLeaving(recordId, file, reason, partial);
+  }
+
+  private ApiExternalStorageOperationInfo failedLeaving(
+      Long recordId, File file, String reason, String leftPath) {
+    return new ApiExternalStorageOperationInfo(
+        recordId,
+        file.getName(),
+        false,
+        messages.getMessage("netFileStores.irods.httpApi." + reason)
+            + " "
+            + messages.getMessage(
+                "netFileStores.irods.httpApi.partialFileLeft",
+                new Object[] {leftPath.substring(leftPath.lastIndexOf('/') + 1)}));
   }
 }
