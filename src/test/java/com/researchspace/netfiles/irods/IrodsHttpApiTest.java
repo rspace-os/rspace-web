@@ -678,9 +678,11 @@ class IrodsHttpApiTest {
       expectStoredSize("é漢.bin", stored);
     }
 
-    api.write(source, "/tempZone/home/alice/é漢.bin");
+    IrodsHttpApi.DataObject stored = api.write(source, "/tempZone/home/alice/é漢.bin");
 
     server.verify();
+    assertEquals(7L, stored.id());
+    assertEquals(chunk + 5, stored.size());
 
     assertEquals(
         List.of(
@@ -831,5 +833,56 @@ class IrodsHttpApiTest {
 
     api.remove("/tempZone/home/alice/a.txt");
     server.verify();
+  }
+
+  private static final String PARTIAL =
+      "/tempZone/home/alice/rspace-move-0123456789abcdef0123456789abcdef.part";
+  private static final String FINAL_NAME = "/tempZone/home/alice/é漢 it's.bin";
+
+  private void expectRename(int httpStatus, int statusCode) {
+    server
+        .expect(requestTo(BASE + "/data-objects"))
+        .andExpect(method(HttpMethod.POST))
+        .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer t1"))
+        .andExpect(
+            content()
+                .formDataContains(
+                    Map.of("op", "rename", "old-lpath", PARTIAL, "new-lpath", FINAL_NAME)))
+        .andRespond(
+            withStatus(HttpStatus.valueOf(httpStatus))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"irods_response\":{\"status_code\":" + statusCode + "}}"));
+  }
+
+  @Test
+  void renameSendsBothPathsAndTakesStatusZeroAsDone() throws IOException {
+    expectLogin();
+    expectRename(200, 0);
+
+    api.rename(PARTIAL, FINAL_NAME);
+
+    server.verify();
+  }
+
+  // -834000: a data object has the name; -809000: another rename or create took it at that instant
+  @ParameterizedTest
+  @ValueSource(ints = {-834000, -809000})
+  void aRenameOntoANameThatExistsIsItsOwnFailure(int statusCode) {
+    expectLogin();
+    expectRename(200, statusCode);
+
+    assertThrows(IrodsHttpApi.NameTakenException.class, () -> api.rename(PARTIAL, FINAL_NAME));
+  }
+
+  // a folder of that name, another refusal, and a source that is gone
+  @ParameterizedTest
+  @CsvSource({"200, -1105000", "200, -818000", "400, -171000"})
+  void aRenameRefusedForAnotherReasonIsAPlainFailure(int httpStatus, int statusCode) {
+    expectLogin();
+    expectRename(httpStatus, statusCode);
+
+    IOException failed = assertThrows(IOException.class, () -> api.rename(PARTIAL, FINAL_NAME));
+
+    assertFalse(failed instanceof IrodsHttpApi.NameTakenException);
   }
 }

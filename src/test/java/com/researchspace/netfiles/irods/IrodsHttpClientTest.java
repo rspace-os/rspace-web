@@ -11,11 +11,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.matches;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -53,6 +56,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,10 +65,10 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.mockito.stubbing.OngoingStubbing;
 
 @ExtendWith(MockitoExtension.class)
 class IrodsHttpClientTest {
@@ -385,23 +389,147 @@ class IrodsHttpClientTest {
     return Files.writeString(dir.resolve(name), content).toFile();
   }
 
+  private static final String TARGET = DEST + "/a.txt";
+  private static final Pattern PARTIAL =
+      Pattern.compile("^" + Pattern.quote(DEST) + "/rspace-move-[0-9a-f]{32}\\.part$");
+
+  private void aFreeName(File source) throws IOException {
+    String target = DEST + "/" + source.getName();
+    when(api.isFreeForNewDataObject(target)).thenReturn(true);
+    when(api.dataObjectByPath(target)).thenReturn(Optional.empty());
+  }
+
+  /** The name is free, and the write stores {@code size} bytes as the object with this id. */
+  private void aFreeNameAndAWriteThatStores(File source, long id, long size) throws IOException {
+    aFreeName(source);
+    when(api.write(eq(source), anyString()))
+        .thenReturn(new IrodsHttpApi.DataObject(id, "partial", DEST, size, 0L));
+  }
+
+  private void thePartialFileIsStillThere() throws IOException {
+    when(api.dataObjectByPath(matches(PARTIAL)))
+        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(99L, "partial", DEST, 1L, 0L)));
+  }
+
+  /** The partial path the one write of this file went to. */
+  private String partialOf(File source) throws IOException {
+    ArgumentCaptor<String> path = ArgumentCaptor.forClass(String.class);
+    verify(api).write(eq(source), path.capture());
+    assertThat(path.getValue()).matches(PARTIAL);
+    return path.getValue();
+  }
+
+  private void onlyThePartialFileWasRemoved(String partial) throws IOException {
+    verify(api).remove(partial);
+    verify(api).remove(anyString());
+  }
+
+  private ApiExternalStorageOperationInfo move(File source) {
+    return client.uploadFilesToNfs(DEST, Map.of(1L, source)).getFileInfoDetails().iterator().next();
+  }
+
   @Test
-  void anUploadedFileComesBackWithItsIrodsId(@TempDir Path dir) throws Exception {
+  void aFileIsWrittenUnderAPartialNameThenRenamedAndComesBackWithItsIrodsId(@TempDir Path dir)
+      throws Exception {
     File source = file(dir, "a.txt", "abc");
-    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
-    when(api.dataObjectByPath(DEST + "/a.txt"))
-        .thenReturn(Optional.empty())
+    aFreeNameAndAWriteThatStores(source, 42L, 3L);
+    when(api.dataObjectById(42L))
         .thenReturn(Optional.of(new IrodsHttpApi.DataObject(42L, "a.txt", DEST, 3L, 0L)));
 
-    ApiExternalStorageOperationResult result = client.uploadFilesToNfs(DEST, Map.of(1L, source));
+    ApiExternalStorageOperationInfo info = move(source);
 
-    ApiExternalStorageOperationInfo info = result.getFileInfoDetails().iterator().next();
     assertTrue(info.getSucceeded());
     assertEquals(1L, info.getRecordId());
     assertEquals(42L, info.getExternalStorageId());
     assertEquals("a.txt", info.getFileName());
-    verify(api).write(source, DEST + "/a.txt");
+    String partial = partialOf(source);
+    InOrder order = inOrder(api);
+    order.verify(api).write(source, partial);
+    order.verify(api).rename(partial, TARGET);
+    order.verify(api).dataObjectById(42L);
     verify(api, never()).remove(anyString());
+  }
+
+  // another client created the name after the check: iRODS refuses the rename and the file is kept
+  @Test
+  void aFileThatAppearsAfterTheNameCheckIsKeptAndTheMoveSaysItExists(@TempDir Path dir)
+      throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameAndAWriteThatStores(source, 42L, 3L);
+    doThrow(new IrodsHttpApi.NameTakenException()).when(api).rename(anyString(), eq(TARGET));
+    thePartialFileIsStillThere();
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertEquals(
+        "A file with this name already exists in the destination folder.", info.getReason());
+    onlyThePartialFileWasRemoved(partialOf(source));
+    verify(api, never()).remove(TARGET);
+    verify(api, never()).dataObjectById(42L);
+  }
+
+  @Test
+  void aRenameWhoseAnswerIsLostIsASuccessWhenTheFileIsAtItsName(@TempDir Path dir)
+      throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameAndAWriteThatStores(source, 42L, 3L);
+    doThrow(new IOException("timed out")).when(api).rename(anyString(), eq(TARGET));
+    when(api.dataObjectById(42L))
+        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(42L, "a.txt", DEST, 3L, 0L)));
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertTrue(info.getSucceeded());
+    assertEquals(42L, info.getExternalStorageId());
+    verify(api, never()).remove(anyString());
+  }
+
+  // status 0 is no proof: only the id at the destination name is
+  @ParameterizedTest
+  @CsvSource({"false, false", "true, false", "false, true"})
+  void aFileThatIsNotAtItsNameAfterTheRenameIsAFailedMove(
+      boolean renameFails, boolean lookupFails, @TempDir Path dir) throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameAndAWriteThatStores(source, 42L, 3L);
+    if (renameFails) {
+      doThrow(new IOException("status -1105000")).when(api).rename(anyString(), eq(TARGET));
+    }
+    if (lookupFails) {
+      when(api.dataObjectById(42L)).thenThrow(new IOException("catalog unreachable"));
+    } else {
+      when(api.dataObjectById(42L))
+          .thenReturn(Optional.of(new IrodsHttpApi.DataObject(42L, "partial", DEST, 3L, 0L)));
+    }
+    thePartialFileIsStillThere();
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertEquals(
+        "iRODS did not accept the file. The destination folder may be missing, or you may not be"
+            + " allowed to write to it.",
+        info.getReason());
+    onlyThePartialFileWasRemoved(partialOf(source));
+  }
+
+  // a name of its own per move: a second move cannot truncate or remove the first one's partial
+  // file
+  @Test
+  void everyMoveWritesUnderAPartialNameOfItsOwn(@TempDir Path dir) throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameAndAWriteThatStores(source, 42L, 3L);
+    doThrow(new IrodsHttpApi.NameTakenException()).when(api).rename(anyString(), eq(TARGET));
+    thePartialFileIsStillThere();
+
+    move(source);
+    move(source);
+
+    ArgumentCaptor<String> partials = ArgumentCaptor.forClass(String.class);
+    verify(api, times(2)).write(eq(source), partials.capture());
+    assertThat(partials.getAllValues())
+        .allSatisfy(partial -> assertThat(partial).matches(PARTIAL))
+        .doesNotHaveDuplicates();
   }
 
   // clients are built per request, so two moves of one file (two tabs, two users) meet only here
@@ -413,23 +541,25 @@ class IrodsHttpClientTest {
     IrodsHttpApi otherApi = mock(IrodsHttpApi.class);
     when(api.serverKey()).thenReturn("https://irods.example.org/api");
     when(otherApi.serverKey()).thenReturn("https://irods.example.org/api");
-    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
-    when(api.dataObjectByPath(DEST + "/a.txt"))
-        .thenReturn(Optional.empty())
+    aFreeName(same);
+    when(api.dataObjectById(42L))
         .thenReturn(Optional.of(new IrodsHttpApi.DataObject(42L, "a.txt", DEST, 3L, 0L)));
     when(otherApi.isFreeForNewDataObject(DEST + "/b.txt")).thenReturn(true);
-    when(otherApi.dataObjectByPath(DEST + "/b.txt"))
-        .thenReturn(Optional.empty())
+    when(otherApi.dataObjectByPath(DEST + "/b.txt")).thenReturn(Optional.empty());
+    when(otherApi.write(eq(other), anyString()))
+        .thenReturn(new IrodsHttpApi.DataObject(43L, "partial", DEST, 3L, 0L));
+    when(otherApi.dataObjectById(43L))
         .thenReturn(Optional.of(new IrodsHttpApi.DataObject(43L, "b.txt", DEST, 3L, 0L)));
     CountDownLatch writing = new CountDownLatch(1);
     CountDownLatch release = new CountDownLatch(1);
     doAnswer(
             call -> {
               writing.countDown();
-              return release.await(10, TimeUnit.SECONDS);
+              release.await(10, TimeUnit.SECONDS);
+              return new IrodsHttpApi.DataObject(42L, "partial", DEST, 3L, 0L);
             })
         .when(api)
-        .write(same, DEST + "/a.txt");
+        .write(eq(same), anyString());
     ExecutorService executor = Executors.newSingleThreadExecutor();
     try {
       Future<ApiExternalStorageOperationResult> first =
@@ -448,7 +578,7 @@ class IrodsHttpClientTest {
       assertFalse(second.get("a.txt").getSucceeded());
       assertThat(second.get("a.txt").getReason()).contains("is being moved to this folder");
       verify(otherApi, never()).isFreeForNewDataObject(DEST + "/a.txt");
-      verify(otherApi, never()).write(same, DEST + "/a.txt");
+      verify(otherApi, never()).write(eq(same), anyString());
       assertTrue(second.get("b.txt").getSucceeded());
       assertTrue(
           first.get(10, TimeUnit.SECONDS).getFileInfoDetails().iterator().next().getSucceeded());
@@ -461,9 +591,8 @@ class IrodsHttpClientTest {
   @Test
   void aMoveThatThrowsLeavesItsFileFreeForTheNextMove(@TempDir Path dir) throws Exception {
     File source = file(dir, "a.txt", "abc");
-    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
-    when(api.dataObjectByPath(DEST + "/a.txt")).thenReturn(Optional.empty());
-    doThrow(new IllegalStateException("unexpected")).when(api).write(source, DEST + "/a.txt");
+    aFreeName(source);
+    when(api.write(eq(source), anyString())).thenThrow(new IllegalStateException("unexpected"));
 
     assertThrows(
         IllegalStateException.class, () -> client.uploadFilesToNfs(DEST, Map.of(1L, source)));
@@ -527,14 +656,11 @@ class IrodsHttpClientTest {
   void aCutUploadIsRemovedAndReportedAndTheNextFileStillGoes(@TempDir Path dir) throws Exception {
     File cut = file(dir, "cut.bin", "abcdef");
     File fine = file(dir, "fine.txt", "abc");
-    when(api.isFreeForNewDataObject(DEST + "/cut.bin")).thenReturn(true);
-    when(api.dataObjectByPath(DEST + "/cut.bin"))
-        .thenReturn(Optional.empty())
-        // the partial object the HTTP API leaves behind, marked good
-        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(50L, "cut.bin", DEST, 2L, 0L)));
-    when(api.isFreeForNewDataObject(DEST + "/fine.txt")).thenReturn(true);
-    when(api.dataObjectByPath(DEST + "/fine.txt"))
-        .thenReturn(Optional.empty())
+    // the HTTP API can cut an upload and still mark it good
+    aFreeNameAndAWriteThatStores(cut, 50L, 2L);
+    thePartialFileIsStillThere();
+    aFreeNameAndAWriteThatStores(fine, 51L, 3L);
+    when(api.dataObjectById(51L))
         .thenReturn(Optional.of(new IrodsHttpApi.DataObject(51L, "fine.txt", DEST, 3L, 0L)));
     Map<Long, File> files = new LinkedHashMap<>();
     files.put(1L, cut);
@@ -547,106 +673,83 @@ class IrodsHttpClientTest {
 
     assertFalse(byName.get("cut.bin").getSucceeded());
     assertThat(byName.get("cut.bin").getReason()).contains("was not stored completely");
-    verify(api).remove(DEST + "/cut.bin");
+    onlyThePartialFileWasRemoved(partialOf(cut));
     assertTrue(byName.get("fine.txt").getSucceeded());
     assertEquals(51L, byName.get("fine.txt").getExternalStorageId());
   }
 
   @Test
-  void aCutUploadThatCannotBeRemovedSaysTheCopyIsStillThere(@TempDir Path dir) throws Exception {
+  void aPartialFileThatCannotBeRemovedIsNamedInTheReason(@TempDir Path dir) throws Exception {
     File cut = file(dir, "cut.bin", "abcdef");
-    when(api.isFreeForNewDataObject(DEST + "/cut.bin")).thenReturn(true);
-    when(api.dataObjectByPath(DEST + "/cut.bin"))
-        .thenReturn(Optional.empty())
-        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(50L, "cut.bin", DEST, 2L, 0L)));
-    doThrow(new IOException("status -818000")).when(api).remove(DEST + "/cut.bin");
+    aFreeNameAndAWriteThatStores(cut, 50L, 2L);
+    thePartialFileIsStillThere();
+    doThrow(new IOException("status -818000")).when(api).remove(anyString());
 
-    ApiExternalStorageOperationInfo info =
-        client.uploadFilesToNfs(DEST, Map.of(1L, cut)).getFileInfoDetails().iterator().next();
+    ApiExternalStorageOperationInfo info = move(cut);
 
     assertFalse(info.getSucceeded());
-    assertThat(info.getReason())
-        .contains("could not remove the incomplete copy")
-        .doesNotContain("was removed");
+    String partial = partialOf(cut);
+    assertEquals(
+        "The file was not stored completely. Please try again. RSpace could not remove the"
+            + " incomplete copy it left in the destination folder, "
+            + partial.substring(partial.lastIndexOf('/') + 1)
+            + ". It can be deleted in iRODS.",
+        info.getReason());
+    verify(api, never()).rename(anyString(), anyString());
   }
 
   @Test
   void aChunkStoredShorterThanSentIsRemovedAndReportedAsIncomplete(@TempDir Path dir)
       throws Exception {
     File source = file(dir, "a.txt", "abc");
-    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
-    when(api.dataObjectByPath(DEST + "/a.txt")).thenReturn(Optional.empty());
-    doThrow(new IrodsHttpApi.IncompleteWriteException(3L, 1L))
-        .when(api)
-        .write(source, DEST + "/a.txt");
+    aFreeName(source);
+    when(api.write(eq(source), anyString()))
+        .thenThrow(new IrodsHttpApi.IncompleteWriteException(3L, 1L));
+    thePartialFileIsStillThere();
 
-    ApiExternalStorageOperationInfo info =
-        client.uploadFilesToNfs(DEST, Map.of(1L, source)).getFileInfoDetails().iterator().next();
+    ApiExternalStorageOperationInfo info = move(source);
 
     assertFalse(info.getSucceeded());
-    assertThat(info.getReason()).contains("was not stored completely and was removed");
-    verify(api).remove(DEST + "/a.txt");
+    assertEquals("The file was not stored completely. Please try again.", info.getReason());
+    onlyThePartialFileWasRemoved(partialOf(source));
   }
 
   @Test
   void aWriteIrodsRefusesIsReportedAndCleanedUp(@TempDir Path dir) throws Exception {
     File source = file(dir, "a.txt", "abc");
-    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
-    when(api.dataObjectByPath(DEST + "/a.txt"))
-        .thenReturn(Optional.empty())
-        // the partial object a refused write can leave behind
-        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(60L, "a.txt", DEST, 1L, 0L)));
-    doThrow(new IOException("status -175000")).when(api).write(source, DEST + "/a.txt");
+    aFreeName(source);
+    when(api.write(eq(source), anyString())).thenThrow(new IOException("status -175000"));
+    // the partial file a refused write can leave behind
+    thePartialFileIsStillThere();
 
-    ApiExternalStorageOperationInfo info =
-        client.uploadFilesToNfs(DEST, Map.of(1L, source)).getFileInfoDetails().iterator().next();
+    ApiExternalStorageOperationInfo info = move(source);
 
     assertFalse(info.getSucceeded());
     assertThat(info.getReason()).contains("iRODS did not accept the file");
-    verify(api).remove(DEST + "/a.txt");
+    onlyThePartialFileWasRemoved(partialOf(source));
   }
 
-  // remove deletes for good: it is sent only for a data object a lookup has just found there, never
-  // for a folder of the same name or when the lookup fails
+  // remove deletes for good: it is sent only for a partial file a lookup has just found, never when
+  // the lookup finds nothing or fails
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
-  void aFailedWriteNeverRemovesWhatIsNotADataObject(boolean lookupFails, @TempDir Path dir)
+  void aFailedWriteThatLeftNothingRemovesNothing(boolean lookupFails, @TempDir Path dir)
       throws Exception {
     File source = file(dir, "a.txt", "abc");
-    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
-    OngoingStubbing<Optional<IrodsHttpApi.DataObject>> lookup =
-        when(api.dataObjectByPath(DEST + "/a.txt")).thenReturn(Optional.empty());
+    aFreeName(source);
+    when(api.write(eq(source), anyString())).thenThrow(new IOException("status -168000"));
     if (lookupFails) {
-      lookup.thenThrow(new IOException("catalog unreachable"));
-    }
-    doThrow(new IOException("status -168000")).when(api).write(source, DEST + "/a.txt");
-
-    ApiExternalStorageOperationInfo info =
-        client.uploadFilesToNfs(DEST, Map.of(1L, source)).getFileInfoDetails().iterator().next();
-
-    assertFalse(info.getSucceeded());
-    assertThat(info.getReason()).contains("iRODS did not accept the file");
-    verify(api, never()).remove(anyString());
-  }
-
-  @ParameterizedTest
-  @ValueSource(booleans = {false, true})
-  void aWrittenFileThatCannotBeFoundAgainIsReportedAndNothingIsRemoved(
-      boolean lookupFails, @TempDir Path dir) throws Exception {
-    File source = file(dir, "a.txt", "abc");
-    when(api.isFreeForNewDataObject(DEST + "/a.txt")).thenReturn(true);
-    OngoingStubbing<Optional<IrodsHttpApi.DataObject>> lookup =
-        when(api.dataObjectByPath(DEST + "/a.txt")).thenReturn(Optional.empty());
-    if (lookupFails) {
-      lookup.thenThrow(new IOException("catalog unreachable"));
+      when(api.dataObjectByPath(matches(PARTIAL)))
+          .thenThrow(new IOException("catalog unreachable"));
+    } else {
+      when(api.dataObjectByPath(matches(PARTIAL))).thenReturn(Optional.empty());
     }
 
-    ApiExternalStorageOperationInfo info =
-        client.uploadFilesToNfs(DEST, Map.of(1L, source)).getFileInfoDetails().iterator().next();
+    ApiExternalStorageOperationInfo info = move(source);
 
     assertFalse(info.getSucceeded());
-    assertThat(info.getReason()).contains("iRODS did not accept the file");
-    verify(api).write(source, DEST + "/a.txt");
+    assertThat(info.getReason()).startsWith("iRODS did not accept the file");
+    assertEquals(lookupFails, info.getReason().contains("could not remove the incomplete copy"));
     verify(api, never()).remove(anyString());
   }
 
