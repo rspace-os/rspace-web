@@ -2,7 +2,7 @@ import { NetFileSystemsClient } from "@/__tests__/e2e/api/clients/NetFileSystems
 import { env } from "@/__tests__/e2e/env";
 import { apiTest } from "@/__tests__/e2e/fixtures/api";
 import { withSysadminPage } from "@/__tests__/e2e/fixtures/flows/sessions/sysadminSessions";
-import { SystemConfigPage } from "@/__tests__/e2e/pageObjects/system/SystemConfigPage";
+import { SystemConfigPage, type SystemPropertyValue } from "@/__tests__/e2e/pageObjects/system/SystemConfigPage";
 import { trackedUniqueNames } from "@/__tests__/e2e/testData";
 
 type FileSystemFixtures = {
@@ -12,7 +12,28 @@ type FileSystemFixtures = {
     /** Teardown deletes only file systems named by this. */
     uniqueFileSystemName: () => string;
   };
+  flowIrodsHttpEnabled: undefined;
+  flowIrodsHttpDisabled: undefined;
 };
+
+const IRODS_HTTP_FLAG = "irods.http.available";
+
+/** Runs `run` with irods.http.available set to `value`, then puts back the value it had. */
+export async function withIrodsHttpFlag<T>(
+  config: SystemConfigPage,
+  value: SystemPropertyValue,
+  run: () => Promise<T>,
+): Promise<T> {
+  await config.open();
+  const original = (await config.getSetting(IRODS_HTTP_FLAG)).trim() as SystemPropertyValue;
+  await config.ensureSetting(IRODS_HTTP_FLAG, value);
+  try {
+    return await run();
+  } finally {
+    await config.open();
+    await config.ensureSetting(IRODS_HTTP_FLAG, original);
+  }
+}
 
 export const test = apiTest.extend<FileSystemFixtures>({
   flowFileSystems: async ({ browser, browserContextOptions }, use) => {
@@ -36,4 +57,10 @@ export const test = apiTest.extend<FileSystemFixtures>({
       },
     );
   },
+
+  // The form reads the flag when it opens, so request these before opening Institutional File Systems.
+  flowIrodsHttpEnabled: async ({ flowFileSystems }, use) =>
+    withIrodsHttpFlag(flowFileSystems.config, "ALLOWED", () => use(undefined)),
+  flowIrodsHttpDisabled: async ({ flowFileSystems }, use) =>
+    withIrodsHttpFlag(flowFileSystems.config, "DENIED", () => use(undefined)),
 });

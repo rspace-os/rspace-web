@@ -82,6 +82,7 @@ test.describe("Institutional File Systems", { tag: tags.SYSTEM }, () => {
   for (const { title, build } of NEW_FILE_SYSTEMS) {
     test(`As a sysadmin, I can add ${title} file system, review its saved settings, and delete it`, async ({
       flowFileSystems,
+      flowIrodsHttpEnabled: _,
     }) => {
       const { config, uniqueFileSystemName } = flowFileSystems;
       const name = uniqueFileSystemName();
@@ -113,6 +114,7 @@ test.describe("Institutional File Systems", { tag: tags.SYSTEM }, () => {
 
   test("As a sysadmin adding an iRODS file system with the HTTP connector, I am asked only for its URL and search path", async ({
     flowFileSystems,
+    flowIrodsHttpEnabled: _,
   }) => {
     const fileSystems = await flowFileSystems.config.openFileSystems();
     const form = await fileSystems.openNewForm();
@@ -133,6 +135,7 @@ test.describe("Institutional File Systems", { tag: tags.SYSTEM }, () => {
 
   test("As a sysadmin, I cannot change the connector of an iRODS file system after adding it", async ({
     flowFileSystems,
+    flowIrodsHttpEnabled: _,
   }) => {
     const { config, uniqueFileSystemName } = flowFileSystems;
     const name = uniqueFileSystemName();
@@ -152,6 +155,21 @@ test.describe("Institutional File Systems", { tag: tags.SYSTEM }, () => {
     await expect(details.connectorOption("HTTP")).toBeDisabled();
     await expect(details.connectorOption("Jargon")).toBeDisabled();
     await fileSystems.delete(name);
+  });
+
+  test("As a sysadmin, while irods.http.available is Denied, I am not offered the HTTP connector for a new iRODS file system", async ({
+    flowFileSystems,
+    flowIrodsHttpDisabled: _,
+  }) => {
+    const fileSystems = await flowFileSystems.config.openFileSystems();
+    const form = await fileSystems.openNewForm();
+
+    await form.clientTypeOption("iRODS").check();
+
+    await expect(form.connectorOption("HTTP")).toBeHidden();
+    await expect(form.connectorOption("Jargon")).toBeHidden();
+    await expect(form.field("iRODS Host")).toBeVisible();
+    await expect(form.field("iRODS Zone")).toBeVisible();
   });
 
   test("As a sysadmin, I can't save a file system without a name or, for SFTP, the server's public key", async ({

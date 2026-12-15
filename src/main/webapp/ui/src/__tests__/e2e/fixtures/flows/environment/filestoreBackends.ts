@@ -5,7 +5,9 @@ import type { FilestoreLinkDetail } from "@/__tests__/e2e/components/document/Fi
 import type { FilestoreCredentials } from "@/__tests__/e2e/components/gallery/FilestoreLoginDialog";
 import { env } from "@/__tests__/e2e/env";
 import { apiTest } from "@/__tests__/e2e/fixtures/api";
+import { withIrodsHttpFlag } from "@/__tests__/e2e/fixtures/flows/environment/fileSystems";
 import { withSysadminPage } from "@/__tests__/e2e/fixtures/flows/sessions/sysadminSessions";
+import { SystemConfigPage } from "@/__tests__/e2e/pageObjects/system/SystemConfigPage";
 import { trackedUniqueNames } from "@/__tests__/e2e/testData";
 
 export type FilestoreBackend = "s3" | "sftp" | "samba" | "irods" | "irods-http";
@@ -423,9 +425,13 @@ export const test = apiTest.extend<FilestoreBackendFixtures>({
     await withSysadminPage(
       browser,
       browserContextOptions,
-      async (page) => new NetFileSystemsClient(page.request),
-      async (client) => {
-        fileSystemId = await ensureFileSystem(client, fileSystem);
+      async (page) => ({ client: new NetFileSystemsClient(page.request), config: new SystemConfigPage(page) }),
+      async ({ client, config }) => {
+        // The flag gates only adding an HTTP file system, so the test itself runs with it as it was.
+        fileSystemId =
+          filestoreBackend === "irods-http"
+            ? await withIrodsHttpFlag(config, "ALLOWED", () => ensureFileSystem(client, fileSystem))
+            : await ensureFileSystem(client, fileSystem);
       },
     );
 

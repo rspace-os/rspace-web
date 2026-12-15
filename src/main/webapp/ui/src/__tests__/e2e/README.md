@@ -145,6 +145,10 @@ a configured one that can't be reached fails.
 | iRODS | bihealth/irods-docker + PostgreSQL | shared test host (`E2E_REAL_IRODS_URL`, `_USERNAME`, `_PASSWORD`) |
 | iRODS over the HTTP API (`irods-http`) | irods/irods_http_api 0.7.0 next to the iRODS container (`E2E_IRODS_HTTP_FILESTORE_URL`) | none; skipped |
 
+RSpace adds a file system with the HTTP connector only while the system setting `irods.http.available` is
+`ALLOWED`, and it is seeded `DENIED`. The `irods-http` backend sets it to `ALLOWED` only while it adds its file
+system and puts it back before the test runs: the setting gates only adding one.
+
 In CI (`e2e.yml`), mock mode starts the containers. Real mode uses these repository secrets: `R2_ACCESS_KEY`,
 `R2_SECRET_KEY`, `E2E_REAL_S3_URL`, `E2E_REAL_IRODS_USERNAME` and `E2E_REAL_IRODS_PASSWORD`. SFTP and Samba
 stay local because GitHub can't reach their internal hosts. Real-mode CI uploads only `e2e-junit.xml`,

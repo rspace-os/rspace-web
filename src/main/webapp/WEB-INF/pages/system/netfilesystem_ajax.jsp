@@ -74,7 +74,7 @@
     <br />
 </div>
 
-<div id="fileSystemDetails" style="display:none">
+<div id="fileSystemDetails" style="display:none" data-irods-http-available="${irodsHttpAvailable}">
 
     <form id="fileSystemDetailsForm">
         <h3 id="fileSystemDetailsHeader"><spring:message code="system.netFileSystem.details.header" /></h3>

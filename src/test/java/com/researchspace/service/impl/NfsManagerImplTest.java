@@ -12,6 +12,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.dao.NfsDao;
@@ -31,6 +32,8 @@ import com.researchspace.netfiles.NfsRSpaceProvidedAuthentication;
 import com.researchspace.netfiles.s3.S3NfsClient;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.SystemPropertyName;
+import com.researchspace.service.SystemPropertyPermissionManager;
 import com.researchspace.service.aws.S3Utilities;
 import com.researchspace.testutils.GalleryFilestoreTestUtils;
 import java.io.IOException;
@@ -57,6 +60,7 @@ public class NfsManagerImplTest {
 
   @Mock private NfsDao nfsDao;
   @Mock private NfsFactory nfsFactory;
+  @Mock private SystemPropertyPermissionManager systemPropertyPermissionManager;
 
   @InjectMocks private NfsManagerImpl nfsManager;
 
@@ -234,6 +238,25 @@ public class NfsManagerImplTest {
   private static final String JARGON_OPTIONS =
       "IRODS_ZONE=z\nIRODS_HOME_DIR=/z/home/a\nIRODS_AUTH=NATIVE\n";
 
+  private void irodsHttpAvailable(boolean allowed) {
+    when(systemPropertyPermissionManager.isPropertyAllowed(
+            (User) null, SystemPropertyName.IRODS_HTTP_AVAILABLE))
+        .thenReturn(allowed);
+  }
+
+  @Test
+  void aNewHttpApiFileSystemIsRefusedWhileIrodsHttpAvailableIsOff() {
+    irodsHttpAvailable(false);
+    NfsFileSystem incoming =
+        irodsFileSystem(null, "https://irods.example.org/irods-http-api/0.7.0", HTTP_OPTIONS);
+
+    IllegalArgumentException refused =
+        assertThrows(IllegalArgumentException.class, () -> nfsManager.saveNfsFileSystem(incoming));
+
+    assertThat(refused.getMessage()).contains("irods.http.available");
+    verify(nfsDao, never()).saveNfsFileSystem(any());
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -244,6 +267,7 @@ public class NfsManagerImplTest {
         "HTTPS-ish://irods.example.org"
       })
   void anHttpApiFileSystemWithoutAnHttpsUrlIsNotSaved(String url) {
+    irodsHttpAvailable(true);
     NfsFileSystem incoming = irodsFileSystem(null, url, HTTP_OPTIONS);
 
     IllegalArgumentException refused =
@@ -255,6 +279,7 @@ public class NfsManagerImplTest {
 
   @Test
   void anHttpsUrlIsSavedAndAnHttpOneOnlyWhenTheDeploymentAllowsIt() {
+    irodsHttpAvailable(true);
     nfsManager.saveNfsFileSystem(
         irodsFileSystem(null, "https://irods.example.org/irods-http-api/0.7.0", HTTP_OPTIONS));
     ReflectionTestUtils.setField(nfsManager, "irodsHttpApiAllowHttp", true);
@@ -269,6 +294,7 @@ public class NfsManagerImplTest {
     nfsManager.saveNfsFileSystem(irodsFileSystem(null, "irods.example.org", JARGON_OPTIONS));
 
     verify(nfsDao).saveNfsFileSystem(any());
+    verifyNoInteractions(systemPropertyPermissionManager);
   }
 
   @ParameterizedTest
@@ -307,6 +333,7 @@ public class NfsManagerImplTest {
     nfsManager.saveNfsFileSystem(irodsFileSystem(7L, https, HTTP_OPTIONS));
 
     verify(nfsDao).saveNfsFileSystem(any());
+    verifyNoInteractions(systemPropertyPermissionManager);
   }
 
   @Test

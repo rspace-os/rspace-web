@@ -22,6 +22,8 @@ import com.researchspace.netfiles.irods.IrodsHttpApi;
 import com.researchspace.service.FilestoreAclChecker;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsManager;
+import com.researchspace.service.SystemPropertyName;
+import com.researchspace.service.SystemPropertyPermissionManager;
 import java.io.File;
 import java.io.IOException;
 import java.net.MalformedURLException;
@@ -49,6 +51,7 @@ public class NfsManagerImpl implements NfsManager {
   private @Autowired @Setter NfsFactory nfsFactory;
   private @Autowired @Setter FilestoreAclChecker aclChecker;
   private @Autowired MessageSourceUtils messages;
+  private @Autowired SystemPropertyPermissionManager systemPropertyPermissionManager;
 
   @Value("${netfilestores.irods.httpApi.allowHttp}")
   private boolean irodsHttpApiAllowHttp;
@@ -172,6 +175,14 @@ public class NfsManagerImpl implements NfsManager {
     if (stored != null && stored.usesIrodsHttpApi() != fileSystem.usesIrodsHttpApi()) {
       throw new IllegalArgumentException(
           messages.getMessage("netFileStores.irods.connectorLocked"));
+    }
+    // gates adding only: file systems that already use the HTTP connector keep working
+    if (stored == null
+        && fileSystem.usesIrodsHttpApi()
+        && !systemPropertyPermissionManager.isPropertyAllowed(
+            (User) null, SystemPropertyName.IRODS_HTTP_AVAILABLE)) {
+      throw new IllegalArgumentException(
+          messages.getMessage("netFileStores.irods.httpConnectorOff"));
     }
     if (fileSystem.usesIrodsHttpApi()
         && !IrodsHttpApi.isAcceptableUrl(fileSystem.getUrl(), irodsHttpApiAllowHttp)) {

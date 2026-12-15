@@ -366,7 +366,9 @@ function refreshClientTypeRows() {
     $('#fileSystemSambaDomain').prop('required', isSambaClient);
     $('.fileSystemDetailsSftpRow').toggle(isSftpClient);
     $('#fileSystemSftpServerPublicKey').prop('required', isSftpClient);
-    $('.fileSystemDetailsIrodsConnectorRow').toggle(isIrodsClient);
+    // HTTP is offered for a new file system only while irods.http.available is ALLOWED
+    const isIrodsHttpAvailable = $('#fileSystemDetails').attr('data-irods-http-available') === 'true';
+    $('.fileSystemDetailsIrodsConnectorRow').toggle(isIrodsClient && (isIrodsHttpAvailable || isIrodsHttp));
     $('.fileSystemDetailsIrodsZoneRow').toggle(isIrodsJargon);
     $('.fileSystemDetailsIrodsHomeDirRow').toggle(isIrodsClient);
     $('.fileSystemDetailsIrodsPortRow').toggle(isIrodsJargon);

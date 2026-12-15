@@ -7135,7 +7135,8 @@ export default interface Resources {
           "unsupportedVersion": "The iRODS HTTP API server of this file system is not version 0.7.0, the only version RSpace supports. Please contact your System Admin.",
           "urlNotHttps": "The iRODS HTTP API URL must be a full https:// URL with no user name or password, no % escapes, and nothing after the version (no ? or #), for example https://irods.example.org/irods-http-api/0.7.0",
           "writeFailed": "iRODS did not accept the file. The destination folder may be missing, or you may not be allowed to write to it."
-        }
+        },
+        "httpConnectorOff": "Adding an iRODS file system with the HTTP connector is switched off. To add one, set irods.http.available to ALLOWED in System > Configuration > System Settings."
       },
       "login": {
         "dialog": {
@@ -9661,6 +9662,7 @@ export default interface Resources {
           "groupAutosharingAvailable": "Enables the management of group-wide autosharing.Enables PIs and lab admins with the 'View All' permission to manage the autoshare status for non-PI lab members.",
           "inventoryAvailable": "Enables Inventory module.",
           "inventoryOperationsAvailable": "Makes the Inventory operations wizard and its API available.",
+          "irodsHttpAvailable": "Lets a sysadmin choose the HTTP connector (iRODS HTTP API) when adding an iRODS file system in Institutional File Systems. Switching it off stops new HTTP file systems only: existing ones keep working.",
           "msTeamsAvailable": "Makes MS Teams integration available to the users. After enabling the integration, user can connect to their MS Teams channels to send messages or forward notifications",
           "nextcloudAvailable": "Makes Nextcloud integration available to the users. After enabling the integration, users can link to Nextcloud in text field editor",
           "omeroAvailable": "Makes Omero integration available. After enabling the integration, users can link to Omero image data.",
