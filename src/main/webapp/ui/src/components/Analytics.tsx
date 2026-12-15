@@ -1,10 +1,9 @@
 import { runInAction } from "mobx";
-import posthog from "posthog-js";
-import { PostHogProvider, usePostHog } from "posthog-js/react";
-import React, { useContext, useEffect } from "react";
+import type React from "react";
+import { useContext, useEffect } from "react";
 import axios from "@/common/axios";
 import AnalyticsContext from "../stores/contexts/Analytics";
-import { type AnalyticsMode, analyticsInitialisation } from "./analyticsInitialisation";
+import { type AnalyticsInitialisationResult, analyticsInitialisation } from "./analyticsInitialisation";
 
 declare global {
   interface Window {
@@ -165,13 +164,15 @@ function loadIntercom({
   });
 }
 
-function initialiseAnalyticsOnce(): Promise<AnalyticsMode> {
+const UNAVAILABLE: AnalyticsInitialisationResult = { mode: "unavailable", trackEvent: null };
+
+function initialiseAnalyticsOnce(): Promise<AnalyticsInitialisationResult> {
   if (analyticsInitialisation.current) return analyticsInitialisation.current;
   const api = axios.create({
     baseURL: "/session/ajax",
     timeout: ONE_MINUTE_IN_MS,
   });
-  const initialisation = (async (): Promise<AnalyticsMode> => {
+  const initialisation = (async (): Promise<AnalyticsInitialisationResult> => {
     const {
       data: { analyticsEnabled, analyticsServerType, analyticsServerHost, analyticsServerKey, analyticsUserId },
     } = await withRetries(() =>
@@ -183,18 +184,27 @@ function initialiseAnalyticsOnce(): Promise<AnalyticsMode> {
         analyticsUserId: string;
       }>("/analyticsProperties"),
     );
-    if (!analyticsEnabled) return "unavailable";
+    if (!analyticsEnabled) return UNAVAILABLE;
     if (analyticsServerType === "posthog") {
-      posthog.init(analyticsServerKey, {
-        api_host: analyticsServerHost,
-      });
-      return "posthog";
+      try {
+        const { initialisePostHog, capturePostHogEvent } = await import("./postHogAnalytics");
+        initialisePostHog(analyticsServerKey, analyticsServerHost);
+        return { mode: "posthog", trackEvent: capturePostHogEvent };
+      } catch (e) {
+        console.warn("Could not load PostHog", e);
+        return UNAVAILABLE;
+      }
     }
     try {
       await loadIntercom({ analyticsServerKey, analyticsUserId });
-      return "segment";
+      return {
+        mode: "segment",
+        trackEvent: (name, properties) => {
+          window.analytics.track(name, properties);
+        },
+      };
     } catch {
-      return "unavailable";
+      return UNAVAILABLE;
     }
   })();
   analyticsInitialisation.current = initialisation;
@@ -206,41 +216,21 @@ function initialiseAnalyticsOnce(): Promise<AnalyticsMode> {
   return initialisation;
 }
 
-function PostHogAnalyticsContext() {
-  const posthog = usePostHog();
-  const analyticsContext = useContext(AnalyticsContext);
-
-  useEffect(() => {
-    runInAction(() => {
-      analyticsContext.trackEvent = (name, properties) => {
-        posthog.capture(name, properties);
-      };
-    });
-  }, []);
-
-  // biome-ignore lint/complexity/noUselessFragments: initial biome migration
-  return <></>;
-}
-
 type AnalyticsArgs = {
   children: React.ReactNode;
 };
 
 export default function Analytics({ children }: AnalyticsArgs): React.ReactNode {
-  const [postHogEnabled, setPostHogEnable] = React.useState(false);
   const analyticsContext = useContext(AnalyticsContext);
 
   useEffect(() => {
     initialiseAnalyticsOnce()
-      .then((mode) => {
-        if (mode === "posthog") setPostHogEnable(true);
+      .then(({ mode, trackEvent }) => {
+        // Install the callback before publishing availability, in one action,
+        // so no observer sees isAvailable === true with the no-op trackEvent.
         runInAction(() => {
+          if (trackEvent) analyticsContext.trackEvent = trackEvent;
           analyticsContext.isAvailable = mode !== "unavailable";
-          if (mode === "segment") {
-            analyticsContext.trackEvent = (name, properties) => {
-              window.analytics.track(name, properties);
-            };
-          }
         });
       })
       .catch((e: unknown) => {
@@ -248,14 +238,5 @@ export default function Analytics({ children }: AnalyticsArgs): React.ReactNode 
       });
   }, []);
 
-  return (
-    <AnalyticsContext.Provider value={analyticsContext}>
-      {postHogEnabled && (
-        <PostHogProvider client={posthog}>
-          <PostHogAnalyticsContext />
-        </PostHogProvider>
-      )}
-      {children}
-    </AnalyticsContext.Provider>
-  );
+  return <AnalyticsContext.Provider value={analyticsContext}>{children}</AnalyticsContext.Provider>;
 }

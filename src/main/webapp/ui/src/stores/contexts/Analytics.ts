@@ -1,7 +1,7 @@
 import { makeAutoObservable } from "mobx";
 import { type Context, createContext } from "react";
 
-type AnalyticsContextType = {
+export type AnalyticsContextType = {
   /**
    * isAvailable is true only if analytics are enabled and if posthog is not
    * configured then intercom has been successfully loaded. Analytics are
