@@ -43,16 +43,39 @@ type VendoredFile = {
   overrides: Record<string, Override<TextSource>>;
 };
 
-/** Override first, then the package's own texts, then the standard text for its licence id. */
+/**
+ * Override first; then the package's own texts plus each declared text they lack (summary files, mislabelled
+ * jars); then the declared texts alone; then the standard text for its licence id.
+ */
 function withOverride(
   kind: Component["kind"],
   own: Omit<Component, "kind">,
+  declared: string[],
   override: Override | undefined,
   standardTexts: Map<string, string>,
 ): Component {
   const license = override?.license ?? own.license;
-  const texts = override?.texts ?? (own.texts.length > 0 ? own.texts : standardText(license, standardTexts));
-  return { ...own, kind, license, texts, noCopyrightHolder: override?.noCopyrightHolder };
+  const files = own.texts.filter(isUsable);
+  const fileWords = files.map(words);
+  const usableDeclared = declared.filter(isUsable);
+  const missing = usableDeclared.filter((t) => !isTemplate(t) && !fileWords.some((w) => w.includes(opening(t))));
+  const texts = [[...files, ...missing], usableDeclared, standardText(license, standardTexts)].find((t) => t.length);
+  return { ...own, kind, license, texts: override?.texts ?? texts ?? [], noCopyrightHolder: override?.noCopyrightHolder };
+}
+
+/** Blank texts and HTTP error pages (the SBOM stores "404: Not Found" when it cannot fetch a text) are not licences. */
+function isUsable(text: string): boolean {
+  return text.trim() !== "" && !/^\d{3}: /.test(text.trim());
+}
+
+/** A text's words, ignoring case, punctuation and layout. */
+function words(text: string): string {
+  return text.toLowerCase().replaceAll("https:", "http:").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** Enough of a licence's opening words to recognise it inside another copy. */
+function opening(text: string): string {
+  return words(text).slice(0, 300);
 }
 
 /** @param jars licence files per shipped jar, keyed group:artifact:version; SBOM entries without one are not shipped. */
@@ -73,11 +96,14 @@ export function javaComponents(
     const own = {
       name,
       version: entry.version,
-      license: licenses.map((l) => l.license?.id ?? l.license?.name ?? l.expression ?? "").filter(Boolean).join(", "),
-      texts: jar.licenses.length > 0 ? jar.licenses : bomTexts,
+      license: licenses
+        .map((l) => (l.license?.id ?? l.license?.name ?? l.expression ?? "").trim())
+        .filter(Boolean)
+        .join(", "),
+      texts: jar.licenses,
       notices: jar.notices,
     };
-    return [withOverride("Java", own, overrides[name], standardTexts)];
+    return [withOverride("Java", own, bomTexts, overrides[name], standardTexts)];
   });
 }
 
@@ -90,11 +116,12 @@ export function npmComponents(
     const own = {
       name: entry.name,
       version: entry.version,
-      license: entry.identifier ?? "",
+      license: entry.identifier?.trim() ?? "",
       texts: entry.text ? [entry.text] : [],
       notices: entry.notices ?? [],
     };
-    return withOverride("JavaScript", own, overrides[entry.name], standardTexts);
+    const declared = standardText(own.license, standardTexts);
+    return withOverride("JavaScript", own, declared, overrides[entry.name], standardTexts);
   });
 }
 
@@ -103,12 +130,15 @@ function standardText(license: string, standardTexts: Map<string, string>): stri
   return text ? [text] : [];
 }
 
-export function problems(components: Component[]): string[] {
+/** @param holderlessTexts standard texts that leave out the copyright line their licence asks for, such as OFL-1.1 */
+export function problems(components: Component[], holderlessTexts: string[] = []): string[] {
+  const holderless = new Set(holderlessTexts.map(words));
+  const namesNoHolder = (text: string) => isTemplate(text) || holderless.has(words(text));
   return components.flatMap((c) => {
     const label = `${c.kind} ${c.name} ${c.version}`.trim();
     if (!c.license) return [`${label}: no licence`];
     if (c.texts.length === 0) return [`${label}: no licence text`];
-    if (!c.noCopyrightHolder && c.texts.every(isTemplate)) return [`${label}: licence text has no copyright holder (a template)`];
+    if (!c.noCopyrightHolder && c.texts.every(namesNoHolder)) return [`${label}: licence text has no copyright holder (a template)`];
     return [];
   });
 }
@@ -119,9 +149,13 @@ export function unusedOverrides(keys: string[], components: Component[]): string
   return keys.filter((key) => !names.has(key)).map((key) => `override ${key}: matches no shipped component`);
 }
 
-/** SPDX's MIT and BSD texts start with "Copyright (c) <year> <owner>"; GPL-style placeholders sit in a late appendix. */
+/**
+ * SPDX's MIT and BSD texts start with "Copyright (c) <year> <owner>", 0BSD with "Copyright (C) YEAR by AUTHOR";
+ * GPL-style placeholders sit in a late appendix.
+ */
 function isTemplate(text: string): boolean {
-  return /<(year|owner|copyright holders?)>/i.test(text.split("\n").slice(0, 5).join("\n"));
+  const start = text.split("\n").slice(0, 5).join("\n");
+  return /<(year|owner|copyright holders?)>/i.test(start) || /\b(YEAR|AUTHOR)\b/.test(start);
 }
 
 /** The first block comment, or the first run of consecutive line comments, in a source file. */
@@ -207,14 +241,31 @@ function resolveTexts(sources: TextSource[]): string[] {
   });
 }
 
+/** Licence or notice file, by name in any case; jars such as byte-buddy keep bundled licences in a licenses/ folder. */
+export function licenceFileKind(relativePath: string): "license" | "notice" | undefined {
+  const name = path.basename(relativePath);
+  if (/^NOTICE/i.test(name)) return "notice";
+  if (/^(LICEN[CS]E|COPYING)/i.test(name) || /(^|\/)licen[cs]es?\//i.test(relativePath)) return "license";
+  return undefined;
+}
+
+/** Most licence files are UTF-8; some older ones are Latin-1 and would otherwise print replacement characters. */
+export function decodeText(bytes: Buffer): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return bytes.toString("latin1");
+  }
+}
+
 function readLicenceFiles(directory: string, recursive: boolean): LicenceFiles {
   const files = readdirSync(directory, { recursive, withFileTypes: true })
     .filter((entry) => entry.isFile())
-    .map((entry) => path.join(entry.parentPath, entry.name))
+    .map((entry) => path.relative(directory, path.join(entry.parentPath, entry.name)))
     .sort();
-  const read = (pattern: RegExp) =>
-    files.filter((file) => pattern.test(path.basename(file))).map((file) => readFileSync(file, "utf8"));
-  return { licenses: read(/^(LICEN[CS]E|COPYING)/i), notices: read(/^NOTICE/i) };
+  const read = (kind: "license" | "notice") =>
+    files.filter((file) => licenceFileKind(file) === kind).map((file) => decodeText(readFileSync(path.join(directory, file))));
+  return { licenses: read("license"), notices: read("notice") };
 }
 
 /** unpack-dependencies, with useRepositoryLayout, makes a group/artifact/version folder for every runtime jar. */
@@ -261,7 +312,8 @@ function main(): void {
     ...npmComponents([...vite, ...copiedPackages(data.copied)], overrides, standardTexts),
     ...vendored,
   ];
-  const found = [...problems(components), ...unusedOverrides(Object.keys(overrides), components)];
+  const holderless = ["OFL-1.1"].flatMap((id) => standardText(id, standardTexts));
+  const found = [...problems(components, holderless), ...unusedOverrides(Object.keys(overrides), components)];
   if (found.length > 0) {
     console.error(`Third-party licences: fix these in scripts/third-party/vendored.json:\n  ${found.join("\n  ")}`);
     process.exit(1);

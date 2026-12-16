@@ -2100,7 +2100,8 @@
                 <configuration>
                   <includeScope>runtime</includeScope>
                   <includeTypes>jar</includeTypes>
-                  <includes>META-INF/LICENSE*,META-INF/NOTICE*,META-INF/COPYING*,LICENSE*,NOTICE*,COPYING*</includes>
+                  <!-- Patterns are case-sensitive, so each spelling is listed. -->
+                  <includes>META-INF/LICENSE*,META-INF/License*,META-INF/license*,META-INF/NOTICE*,META-INF/Notice*,META-INF/notice*,META-INF/COPYING*,META-INF/licenses/**,LICENSE*,License*,license*,NOTICE*,Notice*,notice*,COPYING*,license/**,licenses/**</includes>
                   <outputDirectory>${project.build.directory}/third-party/jars</outputDirectory>
                   <useRepositoryLayout>true</useRepositoryLayout>
                 </configuration>

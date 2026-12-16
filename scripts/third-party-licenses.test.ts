@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   type Component,
+  decodeText,
   firstComment,
   javaComponents,
+  licenceFileKind,
   npmComponents,
   problems,
   render,
@@ -11,8 +13,11 @@ import {
 } from "./third-party-licenses.ts";
 
 const APACHE = "Apache License\nVersion 2.0";
+const APACHE_SUMMARY = "This library is licensed under the Apache License 2.0; see http://www.apache.org/licenses/";
 const MIT = "MIT License\n\nCopyright (c) Example";
+const OFL = "SIL OPEN FONT LICENSE\nVersion 1.1";
 const MIT_TEMPLATE = "MIT License\n\nCopyright (c) <year> <copyright holders>\n\nPermission is hereby granted";
+const base64 = (text: string) => ({ content: Buffer.from(text).toString("base64") });
 
 function component(fields: Partial<Component> & { name: string }): Component {
   return { version: "1", license: "MIT", kind: "JavaScript", texts: [MIT], notices: [], ...fields };
@@ -25,15 +30,26 @@ describe("javaComponents", () => {
         group: "org.example",
         name: "shipped",
         version: "1.0",
-        licenses: [{ license: { id: "Apache-2.0", text: { content: Buffer.from(APACHE).toString("base64") } } }],
+        licenses: [{ license: { id: "Apache-2.0", text: base64(APACHE) } }],
       },
       { group: "org.example", name: "own-file", version: "2.0", licenses: [{ license: { name: "Some Licence" } }] },
       { group: "org.example", name: "provided", version: "3.0", licenses: [{ license: { id: "MIT" } }] },
+      {
+        group: "org.example",
+        name: "summary",
+        version: "4.0",
+        licenses: [
+          { license: { id: " Apache-2.0 ", text: base64(APACHE) } },
+          { license: { id: "GPL-2.0", text: base64("404: Not Found") } },
+          { license: { id: "BSD-4-Clause", text: base64(MIT_TEMPLATE) } },
+        ],
+      },
     ],
   };
   const jars = new Map([
     ["org.example:shipped:1.0", { licenses: [], notices: ["Example NOTICE"] }],
     ["org.example:own-file:2.0", { licenses: ["Own LICENSE file"], notices: [] }],
+    ["org.example:summary:4.0", { licenses: [APACHE_SUMMARY, " \n"], notices: [] }],
   ]);
 
   it("lists only shipped jars, prefers the jar's own licence file and keeps notices", () => {
@@ -46,6 +62,12 @@ describe("javaComponents", () => {
     assert.equal(byName.has("org.example:provided"), false);
   });
 
+  it("adds a declared text the jar's files lack, and drops blank, error-page and template texts", () => {
+    const summary = javaComponents(bom, jars, {}, new Map()).find((c) => c.name === "org.example:summary");
+    assert.equal(summary?.license, "Apache-2.0, GPL-2.0, BSD-4-Clause");
+    assert.deepEqual(summary?.texts, [APACHE_SUMMARY, APACHE]);
+  });
+
   it("applies an override's licence and texts", () => {
     const overrides = { "org.example:shipped": { license: "BSD-3-Clause", texts: ["Overridden text"] } };
     const shipped = javaComponents(bom, jars, overrides, new Map()).find((c) => c.name === "org.example:shipped");
@@ -56,6 +78,12 @@ describe("javaComponents", () => {
 });
 
 describe("npmComponents", () => {
+  it("adds the standard text when the package's own text is only a summary", () => {
+    const entry = { name: "summary", version: "1.0.0", identifier: "Apache-2.0", text: APACHE_SUMMARY };
+    const [summary] = npmComponents([entry], {}, new Map([["Apache-2.0", APACHE]]));
+    assert.deepEqual(summary?.texts, [APACHE_SUMMARY, APACHE]);
+  });
+
   it("falls back to the standard text for a single licence id, and applies overrides", () => {
     const components = npmComponents(
       [
@@ -88,8 +116,14 @@ describe("problems", () => {
       component({ name: "templated", texts: [MIT_TEMPLATE] }),
       component({ name: "with-header", kind: "Vendored", texts: ["/* (c) Someone */", MIT_TEMPLATE] }),
       component({ name: "gpl", license: "GPL-3.0-only", texts: [`GPL\n${"terms\n".repeat(20)}<year> <name of author>`] }),
+      component({ name: "zero-bsd", license: "0BSD", texts: ["Copyright (C) YEAR by AUTHOR EMAIL\n\nPermission"] }),
+      component({ name: "font", license: "OFL-1.1", texts: [`${OFL}\r\n`] }),
+    ], [OFL]);
+    assert.deepEqual(found, [
+      "JavaScript templated 1: licence text has no copyright holder (a template)",
+      "JavaScript zero-bsd 1: licence text has no copyright holder (a template)",
+      "JavaScript font 1: licence text has no copyright holder (a template)",
     ]);
-    assert.deepEqual(found, ["JavaScript templated 1: licence text has no copyright holder (a template)"]);
   });
 
   it("accepts a template text when an override says why no copyright holder exists", () => {
@@ -122,6 +156,23 @@ describe("render", () => {
     assert.equal(output.split("Copyright (c) Example").length - 1, 1);
     assert.match(output, /NOTICE c/);
     assert.match(output, /Modified/);
+  });
+});
+
+describe("licenceFileKind", () => {
+  it("finds licence and notice files by name in any case, and every file in a licences folder", () => {
+    assert.equal(licenceFileKind("META-INF/license.txt"), "license");
+    assert.equal(licenceFileKind("COPYING"), "license");
+    assert.equal(licenceFileKind("META-INF/licenses/ASM"), "license");
+    assert.equal(licenceFileKind("META-INF/notice.txt"), "notice");
+    assert.equal(licenceFileKind("META-INF/MANIFEST.MF"), undefined);
+  });
+});
+
+describe("decodeText", () => {
+  it("reads UTF-8, and falls back to Latin-1 for older licence files", () => {
+    assert.equal(decodeText(Buffer.from("W3C® licence", "utf8")), "W3C® licence");
+    assert.equal(decodeText(Buffer.from("W3C® licence", "latin1")), "W3C® licence");
   });
 });
 

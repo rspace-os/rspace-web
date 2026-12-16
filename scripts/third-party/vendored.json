@@ -134,11 +134,14 @@
       ]
     },
     {
-      "name": "Fontello icon font (Font Awesome, Entypo, Typicons and Elusive glyphs)",
+      "name": "Fontello icon font (Font Awesome and Entypo glyphs)",
       "version": "Unknown",
       "license": "OFL-1.1",
       "path": "src/main/webapp/styles/fontello.css",
       "texts": [
+        {
+          "file": "scripts/third-party/licenses/fontello.txt"
+        },
         {
           "file": "scripts/third-party/licenses/spdx/OFL-1.1.txt"
         }
@@ -1154,6 +1157,24 @@
     "fast-bmp": {
       "license": "MIT",
       "noCopyrightHolder": "The npm package and its repository include no licence file."
+    },
+    "org.tukaani:xz": {
+      "license": "0BSD",
+      "source": "https://github.com/tukaani-project/xz-java/blob/v1.10/COPYING",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/xz-java.txt"
+        }
+      ]
+    },
+    "tech.units:indriya": {
+      "license": "BSD-3-Clause",
+      "source": "https://github.com/unitsofmeasurement/indriya/blob/2.0.2/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/indriya.txt"
+        }
+      ]
     }
   }
 }
