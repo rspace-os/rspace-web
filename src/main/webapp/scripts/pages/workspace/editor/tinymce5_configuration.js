@@ -54,7 +54,6 @@ var tinymcesetup = {
 		"handsontable": "/scripts/externalTinymcePlugins/handsontable/plugin.min.js",
 		"tools": "/scripts/externalTinymcePlugins/tools/plugin.min.js",
 		"toolbar": "/scripts/externalTinymcePlugins/toolbar/plugin.js",
-		"lineheight": "/scripts/externalTinymcePlugins/lineheight/plugin.min.js",
 		"internallink": "/scripts/externalTinymcePlugins/internallink/plugin.min.js",
 		"snip": "/scripts/externalTinymcePlugins/snip/plugin.min.js",
 		"mention": "/scripts/externalTinymcePlugins/mention/plugin.min.js",
@@ -730,11 +729,15 @@ function initTinyMCE(selector) {
 		if (!saved) {
 			return json;
 		}
-		// saved settings can name tools that were removed since
+		// saved settings can name tools that were renamed or removed since
+		let renamed = { lineheightselect: 'lineheight' };
 		let cleaned = {};
 		for (let key in saved) {
 			let row = saved[key].split(' | ')
-				.map(group => group.split(' ').filter(tool => tool in json.actions).join(' '))
+				.map(group => group.split(' ')
+					.map(tool => renamed[tool] || tool)
+					.filter(tool => tool in json.actions)
+					.join(' '))
 				.filter(group => group)
 				.join(' | ');
 			if (row) {
