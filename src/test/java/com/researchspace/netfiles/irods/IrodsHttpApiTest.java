@@ -874,7 +874,8 @@ class IrodsHttpApiTest {
     assertThrows(IrodsHttpApi.NameTakenException.class, () -> api.rename(PARTIAL, FINAL_NAME));
   }
 
-  // a folder of that name, another refusal, and a source that is gone
+  // a folder of that name, another refusal, and a source that is gone (HTTP 400, refused before the
+  // status is read)
   @ParameterizedTest
   @CsvSource({"200, -1105000", "200, -818000", "400, -171000"})
   void aRenameRefusedForAnotherReasonIsAPlainFailure(int httpStatus, int statusCode) {
