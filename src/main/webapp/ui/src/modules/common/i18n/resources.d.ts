@@ -6,6 +6,7 @@ export default interface Resources {
     "links": {
       "changelog": "Changelog",
       "sourceCode": "Source Code",
+      "thirdPartyLicenses": "Third-Party Licenses",
       "website": "Website"
     },
     "logo": {
