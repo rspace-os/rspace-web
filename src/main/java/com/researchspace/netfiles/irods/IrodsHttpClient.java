@@ -316,20 +316,20 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
       stored = api.write(file, partial);
     } catch (IrodsHttpApi.IncompleteWriteException e) {
       log.warn("iRODS stored {} incompletely", partial, e);
-      return failed(recordId, file, "incompleteUpload", partial);
+      return failed(recordId, file, "incompleteUpload", partial, null);
     } catch (IOException e) {
       log.warn("iRODS did not store {}", partial, e);
-      return failed(recordId, file, "writeFailed", partial);
+      return failed(recordId, file, "writeFailed", partial, null);
     }
     // write checks every chunk; this catches a local file that changed size during the upload
     if (stored.size() != file.length()) {
-      return failed(recordId, file, "incompleteUpload", partial);
+      return failed(recordId, file, "incompleteUpload", partial, stored.id());
     }
     try {
       api.rename(partial, target);
     } catch (IrodsHttpApi.NameTakenException e) {
       log.warn("iRODS refused to rename {} to {}, a name that is now taken", partial, target);
-      return failed(recordId, file, "alreadyExists", partial);
+      return failed(recordId, file, "alreadyExists", partial, stored.id());
     } catch (IOException e) {
       // the answer can be lost although iRODS renamed: the lookup by id decides
       log.warn("iRODS did not confirm the rename of {} to {}", partial, target, e);
@@ -348,7 +348,7 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
     } catch (IOException e) {
       log.warn("Could not find {} again after renaming it to {}", partial, target, e);
     }
-    return failed(recordId, file, "writeFailed", partial);
+    return failed(recordId, file, "writeFailed", partial, stored.id());
   }
 
   // nothing of the file's own name: the partial file must never be mistaken for a moved file
@@ -360,10 +360,12 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
   }
 
   // remove deletes for good, so it is sent only for this move's partial file, and only when a
-  // lookup has just found it. True when nothing of the move is left.
-  private boolean removePartialFile(String partial) {
+  // lookup has just found it with the move's own id (unknown when the write failed). True when
+  // nothing of the move is left.
+  private boolean removePartialFile(String partial, Long id) {
     try {
-      if (api.dataObjectByPath(partial).isPresent()) {
+      Optional<IrodsHttpApi.DataObject> left = api.dataObjectByPath(partial);
+      if (left.isPresent() && (id == null || left.get().id() == id)) {
         api.remove(partial);
       }
       return true;
@@ -382,8 +384,8 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
   }
 
   private ApiExternalStorageOperationInfo failed(
-      Long recordId, File file, String reason, String partial) {
-    return removePartialFile(partial)
+      Long recordId, File file, String reason, String partial, Long id) {
+    return removePartialFile(partial, id)
         ? failed(recordId, file, reason)
         : failedLeaving(recordId, file, reason, partial);
   }
