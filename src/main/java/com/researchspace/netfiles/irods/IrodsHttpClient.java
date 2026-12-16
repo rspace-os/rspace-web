@@ -343,10 +343,11 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
         }
         // cut after the size check; the destination name is never removed, so it is named instead
         log.warn("iRODS holds {} of {} bytes at {}", moved.get().size(), file.length(), target);
-        return failedLeaving(recordId, file, "incompleteUpload", target);
+        return failed(recordId, file, "incompleteAtDestination", nameOf(target));
       }
     } catch (IOException e) {
       log.warn("Could not find {} again after renaming it to {}", partial, target, e);
+      return failed(recordId, file, "moveUnconfirmed", partial, stored.id(), nameOf(target));
     }
     return failed(recordId, file, "writeFailed", partial, stored.id());
   }
@@ -376,30 +377,31 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
   }
 
   private ApiExternalStorageOperationInfo failed(Long recordId, File file, String reason) {
-    return new ApiExternalStorageOperationInfo(
-        recordId,
-        file.getName(),
-        false,
-        messages.getMessage("netFileStores.irods.httpApi." + reason));
+    return new ApiExternalStorageOperationInfo(recordId, file.getName(), false, message(reason));
   }
 
   private ApiExternalStorageOperationInfo failed(
-      Long recordId, File file, String reason, String partial, Long id) {
-    return removePartialFile(partial, id)
-        ? failed(recordId, file, reason)
-        : failedLeaving(recordId, file, reason, partial);
+      Long recordId, File file, String reason, String name) {
+    return new ApiExternalStorageOperationInfo(
+        recordId, file.getName(), false, message(reason, name));
   }
 
-  private ApiExternalStorageOperationInfo failedLeaving(
-      Long recordId, File file, String reason, String leftPath) {
-    return new ApiExternalStorageOperationInfo(
-        recordId,
-        file.getName(),
-        false,
-        messages.getMessage("netFileStores.irods.httpApi." + reason)
-            + " "
-            + messages.getMessage(
-                "netFileStores.irods.httpApi.partialFileLeft",
-                new Object[] {leftPath.substring(leftPath.lastIndexOf('/') + 1)}));
+  // removes the move's partial file first, and names it when it may still be there
+  private ApiExternalStorageOperationInfo failed(
+      Long recordId, File file, String reason, String partial, Long id, String... name) {
+    String message = message(reason, (Object[]) name);
+    if (!removePartialFile(partial, id)) {
+      message += " " + message("partialFileLeft", nameOf(partial));
+    }
+    return new ApiExternalStorageOperationInfo(recordId, file.getName(), false, message);
+  }
+
+  private String message(String reason, Object... args) {
+    String key = "netFileStores.irods.httpApi." + reason;
+    return args.length == 0 ? messages.getMessage(key) : messages.getMessage(key, args);
+  }
+
+  private static String nameOf(String path) {
+    return path.substring(path.lastIndexOf('/') + 1);
   }
 }

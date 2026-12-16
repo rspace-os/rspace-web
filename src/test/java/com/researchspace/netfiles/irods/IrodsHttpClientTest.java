@@ -502,20 +502,16 @@ class IrodsHttpClientTest {
 
   // status 0 is no proof: only the id at the destination name is
   @ParameterizedTest
-  @CsvSource({"false, false", "true, false", "false, true"})
-  void aFileThatIsNotAtItsNameAfterTheRenameIsAFailedMove(
-      boolean renameFails, boolean lookupFails, @TempDir Path dir) throws Exception {
+  @ValueSource(booleans = {false, true})
+  void aFileThatIsNotAtItsNameAfterTheRenameIsAFailedMove(boolean renameFails, @TempDir Path dir)
+      throws Exception {
     File source = file(dir, "a.txt", "abc");
     aFreeNameAndAWriteThatStores(source, 42L, 3L);
     if (renameFails) {
       doThrow(new IOException("status -1105000")).when(api).rename(anyString(), eq(TARGET));
     }
-    if (lookupFails) {
-      when(api.dataObjectById(42L)).thenThrow(new IOException("catalog unreachable"));
-    } else {
-      when(api.dataObjectById(42L))
-          .thenReturn(Optional.of(new IrodsHttpApi.DataObject(42L, "partial", DEST, 3L, 0L)));
-    }
+    when(api.dataObjectById(42L))
+        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(42L, "partial", DEST, 3L, 0L)));
     thePartialFileIsStillThere(42L);
 
     ApiExternalStorageOperationInfo info = move(source);
@@ -524,6 +520,29 @@ class IrodsHttpClientTest {
     assertEquals(
         "iRODS did not accept the file. The destination folder may be missing, or you may not be"
             + " allowed to write to it.",
+        info.getReason());
+    onlyThePartialFileWasRemoved(partialOf(source));
+  }
+
+  // whether the rename happened is unknown, so the user is told where the file may be
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aMoveThatCannotBeConfirmedSaysTheFileMayBeAtItsName(boolean renameFails, @TempDir Path dir)
+      throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameAndAWriteThatStores(source, 42L, 3L);
+    if (renameFails) {
+      doThrow(new IOException("timed out")).when(api).rename(anyString(), eq(TARGET));
+    }
+    when(api.dataObjectById(42L)).thenThrow(new IOException("catalog unreachable"));
+    thePartialFileIsStillThere(42L);
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertEquals(
+        "RSpace could not confirm the move. The file may have been stored in the destination"
+            + " folder as a.txt; check it in iRODS before you try again.",
         info.getReason());
     onlyThePartialFileWasRemoved(partialOf(source));
   }
@@ -557,9 +576,8 @@ class IrodsHttpClientTest {
 
     assertFalse(info.getSucceeded());
     assertEquals(
-        "The file was not stored completely. Please try again. RSpace could not remove the"
-            + " incomplete copy it left in the destination folder, a.txt. It can be deleted in"
-            + " iRODS.",
+        "The file was not stored completely, and the incomplete copy was left in the destination"
+            + " folder as a.txt. Delete it in iRODS before you try again.",
         info.getReason());
     verify(api, never()).remove(anyString());
   }
