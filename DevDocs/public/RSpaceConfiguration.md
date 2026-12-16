@@ -509,7 +509,7 @@ An iRODS file system whose connector is `HTTP` reaches the zone through an iRODS
 
 Move to iRODS never replaces or removes a file that is already in iRODS. It writes the file to the destination folder under a temporary name, `rspace-move-` followed by 32 hexadecimal digits and `.part`, and renames it to its real name once iRODS holds every byte. iRODS refuses that rename when the name is taken, also by a file created while the move was running, and the user is told that the name already exists. A failed move removes its own partial file and nothing else. A second move of a file to the same destination is refused while the first is running.
 
-While a move runs, its partial file is visible to anyone who can read the folder, in RSpace and in other iRODS clients. Zone policies that act on a file's name when it is created see the temporary name, and the real name only at the rename.
+While a move runs, its partial file is visible to anyone who can read the folder, in RSpace and in other iRODS clients. Zone policies that act on a file's name when it is created see the temporary name, and the real name only at the rename, so such a policy has to act on renames too to apply to files moved from RSpace.
 
 A partial file can stay behind when RSpace is restarted, or iRODS becomes unreachable, in the middle of a move. It may be incomplete, and RSpace does not use it again. To list the candidates, as a rodsadmin:
 

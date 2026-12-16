@@ -465,7 +465,6 @@ class IrodsHttpClientTest {
     assertEquals(
         "A file with this name already exists in the destination folder.", info.getReason());
     onlyThePartialFileWasRemoved(partialOf(source));
-    verify(api, never()).remove(TARGET);
     verify(api, never()).dataObjectById(42L);
   }
 
@@ -510,6 +509,21 @@ class IrodsHttpClientTest {
         "iRODS did not accept the file. The destination folder may be missing, or you may not be"
             + " allowed to write to it.",
         info.getReason());
+    onlyThePartialFileWasRemoved(partialOf(source));
+  }
+
+  @Test
+  void aFileGoneAfterTheRenameIsAFailedMoveThatRemovesOnlyItsPartialFile(@TempDir Path dir)
+      throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameAndAWriteThatStores(source, 42L, 3L);
+    when(api.dataObjectById(42L)).thenReturn(Optional.empty());
+    thePartialFileIsStillThere();
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertThat(info.getReason()).startsWith("iRODS did not accept the file");
     onlyThePartialFileWasRemoved(partialOf(source));
   }
 
@@ -676,7 +690,7 @@ class IrodsHttpClientTest {
   void aCutUploadIsRemovedAndReportedAndTheNextFileStillGoes(@TempDir Path dir) throws Exception {
     File cut = file(dir, "cut.bin", "abcdef");
     File fine = file(dir, "fine.txt", "abc");
-    // the HTTP API can cut an upload and still mark it good
+    // the write reports fewer bytes than the file holds
     aFreeNameAndAWriteThatStores(cut, 50L, 2L);
     thePartialFileIsStillThere();
     aFreeNameAndAWriteThatStores(fine, 51L, 3L);

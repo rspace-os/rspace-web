@@ -321,6 +321,7 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
       log.warn("iRODS did not store {}", partial, e);
       return failed(recordId, file, "writeFailed", partial);
     }
+    // write checks every chunk; this catches a local file that changed size during the upload
     if (stored.size() != file.length()) {
       return failed(recordId, file, "incompleteUpload", partial);
     }
