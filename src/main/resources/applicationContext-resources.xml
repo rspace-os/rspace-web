@@ -20,7 +20,6 @@
        location="classpath:deployments/defaultDeployment.properties,${propertyFileDirPlaceholder}/deployment.properties,classpath:rs.properties"
     />
 
-
 	<!-- The properties here are obtained from the above property files and are repalced at
 	 runtime by Spring -->
 	<bean id="dataSource" class="org.apache.commons.dbcp2.BasicDataSource"

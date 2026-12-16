@@ -200,7 +200,7 @@ Unzip and follow the installation instructions in the file `Usage.md`.
 
 There are several deployment properties relating to document preview generation. These three are **mandatory** if you want document previewing enabled:
 
-* **aspose.enabled**  Needs to be set to 'true'
+* **aspose.enabled**  Must be 'true', which is the default
 * **aspose.license**  Absolute file path to Aspose license E.g. aspose.license=/etc/rspace/aspose/Aspose-Total-Java.lic
 * **aspose.app**      Absolute file path to Aspose standalone document converter E.g. aspose.app=/etc/rspace/aspose/aspose-app.jar
 * **aspose.logfile**  Absolute path to Aspose document converter's log file. E.g. aspose.logfile=/etc/rspace/aspose/logs.txt
