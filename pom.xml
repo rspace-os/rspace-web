@@ -396,7 +396,7 @@
             </resource>
           </webResources>
           <warSourceExcludes>
-            ui/node/**, ui/node_modules/**, ui/dist/stats.json, ui/dist/.vite/licenses.json, ui/storybook-static/**
+            ui/node/**, ui/node_modules/**, ui/dist/stats.json, ui/dist/.vite/licenses.json, ui/dist/.vite/bundled-packages.json, ui/storybook-static/**
           </warSourceExcludes>
         </configuration>
       </plugin>
@@ -2101,7 +2101,7 @@
                   <includeScope>runtime</includeScope>
                   <includeTypes>jar</includeTypes>
                   <!-- Patterns are case-sensitive, so each spelling is listed. -->
-                  <includes>META-INF/LICENSE*,META-INF/License*,META-INF/license*,META-INF/NOTICE*,META-INF/Notice*,META-INF/notice*,META-INF/COPYING*,META-INF/licenses/**,LICENSE*,License*,license*,NOTICE*,Notice*,notice*,COPYING*,license/**,licenses/**</includes>
+                  <includes>META-INF/*LICENSE*,META-INF/*License*,META-INF/*license*,META-INF/NOTICE*,META-INF/Notice*,META-INF/notice*,META-INF/COPYING*,META-INF/licenses/**,LICENSE*,License*,license*,NOTICE*,Notice*,notice*,COPYING*,license/**,licenses/**,**/NOTICE</includes>
                   <outputDirectory>${project.build.directory}/third-party/jars</outputDirectory>
                   <useRepositoryLayout>true</useRepositoryLayout>
                 </configuration>

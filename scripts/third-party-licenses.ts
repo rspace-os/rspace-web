@@ -21,14 +21,22 @@ export type Component = {
 };
 
 /** A fix for a component's licence data, from scripts/third-party/vendored.json. */
-export type Override<Text = string> = { license: string; source?: string; texts?: Text[]; noCopyrightHolder?: string };
+export type Override<Text = string> = {
+  license: string;
+  /** The version the texts were checked against; required when they were copied from upstream. */
+  version?: string;
+  source?: string;
+  texts?: Text[];
+  noCopyrightHolder?: string;
+};
 
 type BomLicense = { license?: { id?: string; name?: string; text?: { content: string } }; expression?: string };
 type Bom = { components: { group?: string; name: string; version: string; licenses?: BomLicense[] }[] };
 type LicenceFiles = { licenses: string[]; notices: string[] };
 type NpmLicense = { name: string; version: string; identifier?: string; text?: string; notices?: string[] };
+type BundledPackage = { name: string; version: string; directory: string };
 
-type TextSource = { file: string } | { header: string };
+export type TextSource = { file: string } | { header: string };
 type VendoredFile = {
   vendored: {
     name: string;
@@ -63,7 +71,10 @@ function withOverride(
   return { ...own, kind, license, texts: override?.texts ?? texts ?? [], noCopyrightHolder: override?.noCopyrightHolder };
 }
 
-/** Blank texts and HTTP error pages (the SBOM stores "404: Not Found" when it cannot fetch a text) are not licences. */
+/**
+ * Blank texts and HTTP error pages are not licences. cyclonedx-core-java ships "404: Not Found" as its text for
+ * deprecated SPDX ids such as GPL-2.0, and the SBOM copies it.
+ */
 function isUsable(text: string): boolean {
   return text.trim() !== "" && !/^\d{3}: /.test(text.trim());
 }
@@ -125,6 +136,23 @@ export function npmComponents(
   });
 }
 
+/**
+ * Vite's licence data keeps one licence file per package, so NOTICE files are read from each bundled package's
+ * folder. A package with notices but no licence entry would lose them, so it is reported.
+ */
+export function withNotices(
+  entries: NpmLicense[],
+  notices: Map<string, string[]>,
+): { entries: NpmLicense[]; unmatched: string[] } {
+  const keys = new Set(entries.map((e) => `${e.name}@${e.version}`));
+  return {
+    entries: entries.map((e) => ({ ...e, notices: [...(e.notices ?? []), ...(notices.get(`${e.name}@${e.version}`) ?? [])] })),
+    unmatched: [...notices.keys()]
+      .filter((key) => !keys.has(key))
+      .map((key) => `bundled package ${key}: has notices but no entry in Vite's licence data`),
+  };
+}
+
 function standardText(license: string, standardTexts: Map<string, string>): string[] {
   const text = standardTexts.get(license);
   return text ? [text] : [];
@@ -138,10 +166,36 @@ export function problems(components: Component[], holderlessTexts: string[] = []
     const label = `${c.kind} ${c.name} ${c.version}`.trim();
     if (!c.license) return [`${label}: no licence`];
     if (c.texts.length === 0) return [`${label}: no licence text`];
-    if (!c.noCopyrightHolder && c.texts.every(namesNoHolder)) return [`${label}: licence text has no copyright holder (a template)`];
+    if (c.noCopyrightHolder) return [];
+    if (c.texts.every(namesNoHolder)) return [`${label}: licence text has no copyright holder (a template)`];
+    if (/MIT|BSD|ISC/.test(c.license) && ![...c.texts, ...c.notices].some(namesHolder))
+      return [`${label}: ${c.license} needs a copyright notice, but no text names a holder`];
     return [];
   });
 }
+
+/**
+ * Override texts copied from upstream are checked against one version, and replace the package's own texts, so a
+ * version bump must re-check them.
+ */
+export function staleOverrides(overrides: Record<string, Override<TextSource>>, components: Component[]): string[] {
+  return Object.entries(overrides).flatMap(([key, o]) => {
+    const copied = o.texts?.some(
+      (t) => "file" in t && t.file.startsWith(UPSTREAM_TEXTS) && !t.file.startsWith(SPDX_TEXTS),
+    );
+    if (!o.version) {
+      return copied ? [`override ${key}: texts copied from upstream need the version they were checked against`] : [];
+    }
+    return components
+      .filter((c) => c.name === key && c.version !== o.version)
+      .map(
+        (c) => `override ${key}: texts checked against ${o.version}, but ${c.version} ships; re-check them and update version`,
+      );
+  });
+}
+
+const UPSTREAM_TEXTS = "scripts/third-party/licenses/";
+const SPDX_TEXTS = `${UPSTREAM_TEXTS}spdx/`;
 
 /** Override keys that match no shipped component: a removed dependency or a typo. */
 export function unusedOverrides(keys: string[], components: Component[]): string[] {
@@ -149,13 +203,33 @@ export function unusedOverrides(keys: string[], components: Component[]): string
   return keys.filter((key) => !names.has(key)).map((key) => `override ${key}: matches no shipped component`);
 }
 
+const COPYRIGHT_LINE = /^\W*(copyright\b|\(c\)|©)(?!\s+notice)/i;
+
+function isPlaceholderLine(line: string): boolean {
+  return /<(year|owner|copyright holders?)>/i.test(line) || /\b(YEAR|AUTHOR)\b/.test(line);
+}
+
 /**
  * SPDX's MIT and BSD texts start with "Copyright (c) <year> <owner>", 0BSD with "Copyright (C) YEAR by AUTHOR";
  * GPL-style placeholders sit in a late appendix.
  */
 function isTemplate(text: string): boolean {
-  const start = text.split("\n").slice(0, 5).join("\n");
-  return /<(year|owner|copyright holders?)>/i.test(start) || /\b(YEAR|AUTHOR)\b/.test(start);
+  return text
+    .split("\n")
+    .slice(0, 5)
+    .some((line) => COPYRIGHT_LINE.test(line) && isPlaceholderLine(line));
+}
+
+/** A filled-in copyright line, such as "Copyright (c) 2020 Someone", "(c) 2010 Someone" or "is copyright 2008 Someone". */
+function namesHolder(text: string): boolean {
+  return text
+    .split("\n")
+    .some(
+      (line) =>
+        !isPlaceholderLine(line) &&
+        ((COPYRIGHT_LINE.test(line) && /[\p{L}\d]/u.test(line.replace(COPYRIGHT_LINE, ""))) ||
+          /(copyright|\(c\)|©)\s*(\(c\)|©)?\s*\d{4}/i.test(line)),
+    );
 }
 
 /** The first block comment, or the first run of consecutive line comments, in a source file. */
@@ -176,7 +250,7 @@ function normalise(text: string): string {
 const KIND_HEADINGS: Record<Component["kind"], string> = {
   Java: "Java libraries",
   JavaScript: "JavaScript packages",
-  Vendored: "Other bundled files (scripts, styles and fonts)",
+  Vendored: "Other bundled files (copied code, styles and fonts)",
 };
 
 export function render(components: Component[]): string {
@@ -224,28 +298,19 @@ function table(rows: string[][]): string[] {
   );
 }
 
-const root = path.resolve(import.meta.dirname, "..");
-const ui = path.join(root, "src/main/webapp/ui");
-const thirdParty = path.join(root, "target/third-party");
-
-function readRepoFile(relativePath: string): string {
-  return readFileSync(path.join(root, relativePath), "utf8");
-}
-
-function resolveTexts(sources: TextSource[]): string[] {
-  return sources.map((source) => {
-    if ("file" in source) return readRepoFile(source.file);
-    const comment = firstComment(readRepoFile(source.header));
-    if (!comment) throw new Error(`${source.header} has no comment to use as a licence header`);
-    return comment;
-  });
-}
-
-/** Licence or notice file, by name in any case; jars such as byte-buddy keep bundled licences in a licenses/ folder. */
+/**
+ * Licence or notice file, by name in any case. Jars such as byte-buddy keep bundled licences in a licenses/ folder,
+ * and jackson-core prefixes them in META-INF (FastDoubleParser-LICENSE).
+ */
 export function licenceFileKind(relativePath: string): "license" | "notice" | undefined {
   const name = path.basename(relativePath);
-  if (/^NOTICE/i.test(name)) return "notice";
-  if (/^(LICEN[CS]E|COPYING)/i.test(name) || /(^|\/)licen[cs]es?\//i.test(relativePath)) return "license";
+  if (/^(NOTICE|THIRD.?PARTY.?NOTICE)/i.test(name)) return "notice";
+  if (
+    /^(LICEN[CS]E|COPYING)/i.test(name) ||
+    /^META-INF\/[^/]*licen[cs]e/i.test(relativePath) ||
+    /(^|\/)licen[cs]es?\//i.test(relativePath)
+  )
+    return "license";
   return undefined;
 }
 
@@ -268,17 +333,53 @@ function readLicenceFiles(directory: string, recursive: boolean): LicenceFiles {
   return { licenses: read("license"), notices: read("notice") };
 }
 
+function jarDirectory(directory: string, { group = "", name, version }: Bom["components"][number]): string {
+  return path.join(directory, ...group.split("."), name, version);
+}
+
 /** unpack-dependencies, with useRepositoryLayout, makes a group/artifact/version folder for every runtime jar. */
 function readJars(directory: string, bom: Bom): Map<string, LicenceFiles> {
   const jars = new Map<string, LicenceFiles>();
-  for (const { group = "", name, version } of bom.components) {
-    const jarDirectory = path.join(directory, ...group.split("."), name, version);
-    if (existsSync(jarDirectory)) jars.set(`${group}:${name}:${version}`, readLicenceFiles(jarDirectory, true));
+  for (const entry of bom.components) {
+    const folder = jarDirectory(directory, entry);
+    if (existsSync(folder)) jars.set(`${entry.group}:${entry.name}:${entry.version}`, readLicenceFiles(folder, true));
   }
   return jars;
 }
 
-function copiedPackages(names: string[]): NpmLicense[] {
+/** Folders the unpack step made that no SBOM entry names: a shipped jar the licences file would leave out. */
+export function unmatchedJarFolders(directory: string, bom: Bom): string[] {
+  const jarFolders = new Set(bom.components.map((entry) => jarDirectory(directory, entry)));
+  const onTheWay = new Set([...jarFolders].flatMap((folder) => ancestors(directory, folder)));
+  const unmatched: string[] = [];
+  const walk = (folder: string) => {
+    for (const entry of readdirSync(folder, { withFileTypes: true })) {
+      const child = path.join(folder, entry.name);
+      if (jarFolders.has(child)) continue;
+      if (entry.isDirectory() && onTheWay.has(child)) walk(child);
+      else unmatched.push(`jar folder ${path.relative(directory, child)}: no SBOM entry`);
+    }
+  };
+  walk(directory);
+  return unmatched;
+}
+
+function ancestors(top: string, folder: string): string[] {
+  const parent = path.dirname(folder);
+  return parent === top || parent === folder ? [] : [parent, ...ancestors(top, parent)];
+}
+
+function readBundledNotices(file: string): Map<string, string[]> {
+  const packages = JSON.parse(readFileSync(file, "utf8")) as BundledPackage[];
+  return new Map(
+    packages.flatMap(({ name, version, directory }) => {
+      const { notices } = readLicenceFiles(directory, false);
+      return notices.length > 0 ? [[`${name}@${version}`, notices] as const] : [];
+    }),
+  );
+}
+
+function copiedPackages(ui: string, names: string[]): NpmLicense[] {
   const require = createRequire(path.join(ui, "package.json"));
   return names.map((name) => {
     const directory = path.dirname(require.resolve(`${name}/package.json`));
@@ -291,7 +392,19 @@ function copiedPackages(names: string[]): NpmLicense[] {
   });
 }
 
-function main(): void {
+/** Writes the licences file under `root`; throws with every problem found, so nothing ships with a gap. */
+export function writeLicencesFile(root: string): string {
+  const ui = path.join(root, "src/main/webapp/ui");
+  const thirdParty = path.join(root, "target/third-party");
+  const readRepoFile = (relativePath: string) => readFileSync(path.join(root, relativePath), "utf8");
+  const resolveTexts = (sources: TextSource[]) =>
+    sources.map((source) => {
+      if ("file" in source) return readRepoFile(source.file);
+      const comment = firstComment(readRepoFile(source.header));
+      if (!comment) throw new Error(`${source.header} has no comment to use as a licence header`);
+      return comment;
+    });
+
   const data = JSON.parse(readRepoFile("scripts/third-party/vendored.json")) as VendoredFile;
   const spdxDir = path.join(root, "scripts/third-party/licenses/spdx");
   const standardTexts = new Map(
@@ -305,22 +418,38 @@ function main(): void {
     return { name: v.name, version: v.version, license: v.license, kind: "Vendored", texts: resolveTexts(v.texts), notices: [], note: v.modified };
   });
   const bom = JSON.parse(readFileSync(path.join(thirdParty, "bom.json"), "utf8")) as Bom;
-  const vite = JSON.parse(readFileSync(path.join(ui, "dist/.vite/licenses.json"), "utf8")) as NpmLicense[];
+  const vite = withNotices(
+    JSON.parse(readFileSync(path.join(ui, "dist/.vite/licenses.json"), "utf8")) as NpmLicense[],
+    readBundledNotices(path.join(ui, "dist/.vite/bundled-packages.json")),
+  );
+  const jarsDirectory = path.join(thirdParty, "jars");
 
   const components = [
-    ...javaComponents(bom, readJars(path.join(thirdParty, "jars"), bom), overrides, standardTexts),
-    ...npmComponents([...vite, ...copiedPackages(data.copied)], overrides, standardTexts),
+    ...javaComponents(bom, readJars(jarsDirectory, bom), overrides, standardTexts),
+    ...npmComponents([...vite.entries, ...copiedPackages(ui, data.copied)], overrides, standardTexts),
     ...vendored,
   ];
   const holderless = ["OFL-1.1"].flatMap((id) => standardText(id, standardTexts));
-  const found = [...problems(components, holderless), ...unusedOverrides(Object.keys(overrides), components)];
+  const found = [
+    ...problems(components, holderless),
+    ...unusedOverrides(Object.keys(overrides), components),
+    ...staleOverrides(data.overrides, components),
+    ...unmatchedJarFolders(jarsDirectory, bom),
+    ...vite.unmatched,
+  ];
   if (found.length > 0) {
-    console.error(`Third-party licences: fix these in scripts/third-party/vendored.json:\n  ${found.join("\n  ")}`);
-    process.exit(1);
+    throw new Error(`Third-party licences: fix these in scripts/third-party/vendored.json:\n  ${found.join("\n  ")}`);
   }
   const output = path.join(ui, "dist/third-party-licenses.txt");
   writeFileSync(output, render(components));
-  console.log(`Wrote ${components.length} components to ${path.relative(root, output)}`);
+  return `Wrote ${components.length} components to ${path.relative(root, output)}`;
 }
 
-if (import.meta.main) main();
+if (import.meta.main) {
+  try {
+    console.log(writeLicencesFile(path.resolve(import.meta.dirname, "..")));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exit(1);
+  }
+}

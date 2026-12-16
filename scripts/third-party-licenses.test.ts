@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
-import { describe, it } from "node:test";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterEach, beforeEach, describe, it } from "node:test";
 import {
   type Component,
   decodeText,
@@ -9,7 +12,11 @@ import {
   npmComponents,
   problems,
   render,
+  staleOverrides,
+  unmatchedJarFolders,
   unusedOverrides,
+  withNotices,
+  writeLicencesFile,
 } from "./third-party-licenses.ts";
 
 const APACHE = "Apache License\nVersion 2.0";
@@ -126,6 +133,21 @@ describe("problems", () => {
     ]);
   });
 
+  it("treats YEAR and AUTHOR as placeholders only on a copyright line", () => {
+    const isc = "Copyright (c) 2015 Someone\nPermission to use\nTHE SOFTWARE IS PROVIDED AS IS AND THE AUTHOR DISCLAIMS";
+    assert.deepEqual(problems([component({ name: "isc", license: "ISC", texts: [`ISC\n${isc}`] })]), []);
+  });
+
+  it("flags an MIT, BSD or ISC component when no text names a copyright holder", () => {
+    const found = problems([
+      component({ name: "header-only", kind: "Vendored", texts: ["/*! Lib 1.0 by @someone */", MIT_TEMPLATE] }),
+      component({ name: "c-line", kind: "Vendored", texts: ["//  (c) 2010 Someone", MIT_TEMPLATE] }),
+      component({ name: "prose", kind: "Vendored", texts: ["// Dual-licensed and\n// is copyright 2008 Someone.", MIT_TEMPLATE] }),
+      component({ name: "apache", license: "Apache-2.0", texts: [APACHE] }),
+    ]);
+    assert.deepEqual(found, ["Vendored header-only 1: MIT needs a copyright notice, but no text names a holder"]);
+  });
+
   it("accepts a template text when an override says why no copyright holder exists", () => {
     const components = npmComponents(
       [{ name: "no-licence-file", version: "1.0.0", identifier: "MIT" }],
@@ -133,6 +155,42 @@ describe("problems", () => {
       new Map([["MIT", MIT_TEMPLATE]]),
     );
     assert.deepEqual(problems(components), []);
+  });
+});
+
+describe("staleOverrides", () => {
+  const upstream = [{ file: "scripts/third-party/licenses/lib.txt" }];
+
+  it("names an override whose upstream texts were checked against another version", () => {
+    const overrides = { lib: { license: "MIT", version: "1.0", texts: upstream } };
+    assert.deepEqual(staleOverrides(overrides, [component({ name: "lib", version: "1.0" })]), []);
+    assert.deepEqual(staleOverrides(overrides, [component({ name: "lib", version: "2.0" })]), [
+      "override lib: texts checked against 1.0, but 2.0 ships; re-check them and update version",
+    ]);
+  });
+
+  it("requires a version only for texts copied from upstream", () => {
+    const overrides = {
+      copied: { license: "MIT", texts: upstream },
+      standard: { license: "MIT", texts: [{ file: "scripts/third-party/licenses/spdx/MIT.txt" }] },
+    };
+    assert.deepEqual(staleOverrides(overrides, []), [
+      "override copied: texts copied from upstream need the version they were checked against",
+    ]);
+  });
+});
+
+describe("withNotices", () => {
+  it("adds each bundled package's notices, and names notices with no licence entry", () => {
+    const { entries, unmatched } = withNotices(
+      [{ name: "lib", version: "1.0.0", identifier: "MIT" }],
+      new Map([
+        ["lib@1.0.0", ["Lib NOTICE"]],
+        ["other@2.0.0", ["Other NOTICE"]],
+      ]),
+    );
+    assert.deepEqual(entries[0]?.notices, ["Lib NOTICE"]);
+    assert.deepEqual(unmatched, ["bundled package other@2.0.0: has notices but no entry in Vite's licence data"]);
   });
 });
 
@@ -167,6 +225,14 @@ describe("licenceFileKind", () => {
     assert.equal(licenceFileKind("META-INF/notice.txt"), "notice");
     assert.equal(licenceFileKind("META-INF/MANIFEST.MF"), undefined);
   });
+
+  it("finds prefixed licence files in META-INF, nested NOTICE files and third-party notices", () => {
+    assert.equal(licenceFileKind("META-INF/FastDoubleParser-LICENSE"), "license");
+    assert.equal(licenceFileKind("META-INF/misc_licenses.txt"), "license");
+    assert.equal(licenceFileKind("okhttp3/internal/publicsuffix/NOTICE"), "notice");
+    assert.equal(licenceFileKind("THIRD_PARTY_NOTICES"), "notice");
+    assert.equal(licenceFileKind("META-INF/services/org.example.LicenseService"), undefined);
+  });
 });
 
 describe("decodeText", () => {
@@ -187,5 +253,54 @@ describe("firstComment", () => {
 
   it("returns an empty string when the file has no comment", () => {
     assert.equal(firstComment("var x = 1;"), "");
+  });
+});
+
+describe("with a build folder", () => {
+  let root = "";
+  const write = (relativePath: string, content: string) => {
+    mkdirSync(path.dirname(path.join(root, relativePath)), { recursive: true });
+    writeFileSync(path.join(root, relativePath), content);
+  };
+  const bom = { components: [{ group: "org.example", name: "lib", version: "1.0", licenses: [{ license: { id: "MIT" } }] }] };
+
+  beforeEach(() => {
+    root = mkdtempSync(path.join(tmpdir(), "third-party-licenses-"));
+    write("scripts/third-party/licenses/spdx/MIT.txt", MIT_TEMPLATE);
+    write("scripts/third-party/vendored.json", JSON.stringify({ vendored: [], copied: [], overrides: {} }));
+    write("target/third-party/bom.json", JSON.stringify(bom));
+    write("target/third-party/jars/org/example/lib/1.0/META-INF/LICENSE", MIT);
+    write("pkg/NOTICE", "Pkg NOTICE");
+    write(
+      "src/main/webapp/ui/dist/.vite/licenses.json",
+      JSON.stringify([{ name: "pkg", version: "1.0.0", identifier: "MIT", text: MIT }]),
+    );
+    write(
+      "src/main/webapp/ui/dist/.vite/bundled-packages.json",
+      JSON.stringify([{ name: "pkg", version: "1.0.0", directory: path.join(root, "pkg") }]),
+    );
+  });
+
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  it("writes the licences file with jar texts and bundled package notices", () => {
+    writeLicencesFile(root);
+    const output = readFileSync(path.join(root, "src/main/webapp/ui/dist/third-party-licenses.txt"), "utf8");
+    assert.match(output, /^org\.example:lib +1\.0/m);
+    assert.match(output, /Pkg NOTICE/);
+  });
+
+  it("fails when a vendored path no longer exists", () => {
+    const vendored = { name: "Gone", version: "1", license: "MIT", path: "gone.js", texts: [] };
+    write("scripts/third-party/vendored.json", JSON.stringify({ vendored: [vendored], copied: [], overrides: {} }));
+    assert.throws(() => writeLicencesFile(root), /Vendored path gone\.js does not exist/);
+  });
+
+  it("fails when an unpacked jar folder has no SBOM entry", () => {
+    write("target/third-party/jars/org/example/unlisted/2.0/META-INF/LICENSE", MIT);
+    assert.throws(() => writeLicencesFile(root), /jar folder org\/example\/unlisted: no SBOM entry/);
+    assert.deepEqual(unmatchedJarFolders(path.join(root, "target/third-party/jars"), bom), [
+      "jar folder org/example/unlisted: no SBOM entry",
+    ]);
   });
 });

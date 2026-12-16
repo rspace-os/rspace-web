@@ -244,6 +244,45 @@ function tinymceAssets(base: string): Plugin {
   };
 }
 
+/**
+ * Lists the folder of each npm package in the bundle, so scripts/third-party-licenses.ts can read the NOTICE files
+ * that Vite's `build.license` leaves out. The WAR excludes the file, as it holds build-machine paths.
+ */
+function bundledPackages(): Plugin {
+  return {
+    name: "rspace:bundled-packages",
+    apply: "build",
+    generateBundle(_, bundle) {
+      const packages = new Map<string, { name: string; version: string; directory: string }>();
+      // Like Vite's own licence data: the nearest package.json with a name, as some packages ship
+      // copies of others without one (ketcher-core's dist/node_modules).
+      const owningPackage = (folder: string): void => {
+        const file = path.join(folder, "package.json");
+        const data = fs.existsSync(file)
+          ? (JSON.parse(fs.readFileSync(file, "utf8")) as { name?: string; version?: string })
+          : {};
+        if (data.name) packages.set(folder, { name: data.name, version: data.version ?? "0.0.0", directory: folder });
+        else if (path.dirname(folder) !== folder) owningPackage(path.dirname(folder));
+      };
+      const seen = new Set<string>();
+      for (const output of Object.values(bundle)) {
+        if (output.type !== "chunk") continue;
+        for (const id of output.moduleIds) {
+          const folder = path.dirname(id);
+          if (id.startsWith("\0") || !normalizePath(id).includes("/node_modules/") || seen.has(folder)) continue;
+          seen.add(folder);
+          owningPackage(folder);
+        }
+      }
+      this.emitFile({
+        type: "asset",
+        fileName: ".vite/bundled-packages.json",
+        source: JSON.stringify([...packages.values()], null, 2),
+      });
+    },
+  };
+}
+
 const esbuildTargets = browserslistToEsbuild();
 const lightningCssTargets = browserslistToTargets(browserslist());
 
@@ -298,7 +337,7 @@ export default defineConfig(async ({ mode }) => {
   const plugins: PluginOption[] = [react(), legacyI18n(), legacyMessages()];
 
   if (!isVitest) {
-    plugins.push(tinymceAssets("/ui/dist/"));
+    plugins.push(tinymceAssets("/ui/dist/"), bundledPackages());
   }
 
   if (shouldGenerateBuildStats) {
