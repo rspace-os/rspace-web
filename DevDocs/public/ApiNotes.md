@@ -76,8 +76,21 @@ in Mb. Default is 100 Mb.
 `api.user.fileuploadRateLimit.day`. Maximum file upload per user per day,
 in Mb. Default is 1000 Mb.
 
-## Enabling beta API
+## Beta API
 
-Occasionally we introduce new API that we feel may be useful but may not be
-fully stable yet. This is clearly documented as such. It is enabled by
-default; to turn it off, set the property: `api.beta.enabled=false`
+`api.beta.enabled` (default `true`) turns on these endpoints, mainly for
+sysadmins who manage accounts through the API, for example from an SSO or
+provisioning script:
+
+- `POST /api/v1/sysadmin/users`: create a user
+- `PUT /api/v1/sysadmin/users/{userId}/enable` and `.../disable`: enable or
+  disable a user
+- `POST /api/v1/sysadmin/groups`: create a group
+- `DELETE /api/v1/sysadmin/groups/{id}`: delete a group whose members haven't
+  logged in for a year
+- `POST /api/v1/status/touch`: set up the calling user's account (home folder
+  and starting content) without logging in to the web UI
+
+With `api.beta.enabled=false` these endpoints return 404, and a user whose
+account isn't set up yet can't upload files through the API. The other
+sysadmin endpoints don't depend on this property.
