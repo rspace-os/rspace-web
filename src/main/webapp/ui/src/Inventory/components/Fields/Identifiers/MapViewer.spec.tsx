@@ -50,6 +50,14 @@ describe("MapViewer", () => {
     await map.toggle(map.pointSwitch);
     await expect.element(map.point).toBeInTheDocument();
     expect(map.shapes.elements()).toHaveLength(1);
+
+    await map.toggle(map.boxSwitch);
+    await expect.element(map.box).toBeInTheDocument();
+    expect(map.shapes.elements()).toHaveLength(2);
+
+    await map.toggle(map.polygonSwitch);
+    await expect.element(map.polygon).toBeInTheDocument();
+    expect(map.shapes.elements()).toHaveLength(3);
   });
 
   test("unmounting tears down the map", async () => {
