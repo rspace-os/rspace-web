@@ -452,7 +452,7 @@ public class IrodsHttpApi {
     try (InputStream in = new FileInputStream(source)) {
       long offset = 0;
       byte[] chunk;
-      DataObject stored;
+      DataObject confirmed = null;
       do {
         chunk = in.readNBytes(chunkSize);
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
@@ -461,34 +461,55 @@ public class IrodsHttpApi {
         form.add("offset", String.valueOf(offset));
         form.add("truncate", offset == 0 ? "1" : "0");
         form.add("bytes", chunk);
-        expectSuccess("write", post("write", headers, form));
+        DataObject stored;
+        try {
+          expectSuccess("write", post("write", headers, form));
+          // the server answers success without testing its last block or the close, and the next
+          // chunk at its own offset would hide a lost tail behind the right final size
+          stored =
+              dataObjectByPath(path)
+                  .orElseThrow(() -> new IOException("No iRODS object after a write"));
+        } catch (IOException e) {
+          if (confirmed == null) {
+            throw e;
+          }
+          throw new PartlyWrittenException(confirmed.id(), e);
+        }
         offset += chunk.length;
-        // the server answers success without testing its last block or the close, and the next
-        // chunk at its own offset would hide a lost tail behind the right final size
-        stored =
-            dataObjectByPath(path)
-                .orElseThrow(() -> new IOException("No iRODS object after a write"));
         if (stored.size() != offset) {
           throw new IncompleteWriteException(offset, stored.size(), stored.id());
         }
+        confirmed = stored;
         // an empty file is one request with no bytes
       } while (offset < length && chunk.length > 0);
-      return stored;
+      return confirmed;
     }
   }
 
-  /** After a write, iRODS holds another number of bytes than were sent so far. */
-  public static final class IncompleteWriteException extends IOException {
+  /** A write stopped after iRODS had confirmed part of it, as the object with this id. */
+  public static class PartlyWrittenException extends IOException {
     private final long id;
 
-    public IncompleteWriteException(long sent, long stored, long id) {
-      super("iRODS holds " + stored + " bytes of the " + sent + " sent");
+    public PartlyWrittenException(long id, IOException cause) {
+      super("iRODS stopped a write after part of it was stored", cause);
+      this.id = id;
+    }
+
+    PartlyWrittenException(String message, long id) {
+      super(message);
       this.id = id;
     }
 
     /** The iRODS id of the object written so far. */
     public long id() {
       return id;
+    }
+  }
+
+  /** After a write, iRODS holds another number of bytes than were sent so far. */
+  public static final class IncompleteWriteException extends PartlyWrittenException {
+    public IncompleteWriteException(long sent, long stored, long id) {
+      super("iRODS holds " + stored + " bytes of the " + sent + " sent", id);
     }
   }
 

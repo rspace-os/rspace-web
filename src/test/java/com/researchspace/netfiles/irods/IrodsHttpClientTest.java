@@ -791,6 +791,31 @@ class IrodsHttpClientTest {
     onlyThePartialFileWasRemoved(partialOf(source));
   }
 
+  // the write had confirmed part of the partial file, so only an object with that id is removed
+  @ParameterizedTest
+  @CsvSource({"42, true", "99, false"})
+  void aWriteThatFailsAfterPartWasStoredRemovesOnlyThatObject(
+      long idAtThePartialName, boolean removed, @TempDir Path dir) throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeName(source);
+    when(api.write(eq(source), anyString()))
+        .thenThrow(new IrodsHttpApi.PartlyWrittenException(42L, new IOException("status -818000")));
+    thePartialFileIsStillThere(idAtThePartialName);
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertEquals(
+        "iRODS did not accept the file. The destination folder may be missing, or you may not be"
+            + " allowed to write to it.",
+        info.getReason());
+    if (removed) {
+      onlyThePartialFileWasRemoved(partialOf(source));
+    } else {
+      verify(api, never()).remove(anyString());
+    }
+  }
+
   @Test
   void aShortWriteKeepsAnotherObjectAtThePartialName(@TempDir Path dir) throws Exception {
     File source = file(dir, "a.txt", "abc");
@@ -886,6 +911,26 @@ class IrodsHttpClientTest {
             + " folder as a.txt. It must be deleted in iRODS before you try again.",
         info.getReason());
     verify(api, never()).remove(anyString());
+  }
+
+  // part of the file was stored as the mover's own object, which stays at the name
+  @Test
+  void aDirectWriteThatFailsAfterPartWasStoredNamesTheFile(@TempDir Path dir) throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameIn(source, false);
+    when(api.write(source, TARGET))
+        .thenThrow(new IrodsHttpApi.PartlyWrittenException(42L, new IOException("status -818000")));
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertEquals(
+        "The file was not stored completely, and the incomplete copy was left in the destination"
+            + " folder as a.txt. It must be deleted in iRODS before you try again.",
+        info.getReason());
+    verify(api, never()).remove(anyString());
+    verify(api).dataObjectByPath(anyString());
+    verify(api, never()).dataObjectById(anyLong());
   }
 
   // without an id, what is at the name could be another client's file: nothing is claimed about it

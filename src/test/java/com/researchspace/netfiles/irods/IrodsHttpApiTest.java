@@ -809,7 +809,33 @@ class IrodsHttpApiTest {
             withSuccess(
                 "{\"irods_response\":{\"status_code\":-175000}}", MediaType.APPLICATION_JSON));
 
-    assertThrows(IOException.class, () -> api.write(source, "/tempZone/home/alice/missing/a.txt"));
+    IOException failed =
+        assertThrows(
+            IOException.class, () -> api.write(source, "/tempZone/home/alice/missing/a.txt"));
+
+    // nothing was confirmed, so nothing at the name can be claimed as the write's own
+    assertFalse(failed instanceof IrodsHttpApi.PartlyWrittenException);
+  }
+
+  @Test
+  void aChunkThatFailsAfterAConfirmedOneCarriesTheIdOfWhatWasWritten(@TempDir Path dir)
+      throws IOException {
+    File source = twoChunkSource(dir);
+    expectWrite();
+    expectStoredSize("a.bin", (long) (1024 * 1024 - IrodsHttpApi.MULTIPART_OVERHEAD_BYTES));
+    server
+        .expect(requestTo(BASE + "/data-objects"))
+        .andRespond(
+            withSuccess(
+                "{\"irods_response\":{\"status_code\":-818000}}", MediaType.APPLICATION_JSON));
+
+    IrodsHttpApi.PartlyWrittenException failed =
+        assertThrows(
+            IrodsHttpApi.PartlyWrittenException.class,
+            () -> api.write(source, "/tempZone/home/alice/a.bin"));
+    server.verify();
+    assertEquals(7L, failed.id());
+    assertThat(failed.getCause()).hasMessageContaining("-818000");
   }
 
   @Test
