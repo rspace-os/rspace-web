@@ -258,7 +258,9 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
    * Stores each file in turn as a partial file in the destination folder, checks its size (the HTTP
    * API can cut a slow upload and still mark it good), then renames it into place. iRODS refuses
    * the rename when the name exists, so a move never replaces a file, and a failed move removes
-   * only its own partial file.
+   * only its own partial file. Where the user would not own what they create (inheritance on and no
+   * own), they could neither rename nor remove a partial file: there each file is written straight
+   * to its name, as before, and nothing is ever removed.
    */
   @Override
   public ApiExternalStorageOperationResult uploadFilesToNfs(
@@ -273,32 +275,62 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
       throw new LocalizedUnsupportedOperationException(NOT_FOUND);
     }
     ApiExternalStorageOperationResult result = new ApiExternalStorageOperationResult();
+    DestinationCheck check =
+        new DestinationCheck(absolutePath(absoluteDestinationPath, homeDirectory));
     for (Map.Entry<Long, File> recordFile : mapRecordIdToFile.entrySet()) {
-      result.add(upload(recordFile.getKey(), recordFile.getValue(), absoluteDestinationPath));
+      result.add(
+          upload(recordFile.getKey(), recordFile.getValue(), absoluteDestinationPath, check));
     }
     return result;
   }
 
-  private ApiExternalStorageOperationInfo upload(Long recordId, File file, String destination) {
+  /** Whether the user owns what they create in the destination, asked once per request. */
+  private final class DestinationCheck {
+    private final String collection;
+    private Boolean owns;
+    private IOException failure;
+
+    private DestinationCheck(String collection) {
+      this.collection = collection;
+    }
+
+    boolean ownsWhatItCreates() throws IOException {
+      if (owns == null && failure == null) {
+        try {
+          owns = api.ownsWhatItCreatesIn(collection);
+        } catch (IOException e) {
+          failure = e;
+        }
+      }
+      if (failure != null) {
+        throw failure;
+      }
+      return owns;
+    }
+  }
+
+  private ApiExternalStorageOperationInfo upload(
+      Long recordId, File file, String destination, DestinationCheck check) {
     String target = absolutePath(destination + "/" + file.getName(), homeDirectory);
     if (target.contains("+")) {
       return failed(recordId, file, "plusInUploadPath");
     }
-    // clients are built per request, so two moves of one file (two tabs, two users) only meet here;
-    // the second would upload everything only to have its rename refused
+    // clients are built per request, so two moves of one file (two tabs, two users) only meet here.
+    // With a partial file the second would upload everything only to have its rename refused; where
+    // files are written straight to their name, this is all that keeps two moves apart
     String move = api.serverKey() + "\n" + target;
     if (!MOVES_IN_FLIGHT.add(move)) {
       return failed(recordId, file, "moveInProgress");
     }
     try {
-      return uploadToFreeTarget(recordId, file, target);
+      return uploadToFreeTarget(recordId, file, target, check);
     } finally {
       MOVES_IN_FLIGHT.remove(move);
     }
   }
 
   private ApiExternalStorageOperationInfo uploadToFreeTarget(
-      Long recordId, File file, String target) {
+      Long recordId, File file, String target, DestinationCheck check) {
     try {
       // an early refusal before any byte is sent; the rename is what keeps an existing file safe.
       // The stat honours groups but also answers "free" when it failed; the catalog misses objects
@@ -310,6 +342,39 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
       log.warn("Could not check whether iRODS already has {}", target, e);
       return failed(recordId, file, "writeFailed");
     }
+    boolean ownsWhatItCreates;
+    try {
+      ownsWhatItCreates = check.ownsWhatItCreates();
+    } catch (IOException e) {
+      log.warn("Could not check the permissions of the folder of {}", target, e);
+      return failed(recordId, file, "writeFailed");
+    }
+    return ownsWhatItCreates
+        ? writeThroughPartialFile(recordId, file, target)
+        : writeDirectly(recordId, file, target);
+  }
+
+  // the user could neither rename nor remove a partial file here: the file goes straight to its
+  // name, and nothing is removed, since without a confirmed id it could be another client's file
+  private ApiExternalStorageOperationInfo writeDirectly(Long recordId, File file, String target) {
+    IrodsHttpApi.DataObject stored;
+    try {
+      stored = api.write(file, target);
+    } catch (IrodsHttpApi.IncompleteWriteException e) {
+      log.warn("iRODS stored {} incompletely", target, e);
+      return failed(recordId, file, "incompleteAtDestination", nameOf(target));
+    } catch (IOException e) {
+      log.warn("iRODS did not store {}", target, e);
+      return failed(recordId, file, "writeFailed");
+    }
+    if (stored.size() != file.length()) {
+      return failed(recordId, file, "incompleteAtDestination", nameOf(target));
+    }
+    return new ApiExternalStorageOperationInfo(recordId, stored.id(), file.getName(), true);
+  }
+
+  private ApiExternalStorageOperationInfo writeThroughPartialFile(
+      Long recordId, File file, String target) {
     String partial = partialPath(target);
     IrodsHttpApi.DataObject stored;
     try {

@@ -229,6 +229,59 @@ public class IrodsHttpApi {
   }
 
   /**
+   * Whether the user will own a data object they create in the collection, which a rename needs.
+   * With inheritance on, iRODS gives a new data object the collection's permissions and no own of
+   * its own to its creator, so the user owns it only through an own entry for them or for a group
+   * they are in. False when that is not shown; an exception only when iRODS gives no answer.
+   */
+  public boolean ownsWhatItCreatesIn(String collectionPath) throws IOException {
+    JsonNode answer = getJson("stat", uri("/collections", "op", "stat", "lpath", collectionPath));
+    if (statusCode(answer) != 0) {
+      return false;
+    }
+    JsonNode inheritance = answer.path("inheritance_enabled");
+    JsonNode permissions = answer.path("permissions");
+    if (!inheritance.isBoolean() || !permissions.isArray()) {
+      return false;
+    }
+    if (!inheritance.booleanValue()) {
+      return true;
+    }
+    String zone = collectionPath.split("/")[1];
+    List<String> ownGroups = new ArrayList<>();
+    for (JsonNode entry : permissions) {
+      if (!"own".equals(entry.path("perm").asText())) {
+        continue;
+      }
+      if ("rodsgroup".equals(entry.path("type").asText())) {
+        ownGroups.add(entry.path("name").asText());
+      } else if (username.equals(entry.path("name").asText())
+          && zone.equals(entry.path("zone").asText())) {
+        return true;
+      }
+    }
+    for (String group : ownGroups) {
+      JsonNode membership =
+          getJson(
+              "group membership",
+              uri(
+                  "/users-groups",
+                  "op",
+                  "is_member_of_group",
+                  "group",
+                  group,
+                  "user",
+                  username,
+                  "zone",
+                  zone));
+      if (statusCode(membership) == 0 && membership.path("is_member").booleanValue()) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * Whether no data object is at the path, as the iRODS API says, which unlike the catalog queries
    * honours permissions given through a group. An answer that is neither is an error.
    */

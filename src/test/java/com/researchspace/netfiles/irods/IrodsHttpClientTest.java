@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.matches;
@@ -394,9 +395,15 @@ class IrodsHttpClientTest {
       Pattern.compile("^" + Pattern.quote(DEST) + "/rspace-move-[0-9a-f]{32}\\.part$");
 
   private void aFreeName(File source) throws IOException {
+    aFreeNameIn(source, true);
+  }
+
+  /** The name is free in a folder where the mover would own, or not own, what they create. */
+  private void aFreeNameIn(File source, boolean ownsWhatItCreates) throws IOException {
     String target = DEST + "/" + source.getName();
     when(api.isFreeForNewDataObject(target)).thenReturn(true);
     when(api.dataObjectByPath(target)).thenReturn(Optional.empty());
+    when(api.ownsWhatItCreatesIn(DEST)).thenReturn(ownsWhatItCreates);
   }
 
   /** The name is free, and the write stores {@code size} bytes as the object with this id. */
@@ -577,7 +584,7 @@ class IrodsHttpClientTest {
     assertFalse(info.getSucceeded());
     assertEquals(
         "The file was not stored completely, and the incomplete copy was left in the destination"
-            + " folder as a.txt. Delete it in iRODS before you try again.",
+            + " folder as a.txt. It must be deleted in iRODS before you try again.",
         info.getReason());
     verify(api, never()).remove(anyString());
   }
@@ -613,6 +620,7 @@ class IrodsHttpClientTest {
     when(api.dataObjectById(42L))
         .thenReturn(Optional.of(new IrodsHttpApi.DataObject(42L, "a.txt", DEST, 3L, 0L)));
     when(otherApi.isFreeForNewDataObject(DEST + "/b.txt")).thenReturn(true);
+    when(otherApi.ownsWhatItCreatesIn(DEST)).thenReturn(true);
     when(otherApi.dataObjectByPath(DEST + "/b.txt")).thenReturn(Optional.empty());
     when(otherApi.write(eq(other), anyString()))
         .thenReturn(new IrodsHttpApi.DataObject(43L, "partial", DEST, 3L, 0L));
@@ -717,6 +725,7 @@ class IrodsHttpClientTest {
     assertThat(info.getReason()).contains("with a + in its name or in the path of its folder");
     verify(api, never()).dataObjectByPath(anyString());
     verify(api, never()).isFreeForNewDataObject(anyString());
+    verify(api, never()).ownsWhatItCreatesIn(anyString());
     verify(api, never()).write(any(), anyString());
   }
 
@@ -834,6 +843,105 @@ class IrodsHttpClientTest {
     assertThat(info.getReason()).startsWith("iRODS did not accept the file");
     assertEquals(lookupFails, info.getReason().contains("could not remove the incomplete copy"));
     verify(api, never()).remove(anyString());
+  }
+
+  // with inheritance on and no own, iRODS would let the mover neither rename nor remove a partial
+  // file
+  @Test
+  void aFolderWhereTheMoverWouldNotOwnTheFileGetsADirectWrite(@TempDir Path dir) throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameIn(source, false);
+    when(api.write(source, TARGET))
+        .thenReturn(new IrodsHttpApi.DataObject(42L, "a.txt", DEST, 3L, 0L));
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertTrue(info.getSucceeded());
+    assertEquals(42L, info.getExternalStorageId());
+    verify(api).write(eq(source), anyString());
+    verify(api, never()).rename(anyString(), anyString());
+    verify(api, never()).remove(anyString());
+    verify(api, never()).dataObjectById(anyLong());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void aDirectWriteThatIsCutLeavesTheFileAndNamesIt(boolean writeThrows, @TempDir Path dir)
+      throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameIn(source, false);
+    if (writeThrows) {
+      when(api.write(source, TARGET))
+          .thenThrow(new IrodsHttpApi.IncompleteWriteException(3L, 1L, 42L));
+    } else {
+      when(api.write(source, TARGET))
+          .thenReturn(new IrodsHttpApi.DataObject(42L, "a.txt", DEST, 1L, 0L));
+    }
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertEquals(
+        "The file was not stored completely, and the incomplete copy was left in the destination"
+            + " folder as a.txt. It must be deleted in iRODS before you try again.",
+        info.getReason());
+    verify(api, never()).remove(anyString());
+  }
+
+  // without an id, what is at the name could be another client's file: nothing is claimed about it
+  @Test
+  void aDirectWriteIrodsRefusesRemovesNothing(@TempDir Path dir) throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameIn(source, false);
+    when(api.write(source, TARGET)).thenThrow(new IOException("status -818000"));
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertEquals(
+        "iRODS did not accept the file. The destination folder may be missing, or you may not be"
+            + " allowed to write to it.",
+        info.getReason());
+    verify(api, never()).remove(anyString());
+    verify(api).dataObjectByPath(anyString());
+    verify(api, never()).dataObjectById(anyLong());
+  }
+
+  @Test
+  void aMoveIsRefusedBeforeUploadingWhenTheFolderCannotBeChecked(@TempDir Path dir)
+      throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    when(api.isFreeForNewDataObject(TARGET)).thenReturn(true);
+    when(api.dataObjectByPath(TARGET)).thenReturn(Optional.empty());
+    when(api.ownsWhatItCreatesIn(DEST)).thenThrow(new IOException("connection reset"));
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertEquals(
+        "iRODS did not accept the file. The destination folder may be missing, or you may not be"
+            + " allowed to write to it.",
+        info.getReason());
+    verify(api, never()).write(any(), anyString());
+  }
+
+  @Test
+  void theFolderIsCheckedOncePerRequest(@TempDir Path dir) throws Exception {
+    File first = file(dir, "a.txt", "abc");
+    File second = file(dir, "b.txt", "abc");
+    aFreeNameIn(first, false);
+    aFreeNameIn(second, false);
+    when(api.write(first, TARGET))
+        .thenReturn(new IrodsHttpApi.DataObject(42L, "a.txt", DEST, 3L, 0L));
+    when(api.write(second, DEST + "/b.txt"))
+        .thenReturn(new IrodsHttpApi.DataObject(43L, "b.txt", DEST, 3L, 0L));
+    Map<Long, File> files = new LinkedHashMap<>();
+    files.put(1L, first);
+    files.put(2L, second);
+
+    client.uploadFilesToNfs(DEST, files);
+
+    verify(api, times(1)).ownsWhatItCreatesIn(DEST);
   }
 
   @Test
