@@ -50,7 +50,8 @@ function loadToolbar(savedToolbar: Record<string, string> | null) {
 
   runInNewContext(readScript("pages/workspace/editor/tinymce5_configuration.js"), sandbox);
   (sandbox.initTinyMCE as (selector: string) => unknown)("field-id");
-  return { toolbar: (sandbox.tinymcesetup as { toolbar: Array<string> }).toolbar, localStorage, getJSON };
+  const tinymcesetup = sandbox.tinymcesetup as { toolbar: Array<string>; setup: (editor: unknown) => void };
+  return { toolbar: tinymcesetup.toolbar, setup: tinymcesetup.setup, localStorage, getJSON };
 }
 
 function loadCustomiser() {
@@ -86,5 +87,23 @@ describe("legacy TinyMCE toolbar configuration", () => {
       "custom_toolbar",
       JSON.stringify({ 0: "bold | lineheight", 1: "table" }),
     );
+  });
+
+  it("sets the chosen line height on every selected block, even where it is already set", () => {
+    const commands: Record<string, (ui: boolean, value: string) => void> = {};
+    const editor = {
+      on: () => {},
+      addCommand: (name: string, command: (ui: boolean, value: string) => void) => {
+        commands[name] = command;
+      },
+      formatter: { apply: vi.fn(), toggle: vi.fn() },
+      nodeChanged: vi.fn(),
+    };
+    loadToolbar(null).setup(editor);
+
+    commands.LineHeight(false, "30px");
+
+    expect(editor.formatter.apply).toHaveBeenCalledWith("lineheight", { value: "30px" });
+    expect(editor.formatter.toggle).not.toHaveBeenCalled();
   });
 });

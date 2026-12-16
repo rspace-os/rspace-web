@@ -111,6 +111,13 @@ var tinymcesetup = {
 			ed.setDirty(true);
 		});
 
+		// TinyMCE's own command toggles, so picking the value the selection starts
+		// with would clear it there instead of setting it on every selected block
+		ed.addCommand('LineHeight', function (ui, value) {
+			ed.formatter.apply('lineheight', { value: String(value) });
+			ed.nodeChanged();
+		});
+
 		ed.on("dblclick", function (e) {
 			var $target = $(e.target ? e.target : e.explicitOriginalTarget);
 			if ($target.is('img')) {
