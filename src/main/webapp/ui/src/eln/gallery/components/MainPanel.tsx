@@ -1527,6 +1527,15 @@ const LargeInfoPanelForSelection = observer(() => {
 });
 const SmallInfoPanelForSelection = observer(() => {
   const selection = useGallerySelection();
+  /*
+   * The drawer is hidden by CSS from `md` up, but it is kept mounted so that
+   * its closed header and swipe-open work on small viewports. Rendering it
+   * there as well would render a hidden second copy of the whole Info panel
+   * on every selection. `noSsr` reads the query on the first render, so a
+   * large viewport never mounts the drawer.
+   */
+  const isLargeViewport = useMediaQuery((theme: Theme) => theme.breakpoints.up("md"), { noSsr: true });
+  if (isLargeViewport) return null;
   return selection
     .asSet()
     .only.map((file) => (
