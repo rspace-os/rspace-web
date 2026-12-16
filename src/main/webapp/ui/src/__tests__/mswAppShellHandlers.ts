@@ -42,6 +42,6 @@ export const appShellHandlers = (): RequestHandler[] => [
       nextMaintenance: null,
     }),
   ),
-  http.get("/session/ajax/analyticsProperties", () => HttpResponse.json({})),
+  http.get("/public/analyticsProperties", () => HttpResponse.json({})),
   http.get("/session/ajax/livechatProperties", () => HttpResponse.json({})),
 ];

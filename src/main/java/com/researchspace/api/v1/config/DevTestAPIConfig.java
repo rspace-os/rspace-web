@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Profile;
 
 /** Configuration of API-specific spring beans in non-production environments */
 @Configuration()
-@Profile({"run", "dev"})
+@Profile("dev")
 public class DevTestAPIConfig extends BaseAPIConfig {
   // e
   @Bean

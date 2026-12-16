@@ -24,6 +24,7 @@ import com.researchspace.api.v1.model.ApiExtraField;
 import com.researchspace.api.v1.model.ApiExtraField.ExtraFieldTypeEnum;
 import com.researchspace.api.v1.model.ApiInventoryEditLock;
 import com.researchspace.api.v1.model.ApiInventoryEditLock.ApiInventoryEditLockStatus;
+import com.researchspace.api.v1.model.ApiInventoryEntityField;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
 import com.researchspace.api.v1.model.ApiQuantityInfo;
 import com.researchspace.api.v1.model.ApiSample;
@@ -38,26 +39,46 @@ import com.researchspace.core.util.SortOrder;
 import com.researchspace.dao.SampleTemplateDao;
 import com.researchspace.dao.SubSampleDao;
 import com.researchspace.model.Community;
+import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
+import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.events.InventoryAccessEvent;
 import com.researchspace.model.events.InventoryCreationEvent;
 import com.researchspace.model.events.InventoryDeleteEvent;
 import com.researchspace.model.events.InventoryEditingEvent;
 import com.researchspace.model.events.InventoryMoveEvent;
+import com.researchspace.model.inventory.ContainerLocation;
+import com.researchspace.model.inventory.InventoryFile;
+import com.researchspace.model.inventory.Sample;
 import com.researchspace.model.inventory.SampleEntity;
 import com.researchspace.model.inventory.SubSample;
+import com.researchspace.model.inventory.field.ExtraField;
+import com.researchspace.model.inventory.field.ExtraLinkField;
+import com.researchspace.model.inventory.field.InventoryAttachmentField;
+import com.researchspace.model.inventory.field.InventoryChoiceFieldDef;
+import com.researchspace.model.inventory.field.InventoryEntityField;
+import com.researchspace.model.inventory.field.InventoryLink;
+import com.researchspace.model.inventory.field.InventoryLinkField;
+import com.researchspace.model.inventory.field.InventoryRadioFieldDef;
 import com.researchspace.model.units.QuantityInfo;
 import com.researchspace.model.units.RSUnitDef;
 import com.researchspace.service.inventory.impl.InventoryEditLockTracker;
 import com.researchspace.service.inventory.impl.SubSampleDuplicateConfig;
 import com.researchspace.testutils.SpringTransactionalTest;
+import java.io.IOException;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.ToLongFunction;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -139,6 +160,250 @@ public class SubSampleApiManagerTest extends SpringTransactionalTest {
     assertEquals(0, allSubSamplesResult.getPageNumber().intValue());
     assertEquals("mySample 1.01", allSubSamplesResult.getSubSamples().get(0).getName());
     assertEquals("mySample 2.06", allSubSamplesResult.getSubSamples().get(11).getName());
+  }
+
+  @Test
+  public void subSampleListLoadsParentSampleFieldsInFixedStatements() throws Exception {
+    ListingCounts fiveSamples = listSubSamplesAfterAddingComplexSamples(5, 5);
+    ListingCounts tenSamples = listSubSamplesAfterAddingComplexSamples(5, 10);
+
+    for (ListingCounts counts : List.of(fiveSamples, tenSamples)) {
+      assertEquals(1, counts.fetches(SampleEntity.class, "fields"));
+      assertEquals(1, counts.fetches(SampleEntity.class, "extraFields"));
+      assertEquals(1, counts.fetches(InventoryAttachmentField.class, "files"));
+      // Each collection uses one batch for either page size, including eager to-ones.
+      assertEquals(0, counts.fetches(InventoryEntityField.class));
+      assertEquals(0, counts.fetches(InventoryLink.class));
+      assertEquals(0, counts.fetches(InventoryChoiceFieldDef.class));
+      assertEquals(0, counts.fetches(InventoryRadioFieldDef.class));
+      assertEquals(0, counts.fetchesOfSubtypes(EcatMediaFile.class));
+    }
+    // Other per-sample loads are left to RSDEV-1754 and RSDEV-1752, so only they may grow.
+    assertThat(tenSamples.statements() - fiveSamples.statements())
+        .isLessThanOrEqualTo(tenSamples.outOfScopeFetches() - fiveSamples.outOfScopeFetches());
+  }
+
+  @Test
+  public void deletedAttachmentFieldsShareTheFilesBatchOfActiveOnes() throws IOException {
+    Long sampleWithActiveField = createComplexSampleForUser(testUser).getId();
+    attachGalleryFile(sampleWithActiveField);
+    Long activeFieldId = attachmentFieldOf(sampleWithActiveField).getId();
+    Long sampleWithDeletedField = createComplexSampleForUser(testUser).getId();
+    attachGalleryFile(sampleWithDeletedField);
+    InventoryAttachmentField deletedField = attachmentFieldOf(sampleWithDeletedField);
+    deletedField.setDeleted(true);
+    Long deletedFieldId = deletedField.getId();
+    sessionFactory.getCurrentSession().flush();
+    clearSessionAndEvictAll();
+
+    Statistics stats = sessionFactory.getStatistics();
+    boolean statsWereEnabled = stats.isStatisticsEnabled();
+    stats.setStatisticsEnabled(true);
+    stats.clear();
+    try {
+      ApiSubSampleSearchResult result =
+          subSampleApiMgr.getSubSamplesForUser(null, null, null, testUser);
+      ListingCounts counts = new ListingCounts(stats);
+
+      // The batch also loads the deleted field's file history, but in the same statement.
+      assertEquals(1, counts.fetches(InventoryAttachmentField.class, "files"));
+      assertEquals(0, counts.fetchesOfSubtypes(EcatMediaFile.class));
+      assertThat(listedFieldsOf(result, sampleWithActiveField))
+          .filteredOn(f -> activeFieldId.equals(f.getId()))
+          .singleElement()
+          .satisfies(f -> assertNotNull(f.getAttachment()));
+      assertThat(listedFieldsOf(result, sampleWithDeletedField))
+          .isNotEmpty()
+          .noneMatch(f -> deletedFieldId.equals(f.getId()));
+    } finally {
+      stats.setStatisticsEnabled(statsWereEnabled);
+    }
+  }
+
+  /**
+   * Adds complex samples (one subsample each, with a link field and a link extra field) until the
+   * user has {@code totalSamples}, then lists the subsamples with Hibernate statistics on. Each
+   * sample's attachment field held a file that was then replaced; the current file is, in turn, an
+   * upload with no Gallery link, a Gallery document or a Gallery image.
+   */
+  private ListingCounts listSubSamplesAfterAddingComplexSamples(int toAdd, int totalSamples)
+      throws Exception {
+    int fieldCount = findComplexSampleTemplate(testUser).getActiveFields().size() + 1;
+    for (int i = 0; i < toAdd; i++) {
+      Long sampleId = createComplexSampleForUser(testUser).getId();
+      addLinkFields(sampleId);
+      attachReplacedFile(sampleId, totalSamples - toAdd + i);
+    }
+    sessionFactory.getCurrentSession().flush();
+    clearSessionAndEvictAll();
+
+    Statistics stats = sessionFactory.getStatistics();
+    boolean statsWereEnabled = stats.isStatisticsEnabled();
+    stats.setStatisticsEnabled(true);
+    stats.clear();
+    try {
+      ApiSubSampleSearchResult result =
+          subSampleApiMgr.getSubSamplesForUser(null, null, null, testUser);
+
+      assertThat(result.getSubSamples()).hasSize(totalSamples);
+      assertThat(result.getSubSamples())
+          .extracting(ss -> ss.getSampleInfo().getId())
+          .doesNotHaveDuplicates();
+      assertThat(result.getSubSamples())
+          .allSatisfy(
+              ss -> {
+                ApiSampleWithoutSubSamples sample = ss.getSampleInfo();
+                assertParentSampleBagsHaveNoDuplicateElements(sample.getId());
+                assertThat(sample.getFields())
+                    .hasSize(fieldCount)
+                    .anySatisfy(f -> assertNotNull(f.getLink()))
+                    .anySatisfy(f -> assertNotNull(f.getDefinition()))
+                    .anySatisfy(
+                        f -> {
+                          InventoryFile expected = currentAttachments.get(sample.getId());
+                          assertNotNull(f.getAttachment());
+                          assertEquals(expected.getId(), f.getAttachment().getId());
+                          assertEquals(
+                              expected.getMediaFileGlobalIdentifier(),
+                              f.getAttachment().getMediaFileGlobalId());
+                        });
+                assertThat(sample.getExtraFields())
+                    .hasSize(2)
+                    .anySatisfy(f -> assertNotNull(f.getLink()));
+              });
+      return new ListingCounts(stats);
+    } finally {
+      stats.setStatisticsEnabled(statsWereEnabled);
+    }
+  }
+
+  private void assertParentSampleBagsHaveNoDuplicateElements(Long sampleId) {
+    Sample sample = sessionFactory.getCurrentSession().get(Sample.class, sampleId);
+    assertThat(sample.getActiveFields())
+        .extracting(InventoryEntityField::getId)
+        .doesNotHaveDuplicates();
+    assertThat(sample.getActiveExtraFields()).extracting(ExtraField::getId).doesNotHaveDuplicates();
+    for (InventoryEntityField field : sample.getActiveFields()) {
+      if (field instanceof InventoryAttachmentField attachmentField) {
+        assertThat(attachmentField.getFiles())
+            .extracting(InventoryFile::getId)
+            .doesNotHaveDuplicates()
+            .hasSize(2);
+      }
+    }
+  }
+
+  private void addLinkFields(Long sampleId) {
+    Sample sample = sessionFactory.getCurrentSession().get(Sample.class, sampleId);
+    InventoryLinkField linkField = new InventoryLinkField("linkField");
+    linkField.setLink(newLink());
+    sample.addSampleField(linkField);
+    ExtraLinkField extraLinkField = new ExtraLinkField();
+    extraLinkField.setCreatedBy(testUser.getUsername());
+    extraLinkField.setModifiedBy(testUser.getUsername());
+    extraLinkField.setLink(newLink());
+    sample.addExtraField(extraLinkField);
+  }
+
+  private void attachGalleryFile(Long sampleId) throws IOException {
+    addGalleryFileToInventoryItem(attachmentFieldOf(sampleId).getOid(), testUser);
+  }
+
+  /** Current attachment of each sample added by {@link #attachReplacedFile}, by sample id. */
+  private final Map<Long, InventoryFile> currentAttachments = new HashMap<>();
+
+  private void attachReplacedFile(Long sampleId, int shape) throws Exception {
+    GlobalIdentifier fieldOid = attachmentFieldOf(sampleId).getOid();
+    addGalleryFileToInventoryItem(fieldOid, testUser);
+    InventoryFile current =
+        switch (shape % 3) {
+          case 0 -> addFileAttachmentToInventoryItem(fieldOid, testUser);
+          case 1 ->
+              inventoryFileApiMgr.attachGalleryFileToInventoryRecord(
+                  fieldOid, addDocumentToGallery(testUser).getOid(), testUser);
+          default -> addGalleryFileToInventoryItem(fieldOid, testUser);
+        };
+    currentAttachments.put(sampleId, current);
+  }
+
+  private List<ApiInventoryEntityField> listedFieldsOf(
+      ApiSubSampleSearchResult result, Long sampleId) {
+    return result.getSubSamples().stream()
+        .filter(ss -> sampleId.equals(ss.getSampleInfo().getId()))
+        .findFirst()
+        .orElseThrow()
+        .getSampleInfo()
+        .getFields();
+  }
+
+  private InventoryAttachmentField attachmentFieldOf(Long sampleId) {
+    Sample sample = sessionFactory.getCurrentSession().get(Sample.class, sampleId);
+    return sample.getActiveFields().stream()
+        .filter(InventoryAttachmentField.class::isInstance)
+        .map(InventoryAttachmentField.class::cast)
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private InventoryLink newLink() {
+    InventoryLink link = new InventoryLink();
+    link.setGlobalIdTarget(new GlobalIdentifier("SA1"));
+    link.setRelationType("References");
+    return link;
+  }
+
+  /** A snapshot of the statement count and the non-zero lazy collection and entity fetches. */
+  private record ListingCounts(
+      long statements, Map<String, Long> collectionFetches, Map<String, Long> entityFetches) {
+    ListingCounts(Statistics stats) {
+      this(
+          stats.getPrepareStatementCount(),
+          nonZero(
+              stats.getCollectionRoleNames(),
+              role -> stats.getCollectionStatistics(role).getFetchCount()),
+          nonZero(stats.getEntityNames(), e -> stats.getEntityStatistics(e).getFetchCount()));
+    }
+
+    private static Map<String, Long> nonZero(String[] names, ToLongFunction<String> count) {
+      return Arrays.stream(names)
+          .filter(name -> count.applyAsLong(name) > 0)
+          .collect(Collectors.toMap(name -> name, count::applyAsLong));
+    }
+
+    /** Per-sample loads that RSDEV-1754 (files, barcodes, identifiers) and RSDEV-1752 cover. */
+    long outOfScopeFetches() {
+      long collections =
+          Stream.of("files", "barcodes", "identifiers", "subSamples")
+                  .mapToLong(role -> fetches(SampleEntity.class, role))
+                  .sum()
+              + Stream.of("files", "barcodes", "identifiers", "extraFields")
+                  .mapToLong(role -> fetches(SubSample.class, role))
+                  .sum();
+      return collections + fetches(ContainerLocation.class);
+    }
+
+    long fetches(Class<?> owner, String collection) {
+      return collectionFetches.getOrDefault(owner.getName() + "." + collection, 0L);
+    }
+
+    long fetches(Class<?> entity) {
+      return entityFetches.getOrDefault(entity.getName(), 0L);
+    }
+
+    long fetchesOfSubtypes(Class<?> type) {
+      return entityFetches.entrySet().stream()
+          .filter(e -> isSubtype(e.getKey(), type))
+          .mapToLong(Map.Entry::getValue)
+          .sum();
+    }
+
+    private static boolean isSubtype(String entityName, Class<?> type) {
+      try {
+        return type.isAssignableFrom(Class.forName(entityName));
+      } catch (ClassNotFoundException e) {
+        return false;
+      }
+    }
   }
 
   @Test

@@ -1,13 +1,22 @@
 import type React from "react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import "leaflet/dist/leaflet.css";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import FormGroup from "@mui/material/FormGroup";
 import Grid from "@mui/material/Grid";
 import Switch from "@mui/material/Switch";
 import { useTheme } from "@mui/material/styles";
+import {
+  circle,
+  map as createMap,
+  type LatLngTuple,
+  type LayerGroup,
+  layerGroup,
+  polygon as leafletPolygon,
+  rectangle,
+  tileLayer,
+} from "leaflet";
 import { useTranslation } from "react-i18next";
-import { Circle, MapContainer, Polygon, Rectangle, TileLayer } from "react-leaflet";
 import type { GeoLocationBox, GeoLocationPolygon, PolygonPoint } from "../../../../stores/definitions/GeoLocation";
 import { boxComplete, pointComplete } from "../../../../stores/models/GeoLocationModel";
 
@@ -27,11 +36,6 @@ type MapViewerArgs = {
  * The map data itself is sourced from open street maps by way of the library, leaflet. It does
  * not appear that open street maps has any usage limits nor restrictions on use for commercial
  * products unlike many of alternatives that were considered such as maptiler.
- *
- * An attempt was made to write a tests for this component, but it proved impossible
- * to do so because the react-leaflet library uses odd syntax that the jest runtime cannot
- * work with. There is some discussion online on how this can be resolved, but those steps
- * alone did not prove fruitful. For example, https://github.com/PaulLeCam/react-leaflet/issues/977
  */
 export default function MapViewer({ point, box, polygon }: MapViewerArgs): React.ReactNode {
   const { t } = useTranslation("inventory");
@@ -39,6 +43,8 @@ export default function MapViewer({ point, box, polygon }: MapViewerArgs): React
   const [showPoint, setShowPoint] = useState<boolean>(pointComplete(point));
   const [showBox, setShowBox] = useState<boolean>(boxComplete(box));
   const [showPolygon, setShowPolygon] = useState<boolean>(polygon.isValid);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const shapesRef = useRef<LayerGroup | null>(null);
   const { eastBoundLongitude, northBoundLatitude, southBoundLatitude, westBoundLongitude } = box;
   const boxToPolygon = [
     {
@@ -113,68 +119,70 @@ export default function MapViewer({ point, box, polygon }: MapViewerArgs): React
     longitudeDataPoints++;
   }
   longitudeCenter /= longitudeDataPoints;
-  // React 19 changed ref handling in component generics; these casts silence
-  // the resulting type errors on react-leaflet components at the JSX level.
-  const MapContainerAny = MapContainer as unknown as React.ComponentType<
-    React.PropsWithChildren<Record<string, unknown>>
-  >;
-  const TileLayerAny = TileLayer as unknown as React.ComponentType<Record<string, unknown>>;
-  const CircleAny = Circle as unknown as React.ComponentType<Record<string, unknown>>;
+  // Leaflet takes the centre only when the map is created, so later edits keep the user's pan and zoom.
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const map = createMap(containerRef.current, {
+      center: [latitudeCenter || 0, longitudeCenter || 0],
+      zoom: 15,
+      scrollWheelZoom: false,
+    });
+    tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    }).addTo(map);
+    shapesRef.current = layerGroup().addTo(map);
+    return () => {
+      map.remove();
+      shapesRef.current = null;
+    };
+  }, []);
+
+  // No dependency list: the shapes are redrawn after every render so they always match the latest props.
+  useEffect(() => {
+    const shapes = shapesRef.current;
+    if (!shapes) return;
+    shapes.clearLayers();
+    if (showPoint) {
+      circle([parseFloat(point.pointLatitude), parseFloat(point.pointLongitude)], {
+        fillColor: theme.palette.primary.main,
+        fillOpacity: 1.0,
+        stroke: false,
+        radius: 50,
+      }).addTo(shapes);
+    }
+    if (showBox) {
+      rectangle(
+        boxToPolygon.map(({ latitude, longitude }): LatLngTuple => [parseFloat(latitude), parseFloat(longitude)]),
+        {
+          color: theme.palette.secondary.main,
+          fillOpacity: 0.5,
+          stroke: false,
+        },
+      ).addTo(shapes);
+    }
+    if (showPolygon) {
+      /*
+       * Note that this code assumes that the region described by the polygon is the one that it
+       * encloses. If `geoLocation.geoLocationInPolygonPoint` is outside the enclosed region
+       * then the polygon is actually describing the region on the outside but the map will not
+       * show this.
+       */
+      leafletPolygon(
+        polygon.mapPoints(
+          ({ pointLatitude: lat, pointLongitude: long }): LatLngTuple => [parseFloat(lat), parseFloat(long)],
+        ),
+        {
+          color: theme.palette.tertiary.main,
+          fillOpacity: 0.5,
+          stroke: false,
+        },
+      ).addTo(shapes);
+    }
+  });
+
   return (
     <>
-      <MapContainerAny
-        center={[latitudeCenter || 0, longitudeCenter || 0]}
-        zoom={15}
-        scrollWheelZoom={false}
-        style={{
-          height: "200px",
-        }}
-      >
-        <TileLayerAny
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
-        {showPoint && (
-          <CircleAny
-            center={[parseFloat(point.pointLatitude), parseFloat(point.pointLongitude)]}
-            pathOptions={{
-              fillColor: theme.palette.primary.main,
-              fillOpacity: 1.0,
-              stroke: false,
-            }}
-            radius={50}
-          />
-        )}
-        {showBox && (
-          <Rectangle
-            pathOptions={{
-              color: theme.palette.secondary.main,
-              fillOpacity: 0.5,
-              stroke: false,
-            }}
-            bounds={boxToPolygon.map(({ latitude, longitude }) => [parseFloat(latitude), parseFloat(longitude)])}
-          />
-        )}
-        {showPolygon && (
-          /*
-           * Note that this code assumes that the region described by the polygon is the one that it
-           * encloses. If `geoLocation.geoLocationInPolygonPoint` is outside the enclosed region
-           * then the polygon is actually describing the region on the outside but the map will not
-           * show this.
-           */
-          <Polygon
-            pathOptions={{
-              color: theme.palette.tertiary.main,
-              fillOpacity: 0.5,
-              stroke: false,
-            }}
-            positions={polygon.mapPoints(({ pointLatitude: lat, pointLongitude: long }) => [
-              parseFloat(lat),
-              parseFloat(long),
-            ])}
-          />
-        )}
-      </MapContainerAny>
+      <div ref={containerRef} style={{ height: "200px" }} />
       <FormGroup>
         <Grid
           container

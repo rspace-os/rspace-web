@@ -34,6 +34,7 @@
                 <entry key="ssl" value-ref="ssl2" />
                 <entry key="authc" value-ref="persistLoginTimeauthc" />
                 <entry key="anyRole" value-ref="anyRoleFilter" />
+                <entry key="invalidRequest" value-ref="invalidRequestFilter" />
             </util:map>
         </property>
         <property name="filterChainDefinitions">
@@ -87,6 +88,14 @@
     </bean>
 
     <bean id="anyRoleFilter" class="com.researchspace.webapp.filter.AnyOfRolesAuthorizationFilter" />
+
+    <!-- Replaces Shiro's default global invalidRequest filter. Shiro 2.1 changed the default to
+         NORMAL, which lets an encoded '.' or '/' through. UrlRewriteFilter matches the raw path
+         and the container decodes forward targets, so either can turn it into '../'. STRICT
+         refuses them, as Shiro 1 did. Keep it even with decode-using="null" in urlrewrite.xml. -->
+    <bean id="invalidRequestFilter" class="org.apache.shiro.web.filter.InvalidRequestFilter">
+        <property name="blockPathTraversal" value="STRICT" />
+    </bean>
 
     <bean id="lifecycleBeanPostProcessor" class="org.apache.shiro.spring.LifecycleBeanPostProcessor" />
 

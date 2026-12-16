@@ -1,5 +1,6 @@
 package com.researchspace.auth;
 
+import static com.researchspace.session.SessionAttributeUtils.AUTHENTICATED_USER_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -43,6 +44,7 @@ public class SSORunAsAcquiresAllPermissionsTest extends SpringTransactionalTest 
     permissionUtils.doRunAs(session, admin, target);
     // assert runAs has worked
     assertEquals(target.getUsername(), getSubject().getPrincipal().toString());
+    assertEquals(target.getId(), session.getAttribute(AUTHENTICATED_USER_ID));
     // and is using correct realm
     assertThat(getSubject().getPrincipals().getRealmNames())
         .contains(SSOPassThruRealm.SSO_REALM_NAME);

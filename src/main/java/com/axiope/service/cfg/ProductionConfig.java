@@ -72,7 +72,7 @@ public class ProductionConfig extends BaseConfig {
   @Value("${figshare.licenses.path:}")
   private String figshareLicensesPath;
 
-  /** Dev only: gives new users the example content of the legacy {@code run} profile. */
+  /** Dev only: gives new users dev example content instead of production example content. */
   @Value("${rs.dev.seedData:false}")
   private boolean seedDevData;
 
