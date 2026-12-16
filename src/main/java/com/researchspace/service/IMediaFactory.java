@@ -82,6 +82,25 @@ public interface IMediaFactory {
       throws IOException;
 
   /**
+   * As {@link #generateEcatImage(User, FileProperty, File, String, String, ImportOverride)}, but
+   * when the image is a TIFF too large to convert, builds its working image and thumbnail from
+   * {@code tiffPreview} instead of the generic "no preview" placeholder. Smaller TIFFs are
+   * converted as usual and the preview is ignored.
+   *
+   * @param tiffPreview nullable; an image file (such as a PNG exported from the TIFF) showing the
+   *     same picture. If null or unreadable, the placeholder is used.
+   */
+  EcatImage generateEcatImage(
+      User user,
+      FileProperty fprop,
+      File tempFile,
+      String extensionType,
+      String filename,
+      ImportOverride override,
+      File tiffPreview)
+      throws IOException;
+
+  /**
    * Generates an EcatChemistryFile and its ImageThumbnailed and imageResized if it is needed.
    *
    * @param user A User that owns the EcatChemistryFile

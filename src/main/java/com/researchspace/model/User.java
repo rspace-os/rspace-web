@@ -201,6 +201,7 @@ public class User extends AbstractUserOrGroupImpl
    * in cloud-deployment.
    */
   @Transient
+  @JsonIgnore
   public String getToken() {
     return token;
   }
@@ -392,6 +393,7 @@ public class User extends AbstractUserOrGroupImpl
    */
   @Column(length = 24)
   // 16 byte salt Base64 encoded
+  @JsonIgnore
   public String getSalt() {
     return salt;
   }
@@ -491,6 +493,7 @@ public class User extends AbstractUserOrGroupImpl
   }
 
   @Column(nullable = false)
+  @JsonIgnore
   public String getPassword() {
     return password;
   }
@@ -501,16 +504,19 @@ public class User extends AbstractUserOrGroupImpl
    * @return
    */
   @Column
+  @JsonIgnore
   public String getVerificationPassword() {
     return verificationPassword;
   }
 
   @Transient
+  @JsonIgnore
   public String getConfirmPassword() {
     return confirmPassword;
   }
 
   @Transient
+  @JsonIgnore
   public String getCaptcha() {
     return captcha;
   }
@@ -1042,6 +1048,10 @@ public class User extends AbstractUserOrGroupImpl
     if (NotificationType.ARCHIVE_EXPORT_COMPLETED.equals(notificationType)) {
       return true;
     }
+    // sysadmin-only alert with no preference of its own
+    if (NotificationType.LAB_GROUP_STORAGE_ALERT.equals(notificationType)) {
+      return true;
+    }
     String type = notificationType.toString();
     type += "_PREF";
     Preference pref = Preference.valueOf(type);
@@ -1288,6 +1298,7 @@ public class User extends AbstractUserOrGroupImpl
    * @return
    */
   @Transient
+  @JsonIgnore
   public String getSignupCode() {
     return signupCode;
   }

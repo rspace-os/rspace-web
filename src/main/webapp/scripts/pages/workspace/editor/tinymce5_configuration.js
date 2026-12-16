@@ -9,7 +9,7 @@ var tinymcesetup = {
 		},
 		insert: {
 			title: RS.msg("legacyjs.tinymce.menu.insert"),
-			items: 'optMediaGallery optFromComputer | anchor charmap nonbreaking insertdatetime hr | link optInternallink optComments optSketch optMathjax codesample'
+			items: 'optMediaGallery optFromComputer | anchor charmap nonbreaking insertdatetime hr | link optInternallink optComments optMathjax codesample'
 		},
 		format: {
 			title: RS.msg("legacyjs.tinymce.menu.format"),
@@ -56,7 +56,6 @@ var tinymcesetup = {
 		"toolbar": "/scripts/externalTinymcePlugins/toolbar/plugin.js",
 		"lineheight": "/scripts/externalTinymcePlugins/lineheight/plugin.min.js",
 		"internallink": "/scripts/externalTinymcePlugins/internallink/plugin.min.js",
-		"sketch": "/scripts/externalTinymcePlugins/sketch/plugin.min.js",
 		"snip": "/scripts/externalTinymcePlugins/snip/plugin.min.js",
 		"mention": "/scripts/externalTinymcePlugins/mention/plugin.min.js",
 		"contexttoolbars": "/scripts/externalTinymcePlugins/contexttoolbars/plugin.min.js",
@@ -118,10 +117,6 @@ var tinymcesetup = {
 			if ($target.is('img')) {
 				if ($target.hasClass("commentIcon")) {
 					tinyMCE.activeEditor.execCommand("cmdComments");
-				} else if ($target.hasClass("imageDropped")) {
-					tinyMCE.activeEditor.execCommand("cmdSketch");
-				} else if ($target.hasClass("sketch")) {
-					tinyMCE.activeEditor.execCommand("cmdSketch");
 				} else if ($target.hasClass("chem")) {
 					if($target.attr("data-chemfileid")) {
 						var result = tinyMCE.activeEditor.execCommand("cmdKetcherViewable");
@@ -161,8 +156,6 @@ var tinymcesetup = {
 			if ($target.is('img')) {
 				if ($target.hasClass("commentIcon")) {
 					showFieldHint($fieldName, RS.msg("legacyjs.tinymce.hint.comment"));
-				} else if ($target.hasClass("imageDropped") || $target.hasClass("sketch")) {
-					showFieldHint($fieldName, RS.msg("legacyjs.tinymce.hint.image"));
 				} else if ($target.hasClass("chem")) {
 					showFieldHint($fieldName, RS.msg("legacyjs.tinymce.hint.chemical"));
 				}
@@ -732,13 +725,27 @@ function initTinyMCE(selector) {
 	var toolbarRequest, propertiesRequest, integrationsRequest;
 
 	// load toolbar configuration
-	if (localStorage.getItem('custom_toolbar')) {
-		let config = Object.values(JSON.parse(localStorage.getItem('custom_toolbar')));
-		toolbarRequest = $.Deferred()
-		toolbarRequest.resolve(config);
-	} else {
-		toolbarRequest = $.getJSON("/scripts/externalTinymcePlugins/toolbar/config.json");
-	}
+	toolbarRequest = $.getJSON("/scripts/externalTinymcePlugins/toolbar/config.json").then(function (json) {
+		let saved = JSON.parse(localStorage.getItem('custom_toolbar'));
+		if (!saved) {
+			return json;
+		}
+		// saved settings can name tools that were removed since
+		let cleaned = {};
+		for (let key in saved) {
+			let row = saved[key].split(' | ')
+				.map(group => group.split(' ').filter(tool => tool in json.actions).join(' '))
+				.filter(group => group)
+				.join(' | ');
+			if (row) {
+				cleaned[key] = row;
+			}
+		}
+		if (JSON.stringify(cleaned) !== JSON.stringify(saved)) {
+			localStorage.setItem('custom_toolbar', JSON.stringify(cleaned));
+		}
+		return Object.values(cleaned);
+	});
 	toolbarRequest.done(function (toolbarResponse) {
 		localTinymcesetup.toolbar = toolbarResponse['default'] || toolbarResponse;
 	});

@@ -87,9 +87,7 @@ export default interface Resources {
         "noProjects": "No projects found",
         "notSpecified": "Not Specified",
         "search": {
-          "collaborators": "Collaborators",
-          "filters": "Search filters",
-          "funder": "Funder"
+          "filters": "Search filters"
         },
         "selectAllLabel": "Select all DMPs on this page",
         "selectColumn": "Select",
@@ -874,6 +872,8 @@ export default interface Resources {
     "appBar": {
       "aboutRSpace": "About RSpace",
       "accountMenu": "Account Menu",
+      "accountMenuAccessible": "Account Menu {name} ({initials})",
+      "accountMenuNamed": "Account Menu {name}",
       "apps": "Apps",
       "brandingAlt": "branding",
       "closeSidebar": "close sidebar",
@@ -4830,6 +4830,11 @@ export default interface Resources {
         "title": "Empty {recordType}"
       },
       "errors": {
+        "invalidResultType": {
+          "body": "This link asks for the result type \"{resultType}\", which Inventory cannot list.",
+          "recoveryLink": "Go to Inventory search",
+          "title": "Invalid search link"
+        },
         "performSearchFailed": "Could not perform search.",
         "searchFailed": "Search failed."
       },
@@ -5775,6 +5780,11 @@ export default interface Resources {
         "search": {
           "help": "Typing `/rs-search [search term]` will look up your search term using RSpace basic search and post the first five results. Search term can be a document name, tag or global ID. For example, `/rs-search Example*`. If you've not already done so, please connect RSpace to Slack from the RSpace Apps tab to set up this feature."
         }
+      },
+      "webhook": {
+        "errors": {
+          "urlNotAllowed": "This webhook URL is not allowed. Use the webhook link copied from Slack or Microsoft Teams. If your organisation uses a different webhook address, ask your System Administrator to allow it."
+        }
       }
     },
     "connect": {
@@ -5985,10 +5995,8 @@ export default interface Resources {
           "restoreRevisionOfSignedDocument": "Unauthorized attempt by {0} to restore an earlier revision of a signed document",
           "retrieveJobById": "Unauthorized attempt by {0} to retrieve job by id",
           "revokeGlobalPiRole": "Unauthorized attempt by {0} to revoke the global PI role",
-          "saveAnnotation": "Unauthorized attempt by {0} to save an annotation",
           "saveChemicalStructure": "Unauthorized attempt by {0} to save a chemical structure",
           "saveMathEquation": "Unauthorized attempt by {0} to save a maths equation",
-          "saveSketch": "Unauthorized attempt by {0} to save a sketch",
           "sendExternalMessage": "Unauthorized attempt by {0} to send an external message",
           "shareFolder": "Unauthorized attempt by {0} to share folder {1}",
           "swapGroupPis": "Unauthorized attempt by {0} to swap group PIs",
@@ -6004,7 +6012,6 @@ export default interface Resources {
         "sysadminApiOnly": "Only sysadmin can use this API",
         "sysadminCreateSysadminOnly": "Only a sysadmin can create another sysadmin!",
         "sysadminIpRequired": "Sysadmin role with valid IP required for admin operations",
-        "userCreationSysadminOnly": "Creating user accounts requires a sysadmin role",
         "versionHistory": {
           "loginRequired": "Sorry, a Gallery item's version history is only available when you are logged in."
         }
@@ -6213,8 +6220,11 @@ export default interface Resources {
     },
     "validation": {
       "barcode": {
+        "contentTooLong": "Barcode content is too long to fit within the maximum generated width of {0} pixels.",
+        "heightAboveMaximum": "Requested height must be at most {0} pixels.",
         "qrTextRequired": "QR code text cannot be empty",
-        "textRequired": "Barcode text cannot be empty"
+        "textRequired": "Barcode text cannot be empty",
+        "widthAboveMaximum": "Requested width must be at most {0} pixels."
       },
       "community": {
         "adminRoleRequired": "A community admin must have  an admin role"
@@ -6497,6 +6507,7 @@ export default interface Resources {
       "documentEdited": "Document Edited",
       "documentShared": "Document Shared",
       "documentUnshared": "Document Unshared",
+      "labGroupStorageAlert": "Lab Group Storage Alert",
       "processCompleted": "Process Completed",
       "processFailed": "Process Failed",
       "requestStatusChange": "Request Status Change"
@@ -7439,11 +7450,14 @@ export default interface Resources {
         },
         "barcode": {
           "contentRequired": "Content parameter is required",
+          "contentTooLong": "Barcode content is too long to fit within the maximum generated width of {0} pixels.",
+          "heightAboveMaximum": "Requested height must be at most {value} pixels.",
           "heightNonNegative": "Requested height cannot be less then zero",
           "type": {
             "invalid": "Supported barcodeType values are: 'BARCODE' or 'QR'"
           },
           "unsupportedCodeType": "Unsupported code type: {0}",
+          "widthAboveMaximum": "Requested width must be at most {value} pixels.",
           "widthNonNegative": "Requested width cannot be less than zero"
         },
         "bulk": {
@@ -7822,6 +7836,7 @@ export default interface Resources {
         "failed": "{0} could not complete:<br/>{1}<br/>{2}",
         "noDetails": "No error details in response",
         "status": {
+          "badRequest": "Status: {0} - the request was not valid.",
           "generic": "Status: {0}",
           "serverError": "Status: {0} - server error",
           "unauthorised": "Status: {0} - unauthorised or unavailable resource.",
@@ -8264,7 +8279,10 @@ export default interface Resources {
           "confirmDeletionConsequences": "Are you sure you want to delete the following group: <strong>{0}</strong>?",
           "groupRemoved": "Group removed",
           "removingGroupAction": "Removing group",
-          "searchingGroupsAction": "Searching groups list"
+          "savingStorageAlertAction": "Saving the storage alert threshold",
+          "searchingGroupsAction": "Searching groups list",
+          "storageAlertRemoved": "Storage alert switched off",
+          "storageAlertSaved": "Storage alert threshold set to {0, number} MB"
         },
         "ldap": {
           "allUsersHaveSid": "all users have non-empty SID assigned.",
@@ -8405,8 +8423,7 @@ export default interface Resources {
           "chemical": "Hint: double-click on the chemical structure to edit",
           "codeSample": "Hint: double-click on code sample to edit",
           "comment": "Hint: double-click on the comment to see the details",
-          "equation": "Hint: double-click on the math equation to edit",
-          "image": "Hint: double-click on the image to open annotation tool"
+          "equation": "Hint: double-click on the math equation to edit"
         },
         "mathjax": {
           "insertFailed": "Inserting formula failed.",
@@ -8431,14 +8448,6 @@ export default interface Resources {
           "retrieveListFailed": "Could not retrieve the list of protocols.",
           "retrieveProtocolFailed": "Could not retrieve protocol {0} from Protocols.io",
           "selectProtocol": "Please select one or more protocols to import"
-        },
-        "sketch": {
-          "largeBrush": "Large brush",
-          "loadAnnotationsFailed": "Loading annotations failed.",
-          "saveFailed": "Saving sketch/annotation failed.",
-          "smallBrush": "Small brush",
-          "zoomIn": "Zoom-In",
-          "zoomOut": "Zoom-out"
         },
         "snip": {
           "createFailed": "Creating new snippet failed.",
@@ -8759,14 +8768,12 @@ export default interface Resources {
           "folderEmpty": "This folder is empty.",
           "importWordFileType": "Word or Open Office",
           "importWordTitle": "Import from Word/Open Office",
-          "listView": "List View",
           "loadingRecords": "Loading records...",
           "openFolderAction": "Opening folder",
           "orderByTitle": "Order by {0}",
           "saveSettingsFailedAction": "Failed to save workspace settings",
           "searchNoResults": "Your search returned no results. Please modify your search or clear it below.",
-          "searchResultsShown": "Showing results of your search.",
-          "treeView": "Tree View"
+          "searchResultsShown": "Showing results of your search."
         },
         "notebookEditor": {
           "ajaxDeleteEntry": "Delete entry",
@@ -9491,7 +9498,15 @@ export default interface Resources {
         },
         "deleteLink": "Delete group",
         "pageTitle": "Lab Groups",
-        "showAllLink": "Show All"
+        "showAllLink": "Show All",
+        "storageAlert": {
+          "errors": {
+            "invalidThreshold": "Enter a whole number of MB from 1 to 999,999,999,999, or leave the field empty to switch the alert off."
+          },
+          "help": "Every sysadmin is notified once when the file usage of a Lab Group reaches this size. Leave the field empty to switch the alert off.",
+          "label": "Storage alert threshold (MB)",
+          "notification": "The members of Lab Group {0} (PI: {1}) are using {2} MB of file storage, which has reached the storage alert threshold of {3} MB. Checked on {4} UTC."
+        }
       },
       "ldap": {
         "authenticationEnabledMessage": "LDAP authentication is enabled.",
@@ -10739,7 +10754,10 @@ export default interface Resources {
     },
     "workspace": {
       "copy": {
-        "unknownName": "Unknown Name_Copy"
+        "errors": {
+          "blankName": "Each copy needs a name.",
+          "nameCount": "Each item to copy needs exactly one new name."
+        }
       },
       "delete": {
         "progress": "Deleting records"
@@ -11758,6 +11776,35 @@ export default interface Resources {
         "readError": "Could not read all of the documents",
         "title": "Export Documents to CSV",
         "unknownError": "Unknown reason"
+      },
+      "defaultSearch": {
+        "criteriaAnd": "{left} AND {right}",
+        "criteriaOr": "{left} OR {right}",
+        "criteriaWithFilters": "{criteria}; {filters}",
+        "criterion": "{label}: {term}",
+        "dateAny": "… to …",
+        "dateFrom": "{from} to …",
+        "dateRange": "{from} to {to}",
+        "dateUntil": "… to {to}",
+        "invalidSearch": "This search link is not valid, so the folder is shown instead.",
+        "isDefault": "This is your default search",
+        "linkFailedReason": "This search link could not be run: {reason}",
+        "linkNetworkError": "Could not run the search. Check your connection and reload.",
+        "options": "Default search options",
+        "remove": "Clear default search",
+        "removeConfirm": "Remove",
+        "removeFailed": "Could not remove default search",
+        "removeMessage": "Another tab has changed your default search. This removes it:",
+        "removeTitle": "Remove default search?",
+        "removed": "Default search removed",
+        "replaceConfirm": "Replace",
+        "replaceMessage": "This replaces your current default search:",
+        "replaceTitle": "Replace default search?",
+        "run": "Default search",
+        "save": "Save as default search",
+        "saveFailed": "Could not save default search",
+        "saved": "Default search saved",
+        "withinRecords": "Within records"
       },
       "filePicker": {
         "clickToSelect": "Click on the folder icon to select records.",

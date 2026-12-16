@@ -1,5 +1,6 @@
 package com.researchspace.auth;
 
+import static com.researchspace.session.SessionAttributeUtils.AUTHENTICATED_USER_ID;
 import static com.researchspace.session.SessionAttributeUtils.FIRST_LOGIN;
 import static com.researchspace.session.SessionAttributeUtils.RSPACE_VERSION;
 import static com.researchspace.testutils.TestFactory.createAnyUser;
@@ -72,6 +73,7 @@ public class LoginHelperTest {
     HttpSession session = loginHelper.postLogin(any, req);
     // then
     assertPostLoginAssertions(any, req, session);
+    assertEquals(any.getId(), session.getAttribute(AUTHENTICATED_USER_ID));
     assertEquals(Boolean.TRUE, session.getAttribute(FIRST_LOGIN));
     assertEquals(Boolean.TRUE, session.getAttribute(BaseLoginHelperImpl.RECENT_SIGNUP_ATTR));
 

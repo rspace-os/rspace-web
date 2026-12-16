@@ -6,11 +6,28 @@ You can find our official changelog at https://documentation.researchspace.com/a
 
 # Unreleased
 
+- RSDEV-1998 export to Figshare uses version 3 of the Figshare API, which Figshare now requires. A failed export shows Figshare's own error message. Users whose export fails after the upgrade should disconnect and reconnect Figshare on the Apps page. Institutions whose Figshare portal has not yet been moved by Figshare to its new item-type metadata cannot export until Figshare has migrated them. Figshare subjects that have sub-categories are no longer offered, because Figshare does not accept them.
+
 ### Server
 
 Some changes in this release affect existing deployments:
 
 - RSDEV-1554 values in `defaultDeployment.properties` are no longer ignored when the code has its own default. On servers that don't set them in `deployment.properties`: `license.server.active` changes from true to false, so set `license.server.active=true` to keep license checking; the RaID client now uses the RaID demo server that the UI already listed; and with `api.beta.enabled=true`, the default, `POST /api/v1/status/touch` and file uploads through the API now set up a new user's account instead of failing
+
+## 2.29.1 2026-12-16
+
+### ELN Features
+
+- RSDEV-2095 the Zwibbler-based sketch and image annotation tool is removed; existing sketches and annotated images still display, but can't be edited
+
+### ELN Bugfix
+
+- RSDEV-2064 stricter checks on dashboard and live notification requests
+- RSDEV-2127 stricter checks on encoded characters in request URLs
+
+### Inventory Bugfix
+
+- RSDEV-2064 barcode API limits the generated image size
 
 # 2.29.0 2026-12-08
 

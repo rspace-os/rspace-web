@@ -326,27 +326,9 @@
                 <include>**/*IT.java</include>
               </includes>
               <excludes>
-                <!-- run/prod tests  -->
-                <exclude>**/RunConfigWiringTestIT.java</exclude>
-                <exclude>**/SysAdminConfigControllerMVCIT.java</exclude>
-                <exclude>**/SysAdminSupportControllerMVCIT.java</exclude>
-                <!-- other problematic tests -->
+                <!-- problematic tests -->
                 <exclude>**/ExportApiControllerMVCIT.java</exclude>
               </excludes>
-            </configuration>
-          </execution>
-          <execution> <!-- for 'run' profile IT tests -->
-            <id>integration-tests-run</id>
-            <phase>integration-test</phase>
-            <goals>
-              <goal>test</goal>
-            </goals>
-            <configuration>
-              <includes>
-                <include>**/RunConfigWiringTestIT.java</include>
-                <include>**/SysAdminConfigControllerMVCIT.java</include>
-                <include>**/SysAdminSupportControllerMVCIT.java</include>
-              </includes>
             </configuration>
           </execution>
           <execution> <!-- for problematic IT tests -->
@@ -1327,11 +1309,6 @@
       </exclusions>
     </dependency>
     <dependency>
-      <groupId>commons-httpclient</groupId>
-      <artifactId>commons-httpclient</artifactId>
-      <version>3.1</version>
-    </dependency>
-    <dependency>
       <groupId>org.liquibase</groupId>
       <artifactId>liquibase-core</artifactId>
       <version>4.27.0</version>
@@ -1654,7 +1631,7 @@
     <dependency>
       <groupId>com.github.rspace-os</groupId>
       <artifactId>figshare-client-java</artifactId>
-      <version>1.1.0</version>
+      <version>2.0.0</version>
     </dependency>
     <dependency>
       <groupId>com.github.rspace-os</groupId>
@@ -1707,11 +1684,6 @@
     </dependency>
     <dependency>
       <groupId>com.github.rspace-os</groupId>
-      <artifactId>argos-java-client</artifactId>
-      <version>1.0.1</version>
-    </dependency>
-    <dependency>
-      <groupId>com.github.rspace-os</groupId>
       <artifactId>dmptool-java-client</artifactId>
       <version>1.0.0</version>
       <exclusions>
@@ -1761,6 +1733,12 @@
       <groupId>org.testcontainers</groupId>
       <artifactId>testcontainers</artifactId>
       <version>2.0.5</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency> <!-- in-JVM SFTP server for SftpClientLiteralNamesIT -->
+      <groupId>org.apache.sshd</groupId>
+      <artifactId>sshd-sftp</artifactId>
+      <version>2.20.1</version>
       <scope>test</scope>
     </dependency>
     <dependency>
@@ -1923,7 +1901,7 @@
     <dependency>
       <groupId>org.json</groupId>
       <artifactId>json</artifactId>
-      <version>20240303</version>
+      <version>20260719</version>
       <scope>test</scope>
     </dependency>
   </dependencies>
@@ -2704,7 +2682,7 @@
     <!-- opt-in cache busting for legacy /scripts/** and /styles/** assets in dev mode; production always cache-busts -->
     <legacyAssetCacheBustingInDevMode>false</legacyAssetCacheBustingInDevMode>
 
-    <!-- set this to true to create groups in run profile -->
+    <!-- true creates the dev test groups at startup, through rs.dev.groupcreation -->
     <groupcreation>false</groupcreation>
 
     <!-- liquibase default settings -->

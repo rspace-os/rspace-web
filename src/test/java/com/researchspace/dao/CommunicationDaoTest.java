@@ -6,6 +6,7 @@ import static com.researchspace.testutils.CommsTestUtils.createARequest;
 import static com.researchspace.testutils.CommsTestUtils.createAnyNotification;
 import static com.researchspace.testutils.CommsTestUtils.createRequestOfType;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -17,6 +18,7 @@ import com.researchspace.Constants;
 import com.researchspace.core.util.IPagination;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.SortOrder;
+import com.researchspace.dao.hibernate.CommunicationDaoHibernateImpl;
 import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
@@ -29,6 +31,8 @@ import com.researchspace.model.comms.MessageType;
 import com.researchspace.model.comms.Notification;
 import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.dtos.MessageTypeFilter;
+import com.researchspace.model.dtos.NotificationStatus;
+import com.researchspace.model.sort.CommunicationSort;
 import jakarta.persistence.PersistenceException;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
@@ -39,12 +43,19 @@ import java.util.Date;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.commons.lang3.time.DateUtils;
+import org.hibernate.Hibernate;
 import org.hibernate.Session;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.util.ReflectionTestUtils;
 
 public class CommunicationDaoTest extends BaseDaoTestCase {
 
@@ -548,7 +559,8 @@ public class CommunicationDaoTest extends BaseDaoTestCase {
     return rc;
   }
 
-  private void saveNMessages(int n, User from, MessageType type, User... to) {
+  private List<MessageOrRequest> saveNMessages(int n, User from, MessageType type, User... to) {
+    List<MessageOrRequest> saved = new ArrayList<>();
     for (int i = 0; i < n; i++) {
       MessageOrRequest mor;
       mor = createRequestOfType(from, type);
@@ -562,10 +574,14 @@ public class CommunicationDaoTest extends BaseDaoTestCase {
       mor.setRecipients(cts);
       mor.setMessage(getRandomAlphabeticString("any"));
       dao.save(mor);
+      saved.add(mor);
     }
+    return saved;
   }
 
-  private void saveNNotifications(int n, User from, User... to) throws InterruptedException {
+  private List<Notification> saveNNotifications(int n, User from, User... to)
+      throws InterruptedException {
+    List<Notification> saved = new ArrayList<>();
     for (int i = 0; i < n; i++) {
       Thread.sleep(1); // ensure all are distinct by equals()
       Notification not = createAnyNotification(from);
@@ -578,7 +594,9 @@ public class CommunicationDaoTest extends BaseDaoTestCase {
       }
       not.setRecipients(cts);
       dao.save(not);
+      saved.add(not);
     }
+    return saved;
   }
 
   private long getCommTargetCount() {
@@ -644,6 +662,548 @@ public class CommunicationDaoTest extends BaseDaoTestCase {
     List<Long> descending = new ArrayList<>(paged);
     descending.sort(Comparator.reverseOrder());
     assertEquals(descending, paged, "tied creationTimes must fall back to descending id");
+  }
+
+  @Test
+  public void listingMessagesDoesNotLoadGlobalMessageRecipients() {
+    User sender = createAndSaveRandomUser();
+    User recipient = createAndSaveRandomUser();
+    MessageOrRequest global =
+        saveMessageWithPrevious(MessageType.GLOBAL_MESSAGE, sender, recipient, null);
+    MessageOrRequest original =
+        saveMessageWithPrevious(MessageType.SIMPLE_MESSAGE, recipient, sender, null);
+    MessageOrRequest reply =
+        saveMessageWithPrevious(MessageType.SIMPLE_MESSAGE, sender, recipient, original);
+    flushAndClear();
+
+    Map<Long, MessageOrRequest> listed =
+        listMessagesFor(recipient, 10).stream()
+            .collect(Collectors.toMap(MessageOrRequest::getId, Function.identity()));
+
+    assertTrue(Hibernate.isInitialized(listed.get(reply.getId()).getRecipients()));
+    assertTrue(Hibernate.isInitialized(listed.get(reply.getId()).getPrevious()));
+    assertFalse(Hibernate.isInitialized(listed.get(global.getId()).getRecipients()));
+  }
+
+  @Test
+  public void listingResolvesAGlobalPreviousMessageWithoutItsRecipients() {
+    User sender = createAndSaveRandomUser();
+    User recipient = createAndSaveRandomUser();
+    // sent by the listing user, so the global message itself is not listed
+    MessageOrRequest global =
+        saveMessageWithPrevious(MessageType.GLOBAL_MESSAGE, recipient, sender, null);
+    MessageOrRequest reply =
+        saveMessageWithPrevious(MessageType.SIMPLE_MESSAGE, sender, recipient, global);
+    flushAndClear();
+
+    List<MessageOrRequest> listed = listMessagesFor(recipient, 10);
+
+    assertEquals(List.of(reply.getId()), listed.stream().map(MessageOrRequest::getId).toList());
+    MessageOrRequest previous = listed.get(0).getPrevious();
+    assertTrue(Hibernate.isInitialized(previous));
+    assertFalse(Hibernate.isInitialized(previous.getRecipients()));
+  }
+
+  @Test
+  public void listingsDoNotQueryPerMessage() {
+    User sender = createAndSaveRandomUser();
+    User recipient = createAndSaveRandomUser();
+    User bystander = createAndSaveRandomUser();
+    // each listed message has a previous message outside every listing, left as a proxy
+    Supplier<MessageOrRequest> unlisted =
+        () -> saveMessageWithPrevious(MessageType.SIMPLE_MESSAGE, bystander, bystander, null);
+    saveMessageWithPrevious(MessageType.GLOBAL_MESSAGE, sender, recipient, unlisted.get());
+    for (int i = 0; i < 7; i++) {
+      saveMessageWithPrevious(MessageType.SIMPLE_MESSAGE, sender, recipient, unlisted.get());
+      saveMessageWithPrevious(MessageType.REQUEST_RECORD_REVIEW, sender, recipient, unlisted.get());
+    }
+    flushAndClear();
+
+    assertAll(
+        () ->
+            assertStatementCountIndependentOfPageSize(
+                this::getDefaultPgCrit,
+                pc ->
+                    dao.getActiveRequestsAndMessagesForUser(
+                        recipient, pc, MessageTypeFilter.ALL_TYPES)),
+        () ->
+            assertStatementCountIndependentOfPageSize(
+                this::getDefaultPgCrit,
+                pc -> dao.getAllSentAndReceivedSimpleMessagesForUser(recipient, pc)),
+        () ->
+            assertStatementCountIndependentOfPageSize(
+                () -> PaginationCriteria.createDefaultForClass(MessageOrRequest.class),
+                pc -> dao.getSentRequests(sender, pc)));
+  }
+
+  @Test
+  public void allResultsListingFetchesRecipientsInBatches() {
+    User sender = createAndSaveRandomUser();
+    User recipient = createAndSaveRandomUser();
+    int messageCount = CommunicationDaoHibernateImpl.RECIPIENT_FETCH_BATCH_SIZE + 1;
+    for (int i = 0; i < messageCount; i++) {
+      saveMessageWithPrevious(MessageType.SIMPLE_MESSAGE, sender, recipient, null);
+    }
+    flushAndClear();
+    // as requested by MessageArchiveDataHandler when exporting a user's messages
+    PaginationCriteria<CommunicationTarget> pc = getDefaultPgCrit();
+    pc.setGetAllResults();
+
+    Statistics stats = sessionFactory.getStatistics();
+    boolean wasEnabled = stats.isStatisticsEnabled();
+    stats.setStatisticsEnabled(true);
+    stats.clear();
+    try {
+      List<MessageOrRequest> listed =
+          dao.getAllSentAndReceivedSimpleMessagesForUser(recipient, pc).getResults();
+      assertThat(listed)
+          .hasSize(messageCount)
+          .allMatch(mor -> Hibernate.isInitialized(mor.getRecipients()));
+      String recipientFetch =
+          List.of(stats.getQueries()).stream()
+              .filter(hql -> hql.contains("join fetch mor.recipients"))
+              .findFirst()
+              .orElseThrow();
+      assertEquals(2, stats.getQueryStatistics(recipientFetch).getExecutionCount());
+    } finally {
+      stats.clear();
+      stats.setStatisticsEnabled(wasEnabled);
+    }
+  }
+
+  @Test
+  public void listingAgainInTheSameSessionDoesNotRefetchLoadedRecipients() {
+    User sender = createAndSaveRandomUser();
+    User firstMember = createAndSaveRandomUser();
+    User secondMember = createAndSaveRandomUser();
+    saveNMessages(1, sender, MessageType.SIMPLE_MESSAGE, firstMember, secondMember);
+    flushAndClear();
+    // as MessageArchiveDataHandler lists each group member's messages in one session
+    PaginationCriteria<CommunicationTarget> pc = getDefaultPgCrit();
+    pc.setGetAllResults();
+    dao.getAllSentAndReceivedSimpleMessagesForUser(firstMember, pc);
+
+    Statistics stats = sessionFactory.getStatistics();
+    boolean wasEnabled = stats.isStatisticsEnabled();
+    stats.setStatisticsEnabled(true);
+    stats.clear();
+    try {
+      List<MessageOrRequest> listed =
+          dao.getAllSentAndReceivedSimpleMessagesForUser(secondMember, pc).getResults();
+      assertThat(listed)
+          .singleElement()
+          .matches(mor -> Hibernate.isInitialized(mor.getRecipients()));
+      assertThat(stats.getQueries()).noneMatch(hql -> hql.contains("join fetch mor.recipients"));
+    } finally {
+      stats.clear();
+      stats.setStatisticsEnabled(wasEnabled);
+    }
+  }
+
+  @Test
+  public void allResultsListingDoesNotQueryPerRecipient() {
+    long twoMessages = countStatementsListingAllMessagesOf(senderToDistinctRecipients(2));
+    long sevenMessages = countStatementsListingAllMessagesOf(senderToDistinctRecipients(7));
+    assertEquals(
+        twoMessages, sevenMessages, "statement count must not grow with distinct recipients");
+  }
+
+  private User senderToDistinctRecipients(int messageCount) {
+    User sender = createAndSaveRandomUser();
+    for (int i = 0; i < messageCount; i++) {
+      saveNMessages(
+          1,
+          sender,
+          MessageType.SIMPLE_MESSAGE,
+          createAndSaveRandomUser(),
+          createAndSaveRandomUser(),
+          createAndSaveRandomUser());
+    }
+    flushAndClear();
+    return sender;
+  }
+
+  private long countStatementsListingAllMessagesOf(User user) {
+    PaginationCriteria<CommunicationTarget> pc = getDefaultPgCrit();
+    pc.setGetAllResults();
+    Statistics stats = sessionFactory.getStatistics();
+    boolean wasEnabled = stats.isStatisticsEnabled();
+    stats.setStatisticsEnabled(true);
+    try {
+      sessionFactory.getCurrentSession().clear();
+      stats.clear();
+      dao.getAllSentAndReceivedSimpleMessagesForUser(user, pc);
+      return stats.getPrepareStatementCount();
+    } finally {
+      stats.setStatisticsEnabled(wasEnabled);
+    }
+  }
+
+  private <P> void assertStatementCountIndependentOfPageSize(
+      Supplier<PaginationCriteria<P>> pgCritFactory,
+      Function<PaginationCriteria<P>, ISearchResults<MessageOrRequest>> listing) {
+    long twoPerPage = countStatementsListing(2, pgCritFactory, listing);
+    long sevenPerPage = countStatementsListing(7, pgCritFactory, listing);
+    assertEquals(twoPerPage, sevenPerPage, "statement count must not grow with page size");
+  }
+
+  private <P> long countStatementsListing(
+      int pageSize,
+      Supplier<PaginationCriteria<P>> pgCritFactory,
+      Function<PaginationCriteria<P>, ISearchResults<MessageOrRequest>> listing) {
+    PaginationCriteria<P> pc = pgCritFactory.get();
+    pc.setResultsPerPage(pageSize);
+    Statistics stats = sessionFactory.getStatistics();
+    boolean wasEnabled = stats.isStatisticsEnabled();
+    stats.setStatisticsEnabled(true);
+    try {
+      sessionFactory.getCurrentSession().clear();
+      stats.clear();
+      assertThat(listing.apply(pc).getResults()).hasSize(pageSize);
+      return stats.getPrepareStatementCount();
+    } finally {
+      stats.setStatisticsEnabled(wasEnabled);
+    }
+  }
+
+  @Test
+  public void listingPagesAreSlicesOfTheFullListingForEverySort() throws InterruptedException {
+    ListingFixture fx = saveListingFixture();
+    EnumSet<CommunicationSort> allSorts = EnumSet.allOf(CommunicationSort.class);
+
+    assertPagesAreSlicesOfFullListing(
+        5, allSorts, this::getDefaultPgCrit, pc -> dao.getNewNotificationsForUser(fx.target(), pc));
+    assertPagesAreSlicesOfFullListing(
+        6,
+        allSorts,
+        this::getDefaultPgCrit,
+        pc ->
+            dao.getActiveRequestsAndMessagesForUser(fx.target(), pc, MessageTypeFilter.ALL_TYPES));
+    assertPagesAreSlicesOfFullListing(
+        5,
+        allSorts,
+        this::getDefaultPgCrit,
+        pc -> dao.getAllSentAndReceivedSimpleMessagesForUser(fx.target(), pc));
+    assertPagesAreSlicesOfFullListing(
+        5,
+        allSorts,
+        () -> PaginationCriteria.createDefaultForClass(MessageOrRequest.class),
+        pc -> dao.getSentRequests(fx.senderA(), pc));
+  }
+
+  @Test
+  public void listingsCountInTheDatabaseAndFetchOnlyOnePageOfIds() throws InterruptedException {
+    ListingFixture fx = saveListingFixture();
+
+    assertCountsAndFetchesOnePage(
+        this::getDefaultPgCrit, pc -> dao.getNewNotificationsForUser(fx.target(), pc));
+    assertCountsAndFetchesOnePage(
+        this::getDefaultPgCrit,
+        pc ->
+            dao.getActiveRequestsAndMessagesForUser(fx.target(), pc, MessageTypeFilter.ALL_TYPES));
+    assertCountsAndFetchesOnePage(
+        this::getDefaultPgCrit,
+        pc -> dao.getAllSentAndReceivedSimpleMessagesForUser(fx.target(), pc));
+    assertCountsAndFetchesOnePage(
+        () -> PaginationCriteria.createDefaultForClass(MessageOrRequest.class),
+        pc -> dao.getSentRequests(fx.senderA(), pc));
+
+    User noComms = createAndSaveUserIfNotExists(getRandomAlphabeticString("noComms"));
+    ISearchResults<Notification> none = dao.getNewNotificationsForUser(noComms, getDefaultPgCrit());
+    assertThat(none.getResults()).isEmpty();
+    assertEquals(0, none.getTotalHits().intValue());
+  }
+
+  @Test
+  public void maxValuePageSizeReturnsEveryActiveRequest() {
+    User oldPi = createAndSaveUserIfNotExists(getRandomAlphabeticString("oldPi"));
+    User requester = createAndSaveUserIfNotExists(getRandomAlphabeticString("requester"));
+    int numRequests = IPagination.DEFAULT_RESULTS_PERPAGE + 3;
+    saveNMessages(numRequests, requester, MessageType.REQUEST_RECORD_WITNESS, oldPi);
+    MessageTypeFilter witnessRequests =
+        new MessageTypeFilter(EnumSet.of(MessageType.REQUEST_RECORD_WITNESS));
+    // as requested by PiChangeHandlerImpl when transferring witness requests
+    PaginationCriteria<CommunicationTarget> pc = getDefaultPgCrit();
+    pc.setResultsPerPage(Integer.MAX_VALUE);
+
+    ISearchResults<MessageOrRequest> all =
+        dao.getActiveRequestsAndMessagesForUser(oldPi, pc, witnessRequests);
+    assertThat(all.getResults()).hasSize(numRequests);
+    assertEquals(numRequests, all.getTotalHits().intValue());
+
+    // page 2 starts at index 2 * Integer.MAX_VALUE, which wraps to -2 if computed as an int
+    pc.setPageNumber(2L);
+    ISearchResults<MessageOrRequest> pastTheEnd =
+        dao.getActiveRequestsAndMessagesForUser(oldPi, pc, witnessRequests);
+    assertThat(pastTheEnd.getResults()).isEmpty();
+    assertEquals(numRequests, pastTheEnd.getTotalHits().intValue());
+
+    // 2^62 * 4 wraps to 0 in a long, which would return the first page
+    pc.setResultsPerPage(4);
+    pc.setPageNumber(1L << 62);
+    ISearchResults<MessageOrRequest> hugePageNumber =
+        dao.getActiveRequestsAndMessagesForUser(oldPi, pc, witnessRequests);
+    assertThat(hugePageNumber.getResults()).isEmpty();
+    assertEquals(numRequests, hugePageNumber.getTotalHits().intValue());
+  }
+
+  @Test
+  public void lastStatusUpdateSortUsesEachMessagesLatestTargetUpdate() {
+    User sender = createAndSaveUserIfNotExists(getRandomAlphabeticString("sender"));
+    User user = createAndSaveUserIfNotExists(getRandomAlphabeticString("user"));
+    User other = createAndSaveUserIfNotExists(getRandomAlphabeticString("other"));
+    // the sent message's two target updates straddle the received message's update
+    MessageOrRequest sent =
+        saveNMessages(1, user, MessageType.SIMPLE_MESSAGE, sender, other).get(0);
+    MessageOrRequest received = saveNMessages(1, sender, MessageType.SIMPLE_MESSAGE, user).get(0);
+    Date base = getDateFor("2024-01-01");
+    List<CommunicationTarget> sentTargets = new ArrayList<>(sent.getRecipients());
+    sentTargets.get(0).setLastStatusUpdate(DateUtils.addDays(base, 1));
+    sentTargets.get(1).setLastStatusUpdate(DateUtils.addDays(base, 5));
+    received.getRecipients().forEach(ct -> ct.setLastStatusUpdate(DateUtils.addDays(base, 3)));
+    sessionFactory.getCurrentSession().flush();
+
+    PaginationCriteria<CommunicationTarget> pc = getDefaultPgCrit();
+    pc.setOrderBy(CommunicationSort.LAST_STATUS_UPDATE.key());
+    pc.setResultsPerPage(1);
+    for (SortOrder order : SortOrder.values()) {
+      pc.setSortOrder(order);
+      List<Long> paged = new ArrayList<>();
+      for (long page = 0; page < 2; page++) {
+        pc.setPageNumber(page);
+        paged.addAll(idsOf(dao.getAllSentAndReceivedSimpleMessagesForUser(user, pc)));
+      }
+      List<Long> expected =
+          SortOrder.DESC.equals(order)
+              ? List.of(sent.getId(), received.getId())
+              : List.of(received.getId(), sent.getId());
+      assertEquals(expected, paged, order.toString());
+    }
+  }
+
+  private record ListingFixture(User senderA, User target) {}
+
+  /**
+   * Saves communications matching each listing more than one page of 2 deep, with creation times,
+   * requested completion dates (some null) and status update times that do not follow id order.
+   */
+  private ListingFixture saveListingFixture() throws InterruptedException {
+    User senderA = createAndSaveUserIfNotExists(getRandomAlphabeticString("senderA"));
+    User senderB = createAndSaveUserIfNotExists(getRandomAlphabeticString("senderB"));
+    User target = createAndSaveUserIfNotExists(getRandomAlphabeticString("recipient"));
+    List<Communication> saved = new ArrayList<>();
+    saved.addAll(saveNNotifications(3, senderA, target));
+    saved.addAll(saveNNotifications(2, senderB, target));
+    saved.addAll(saveNMessages(3, senderA, MessageType.REQUEST_RECORD_REVIEW, target));
+    saved.addAll(saveNMessages(2, senderA, MessageType.REQUEST_RECORD_REVIEW, senderB));
+    saved.addAll(saveNMessages(3, senderB, MessageType.SIMPLE_MESSAGE, target));
+    // two recipients, so the id queries join two target rows per message
+    saved.addAll(saveNMessages(2, target, MessageType.SIMPLE_MESSAGE, senderA, senderB));
+
+    Date base = getDateFor("2024-01-01");
+    for (int i = 0; i < saved.size(); i++) {
+      Communication comm = saved.get(i);
+      ReflectionTestUtils.setField(comm, "creationTime", DateUtils.addDays(base, (i * 5) % 7));
+      if (comm instanceof MessageOrRequest mor) {
+        mor.setRequestedCompletionDate(
+            i % 3 == 0 ? null : DateUtils.addDays(base, 30 + (i * 4) % 5));
+      }
+      Date lastStatusUpdate = DateUtils.addDays(base, 60 + (i * 3) % 5);
+      comm.getRecipients().forEach(ct -> ct.setLastStatusUpdate(lastStatusUpdate));
+    }
+    sessionFactory.getCurrentSession().flush();
+    return new ListingFixture(senderA, target);
+  }
+
+  private <P> void assertPagesAreSlicesOfFullListing(
+      int expectedTotal,
+      Set<CommunicationSort> sorts,
+      Supplier<PaginationCriteria<P>> pgCritFactory,
+      Function<PaginationCriteria<P>, ISearchResults<? extends Communication>> listing) {
+    final int pageSize = 2;
+    for (CommunicationSort sort : sorts) {
+      for (SortOrder order : SortOrder.values()) {
+        String context = sort.key() + " " + order;
+        PaginationCriteria<P> pc = pgCritFactory.get();
+        pc.setOrderBy(sort.key());
+        pc.setSortOrder(order);
+        pc.setGetAllResults();
+        List<Long> fullListing = idsOf(listing.apply(pc));
+        assertEquals(expectedTotal, fullListing.size(), context);
+        assertEquals(expectedTotal, new HashSet<>(fullListing).size(), context);
+
+        pc.setResultsPerPage(pageSize);
+        long pageCount = (expectedTotal + pageSize - 1) / pageSize;
+        for (long page = 0; page <= pageCount; page++) {
+          pc.setPageNumber(page);
+          ISearchResults<? extends Communication> results = listing.apply(pc);
+          int from = (int) Math.min(page * pageSize, expectedTotal);
+          int to = Math.min(from + pageSize, expectedTotal);
+          assertEquals(fullListing.subList(from, to), idsOf(results), context + " page " + page);
+          assertEquals(expectedTotal, results.getTotalHits().intValue(), context + " page " + page);
+        }
+      }
+    }
+  }
+
+  /**
+   * Runs one page-of-2 request with Hibernate statistics and asserts that the total comes from a
+   * window on the page query, with no separate count query, and that no query returned more rows
+   * than the page holds.
+   */
+  private <P> void assertCountsAndFetchesOnePage(
+      Supplier<PaginationCriteria<P>> pgCritFactory,
+      Function<PaginationCriteria<P>, ISearchResults<? extends Communication>> listing) {
+    final int pageSize = 2;
+    PaginationCriteria<P> pc = pgCritFactory.get();
+    pc.setResultsPerPage(pageSize);
+    sessionFactory.getCurrentSession().clear();
+    Statistics stats = sessionFactory.getStatistics();
+    boolean wasEnabled = stats.isStatisticsEnabled();
+    stats.setStatisticsEnabled(true);
+    stats.clear();
+    try {
+      assertThat(listing.apply(pc).getResults()).hasSize(pageSize);
+      List<String> queries = List.of(stats.getQueries());
+      assertThat(queries)
+          .anyMatch(hql -> hql.contains("count(*) over ()"))
+          .noneMatch(hql -> hql.contains("count(distinct"));
+      for (String hql : queries) {
+        assertThat(stats.getQueryStatistics(hql).getExecutionRowCount())
+            .as(hql)
+            .isLessThanOrEqualTo(pageSize);
+      }
+    } finally {
+      stats.clear();
+      stats.setStatisticsEnabled(wasEnabled);
+    }
+  }
+
+  private List<MessageOrRequest> listMessagesFor(User user, int pageSize) {
+    PaginationCriteria<CommunicationTarget> pgCrit = getDefaultPgCrit();
+    pgCrit.setResultsPerPage(pageSize);
+    return dao.getActiveRequestsAndMessagesForUser(user, pgCrit, MessageTypeFilter.ALL_TYPES)
+        .getResults();
+  }
+
+  private MessageOrRequest saveMessageWithPrevious(
+      MessageType type, User sender, User recipient, MessageOrRequest previous) {
+    MessageOrRequest message = createRequestOfType(sender, type);
+    message.setPreviousMessage(previous);
+    message.setRecipients(toSet(createCommTarget(recipient, message)));
+    return (MessageOrRequest) dao.save(message);
+  }
+
+  private void flushAndClear() {
+    sessionFactory.getCurrentSession().flush();
+    sessionFactory.getCurrentSession().clear();
+  }
+
+  private static List<Long> idsOf(ISearchResults<? extends Communication> results) {
+    return results.getResults().stream().map(Communication::getId).toList();
+  }
+
+  @Test
+  public void notificationStatusCountsMatchListingTotals() throws InterruptedException {
+    User sender = createAndSaveUserIfNotExists(getRandomAlphabeticString("source"));
+    User target = createAndSaveUserIfNotExists(getRandomAlphabeticString("recipient"));
+    User other = createAndSaveUserIfNotExists(getRandomAlphabeticString("other"));
+
+    // standard messages: 2 shared with another user, 1 request, 1 targeting the user twice
+    saveNMessages(2, sender, MessageType.SIMPLE_MESSAGE, target, other);
+    saveNMessages(1, sender, MessageType.REQUEST_RECORD_REVIEW, target);
+    MessageOrRequest twiceTargeted =
+        saveMessage(sender, MessageType.SIMPLE_MESSAGE, CommunicationStatus.NEW, target);
+    addTarget(twiceTargeted, target, CommunicationStatus.NEW);
+    // not counted: terminated for the user, or sent by the user
+    saveMessage(sender, MessageType.SIMPLE_MESSAGE, CommunicationStatus.COMPLETED, target);
+    saveNMessages(1, target, MessageType.SIMPLE_MESSAGE, sender);
+
+    // special messages: 1 share request, 1 global, 1 active through only one of its two targets
+    saveNMessages(1, sender, MessageType.REQUEST_SHARE_RECORD, target);
+    saveNMessages(1, sender, MessageType.GLOBAL_MESSAGE, target, other);
+    MessageOrRequest partlyTerminated =
+        saveMessage(sender, MessageType.REQUEST_JOIN_LAB_GROUP, CommunicationStatus.NEW, target);
+    addTarget(partlyTerminated, target, CommunicationStatus.REJECTED);
+
+    // notifications: 2 new, 1 targeting the user twice, 1 read (not counted)
+    saveNNotifications(2, sender, target);
+    Notification twiceNotified = saveNotification(sender, CommunicationStatus.NEW, target);
+    addTarget(twiceNotified, target, CommunicationStatus.NEW);
+    saveNotification(sender, CommunicationStatus.COMPLETED, target);
+
+    Session session = sessionFactory.getCurrentSession();
+    session.flush();
+    session.clear();
+
+    // the login counters must stay count queries (one for notifications, one grouped by message
+    // type), not ID-list loads
+    Statistics stats = sessionFactory.getStatistics();
+    boolean statsWereEnabled = stats.isStatisticsEnabled();
+    stats.setStatisticsEnabled(true);
+    stats.clear();
+    NotificationStatus status;
+    try {
+      status = dao.getNotificationStatus(target);
+      assertEquals(2, stats.getPrepareStatementCount());
+      assertEquals(2, stats.getQueryExecutionCount());
+      assertThat(stats.getQueries())
+          .isNotEmpty()
+          .allMatch(hql -> hql.contains("count(distinct "))
+          .noneMatch(hql -> hql.startsWith("select distinct "));
+    } finally {
+      stats.setStatisticsEnabled(statsWereEnabled);
+    }
+
+    assertEquals(3, status.getNotificationCount());
+    assertEquals(4, status.getMessageCount());
+    assertEquals(3, status.getSpecialMessageCount());
+    PaginationCriteria<CommunicationTarget> pgCrit = getDefaultPgCrit();
+    assertEquals(
+        dao.getNewNotificationsForUser(target, pgCrit).getTotalHits().intValue(),
+        status.getNotificationCount());
+    assertEquals(
+        dao.getActiveRequestsAndMessagesForUser(
+                target, pgCrit, MessageTypeFilter.DEFAULT_MESSAGE_LISTING)
+            .getTotalHits()
+            .intValue(),
+        status.getMessageCount());
+    assertEquals(
+        dao.getActiveRequestsAndMessagesForUser(
+                target, pgCrit, MessageTypeFilter.SPECIAL_MESSAGE_LISTING)
+            .getTotalHits()
+            .intValue(),
+        status.getSpecialMessageCount());
+  }
+
+  private MessageOrRequest saveMessage(
+      User from, MessageType type, CommunicationStatus status, User to) {
+    MessageOrRequest mor = createRequestOfType(from, type);
+    CommunicationTarget ct = createCommTarget(to, mor);
+    ct.setStatus(status);
+    mor.setRecipients(toSet(ct));
+    dao.save(mor);
+    return mor;
+  }
+
+  private Notification saveNotification(User from, CommunicationStatus status, User to) {
+    Notification notification = createAnyNotification(from);
+    CommunicationTarget ct = new CommunicationTarget();
+    ct.setCommunication(notification);
+    ct.setRecipient(to);
+    ct.setStatus(status);
+    notification.setRecipients(toSet(ct));
+    dao.save(notification);
+    return notification;
+  }
+
+  /** Persists a target row directly, as the entity's recipient set would merge a duplicate. */
+  private void addTarget(Communication comm, User to, CommunicationStatus status) {
+    CommunicationTarget ct = new CommunicationTarget();
+    ct.setCommunication(comm);
+    ct.setRecipient(to);
+    ct.setStatus(status);
+    sessionFactory.getCurrentSession().persist(ct);
   }
 
   private PaginationCriteria<CommunicationTarget> getDefaultPgCrit() {

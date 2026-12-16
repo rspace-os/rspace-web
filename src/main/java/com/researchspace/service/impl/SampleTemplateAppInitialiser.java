@@ -9,7 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
 
-/** Creates a default set of SampleTemplates if they don't already exist. */
+/** Creates missing shared forms and sample templates before the app accepts user requests. */
 public class SampleTemplateAppInitialiser extends AbstractAppInitializor {
 
   @Autowired private SampleTemplateInitializer sampleTemplateCreator;
@@ -17,7 +17,7 @@ public class SampleTemplateAppInitialiser extends AbstractAppInitializor {
 
   /* This property is only be set to 'true' by prod-profile unit test configuration.
    * That's so production-profile sample templates are never created in standard test run,
-   * as that would break most run-profile unit tests that expect run-profile templates. */
+   * as that would break most dev-profile unit tests that expect dev-profile templates. */
   @Value("${startup.skip.inventory.template.creation:false}")
   private boolean skipTemplateCreation;
 
@@ -28,7 +28,7 @@ public class SampleTemplateAppInitialiser extends AbstractAppInitializor {
       return;
     }
 
-    log.info("creating default inventory templates...");
+    log.info("creating default sample templates and built-in forms...");
     final Subject subject = getSubject();
     try {
       GlobalInitSysadminAuthenticationToken sysAdminToken =
@@ -40,14 +40,19 @@ public class SampleTemplateAppInitialiser extends AbstractAppInitializor {
           performAuthenticatedAction(
               subject,
               new UserAction(
-                  admin -> sampleTemplateCreator.createSampleTemplates(admin), sysAdmin, log));
+                  admin -> {
+                    sampleTemplateCreator.initializeSharedBuiltIns(admin);
+                    return null;
+                  },
+                  sysAdmin,
+                  log));
       if (rc.equals(Boolean.FALSE)) {
-        log.error("Fatal error creating sample templates");
+        log.error("Fatal error creating default sample templates or built-in forms");
       }
     } finally {
       subject.logout();
     }
-    log.info("default inventory templates creation complete");
+    log.info("default sample templates and built-in forms creation complete");
   }
 
   Subject getSubject() {

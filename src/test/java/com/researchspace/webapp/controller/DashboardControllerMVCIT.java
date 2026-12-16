@@ -2,9 +2,11 @@ package com.researchspace.webapp.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
 
 import com.researchspace.model.User;
 import com.researchspace.model.comms.MessageOrRequest;
@@ -14,6 +16,9 @@ import com.researchspace.model.record.StructuredDocument;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 
 public class DashboardControllerMVCIT extends MVCTestBase {
@@ -50,6 +55,44 @@ public class DashboardControllerMVCIT extends MVCTestBase {
         .perform(get("/dashboard/ajax/listNotifications").principal(sender::getUsername))
         .andExpect(status().isOk())
         .andExpect(model().attributeExists("paginationList", "notificationList", "timeOfListing"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/dashboard/ajax/listNotifications,dashboard/notifications_ajax",
+    "/dashboard/ajax/allMessages,dashboard/messages_ajax",
+    "/dashboard/ajax/listMyRequests,dashboard/myrequests_ajax",
+    "/dashboard,dashboard/dashboard"
+  })
+  public void jspControllersRenderExpectedHtmlView(String path, String expectedView)
+      throws Exception {
+    User sender = createInitAndLoginAnyUser();
+    logoutAndLoginAs(sender);
+
+    this.mockMvc
+        .perform(get(path).principal(sender::getUsername).accept(MediaType.TEXT_HTML))
+        .andExpect(status().isOk())
+        .andExpect(view().name(expectedView));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "/dashboard/ajax/listNotifications,dashboard/notifications_ajax",
+    "/dashboard/ajax/allMessages,dashboard/messages_ajax",
+    "/dashboard/ajax/listMyRequests,dashboard/myrequests_ajax",
+    "/dashboard,dashboard/dashboard"
+  })
+  public void jspControllersPreferHtmlForAxiosAcceptHeader(String path, String expectedView)
+      throws Exception {
+    User sender = createInitAndLoginAnyUser();
+    logoutAndLoginAs(sender);
+
+    this.mockMvc
+        .perform(
+            get(path)
+                .principal(sender::getUsername)
+                .accept(MediaType.APPLICATION_JSON, MediaType.TEXT_PLAIN, MediaType.ALL))
+        .andExpect(forwardedUrl("/WEB-INF/pages/" + expectedView + ".jsp"));
   }
 
   /**
