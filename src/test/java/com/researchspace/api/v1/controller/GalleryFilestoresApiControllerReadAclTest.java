@@ -9,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.api.v1.auth.ApiRuntimeException;
 import com.researchspace.model.User;
 import com.researchspace.model.field.LocalizedIOException;
 import com.researchspace.model.netfiles.NfsFileStore;
@@ -178,12 +179,12 @@ class GalleryFilestoresApiControllerReadAclTest {
         .when(nfsClient)
         .tryConnectAndReadTarget("");
 
-    LocalizedIOException refused =
+    ApiRuntimeException refused =
         assertThrows(
-            LocalizedIOException.class,
+            ApiRuntimeException.class,
             () -> controller.loginToFilesystem(1L, credentials, null, user));
 
-    assertEquals("netFileStores.irods.httpApi.unsupportedVersion", refused.getMessage());
+    assertEquals("netFileStores.irods.httpApi.unsupportedVersion", refused.getErrorCode());
     verify(credentialsStore).removeUserCredentialsForFilesystem(user, 1L);
   }
 

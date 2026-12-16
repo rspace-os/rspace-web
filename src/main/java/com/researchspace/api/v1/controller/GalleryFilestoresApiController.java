@@ -1,6 +1,7 @@
 package com.researchspace.api.v1.controller;
 
 import com.researchspace.api.v1.GalleryFilestoresApi;
+import com.researchspace.api.v1.auth.ApiRuntimeException;
 import com.researchspace.api.v1.model.ApiExternalStorageOperationInfo;
 import com.researchspace.api.v1.model.ApiExternalStorageOperationResult;
 import com.researchspace.api.v1.model.ApiGalleryFilestoreAuditInfo;
@@ -334,7 +335,7 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
       @RequestBody @Valid ApiNfsCredentials credentials,
       BindingResult errors,
       @RequestAttribute(name = "user") User user)
-      throws BindException, IOException {
+      throws BindException {
 
     assertFilestoresApiEnabled(user);
     NfsFileSystem filesystem = nfsManager.getFileSystem(filesystemId);
@@ -345,9 +346,10 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
       nfsClient.tryConnectAndReadTarget("");
     } catch (Exception e) {
       credentialsStore.removeUserCredentialsForFilesystem(user, filesystemId);
-      // a reason the connector worded is shown as it is, not as "Wrong credentials?"
+      // a reason the connector worded is shown as it is (422), not as "Wrong credentials?" (403);
+      // its message is its code, and the connector's codes take no arguments
       if (e.getCause() instanceof LocalizedIOException coded) {
-        throw coded;
+        throw new ApiRuntimeException(coded.getMessage());
       }
       throw new ExternalApiAuthorizationException(
           "Error connecting to filesystem ["
