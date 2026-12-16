@@ -916,9 +916,12 @@ class IrodsHttpApiTest {
   }
 
   private void expectCollectionStat(String answer) {
+    expectCollectionStat(SHARED, answer);
+  }
+
+  private void expectCollectionStat(String path, String answer) {
     server
-        .expect(
-            requestToPathWithQuery(BASE + "/collections", Map.of("op", "stat", "lpath", SHARED)))
+        .expect(requestToPathWithQuery(BASE + "/collections", Map.of("op", "stat", "lpath", path)))
         .andExpect(method(HttpMethod.GET))
         .andRespond(withSuccess(answer, MediaType.APPLICATION_JSON));
   }
@@ -943,35 +946,44 @@ class IrodsHttpApiTest {
 
   static Stream<Arguments> collectionStatsThatNeedNoMembershipRequest() {
     return Stream.of(
-        Arguments.of(collectionStat("false", "[" + BOB_OWNS + "]"), true),
+        Arguments.of(SHARED, collectionStat("false", "[" + BOB_OWNS + "]"), true),
         Arguments.of(
+            SHARED,
             collectionStat(
                 "true", "[" + BOB_OWNS + "," + alice("own", "rodsuser", "tempZone") + "]"),
             true),
         Arguments.of(
-            collectionStat("true", "[" + alice("own", "rodsadmin", "tempZone") + "]"), true),
+            SHARED,
+            collectionStat("true", "[" + alice("own", "rodsadmin", "tempZone") + "]"),
+            true),
         Arguments.of(
+            SHARED,
             collectionStat(
                 "true",
                 "[" + BOB_OWNS + "," + alice("modify_object", "rodsuser", "tempZone") + "]"),
             false),
         Arguments.of(
-            collectionStat("true", "[" + alice("own", "rodsuser", "otherZone") + "]"), false),
-        Arguments.of(collectionStat("\"no\"", "[" + BOB_OWNS + "]"), false),
-        Arguments.of(collectionStat("true", "{}"), false),
-        Arguments.of("{\"irods_response\":{\"status_code\":0},\"permissions\":[]}", false),
-        Arguments.of("{\"irods_response\":{\"status_code\":-170000}}", false));
+            SHARED,
+            collectionStat("true", "[" + alice("own", "rodsuser", "otherZone") + "]"),
+            false),
+        Arguments.of(SHARED, collectionStat("\"no\"", "[" + BOB_OWNS + "]"), false),
+        Arguments.of(SHARED, collectionStat("true", "{}"), false),
+        Arguments.of(SHARED, "{\"irods_response\":{\"status_code\":0},\"permissions\":[]}", false),
+        Arguments.of(SHARED, "{\"irods_response\":{\"status_code\":-170000}}", false),
+        // no zone segment to compare an entry with
+        Arguments.of(
+            "/", collectionStat("true", "[" + alice("own", "rodsuser", "tempZone") + "]"), false));
   }
 
   // false means "not shown", which the move answers with a direct write
   @ParameterizedTest
   @MethodSource("collectionStatsThatNeedNoMembershipRequest")
-  void theCollectionStatSaysWhetherTheUserOwnsWhatTheyCreate(String answer, boolean owns)
-      throws IOException {
+  void theCollectionStatSaysWhetherTheUserOwnsWhatTheyCreate(
+      String path, String answer, boolean owns) throws IOException {
     expectLogin();
-    expectCollectionStat(answer);
+    expectCollectionStat(path, answer);
 
-    assertEquals(owns, api.ownsWhatItCreatesIn(SHARED));
+    assertEquals(owns, api.ownsWhatItCreatesIn(path));
     server.verify();
   }
 

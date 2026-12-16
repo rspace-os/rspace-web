@@ -247,7 +247,11 @@ public class IrodsHttpApi {
     if (!inheritance.booleanValue()) {
       return true;
     }
-    String zone = collectionPath.split("/")[1];
+    String[] segments = collectionPath.split("/");
+    if (segments.length < 2) {
+      return false;
+    }
+    String zone = segments[1];
     List<String> ownGroups = new ArrayList<>();
     for (JsonNode entry : permissions) {
       if (!"own".equals(entry.path("perm").asText())) {
