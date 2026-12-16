@@ -778,10 +778,12 @@ class IrodsHttpApiTest {
     expectWrite();
     expectStoredSize("a.bin", 1000L);
 
-    assertThrows(
-        IrodsHttpApi.IncompleteWriteException.class,
-        () -> api.write(source, "/tempZone/home/alice/a.bin"));
+    IrodsHttpApi.IncompleteWriteException failed =
+        assertThrows(
+            IrodsHttpApi.IncompleteWriteException.class,
+            () -> api.write(source, "/tempZone/home/alice/a.bin"));
     server.verify();
+    assertEquals(7L, failed.id());
   }
 
   @Test

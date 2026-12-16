@@ -316,7 +316,7 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
       stored = api.write(file, partial);
     } catch (IrodsHttpApi.IncompleteWriteException e) {
       log.warn("iRODS stored {} incompletely", partial, e);
-      return failed(recordId, file, "incompleteUpload", partial, null);
+      return failed(recordId, file, "incompleteUpload", partial, e.id());
     } catch (IOException e) {
       log.warn("iRODS did not store {}", partial, e);
       return failed(recordId, file, "writeFailed", partial, null);
@@ -361,7 +361,7 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
   }
 
   // remove deletes for good, so it is sent only for this move's partial file, and only when a
-  // lookup has just found it with the move's own id (unknown when the write failed). True when
+  // lookup has just found it with the move's own id (unknown when the write was refused). True when
   // nothing of the move is left.
   private boolean removePartialFile(String partial, Long id) {
     try {
