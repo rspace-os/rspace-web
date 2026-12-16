@@ -3,32 +3,22 @@ package com.researchspace.properties;
 import static org.junit.jupiter.api.Assertions.assertAll;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.researchspace.testutils.WithSpringContext;
 import java.io.IOException;
 import java.util.Properties;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
-import org.springframework.beans.factory.config.ConfigurableBeanFactory;
-import org.springframework.context.support.GenericXmlApplicationContext;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.support.PropertiesLoaderUtils;
+import org.springframework.test.context.ContextConfiguration;
 
+@WithSpringContext
+@ContextConfiguration(locations = "classpath:applicationContext-resources.xml")
 class DeploymentPropertiesPrecedenceTest {
 
-  private static GenericXmlApplicationContext context;
-  private static ConfigurableBeanFactory beanFactory;
-
-  @BeforeAll
-  static void loadPropertyPlaceholders() {
-    context = new GenericXmlApplicationContext("classpath:applicationContext-resources.xml");
-    beanFactory = context.getBeanFactory();
-  }
-
-  @AfterAll
-  static void close() {
-    context.close();
-  }
+  @Autowired private ConfigurableApplicationContext context;
 
   @Test
   void defaultDeploymentValueWinsOverInlineDefault() throws IOException {
@@ -68,7 +58,7 @@ class DeploymentPropertiesPrecedenceTest {
     return PropertiesLoaderUtils.loadProperties(new ClassPathResource(classpathLocation));
   }
 
-  private static String resolve(String placeholder) {
-    return beanFactory.resolveEmbeddedValue(placeholder);
+  private String resolve(String placeholder) {
+    return context.getBeanFactory().resolveEmbeddedValue(placeholder);
   }
 }
