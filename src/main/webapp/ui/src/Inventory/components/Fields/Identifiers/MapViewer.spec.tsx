@@ -1,5 +1,5 @@
 import { cleanup, render } from "@testing-library/react";
-import { TileLayer } from "leaflet";
+import { Map as LeafletMap, TileLayer } from "leaflet";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { MapViewerWithAllShapes, MapViewerWithPointOnly } from "./MapViewer.story";
 import { MapViewerPage } from "./pageObjects/MapViewerPage";
@@ -23,9 +23,9 @@ describe("MapViewer", () => {
 
     await expect.element(map.map).toBeInTheDocument();
     expect(map.map.elements()).toHaveLength(1);
-    await expect.element(map.point).toBeInTheDocument();
-    await expect.element(map.box).toBeInTheDocument();
-    await expect.element(map.polygon).toBeInTheDocument();
+    await expect.element(map.point).toBeVisible();
+    await expect.element(map.box).toBeVisible();
+    await expect.element(map.polygon).toBeVisible();
     expect(map.shapes.elements()).toHaveLength(3);
     await expect.element(map.attribution).toBeInTheDocument();
   });
@@ -50,6 +50,16 @@ describe("MapViewer", () => {
     await map.toggle(map.pointSwitch);
     await expect.element(map.point).toBeInTheDocument();
     expect(map.shapes.elements()).toHaveLength(1);
+  });
+
+  test("unmounting tears down the map", async () => {
+    const remove = vi.spyOn(LeafletMap.prototype, "remove");
+    const { unmount } = render(<MapViewerWithAllShapes />);
+    await expect.element(new MapViewerPage().map).toBeInTheDocument();
+
+    unmount();
+
+    expect(remove).toHaveBeenCalledTimes(1);
   });
 
   test("incomplete box and polygon are not drawn and cannot be switched on", async () => {
