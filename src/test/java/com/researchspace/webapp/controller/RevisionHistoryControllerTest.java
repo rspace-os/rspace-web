@@ -221,6 +221,8 @@ public class RevisionHistoryControllerTest {
     Mockito.when(permissionUtils.isPermitted(doc, PermissionType.READ, user)).thenReturn(true);
     Mockito.when(auditMgr.getNumRevisionsForDocument(Mockito.eq(1L), Mockito.any())).thenReturn(25);
     Model model = new ExtendedModelMap();
+    RevisionSearchCriteria search = new RevisionSearchCriteria();
+    search.setModifiedBy("someone");
 
     revisionHistoryCtrller.getListOfVersionsAjax(
         1L,
@@ -228,7 +230,7 @@ public class RevisionHistoryControllerTest {
         settingsKey,
         mockPrincipal,
         PaginationCriteria.createDefaultForClass(AuditedRecord.class),
-        new RevisionSearchCriteria());
+        search);
 
     List<PaginationObject> pages =
         (List<PaginationObject>) model.getAttribute(PaginationUtil.PAGINATION_LIST_MODEL_ATTR_NAME);
@@ -236,7 +238,9 @@ public class RevisionHistoryControllerTest {
         pages.stream().map(PaginationObject::getLink).filter(link -> !"#".equals(link)).toList();
     assertThat(links).isNotEmpty();
     for (String link : links) {
-      assertThat(link).startsWith("/workspace/revisionHistory/ajax/list/1?");
+      assertThat(link)
+          .startsWith("/workspace/revisionHistory/ajax/list/1?")
+          .contains("modifiedBy=someone");
       if (settingsKey == null || settingsKey.isEmpty()) {
         assertThat(link).doesNotContain("settingsKey");
       } else {
