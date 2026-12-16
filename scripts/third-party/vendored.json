@@ -1,0 +1,1159 @@
+{
+  "vendored": [
+    {
+      "name": "Apprise-v2",
+      "version": "commit b132664a1d",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/Apprise-v2",
+      "modified": "RSpace added an Apprise 1.5 compatibility function and changed the dialog sizing, layering and Enter key handling.",
+      "source": "https://raw.githubusercontent.com/ThrivingKings/Apprise/1ec371fcac5096a77742262d1402c76d251a80b7/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/apprise.txt"
+        }
+      ]
+    },
+    {
+      "name": "jQuery BlockUI",
+      "version": "2.70.0",
+      "license": "MIT OR GPL (version not stated)",
+      "path": "src/main/webapp/scripts/bower_components/blockui",
+      "modified": "RSpace raised the default overlay z-index and changed how the blocked area is sized; see RSpace_changelog.md in the same folder.",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/bower_components/blockui/jquery.blockUI.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "blueimp jQuery File Upload",
+      "version": "9.11.2",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/blueimp-file-upload",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/bower_components/blueimp-file-upload/js/jquery.fileupload.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "Bootstrap",
+      "version": "3.3.7",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/bootstrap",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/bootstrap/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "Bootstrap (namespaced CSS)",
+      "version": "3.3.4",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bootstrap-namespace",
+      "modified": "RSpace prefixed every Bootstrap style with the .bootstrap-namespace class.",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/bootstrap-namespace/bootstrap-namespace.css"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "Bootstrap (custom flat theme CSS)",
+      "version": "3.x",
+      "license": "MIT",
+      "path": "src/main/webapp/styles/bootstrap-custom-flat.css",
+      "modified": "RSpace prefixed the styles with the .bootstrap-custom-flat class and pointed the Roboto import at a local copy; see bootstrap-custom-flat_readme.md in the same folder.",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/bootstrap/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "Glyphicons Halflings (Bootstrap font)",
+      "version": "3.3.7",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/fonts",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/bootstrap/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "FileSaver.js",
+      "version": "1.3.6",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/file-saverjs",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/file-saverjs/LICENSE.md"
+        }
+      ]
+    },
+    {
+      "name": "Font Awesome",
+      "version": "4.7.0",
+      "license": "OFL-1.1 AND MIT",
+      "path": "src/main/webapp/scripts/bower_components/font-awesome",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/bower_components/font-awesome/css/font-awesome.css"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/OFL-1.1.txt"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "Font Awesome icon subset (Fontello)",
+      "version": "Unknown",
+      "license": "OFL-1.1",
+      "path": "src/main/webapp/styles/fontello-key",
+      "texts": [
+        {
+          "file": "src/main/webapp/styles/fontello-key/LICENSE.txt"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/OFL-1.1.txt"
+        }
+      ]
+    },
+    {
+      "name": "Fontello icon font (Font Awesome, Entypo, Typicons and Elusive glyphs)",
+      "version": "Unknown",
+      "license": "OFL-1.1",
+      "path": "src/main/webapp/styles/fontello.css",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/OFL-1.1.txt"
+        }
+      ]
+    },
+    {
+      "name": "Font Awesome Free icon (inline SVG)",
+      "version": "6.4.2",
+      "license": "CC-BY-4.0",
+      "path": "src/main/webapp/scripts/pages/coreEditor.js",
+      "source": "https://raw.githubusercontent.com/FortAwesome/Font-Awesome/6.4.2/LICENSE.txt",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/font-awesome-6.txt"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/CC-BY-4.0.txt"
+        }
+      ]
+    },
+    {
+      "name": "Roboto font",
+      "version": "v18 (Google Fonts)",
+      "license": "Apache-2.0",
+      "path": "src/main/webapp/styles/google-roboto-font",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/Apache-2.0.txt"
+        }
+      ]
+    },
+    {
+      "name": "Tag-it",
+      "version": "2.0 (commit 6ccd2de95e)",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/jquery-tagit",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/jquery-tagit/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "jQuery UI",
+      "version": "1.11.4",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/jquery-ui",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/jquery-ui/LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "name": "Fancytree",
+      "version": "2.27.0",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/jquery.fancytree",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/jquery.fancytree/LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "name": "jQuery.scrollTo",
+      "version": "2.1.2",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/jquery.scrollTo",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/jquery.scrollTo/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "jQuery",
+      "version": "2.1.3",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/jquery",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/jquery/MIT-LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "name": "jQuery Timepicker Addon",
+      "version": "1.5.4",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/jqueryui-timepicker-addon",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/bower_components/jqueryui-timepicker-addon/dist/jquery-ui-timepicker-addon.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "jQuery UI MultiDatesPicker",
+      "version": "1.6.4",
+      "license": "MIT OR GPL-2.0-only",
+      "path": "src/main/webapp/scripts/bower_components/jqui-multi-dates-picker",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/bower_components/jqui-multi-dates-picker/jquery-ui.multidatespicker.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "js-owncloud-client",
+      "version": "commit b50436f358",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/js-owncloud-client",
+      "modified": "RSpace added nextcloud_owncloud.js, a copy of owncloud.js that exposes the client as window.nextcloud.",
+      "source": "https://raw.githubusercontent.com/owncloud/owncloud-sdk/7e9bae66458757785b632fc4faf38d8721b0d9e9/LICENSE.md",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/js-owncloud-client.txt"
+        }
+      ]
+    },
+    {
+      "name": "jsTimezoneDetect",
+      "version": "1.0.5",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/jstz-detect",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/bower_components/jstz-detect/jstz.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "math.js",
+      "version": "3.17.0",
+      "license": "Apache-2.0",
+      "path": "src/main/webapp/scripts/bower_components/mathjs",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/mathjs/LICENSE"
+        },
+        {
+          "file": "src/main/webapp/scripts/bower_components/mathjs/NOTICE"
+        }
+      ]
+    },
+    {
+      "name": "mustache.js",
+      "version": "4.2.0",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/mustache",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/mustache/v420/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "PhotoSwipe",
+      "version": "4.1.1",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/photoswipe",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/photoswipe/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "Select2",
+      "version": "4.0.13",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/bower_components/select2",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/select2/LICENSE.md"
+        }
+      ]
+    },
+    {
+      "name": "TableExport",
+      "version": "4.0.11",
+      "license": "Apache-2.0",
+      "path": "src/main/webapp/scripts/bower_components/tableexport.js",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/bower_components/tableexport.js/LICENSE.txt"
+        }
+      ]
+    },
+    {
+      "name": "TinyMCE",
+      "version": "5.10.9",
+      "license": "LGPL-2.1-only",
+      "path": "src/main/webapp/scripts/tinymce/tinymce5109",
+      "modified": "RSpace changed the table, codesample, link and fullscreen plugins, the theme's font buttons and the dialog height; see src/main/webapp/scripts/tinymce/RSpace_tinymce_changelog.txt.",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/tinymce/tinymce5109/license.txt"
+        }
+      ]
+    },
+    {
+      "name": "DOMPurify",
+      "version": "3.4.17",
+      "license": "MPL-2.0 OR Apache-2.0",
+      "path": "src/main/webapp/scripts/tinymce/tinymce5109/dompurify.min.js",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/tinymce/tinymce5109/dompurify.min.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/Apache-2.0.txt"
+        }
+      ]
+    },
+    {
+      "name": "tinyMCE-mention",
+      "version": "4.0.2 (commit 8653f4908f)",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/externalTinymcePlugins/mention",
+      "source": "https://raw.githubusercontent.com/StevenDevooght/tinyMCE-mention/8653f4908f5f83b3a0acf0216078641d70d3d3f9/README.md",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/tinymce-mention.txt"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "TinyMCE line height plugin",
+      "version": "commit a1ccd431d5",
+      "license": "LGPL-2.1-only",
+      "path": "src/main/webapp/scripts/externalTinymcePlugins/lineheight",
+      "modified": "RSpace removed the plugin's line-height icon registration.",
+      "source": "https://raw.githubusercontent.com/castler/tinymce-line-height-plugin/a1ccd431d56f736d550511aa96bae55de2299c20/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/tinymce-line-height-plugin.txt"
+        }
+      ]
+    },
+    {
+      "name": "Handsontable",
+      "version": "0.19.0",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontableCE",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/handsontableCE/handsontable.full.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "handsontable-ruleJS",
+      "version": "Unknown",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontable-ruleJS",
+      "texts": [
+        {
+          "file": "src/main/webapp/scripts/handsontable-ruleJS/LICENSE"
+        }
+      ]
+    },
+    {
+      "name": "RuleJS",
+      "version": "0.0.3",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontable-ruleJS/lib/ruleJS",
+      "source": "https://raw.githubusercontent.com/handsontable/ruleJS/749daf082d9533563ab098041a24dcd021ed625d/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/rulejs.txt"
+        }
+      ]
+    },
+    {
+      "name": "formula.js",
+      "version": "Unknown",
+      "license": "MIT AND Apache-2.0",
+      "path": "src/main/webapp/scripts/handsontable-ruleJS/lib/formulajs",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/handsontable-ruleJS/lib/formulajs/formula.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/Apache-2.0.txt"
+        }
+      ]
+    },
+    {
+      "name": "JavaScript MD5",
+      "version": "1.0.1",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontable-ruleJS/lib/js-md5",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/handsontable-ruleJS/lib/js-md5/md5.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "jStat",
+      "version": "commit 0243df188a",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontable-ruleJS/lib/jstat",
+      "source": "https://raw.githubusercontent.com/jstat/jstat/0243df188ac3474c9116a80acc332a8c20125eef/MIT-LICENSE.txt",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/jstat.txt"
+        }
+      ]
+    },
+    {
+      "name": "Lo-Dash",
+      "version": "2.4.1",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontable-ruleJS/lib/lodash",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/handsontable-ruleJS/lib/lodash/lodash.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "Moment.js",
+      "version": "2.9.0",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontable-ruleJS/lib/moment",
+      "source": "https://raw.githubusercontent.com/moment/moment/2.9.0/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/moment.txt"
+        }
+      ]
+    },
+    {
+      "name": "Numeral.js",
+      "version": "1.5.3",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontable-ruleJS/lib/numeral",
+      "source": "https://raw.githubusercontent.com/adamwdraper/Numeral-js/1.5.3/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/numeral.txt"
+        }
+      ]
+    },
+    {
+      "name": "numeric.js",
+      "version": "1.2.6",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontable-ruleJS/lib/numericjs",
+      "source": "https://raw.githubusercontent.com/sloisel/numeric/v1.2.6/license.txt",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/numeric.txt"
+        }
+      ]
+    },
+    {
+      "name": "underscore.string",
+      "version": "2.3.2",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontable-ruleJS/lib/underscore.string",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/handsontable-ruleJS/lib/underscore.string/underscore.string.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "jQuery Simply Countable",
+      "version": "0.4.2",
+      "license": "MIT OR GPL (version not stated)",
+      "path": "src/main/webapp/scripts/jquery-simply-countable",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/jquery-simply-countable/jquery.simplyCountable.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "jQuery File Tree",
+      "version": "1.01",
+      "license": "MIT OR GPL (version not stated)",
+      "path": "src/main/webapp/scripts/jqueryFileTree",
+      "modified": "RSpace added connection error handling and extra callbacks (version 1.01_rs3, see the history in jqueryFileTree.js).",
+      "texts": [
+        {
+          "header": "src/main/webapp/scripts/jqueryFileTree/jqueryFileTree.js"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "jQuery Toast Message",
+      "version": "commit 6f5d7bf781",
+      "license": "Apache-2.0",
+      "path": "src/main/webapp/scripts/jquery.toastmessage.js",
+      "modified": "RSpace added a callback that adjusts the layout of short messages; the matching styles are in src/main/webapp/styles/jquery.toastmessage.css.",
+      "source": "https://github.com/akquinet/jquery-toastmessage-plugin/tree/6f5d7bf781d4e8ec5e1a82aa23728f5307a6e28a",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/jquery-toastmessage.txt"
+        },
+        {
+          "file": "scripts/third-party/licenses/jquery-toastmessage-notice.txt"
+        }
+      ]
+    },
+    {
+      "name": "Prism",
+      "version": "1.30.0",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/prism",
+      "source": "https://raw.githubusercontent.com/PrismJS/prism/v1.30.0/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/prism.txt"
+        }
+      ]
+    },
+    {
+      "name": "Microsoft Teams JavaScript SDK",
+      "version": "1.0",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/pages/connect/msteams/MicrosoftTeams_sdk_v1.0.min.js",
+      "source": "https://raw.githubusercontent.com/OfficeDev/microsoft-teams-library-js/0157a40117205915f8cef0d80d0c99b2620253bf/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/microsoft-teams-sdk.txt"
+        }
+      ]
+    }
+  ],
+  "copied": [
+    "tinymce"
+  ],
+  "overrides": {
+    "asap": {
+      "license": "MIT"
+    },
+    "email-validator": {
+      "license": "Unlicense"
+    },
+    "org.mnode.ical4j:ical4j": {
+      "license": "BSD-3-Clause",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/ical4j.txt"
+        }
+      ]
+    },
+    "com.github.junrar:junrar": {
+      "license": "UnRAR",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/junrar.txt"
+        }
+      ]
+    },
+    "jaxen:jaxen": {
+      "license": "BSD-3-Clause",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/jaxen.txt"
+        }
+      ]
+    },
+    "org.irods.jargon:jargon-core": {
+      "license": "BSD-3-Clause",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/jargon.txt"
+        }
+      ]
+    },
+    "xmlpull:xmlpull": {
+      "license": "Public Domain",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/xmlpull.txt"
+        }
+      ]
+    },
+    "org.zeromq:jeromq": {
+      "license": "MPL-2.0",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
+        }
+      ]
+    },
+    "com.epam:parso": {
+      "license": "Apache-2.0",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/Apache-2.0.txt"
+        }
+      ]
+    },
+    "xalan:serializer": {
+      "license": "Apache-2.0",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/Apache-2.0.txt"
+        }
+      ]
+    },
+    "xalan:xalan": {
+      "license": "Apache-2.0"
+    },
+    "com.github.rspace-os:dataverse-client-java": {
+      "license": "Apache-2.0",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/Apache-2.0.txt"
+        }
+      ]
+    },
+    "com.github.albfernandez:juniversalchardet": {
+      "license": "MPL-1.1 OR GPL-3.0-only OR LGPL-3.0-only",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/MPL-1.1.txt"
+        }
+      ]
+    },
+    "org.hibernate.search:hibernate-search-mapper-orm": {
+      "license": "LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
+        }
+      ]
+    },
+    "org.hibernate.search:hibernate-search-engine": {
+      "license": "LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
+        }
+      ]
+    },
+    "org.hibernate.search:hibernate-search-mapper-pojo-base": {
+      "license": "LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
+        }
+      ]
+    },
+    "org.hibernate.search:hibernate-search-util-common": {
+      "license": "LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
+        }
+      ]
+    },
+    "org.hibernate.search:hibernate-search-backend-lucene": {
+      "license": "LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
+        }
+      ]
+    },
+    "org.jrobin:jrobin": {
+      "license": "LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
+        }
+      ]
+    },
+    "org.swinglabs:pdf-renderer": {
+      "license": "LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
+        }
+      ]
+    },
+    "org.jfree:jfreechart": {
+      "license": "LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
+        }
+      ]
+    },
+    "org.jfree:jcommon": {
+      "license": "LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
+        }
+      ]
+    },
+    "com.github.rspace-os:snapgene-java-client": {
+      "license": "AGPL-3.0",
+      "texts": [
+        {
+          "file": "LICENSE"
+        }
+      ]
+    },
+    "com.github.rspace-os:fieldmark-java-client": {
+      "license": "AGPL-3.0",
+      "texts": [
+        {
+          "file": "LICENSE"
+        }
+      ]
+    },
+    "com.github.rspace-os:galaxy-java-client": {
+      "license": "AGPL-3.0",
+      "texts": [
+        {
+          "file": "LICENSE"
+        }
+      ]
+    },
+    "com.github.rspace-os:figshare-client-java": {
+      "license": "Apache-2.0",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/Apache-2.0.txt"
+        }
+      ]
+    },
+    "com.github.rspace-os:dryad-java-client": {
+      "license": "Apache-2.0",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/Apache-2.0.txt"
+        }
+      ]
+    },
+    "com.github.rspace-os:zenodo-java-client": {
+      "license": "Apache-2.0",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/Apache-2.0.txt"
+        }
+      ]
+    },
+    "com.github.rspace-os:argos-java-client": {
+      "license": "Apache-2.0",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/Apache-2.0.txt"
+        }
+      ]
+    },
+    "com.github.rspace-os:raid-java-client": {
+      "license": "GPL-3.0-only",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/GPL-3.0-only.txt"
+        }
+      ]
+    },
+    "com.github.librepdf:openpdf": {
+      "license": "MPL-2.0 OR LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
+        }
+      ]
+    },
+    "com.github.librepdf.openpdf:openpdf": {
+      "license": "MPL-2.0 OR LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
+        }
+      ]
+    },
+    "com.github.librepdf.openpdf:openpdf-fonts-extra": {
+      "license": "(MPL-2.0 OR LGPL-2.1-or-later) AND OFL-1.1",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
+        },
+        {
+          "file": "scripts/third-party/licenses/openpdf-liberation-fonts.txt"
+        }
+      ]
+    },
+    "com.github.librepdf.openpdf:pdf-swing": {
+      "license": "MPL-2.0 OR LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
+        }
+      ]
+    },
+    "com.github.librepdf.openpdf:pdf-toolbox": {
+      "license": "MPL-2.0 OR LGPL-2.1-or-later",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
+        }
+      ]
+    },
+    "com.google.protobuf:protobuf-java": {
+      "license": "BSD-3-Clause",
+      "source": "https://raw.githubusercontent.com/protocolbuffers/protobuf/v3.25.8/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/protobuf.txt"
+        }
+      ]
+    },
+    "org.reactivestreams:reactive-streams": {
+      "license": "MIT-0",
+      "source": "https://raw.githubusercontent.com/reactive-streams/reactive-streams-jvm/v1.0.4/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/reactive-streams.txt"
+        }
+      ]
+    },
+    "eu.neilalexander:jnacl": {
+      "license": "BSD-2-Clause",
+      "source": "https://raw.githubusercontent.com/neilalexander/jnacl/3f61ee48cfb0b0cd569c4596023cd108b4f0403a/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/jnacl.txt"
+        }
+      ]
+    },
+    "com.mattbertolini:liquibase-slf4j": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/mattbertolini/liquibase-slf4j/v5.0.0/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/liquibase-slf4j.txt"
+        }
+      ]
+    },
+    "com.googlecode.plist:dd-plist": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/3breadt/dd-plist/v1.28.0/LICENSE.txt",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/dd-plist.txt"
+        }
+      ]
+    },
+    "org.ow2.asm:asm": {
+      "license": "BSD-3-Clause",
+      "source": "https://gitlab.ow2.org/asm/asm/-/raw/ASM_9_8/LICENSE.txt",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/asm.txt"
+        }
+      ]
+    },
+    "org.tallison:jmatio": {
+      "license": "BSD-3-Clause",
+      "source": "https://raw.githubusercontent.com/tballison/jmatio/29b55a097e43311d24a3e0523cbd986c13aa3fff/LICENSE.txt",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/jmatio.txt"
+        }
+      ]
+    },
+    "com.github.virtuald:curvesapi": {
+      "license": "BSD-3-Clause",
+      "source": "https://raw.githubusercontent.com/virtuald/curvesapi/1.08/license.txt",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/curvesapi.txt"
+        }
+      ]
+    },
+    "org.brotli:dec": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/google/brotli/a015b426832a5d7a0bec500b7a8b1ae9fcd0c6d0/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/brotli.txt"
+        }
+      ]
+    },
+    "org.jsoup:jsoup": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/jhy/jsoup/jsoup-1.23.2/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/jsoup.txt"
+        }
+      ]
+    },
+    "org.semver4j:semver4j": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/semver4j/semver4j/v6.0.0/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/semver4j.txt"
+        }
+      ]
+    },
+    "org.antlr:antlr4-runtime": {
+      "license": "BSD-3-Clause",
+      "source": "https://raw.githubusercontent.com/antlr/antlr4/4.13.0/LICENSE.txt",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/antlr4.txt"
+        }
+      ]
+    },
+    "net.engio:mbassador": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/bennidi/mbassador/1.3.0/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/mbassador.txt"
+        }
+      ]
+    },
+    "javax.measure:unit-api": {
+      "license": "BSD-3-Clause",
+      "source": "https://raw.githubusercontent.com/unitsofmeasurement/unit-api/2.2/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/unit-api.txt"
+        }
+      ]
+    },
+    "tech.uom.lib:uom-lib-common": {
+      "license": "BSD-3-Clause",
+      "source": "https://raw.githubusercontent.com/unitsofmeasurement/uom-lib/2.0/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/uom-lib.txt"
+        }
+      ]
+    },
+    "io.tus.java.client:tus-java-client": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/tus/tus-java-client/0.5.1/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/tus-java-client.txt"
+        }
+      ]
+    },
+    "com.sun.istack:istack-commons-runtime": {
+      "license": "BSD-3-Clause",
+      "source": "https://raw.githubusercontent.com/eclipse-ee4j/jaxb-istack-commons/4.1.2/LICENSE.md",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/istack-commons.txt"
+        }
+      ]
+    },
+    "com.beetstra.jutf7:jutf7": {
+      "license": "MIT",
+      "source": "https://svn.code.sf.net/p/jutf7/code/tags/jutf7-1.0.0/LICENSE.txt",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/jutf7.txt"
+        }
+      ]
+    },
+    "com.thoughtworks.xstream:xstream": {
+      "license": "BSD-3-Clause",
+      "source": "https://raw.githubusercontent.com/x-stream/xstream/XSTREAM_1_4_21/LICENSE.txt",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/xstream.txt"
+        }
+      ]
+    },
+    "org.slf4j:slf4j-api": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/qos-ch/slf4j/v_2.0.2/LICENSE.txt",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/slf4j.txt"
+        }
+      ]
+    },
+    "@headlessui/vue": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/tailwindlabs/headlessui/@headlessui/vue@v1.7.23/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/headlessui.txt"
+        }
+      ]
+    },
+    "@scalar/api-reference": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/scalar/scalar/b4a8e1708587eea8c557ed83e29f7d7fede5a130/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/scalar.txt"
+        }
+      ]
+    },
+    "rehype-katex": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/remarkjs/remark-math/rehype-katex@7.0.1/license",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/remark-math.txt"
+        }
+      ]
+    },
+    "remark-math": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/remarkjs/remark-math/6.0.0/license",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/remark-math.txt"
+        }
+      ]
+    },
+    "com.segment.analytics.java:analytics": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/segmentio/analytics-java/analytics-parent-3.5.5/README.md",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/segment-analytics-java.txt"
+        }
+      ]
+    },
+    "com.segment.analytics.java:analytics-core": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/segmentio/analytics-java/analytics-parent-3.5.5/README.md",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/segment-analytics-java.txt"
+        }
+      ]
+    },
+    "org.codehaus.mojo:animal-sniffer-annotations": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/mojohaus/animal-sniffer/animal-sniffer-parent-1.14/animal-sniffer-annotations/src/main/java/org/codehaus/mojo/animal_sniffer/IgnoreJRERequirement.java",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/animal-sniffer.txt"
+        }
+      ]
+    },
+    "@scalar/schemas": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/scalar/scalar/b4a8e1708587eea8c557ed83e29f7d7fede5a130/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/scalar.txt"
+        }
+      ]
+    },
+    "@scalar/workspace-store": {
+      "license": "MIT",
+      "source": "https://raw.githubusercontent.com/scalar/scalar/b4a8e1708587eea8c557ed83e29f7d7fede5a130/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/scalar.txt"
+        }
+      ]
+    },
+    "com.adobe.xmp:xmpcore": {
+      "license": "BSD-3-Clause",
+      "noCopyrightHolder": "The published jar and POM include no licence file, and the POM's source repository is not public."
+    },
+    "@mui/x-chat": {
+      "license": "MIT",
+      "noCopyrightHolder": "The npm package and its source folder at the release commit include no licence file."
+    },
+    "@mui/x-chat-headless": {
+      "license": "MIT",
+      "noCopyrightHolder": "The npm package and its source folder at the release commit include no licence file."
+    },
+    "fast-bmp": {
+      "license": "MIT",
+      "noCopyrightHolder": "The npm package and its repository include no licence file."
+    }
+  }
+}

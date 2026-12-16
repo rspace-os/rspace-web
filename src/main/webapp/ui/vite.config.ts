@@ -367,6 +367,8 @@ export default defineConfig(async ({ mode }) => {
     build: {
       outDir: "dist",
       manifest: true,
+      // Read by scripts/third-party-licenses.ts, which writes the shipped third-party licences file.
+      license: { fileName: ".vite/licenses.json" },
       sourcemap: true,
       rolldownOptions: {
         input: resolvedBundleEntries,

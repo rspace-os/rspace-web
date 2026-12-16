@@ -173,6 +173,10 @@ jobs:
           pnpm exec tsc --version
           pnpm run tsc
 
+      - name: Script tests
+        if: ${{ !cancelled() }}
+        run: pnpm run test:scripts
+
       # Verify the i18n catalogs are in sync with the code (extract --ci fails if
       # any key was added/removed/reordered without regenerating the catalogs),
       # that the generated key types match the catalogs (keys used only by the

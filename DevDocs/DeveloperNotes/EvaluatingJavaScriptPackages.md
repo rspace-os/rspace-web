@@ -36,6 +36,8 @@ added to the project.
   * [A dev’s guide to open source software licensing](https://github.com/readme/guides/open-source-licensing)
   * [Choose an open source license](https://choosealicense.com/)
   Generally speaking, anything MIT (which most JS libraries are) will be fine.
+  The WAR lists every bundled package in its third-party licenses file; see
+  [ThirdPartyLicenses.md](ThirdPartyLicenses.md).
 
 ## Is it maintained?
 
