@@ -6220,8 +6220,11 @@ export default interface Resources {
     },
     "validation": {
       "barcode": {
+        "contentTooLong": "Barcode content is too long to fit within the maximum generated width of {0} pixels.",
+        "heightAboveMaximum": "Requested height must be at most {0} pixels.",
         "qrTextRequired": "QR code text cannot be empty",
-        "textRequired": "Barcode text cannot be empty"
+        "textRequired": "Barcode text cannot be empty",
+        "widthAboveMaximum": "Requested width must be at most {0} pixels."
       },
       "community": {
         "adminRoleRequired": "A community admin must have  an admin role"
@@ -7447,11 +7450,14 @@ export default interface Resources {
         },
         "barcode": {
           "contentRequired": "Content parameter is required",
+          "contentTooLong": "Barcode content is too long to fit within the maximum generated width of {0} pixels.",
+          "heightAboveMaximum": "Requested height must be at most {value} pixels.",
           "heightNonNegative": "Requested height cannot be less then zero",
           "type": {
             "invalid": "Supported barcodeType values are: 'BARCODE' or 'QR'"
           },
           "unsupportedCodeType": "Unsupported code type: {0}",
+          "widthAboveMaximum": "Requested width must be at most {value} pixels.",
           "widthNonNegative": "Requested width cannot be less than zero"
         },
         "bulk": {
