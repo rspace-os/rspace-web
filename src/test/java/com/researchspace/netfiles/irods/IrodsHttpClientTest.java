@@ -406,9 +406,9 @@ class IrodsHttpClientTest {
         .thenReturn(new IrodsHttpApi.DataObject(id, "partial", DEST, size, 0L));
   }
 
-  private void thePartialFileIsStillThere() throws IOException {
+  private void thePartialFileIsStillThere(long id) throws IOException {
     when(api.dataObjectByPath(matches(PARTIAL)))
-        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(99L, "partial", DEST, 1L, 0L)));
+        .thenReturn(Optional.of(new IrodsHttpApi.DataObject(id, "partial", DEST, 1L, 0L)));
   }
 
   /** The partial path the one write of this file went to. */
@@ -457,7 +457,7 @@ class IrodsHttpClientTest {
     File source = file(dir, "a.txt", "abc");
     aFreeNameAndAWriteThatStores(source, 42L, 3L);
     doThrow(new IrodsHttpApi.NameTakenException()).when(api).rename(anyString(), eq(TARGET));
-    thePartialFileIsStillThere();
+    thePartialFileIsStillThere(42L);
 
     ApiExternalStorageOperationInfo info = move(source);
 
@@ -466,6 +466,22 @@ class IrodsHttpClientTest {
         "A file with this name already exists in the destination folder.", info.getReason());
     onlyThePartialFileWasRemoved(partialOf(source));
     verify(api, never()).dataObjectById(42L);
+  }
+
+  // remove deletes for good, so an object that has taken the partial name since the write is kept
+  @Test
+  void anotherObjectAtThePartialNameIsNeverRemoved(@TempDir Path dir) throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameAndAWriteThatStores(source, 42L, 3L);
+    doThrow(new IrodsHttpApi.NameTakenException()).when(api).rename(anyString(), eq(TARGET));
+    thePartialFileIsStillThere(99L);
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertEquals(
+        "A file with this name already exists in the destination folder.", info.getReason());
+    verify(api, never()).remove(anyString());
   }
 
   @Test
@@ -500,7 +516,7 @@ class IrodsHttpClientTest {
       when(api.dataObjectById(42L))
           .thenReturn(Optional.of(new IrodsHttpApi.DataObject(42L, "partial", DEST, 3L, 0L)));
     }
-    thePartialFileIsStillThere();
+    thePartialFileIsStillThere(42L);
 
     ApiExternalStorageOperationInfo info = move(source);
 
@@ -518,7 +534,7 @@ class IrodsHttpClientTest {
     File source = file(dir, "a.txt", "abc");
     aFreeNameAndAWriteThatStores(source, 42L, 3L);
     when(api.dataObjectById(42L)).thenReturn(Optional.empty());
-    thePartialFileIsStillThere();
+    thePartialFileIsStillThere(42L);
 
     ApiExternalStorageOperationInfo info = move(source);
 
@@ -554,7 +570,7 @@ class IrodsHttpClientTest {
     File source = file(dir, "a.txt", "abc");
     aFreeNameAndAWriteThatStores(source, 42L, 3L);
     doThrow(new IrodsHttpApi.NameTakenException()).when(api).rename(anyString(), eq(TARGET));
-    thePartialFileIsStillThere();
+    thePartialFileIsStillThere(42L);
 
     move(source);
     move(source);
@@ -692,7 +708,7 @@ class IrodsHttpClientTest {
     File fine = file(dir, "fine.txt", "abc");
     // the write reports fewer bytes than the file holds
     aFreeNameAndAWriteThatStores(cut, 50L, 2L);
-    thePartialFileIsStillThere();
+    thePartialFileIsStillThere(50L);
     aFreeNameAndAWriteThatStores(fine, 51L, 3L);
     when(api.dataObjectById(51L))
         .thenReturn(Optional.of(new IrodsHttpApi.DataObject(51L, "fine.txt", DEST, 3L, 0L)));
@@ -716,7 +732,7 @@ class IrodsHttpClientTest {
   void aPartialFileThatCannotBeRemovedIsNamedInTheReason(@TempDir Path dir) throws Exception {
     File cut = file(dir, "cut.bin", "abcdef");
     aFreeNameAndAWriteThatStores(cut, 50L, 2L);
-    thePartialFileIsStillThere();
+    thePartialFileIsStillThere(50L);
     doThrow(new IOException("status -818000")).when(api).remove(anyString());
 
     ApiExternalStorageOperationInfo info = move(cut);
@@ -739,7 +755,7 @@ class IrodsHttpClientTest {
     aFreeName(source);
     when(api.write(eq(source), anyString()))
         .thenThrow(new IrodsHttpApi.IncompleteWriteException(3L, 1L));
-    thePartialFileIsStillThere();
+    thePartialFileIsStillThere(99L);
 
     ApiExternalStorageOperationInfo info = move(source);
 
@@ -754,7 +770,7 @@ class IrodsHttpClientTest {
     aFreeName(source);
     when(api.write(eq(source), anyString())).thenThrow(new IOException("status -175000"));
     // the partial file a refused write can leave behind
-    thePartialFileIsStillThere();
+    thePartialFileIsStillThere(99L);
 
     ApiExternalStorageOperationInfo info = move(source);
 
