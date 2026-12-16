@@ -913,9 +913,11 @@ class IrodsHttpClientTest {
     verify(api, never()).remove(anyString());
   }
 
-  // part of the file was stored as the mover's own object, which stays at the name
+  // part of the file was stored as the mover's own object, which stays at the name; a lost answer
+  // for the last chunk could even mean it is complete, so the state is unknown
   @Test
-  void aDirectWriteThatFailsAfterPartWasStoredNamesTheFile(@TempDir Path dir) throws Exception {
+  void aDirectWriteThatFailsAfterPartWasStoredNamesTheFileItCouldNotConfirm(@TempDir Path dir)
+      throws Exception {
     File source = file(dir, "a.txt", "abc");
     aFreeNameIn(source, false);
     when(api.write(source, TARGET))
@@ -925,8 +927,8 @@ class IrodsHttpClientTest {
 
     assertFalse(info.getSucceeded());
     assertEquals(
-        "The file was not stored completely, and the incomplete copy was left in the destination"
-            + " folder as a.txt. It must be deleted in iRODS before you try again.",
+        "RSpace could not confirm the move. The file may have been stored in the destination"
+            + " folder as a.txt; check it in iRODS before you try again.",
         info.getReason());
     verify(api, never()).remove(anyString());
     verify(api).dataObjectByPath(anyString());
