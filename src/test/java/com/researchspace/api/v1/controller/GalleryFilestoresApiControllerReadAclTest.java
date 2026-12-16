@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.researchspace.api.v1.auth.ApiRuntimeException;
 import com.researchspace.model.User;
 import com.researchspace.model.field.LocalizedIOException;
+import com.researchspace.model.field.LocalizedIllegalStateException;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.netfiles.ApiNfsCredentials;
@@ -185,6 +186,24 @@ class GalleryFilestoresApiControllerReadAclTest {
             () -> controller.loginToFilesystem(1L, credentials, null, user));
 
     assertEquals("netFileStores.irods.httpApi.unsupportedVersion", refused.getErrorCode());
+    verify(credentialsStore).removeUserCredentialsForFilesystem(user, 1L);
+  }
+
+  @Test
+  void loginRefusedForTheSavedUrlForgetsTheCredentials() throws Exception {
+    ApiNfsCredentials credentials = new ApiNfsCredentials();
+    NfsFileSystem fs = GalleryFilestoreTestUtils.createS3FileSystem(1L);
+    fs.setReadAllowlist("*");
+    when(nfsManager.getFileSystem(1L)).thenReturn(fs);
+    when(credentialsStore.validateCredentialsAndLoginNfs(credentials, null, user, fs))
+        .thenThrow(new LocalizedIllegalStateException("netFileStores.irods.httpApi.urlNotHttps"));
+
+    ApiRuntimeException refused =
+        assertThrows(
+            ApiRuntimeException.class,
+            () -> controller.loginToFilesystem(1L, credentials, null, user));
+
+    assertEquals("netFileStores.irods.httpApi.urlNotHttps", refused.getErrorCode());
     verify(credentialsStore).removeUserCredentialsForFilesystem(user, 1L);
   }
 
