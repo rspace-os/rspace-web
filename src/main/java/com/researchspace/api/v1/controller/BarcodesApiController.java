@@ -28,6 +28,15 @@ public class BarcodesApiController extends BaseApiInventoryController implements
     if (barcodeRequest.getBarcodeType() != null) {
       requestedCodeType = barcodeRequest.getBarcodeType();
     }
+    if (requestedCodeType.equals("BARCODE")
+        && !BarcodeUtils.barcodeFitsWithinMaximumWidth(barcodeRequest.getContent())) {
+      errors.rejectValue(
+          "content",
+          "errors.inventory.barcode.contentTooLong",
+          new Object[] {BarcodeUtils.MAX_IMAGE_DIMENSION},
+          null);
+      throwBindExceptionIfErrors(errors);
+    }
 
     BufferedImage codeImage = null;
     if (requestedCodeType.equals("BARCODE")) {

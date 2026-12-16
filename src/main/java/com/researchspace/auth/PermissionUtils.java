@@ -371,6 +371,7 @@ public class PermissionUtils implements IPermissionUtils {
         adminUser.getUsername(),
         targetUser.getUsername(),
         realmName);
+    session.setAttribute(SessionAttributeUtils.AUTHENTICATED_USER_ID, targetUser.getId());
     session.setAttribute(SessionAttributeUtils.IS_RUN_AS, Boolean.TRUE);
   }
 

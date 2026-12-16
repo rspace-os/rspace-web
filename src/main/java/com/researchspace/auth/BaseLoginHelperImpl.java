@@ -1,6 +1,7 @@
 package com.researchspace.auth;
 
 import static com.researchspace.session.SessionAttributeUtils.ANALYTICS_USER_ID;
+import static com.researchspace.session.SessionAttributeUtils.AUTHENTICATED_USER_ID;
 import static com.researchspace.session.SessionAttributeUtils.FIRST_LOGIN;
 import static com.researchspace.session.SessionAttributeUtils.FIRST_LOGIN_HANDLED;
 import static com.researchspace.session.SessionAttributeUtils.RSPACE_VERSION;
@@ -65,6 +66,7 @@ public abstract class BaseLoginHelperImpl implements LoginHelper {
   public HttpSession postLogin(User loggedIn, HttpServletRequest request) {
     HttpSession sssn = request.getSession();
 
+    sssn.setAttribute(AUTHENTICATED_USER_ID, loggedIn.getId());
     sssn.setAttribute(USER_INFO, loggedIn.toPublicInfo());
     sssn.setAttribute("userName", loggedIn.getUsername());
     sssn.setAttribute(ANALYTICS_USER_ID, analyticsMgr.getAnalyticsUserId(loggedIn));

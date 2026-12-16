@@ -14,6 +14,9 @@ public class SessionAttributeUtils {
   /** */
   public static final String USER_INFO = "userInfo";
 
+  /** ID of the user identity established by the current login or trusted run-as transition. */
+  public static final String AUTHENTICATED_USER_ID = "authenticatedUserId";
+
   /** */
   public static final String ANALYTICS_USER_ID = "analyticsUserId";
 
