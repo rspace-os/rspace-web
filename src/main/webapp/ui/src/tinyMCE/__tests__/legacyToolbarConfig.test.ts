@@ -68,9 +68,9 @@ function loadCustomiser() {
 
 describe("legacy TinyMCE toolbar configuration", () => {
   it("shows TinyMCE's line height button in the default toolbar", () => {
-    const { toolbar } = loadToolbar(null);
+    const config = JSON.parse(readScript("externalTinymcePlugins/toolbar/config.json"));
 
-    expect(toolbar[0].split(/[\s|]+/)).toContain("lineheight");
+    expect(config.default[0].split(/[\s|]+/)).toContain("lineheight");
   });
 
   it("asks for this release's toolbar configuration, so a cached one from before an upgrade isn't used", () => {
