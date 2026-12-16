@@ -412,7 +412,7 @@ public class IrodsHttpApi {
             dataObjectByPath(path)
                 .orElseThrow(() -> new IOException("No iRODS object after a write"));
         if (stored.size() != offset) {
-          throw new IncompleteWriteException(offset, stored.size());
+          throw new IncompleteWriteException(offset, stored.size(), stored.id());
         }
         // an empty file is one request with no bytes
       } while (offset < length && chunk.length > 0);
@@ -422,8 +422,16 @@ public class IrodsHttpApi {
 
   /** After a write, iRODS holds another number of bytes than were sent so far. */
   public static final class IncompleteWriteException extends IOException {
-    public IncompleteWriteException(long sent, long stored) {
+    private final long id;
+
+    public IncompleteWriteException(long sent, long stored, long id) {
       super("iRODS holds " + stored + " bytes of the " + sent + " sent");
+      this.id = id;
+    }
+
+    /** The iRODS id of the object written so far. */
+    public long id() {
+      return id;
     }
   }
 

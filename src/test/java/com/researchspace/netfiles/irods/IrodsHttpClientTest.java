@@ -772,14 +772,29 @@ class IrodsHttpClientTest {
     File source = file(dir, "a.txt", "abc");
     aFreeName(source);
     when(api.write(eq(source), anyString()))
-        .thenThrow(new IrodsHttpApi.IncompleteWriteException(3L, 1L));
-    thePartialFileIsStillThere(99L);
+        .thenThrow(new IrodsHttpApi.IncompleteWriteException(3L, 1L, 42L));
+    thePartialFileIsStillThere(42L);
 
     ApiExternalStorageOperationInfo info = move(source);
 
     assertFalse(info.getSucceeded());
     assertEquals("The file was not stored completely. Please try again.", info.getReason());
     onlyThePartialFileWasRemoved(partialOf(source));
+  }
+
+  @Test
+  void aShortWriteKeepsAnotherObjectAtThePartialName(@TempDir Path dir) throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeName(source);
+    when(api.write(eq(source), anyString()))
+        .thenThrow(new IrodsHttpApi.IncompleteWriteException(3L, 1L, 42L));
+    thePartialFileIsStillThere(99L);
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertEquals("The file was not stored completely. Please try again.", info.getReason());
+    verify(api, never()).remove(anyString());
   }
 
   @Test
