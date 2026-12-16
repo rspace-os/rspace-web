@@ -70,6 +70,7 @@ import {
   SELECTED_OR_FOCUS_BORDER,
   translateGallerySectionLabel,
 } from "../common";
+import { DROP_TARGET_HINT_BORDER, PULSING_DROP_TARGET_HINT } from "../dropTargetHint";
 import usePrimaryAction from "../primaryActionHooks";
 import { type Destination, folderDestination, rootDestination, useGalleryActions } from "../useGalleryActions";
 import { type GalleryFile, type Id, idToString } from "../useGalleryListing";
@@ -150,16 +151,7 @@ const DragCancelFab = () => {
     // @ts-expect-error possibly we don't need to pass this, but it seems to work just fine
     data: null,
   });
-  const dropStyle: {
-    [style: string]: string | number;
-  } = isOver
-    ? {
-        border: SELECTED_OR_FOCUS_BORDER,
-      }
-    : {
-        border: "2px solid white",
-        animation: "drop 2s linear infinite",
-      };
+  const dropStyle = isOver ? { border: SELECTED_OR_FOCUS_BORDER } : PULSING_DROP_TARGET_HINT;
   return (
     <>
       {dndInProgress && (
@@ -206,8 +198,6 @@ const BreadcrumbLink = React.forwardRef<
       destination: folder ? folderDestination(folder) : rootDestination(),
     },
   });
-  const dndContext = useDndContext();
-  const dndInProgress = Boolean(dndContext.active);
   const { openFolder } = useFolderOpen();
   const { trackEvent } = React.useContext(AnalyticsContext);
   const { t } = useTranslation("gallery");
@@ -232,11 +222,7 @@ const BreadcrumbLink = React.forwardRef<
         }
       }}
       tabIndex={tabIndex}
-      sx={mergeSx(
-        dndInProgress && !isOver ? { animation: "drop 2s linear infinite" } : undefined,
-        isOver ? { border: SELECTED_OR_FOCUS_BORDER } : undefined,
-        sx,
-      )}
+      sx={mergeSx(isOver ? { border: SELECTED_OR_FOCUS_BORDER } : undefined, sx)}
     >
       <Chip
         clickable
@@ -508,10 +494,8 @@ const FileCard = observer(
           : {}),
         ...(!isOver && dndInProgress && file.isFolder && !isBeingMoved(file, activeFileBeingMoved)
           ? {
-              border: "2px solid white",
-              borderWidth: "2px",
+              border: DROP_TARGET_HINT_BORDER,
               borderRadius: "8px",
-              animation: "drop 2s linear infinite",
             }
           : {}),
       };
