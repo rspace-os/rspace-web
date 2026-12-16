@@ -190,6 +190,25 @@ describe("BondStrengthsDialog", () => {
     expect(within(about).getByText("af085c02bbbc")).toBeVisible();
   });
 
+  it("links to the notices", async () => {
+    respondWith({ ...toluene, method: { ...method, notices: "https://example.com/NOTICES.md" } });
+    await renderDialog({});
+
+    const about = await screen.findByRole("region", { name: "About this calculation" });
+    expect(within(about).getByRole("link", { name: "Credits and licenses" })).toHaveAttribute(
+      "href",
+      "https://example.com/NOTICES.md",
+    );
+  });
+
+  it("shows no notices link unless it is https", async () => {
+    respondWith({ ...toluene, method: { ...method, notices: "javascript:alert(1)" } });
+    await renderDialog({});
+
+    const about = await screen.findByRole("region", { name: "About this calculation" });
+    expect(within(about).queryByRole("link")).not.toBeInTheDocument();
+  });
+
   it("explains why a structure is not supported, without a table", async () => {
     respondWith(sodiumAcetate);
     await renderDialog({});

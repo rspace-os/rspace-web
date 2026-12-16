@@ -11444,6 +11444,7 @@ export default interface Resources {
           "accuracyValue": "Mean absolute error {error} kcal/mol",
           "model": "Model",
           "modelValue": "{name} {version}",
+          "notices": "Credits and licenses",
           "quantity": "What is predicted",
           "referenceMethod": "Reference method",
           "showAll": "All details",

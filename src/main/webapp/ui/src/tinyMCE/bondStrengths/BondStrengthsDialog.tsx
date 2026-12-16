@@ -8,6 +8,7 @@ import Dialog from "@mui/material/Dialog";
 import DialogActions from "@mui/material/DialogActions";
 import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
+import Link from "@mui/material/Link";
 import Paper from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
 import { alpha, ThemeProvider } from "@mui/material/styles";
@@ -399,6 +400,13 @@ function AboutCalculation({ method }: { method: SupportedBondStrengths["method"]
                 ),
             )}
           </Box>
+          {method.notices && (
+            <Typography variant="body2">
+              <Link href={method.notices} target="_blank" rel="noreferrer">
+                {t("tinymce.bondStrengths.about.notices")}
+              </Link>
+            </Typography>
+          )}
           <Box>
             <Button
               size="small"

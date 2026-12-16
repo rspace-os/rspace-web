@@ -25,6 +25,8 @@ const MethodSchema = v.object({
   accuracyNote: v.nullish(v.string()),
   referenceMethod: v.nullish(v.string()),
   trainingData: v.nullish(v.string()),
+  // Rendered as a link, so anything but an https URL is dropped rather than failing the result.
+  notices: v.fallback(v.nullish(v.pipe(v.string(), v.url(), v.startsWith("https://"))), null),
 });
 
 const BondStrengthsSchema = v.variant("supported", [
