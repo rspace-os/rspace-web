@@ -888,4 +888,133 @@ class IrodsHttpApiTest {
 
     assertFalse(failed instanceof IrodsHttpApi.NameTakenException);
   }
+
+  private static final String SHARED = "/tempZone/home/bob/shared";
+  private static final String BOB_OWNS =
+      "{\"name\":\"bob\",\"perm\":\"own\",\"type\":\"rodsuser\",\"zone\":\"tempZone\"}";
+  private static final String GROUP_OWNS =
+      "{\"name\":\"rsdev2131grp\",\"perm\":\"own\",\"type\":\"rodsgroup\","
+          + "\"zone\":\"tempZone\"}";
+
+  private static String collectionStat(String inheritance, String permissions) {
+    return "{\"irods_response\":{\"status_code\":0},\"type\":\"collection\","
+        + "\"inheritance_enabled\":"
+        + inheritance
+        + ",\"permissions\":"
+        + permissions
+        + ",\"registered\":true,\"modified_at\":1796997000}";
+  }
+
+  private static String alice(String perm, String type, String zone) {
+    return "{\"name\":\"alice\",\"perm\":\""
+        + perm
+        + "\",\"type\":\""
+        + type
+        + "\",\"zone\":\""
+        + zone
+        + "\"}";
+  }
+
+  private void expectCollectionStat(String answer) {
+    server
+        .expect(
+            requestToPathWithQuery(BASE + "/collections", Map.of("op", "stat", "lpath", SHARED)))
+        .andExpect(method(HttpMethod.GET))
+        .andRespond(withSuccess(answer, MediaType.APPLICATION_JSON));
+  }
+
+  private void expectMembership(String answer) {
+    server
+        .expect(
+            requestToPathWithQuery(
+                BASE + "/users-groups",
+                Map.of(
+                    "op",
+                    "is_member_of_group",
+                    "group",
+                    "rsdev2131grp",
+                    "user",
+                    "alice",
+                    "zone",
+                    "tempZone")))
+        .andExpect(method(HttpMethod.GET))
+        .andRespond(withSuccess(answer, MediaType.APPLICATION_JSON));
+  }
+
+  static Stream<Arguments> collectionStatsThatNeedNoMembershipRequest() {
+    return Stream.of(
+        Arguments.of(collectionStat("false", "[" + BOB_OWNS + "]"), true),
+        Arguments.of(
+            collectionStat(
+                "true", "[" + BOB_OWNS + "," + alice("own", "rodsuser", "tempZone") + "]"),
+            true),
+        Arguments.of(
+            collectionStat("true", "[" + alice("own", "rodsadmin", "tempZone") + "]"), true),
+        Arguments.of(
+            collectionStat(
+                "true",
+                "[" + BOB_OWNS + "," + alice("modify_object", "rodsuser", "tempZone") + "]"),
+            false),
+        Arguments.of(
+            collectionStat("true", "[" + alice("own", "rodsuser", "otherZone") + "]"), false),
+        Arguments.of(collectionStat("\"no\"", "[" + BOB_OWNS + "]"), false),
+        Arguments.of(collectionStat("true", "{}"), false),
+        Arguments.of("{\"irods_response\":{\"status_code\":0},\"permissions\":[]}", false),
+        Arguments.of("{\"irods_response\":{\"status_code\":-170000}}", false));
+  }
+
+  // false means "not shown", which the move answers with a direct write
+  @ParameterizedTest
+  @MethodSource("collectionStatsThatNeedNoMembershipRequest")
+  void theCollectionStatSaysWhetherTheUserOwnsWhatTheyCreate(String answer, boolean owns)
+      throws IOException {
+    expectLogin();
+    expectCollectionStat(answer);
+
+    assertEquals(owns, api.ownsWhatItCreatesIn(SHARED));
+    server.verify();
+  }
+
+  @Test
+  void ownThroughAGroupTheUserIsInCounts() throws IOException {
+    expectLogin();
+    expectCollectionStat(
+        collectionStat(
+            "true",
+            "["
+                + BOB_OWNS
+                + ","
+                + GROUP_OWNS
+                + ","
+                + alice("modify_object", "rodsuser", "tempZone")
+                + "]"));
+    expectMembership("{\"irods_response\":{\"status_code\":0},\"is_member\":true}");
+
+    assertTrue(api.ownsWhatItCreatesIn(SHARED));
+    server.verify();
+  }
+
+  // a non-zero status of the membership request does not count either
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"irods_response\":{\"status_code\":0},\"is_member\":false}",
+        "{\"irods_response\":{\"status_code\":-818000}}"
+      })
+  void ownThroughAGroupTheUserIsNotInDoesNotCount(String membership) throws IOException {
+    expectLogin();
+    expectCollectionStat(collectionStat("true", "[" + BOB_OWNS + "," + GROUP_OWNS + "]"));
+    expectMembership(membership);
+
+    assertFalse(api.ownsWhatItCreatesIn(SHARED));
+    server.verify();
+  }
+
+  @Test
+  void aCollectionStatWithoutAStatusCodeIsAFailure() {
+    expectLogin();
+    expectCollectionStat("{}");
+
+    assertThrows(IOException.class, () -> api.ownsWhatItCreatesIn(SHARED));
+  }
 }
