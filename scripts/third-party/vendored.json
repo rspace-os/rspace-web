@@ -896,14 +896,6 @@
         }
       ]
     },
-    "com.github.rspace-os:argos-java-client": {
-      "license": "Apache-2.0",
-      "texts": [
-        {
-          "file": "scripts/third-party/licenses/spdx/Apache-2.0.txt"
-        }
-      ]
-    },
     "com.github.rspace-os:raid-java-client": {
       "license": "GPL-3.0-only",
       "texts": [
