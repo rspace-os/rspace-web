@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from "vitest";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS_ROOT = resolve(__dirname, "../../../../scripts");
+const CONFIG_URL = "/scripts/externalTinymcePlugins/toolbar/config.json";
+const withCacheVersion = (url: string) => `${url}?v=2.30.0`;
 
 function readScript(relativePath: string) {
   return readFileSync(resolve(SCRIPTS_ROOT, relativePath), "utf8");
@@ -29,25 +31,39 @@ function loadToolbar(savedToolbar: Record<string, string> | null) {
     getItem: () => (savedToolbar ? JSON.stringify(savedToolbar) : null),
     setItem: vi.fn(),
   };
+  const getJSON = vi.fn(() => toolbarRequest);
   const sandbox: Record<string, unknown> = {
     $: {
       Deferred: () => ({ promise: () => ({}) }),
       get: () => ({}),
-      getJSON: () => toolbarRequest,
+      getJSON,
       when: () => pendingRequest,
     },
     console: { log: vi.fn() },
     localStorage,
     Promise,
     recordId: 1,
-    RS: { msg: (key: string) => key },
+    RS: { msg: (key: string) => key, withCacheVersion },
     tinymce: { PluginManager: { add: () => {} } },
     window: {},
   };
 
   runInNewContext(readScript("pages/workspace/editor/tinymce5_configuration.js"), sandbox);
   (sandbox.initTinyMCE as (selector: string) => unknown)("field-id");
-  return { toolbar: (sandbox.tinymcesetup as { toolbar: Array<string> }).toolbar, localStorage };
+  return { toolbar: (sandbox.tinymcesetup as { toolbar: Array<string> }).toolbar, localStorage, getJSON };
+}
+
+function loadCustomiser() {
+  const getJSON = vi.fn(() => ({}));
+  const $ = Object.assign((onReady: () => void) => onReady(), {
+    getJSON,
+    when: () => ({ done: () => {} }),
+  });
+  runInNewContext(readScript("externalTinymcePlugins/toolbar/scripts/index.js"), {
+    $,
+    parent: { RS: { withCacheVersion }, tinymce: { activeEditor: { on: () => {} } } },
+  });
+  return { getJSON };
 }
 
 describe("legacy TinyMCE toolbar configuration", () => {
@@ -55,6 +71,11 @@ describe("legacy TinyMCE toolbar configuration", () => {
     const { toolbar } = loadToolbar(null);
 
     expect(toolbar[0].split(/[\s|]+/)).toContain("lineheight");
+  });
+
+  it("asks for this release's toolbar configuration, so a cached one from before an upgrade isn't used", () => {
+    expect(loadToolbar(null).getJSON).toHaveBeenCalledWith(withCacheVersion(CONFIG_URL));
+    expect(loadCustomiser().getJSON).toHaveBeenCalledWith(withCacheVersion(CONFIG_URL));
   });
 
   it("renames the old line height button in a saved toolbar and stores the rename", () => {

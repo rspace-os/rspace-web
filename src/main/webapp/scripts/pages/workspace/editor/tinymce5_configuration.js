@@ -724,7 +724,7 @@ function initTinyMCE(selector) {
 	var toolbarRequest, propertiesRequest, integrationsRequest;
 
 	// load toolbar configuration
-	toolbarRequest = $.getJSON("/scripts/externalTinymcePlugins/toolbar/config.json").then(function (json) {
+	toolbarRequest = $.getJSON(RS.withCacheVersion("/scripts/externalTinymcePlugins/toolbar/config.json")).then(function (json) {
 		let saved = JSON.parse(localStorage.getItem('custom_toolbar'));
 		if (!saved) {
 			return json;
