@@ -1,6 +1,7 @@
 package com.researchspace.netfiles;
 
 import com.researchspace.model.UserKeyPair;
+import com.researchspace.model.field.LocalizedIllegalStateException;
 import com.researchspace.model.netfiles.LeadingSlashes;
 import com.researchspace.model.netfiles.NfsAuthenticationType;
 import com.researchspace.model.netfiles.NfsClientType;
@@ -8,12 +9,15 @@ import com.researchspace.model.netfiles.NfsFieldLink;
 import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.model.netfiles.NfsFileSystemOption;
 import com.researchspace.netfiles.irods.IRODSClient;
+import com.researchspace.netfiles.irods.IrodsHttpApi;
+import com.researchspace.netfiles.irods.IrodsHttpClient;
 import com.researchspace.netfiles.irods.JargonFacade;
 import com.researchspace.netfiles.s3.S3NfsClient;
 import com.researchspace.netfiles.samba.JcifsClient;
 import com.researchspace.netfiles.samba.JcifsSmbjClient;
 import com.researchspace.netfiles.samba.SmbjClient;
 import com.researchspace.netfiles.sftp.SftpClient;
+import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.aws.S3Utilities;
 import com.researchspace.service.aws.impl.S3UtilitiesFactory;
 import java.util.EnumSet;
@@ -77,6 +81,11 @@ public class NfsFactory {
   @Value("${netfilestores.smbj.name.match.path}")
   private String sambaNameMustMatchFilePath;
 
+  @Value("${netfilestores.irods.httpApi.allowHttp}")
+  private boolean irodsHttpApiAllowHttp;
+
+  @Autowired private MessageSourceUtils messages;
+
   private boolean extraSystemPropsConfigured;
 
   public NfsClient getNfsClient(String nfsusername, String nfspassword, NfsFileSystem fileSystem) {
@@ -118,6 +127,17 @@ public class NfsFactory {
           fileSystem.getClientOption(NfsFileSystemOption.SFTP_SERVER_PUBLIC_KEY));
     }
     if (NfsClientType.IRODS.equals(clientType)) {
+      if (fileSystem.usesIrodsHttpApi()) {
+        // checked at save too; checked again because the deployment can stop allowing http later
+        if (!IrodsHttpApi.isAcceptableUrl(fileSystem.getUrl(), irodsHttpApiAllowHttp)) {
+          throw new LocalizedIllegalStateException("netFileStores.irods.httpApi.urlNotHttps");
+        }
+        return new IrodsHttpClient(
+            nfsusername,
+            fileSystem.getClientOption(NfsFileSystemOption.IRODS_HOME_DIR),
+            new IrodsHttpApi(fileSystem.getUrl(), nfsusername, nfspassword),
+            messages);
+      }
 
       int irodsPort =
           (StringUtils.isBlank(fileSystem.getClientOption(NfsFileSystemOption.IRODS_PORT)))

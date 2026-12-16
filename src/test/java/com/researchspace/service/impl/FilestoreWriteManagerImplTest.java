@@ -4,19 +4,26 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.api.v1.model.ApiGalleryFilestoreOperationRequest;
+import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.User;
+import com.researchspace.model.field.LocalizedUnsupportedOperationException;
 import com.researchspace.netfiles.DeletableTarget;
 import com.researchspace.netfiles.FilestoreAuditMetadata;
 import com.researchspace.netfiles.NfsClient;
 import com.researchspace.netfiles.NfsFactory;
 import com.researchspace.netfiles.WritableNfsClient;
 import com.researchspace.properties.IPropertyHolder;
+import com.researchspace.service.BaseRecordManager;
 import com.researchspace.service.FilestoreOperationForbiddenException;
+import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsManager;
 import com.researchspace.testutils.GalleryFilestoreTestUtils;
@@ -24,6 +31,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
@@ -211,5 +219,32 @@ class FilestoreWriteManagerImplTest {
 
     assertEquals(expected, result);
     verify(client).getAuditMetadata("dir/a.txt");
+  }
+
+  @Test
+  void uploadToFilestore_codedFailureFromTheClient_isReportedWithItsText() throws Exception {
+    manager.setMessages(new MessageSourceUtils(new JsonMessageSource()));
+    BaseRecordManager baseRecordManager = mock(BaseRecordManager.class);
+    manager.setBaseRecordManager(baseRecordManager);
+    EcatMediaFile mediaFile = mock(EcatMediaFile.class);
+    when(mediaFile.getId()).thenReturn(5L);
+    when(mediaFile.getName()).thenReturn("a.txt");
+    when(mediaFile.isMediaRecord()).thenReturn(true);
+    when(baseRecordManager.get(5L, user)).thenReturn(mediaFile);
+    when(baseRecordManager.retrieveMediaFile(user, 5L)).thenReturn(mediaFile);
+    when(nfsManager.uploadFilesToNfs(anyCollection(), any(), eq(client), any()))
+        .thenThrow(
+            new LocalizedUnsupportedOperationException("netFileStores.irods.httpApi.authFailed"));
+    ApiGalleryFilestoreOperationRequest request = new ApiGalleryFilestoreOperationRequest();
+    request.setRecordIds(Set.of(5L));
+    BindingResult errors = errors();
+
+    BindException refused =
+        assertThrows(
+            BindException.class, () -> manager.uploadToFilestore(FS_ID, request, errors, user));
+
+    assertEquals(
+        "iRODS did not accept the username or password.",
+        refused.getGlobalErrors().get(0).getDefaultMessage());
   }
 }

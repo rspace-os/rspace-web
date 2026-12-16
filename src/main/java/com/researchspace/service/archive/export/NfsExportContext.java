@@ -145,7 +145,8 @@ public class NfsExportContext {
         errors.put(
             fileMapKey,
             messages.getMessage(
-                "netFileStores.export.downloadError", new Object[] {e.getMessage()}));
+                "netFileStores.export.downloadError",
+                new Object[] {messages.getExceptionMessage(e)}));
       }
       resolvedResources.put(fileMapKey, downloadedNfsDetails);
     }

@@ -12,6 +12,7 @@ import { emptyShareListingHandler, raidIntegrationInfoHandler } from "../__tests
 import {
   ActionsMenuInWritableS3Filestore,
   ActionsMenuWithFolder,
+  ActionsMenuWithImageThatCannotBeOpened,
   ActionsMenuWithMixedSelection,
   ActionsMenuWithMultipleSnippets,
   ActionsMenuWithNonFolder,
@@ -389,6 +390,20 @@ describe("ActionsMenu", () => {
       await waitFor(() => {
         expect(screen.queryByRole("dialog", { name: "common:shareDialog.titleSingle" })).not.toBeInTheDocument();
       });
+    });
+  });
+
+  describe("View", () => {
+    test("an image that cannot be opened says why", async () => {
+      const reason =
+        "This item cannot be opened: version 0.7.0 of the iRODS HTTP API cannot reach a file or folder with a + in its name or path.";
+      const user = userEvent.setup();
+      render(<ActionsMenuWithImageThatCannotBeOpened reason={reason} />);
+
+      await openMenu(user);
+      await user.click(screen.getByRole("menuitem", { name: /gallery:actionsMenu.view/ }));
+
+      expect(await screen.findByText(reason)).toBeInTheDocument();
     });
   });
 
