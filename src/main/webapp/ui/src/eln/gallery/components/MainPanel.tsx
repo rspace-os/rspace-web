@@ -1,5 +1,6 @@
 import {
   DndContext,
+  type DraggableAttributes,
   DragOverlay,
   KeyboardSensor,
   MouseSensor,
@@ -8,6 +9,7 @@ import {
   useDraggable,
   useDroppable,
   useSensor,
+  useSensors,
 } from "@dnd-kit/core";
 import TreeIcon from "@mui/icons-material/AccountTree";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
@@ -42,6 +44,7 @@ import Stack from "@mui/material/Stack";
 import { alpha, lighten, type SxProps, type Theme, useTheme } from "@mui/material/styles";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
+import useMediaQuery from "@mui/material/useMediaQuery";
 import { chunk } from "es-toolkit";
 import { observer } from "mobx-react-lite";
 import React from "react";
@@ -382,401 +385,520 @@ const StyledMenu = (props: React.ComponentProps<typeof Menu>) => (
     }}
   />
 );
-const FileCard = observer(
-  React.forwardRef(
-    (
-      {
-        file,
-        selected,
-        index,
-        onClick,
-        tabIndex,
-        onFocus,
-        onBlur,
-      }: {
-        file: GalleryFile;
-        selected: boolean;
-        index: number;
-        onClick: (event: React.MouseEvent) => void;
-        tabIndex: number;
-        onFocus: () => void;
-        onBlur: () => void;
-      },
-      ref: React.ForwardedRef<HTMLElement>,
-    ) => {
-      const { t } = useTranslation("gallery");
-      const NAME_STYLES = {
-        LINE_HEIGHT: 1.5,
-        FONT_SIZE: "0.8125rem",
-      };
-      const { uploadFiles } = useGalleryActions();
-      const { openFolder } = useFolderOpen();
-      const selection = useGallerySelection();
-      const isBeingMoved = useIsBeingMoved();
-      const activeFileBeingMoved = React.useContext(DragActiveFileContext);
-      const dndInProgress = activeFileBeingMoved !== null;
-      const { trackEvent } = React.useContext(AnalyticsContext);
-      const { onDragEnter, onDragOver, onDragLeave, onDrop, over } = useFileImportDropZone({
-        onDrop: (files) => {
-          void uploadFiles(file.id, files).then(() => {
-            trackEvent("user:drag_uploads:file:into_folder");
-          });
-          /*
-           * No need to refresh the listing as the uploaded file has been
-           * placed inside a folder into which the user cannot currently see
-           */
-        },
-        disabled: !file.isFolder,
-      });
+/*
+ * The one place a card reads whether its file is selected. It runs inside an
+ * observer, and the selection's observable map tracks `has` per key, so only
+ * the cards whose membership changed re-render on a selection change.
+ */
+function useIsFileSelected(file: GalleryFile): boolean {
+  return useGallerySelection().includes(file);
+}
 
-      /*
-       * When file.id can be null (some external filestores), we happen to
-       * not support drag-and-drop. If want to support drag-and-drop there
-       * in the future then we will need to combine id and pathAsString to
-       * create a unique id for every file.
-       */
-      const { setNodeRef: setDropRef, isOver } = useDroppable({
-        id: file.id ?? -1,
-        disabled: !file.isFolder || isBeingMoved(file, activeFileBeingMoved) || file.id === null,
-        data: {
-          path: file.path,
-          destination: folderDestination(file),
-        },
-      });
-      const {
-        attributes,
-        listeners,
-        setNodeRef: setDragRef,
-      } = useDraggable({
-        disabled: file.id === null,
-        id: file.id ?? -1,
-        data: {
-          fileBeingMoved: file,
-        },
-      });
-      /*
-       * DndKit wants to set the role to "button" but if we do that then the
-       * keyboard controls of MUI's SimpleTreeView stop working. Keeping the
-       * correct role for tree items doesn't prevent DndKit from working.
-       */
-      // @ts-expect-error This is a bit of a hack
-      delete attributes.role;
+type FileCardBodyProps = {
+  file: GalleryFile;
+  selected: boolean;
+  isOver: boolean;
+  isDropCandidate: boolean;
+  inDraggedGroup: boolean;
+  uploadOver: boolean;
+  tabIndex: number;
+  transitionDelayMs: number;
+  prefersMoreContrast: boolean;
+  prefersReducedMotion: boolean;
+  nodeRef: (node: HTMLDivElement | null) => void;
+  attributes: Omit<DraggableAttributes, "role">;
+  onMouseDown: (event: React.MouseEvent<HTMLDivElement>) => void;
+  onMouseUp: () => void;
+  onTouchStart: (event: React.TouchEvent<HTMLDivElement>) => void;
+  onTouchEnd: () => void;
+  onTouchCancel: () => void;
+  onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+  onDragEnter: (event: React.DragEvent) => void;
+  onDragOver: (event: React.DragEvent) => void;
+  onDragLeave: (event: React.DragEvent) => void;
+  onDrop: (event: React.DragEvent) => void;
+  onCardClick: (event: React.MouseEvent, file: GalleryFile) => void;
+  onCardFocus: () => void;
+  onCardBlur: () => void;
+};
 
-      /*
-       * When the user taps the FileCard, we don't want to immediately
-       * trigger useDraggable's listeners because otherwise react gets bogged
-       * down in re-rendering all of the FileCards a couple of times over
-       * before actually updating the new selection state. When the user taps,
-       * onMouseDown/onTouchStart trigger which causes a re-rendering with
-       * drag-and-drop active, then onMouseUp/onTouchEnd fire immediately
-       * after triggering another re-rendering with drag-and-drop not active,
-       * and then onClick fires to update the selection state.
-       *
-       * This ref contains a setTimeout handle that is
-       * intended to only fire onMouseDown/onTouchStart if the user holds the
-       * mouse key/their finger down for more than half a second to prevent
-       * these excessive re-renders and make the UI more responsive in
-       * updating the selection state.
-       */
-      const dndDebounce = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-
-      const clearDndDebounce = () => {
-        if (dndDebounce.current !== null) {
-          clearTimeout(dndDebounce.current);
-          dndDebounce.current = null;
-        }
-      };
-      const dropStyle = {
-        ...(isOver
-          ? {
-              borderColor: SELECTED_OR_FOCUS_BLUE,
-            }
-          : {}),
-        ...(!isOver && dndInProgress && file.isFolder && !isBeingMoved(file, activeFileBeingMoved)
-          ? {
-              border: DROP_TARGET_HINT_BORDER,
-              borderRadius: "8px",
-            }
-          : {}),
-      };
-      const inGroupBeingDraggedStyle =
-        activeFileBeingMoved &&
-        (selection.includes(activeFileBeingMoved) ? selection.includes(file) : file.id === activeFileBeingMoved.id)
-          ? {
-              opacity: 0.2,
-            }
-          : {};
-      const fileUploadDropping = over
-        ? {
-            borderColor: SELECTED_OR_FOCUS_BLUE,
-          }
-        : {};
-      const viewportDimensions = useViewportDimensions();
-      const cardWidth = {
-        xs: 6,
-        sm: 4,
-        md: 4,
-        lg: 3,
-        xl: 2,
-      };
-      return (
-        <Fade in={true} timeout={window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 400}>
-          <Card
-            component="div"
-            elevation={0}
-            sx={(theme) => ({
-              height: "150px",
-              ...(selected
-                ? {
-                    border: window.matchMedia("(prefers-contrast: more)").matches
-                      ? "2px solid black"
-                      : SELECTED_OR_FOCUS_BORDER,
-                    "&:hover": {
-                      border: window.matchMedia("(prefers-contrast: more)").matches
-                        ? "2px solid black !important"
-                        : `${SELECTED_OR_FOCUS_BORDER} !important`,
-                      backgroundColor: `${alpha(theme.palette.callToAction.background, 0.05)} !important`,
-                    },
-                    backgroundColor: alpha(theme.palette.callToAction.background, 0.15),
-                  }
-                : {}),
-              borderRadius: "8px",
-              boxShadow: selected ? "none" : `hsl(${ACCENT_COLOR.main.hue} 66% 20% / 20%) 0px 2px 8px 0px`,
-              ...dropStyle,
-              ...inGroupBeingDraggedStyle,
-              ...fileUploadDropping,
-              /*
-               * We don't need the outline as the selected styles will indicate
-               * which item has focus
-               */
-              outline: "none",
-              /*
-               * This way, the animation takes the same amount of time (36ms) for
-               * each row of cards
-               */
-              transitionDelay: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-                ? "0s"
-                : `${(index + 1) * cardWidth[viewportDimensions.viewportSize] * 3}ms !important`,
-            })}
-            /*
-             * These are for dragging files from outside the browser
-             */
-            onDrop={onDrop}
-            onDragOver={onDragOver}
-            onDragEnter={onDragEnter}
-            onDragLeave={onDragLeave}
-            /*
-             * These are for dragging files between folders within the gallery
-             */
-            ref={(node: HTMLDivElement) => {
-              setDropRef(node);
-              setDragRef(node);
-              if (ref) {
-                if (typeof ref === "function") {
-                  ref(node);
-                } else {
-                  ref.current = node;
-                }
-              }
-            }}
-            onMouseDown={(...args) => {
-              dndDebounce.current = setTimeout(() => {
-                dndDebounce.current = null;
-                listeners?.onMouseDown(...args);
-              }, 500);
-            }}
-            onMouseUp={clearDndDebounce}
-            onTouchStart={(...args) => {
-              dndDebounce.current = setTimeout(() => {
-                dndDebounce.current = null;
-                listeners?.onTouchStart(...args);
-              }, 500);
-            }}
-            onTouchEnd={clearDndDebounce}
-            onKeyDown={listeners?.onKeyDown as React.KeyboardEventHandler<HTMLDivElement>}
-            {...attributes}
-            tabIndex={tabIndex}
-            onFocus={onFocus}
-            onBlur={onBlur}
-            /*
-             * We conditionally just add the onKeyDown when file has an
-             * `open` action (which is to say it is a folder), leaving the
-             * keyDown event to propagate up to the KeyboardSensor of the
-             * drag-and-drop mechanism for all other files
-             */
-            {...file.canOpen
-              .map(() => ({
-                onKeyDown: (e: React.KeyboardEvent) => {
-                  if (e.key === " ") openFolder(file);
+/*
+ * FileCardShell re-renders whenever dnd-kit's internal context changes (on
+ * every change of drag state or drop target, for every card), so it only
+ * derives primitives and keeps every callback stable. FileCardBody holds the
+ * MUI tree and re-renders only when what it shows changes. It is an observer,
+ * not a bare React.memo, because it reads MobX-backed file properties such as
+ * the name, so a renamed file still updates.
+ */
+const FileCardBody = observer(function FileCardBody({
+  file,
+  selected,
+  isOver,
+  isDropCandidate,
+  inDraggedGroup,
+  uploadOver,
+  tabIndex,
+  transitionDelayMs,
+  prefersMoreContrast,
+  prefersReducedMotion,
+  nodeRef,
+  attributes,
+  onMouseDown,
+  onMouseUp,
+  onTouchStart,
+  onTouchEnd,
+  onTouchCancel,
+  onKeyDown,
+  onDragEnter,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onCardClick,
+  onCardFocus,
+  onCardBlur,
+}: FileCardBodyProps) {
+  const { t } = useTranslation("gallery");
+  const NAME_STYLES = {
+    LINE_HEIGHT: 1.5,
+    FONT_SIZE: "0.8125rem",
+  };
+  const dropStyle = isOver
+    ? { borderColor: SELECTED_OR_FOCUS_BLUE }
+    : isDropCandidate
+      ? { border: DROP_TARGET_HINT_BORDER, borderRadius: "8px" }
+      : {};
+  return (
+    <Fade in={true} timeout={prefersReducedMotion ? 0 : 400}>
+      <Card
+        component="div"
+        elevation={0}
+        sx={(theme) => ({
+          height: "150px",
+          ...(selected
+            ? {
+                border: prefersMoreContrast ? "2px solid black" : SELECTED_OR_FOCUS_BORDER,
+                "&:hover": {
+                  border: prefersMoreContrast ? "2px solid black !important" : `${SELECTED_OR_FOCUS_BORDER} !important`,
+                  backgroundColor: `${alpha(theme.palette.callToAction.background, 0.05)} !important`,
                 },
-              }))
-              .orElse({})}
+                backgroundColor: alpha(theme.palette.callToAction.background, 0.15),
+              }
+            : {}),
+          borderRadius: "8px",
+          boxShadow: selected ? "none" : `hsl(${ACCENT_COLOR.main.hue} 66% 20% / 20%) 0px 2px 8px 0px`,
+          ...dropStyle,
+          ...(inDraggedGroup ? { opacity: 0.2 } : {}),
+          ...(uploadOver ? { borderColor: SELECTED_OR_FOCUS_BLUE } : {}),
+          /*
+           * We don't need the outline as the selected styles will indicate
+           * which item has focus
+           */
+          outline: "none",
+          /*
+           * This way, the animation takes the same amount of time (36ms) for
+           * each row of cards
+           */
+          transitionDelay: prefersReducedMotion ? "0s" : `${transitionDelayMs}ms !important`,
+        })}
+        /*
+         * These are for dragging files from outside the browser
+         */
+        onDrop={onDrop}
+        onDragOver={onDragOver}
+        onDragEnter={onDragEnter}
+        onDragLeave={onDragLeave}
+        /*
+         * These are for dragging files between folders within the gallery
+         */
+        ref={nodeRef}
+        onMouseDown={onMouseDown}
+        onMouseUp={onMouseUp}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchCancel}
+        onKeyDown={onKeyDown}
+        {...attributes}
+        tabIndex={tabIndex}
+        onFocus={onCardFocus}
+        onBlur={onCardBlur}
+      >
+        <CardActionArea
+          role="gridcell"
+          aria-selected={selected}
+          tabIndex={-1}
+          onFocus={(e) => {
+            /*
+             * We're manually handling focus states through a roving tab
+             * index on the GridView component, so we don't need to
+             * handle focus state triggered by keyboard events here.
+             * Moreover, we don't want mouse events, such as clicking, to
+             * trigger a focus event either as the file with the current
+             * tab stop will end up selected instead of the one the
+             * user taps.
+             */
+            e.stopPropagation();
+          }}
+          onClick={(e) => {
+            onCardClick(e, file);
+          }}
+          sx={{
+            height: "100%",
+          }}
+        >
+          <Grid
+            container
+            sx={{
+              height: "100%",
+              flexWrap: "nowrap",
+              flexDirection: "column",
+            }}
           >
-            <CardActionArea
-              role="gridcell"
-              aria-selected={selected}
-              tabIndex={-1}
-              onFocus={(e) => {
-                /*
-                 * We're manually handling focus states through a roving tab
-                 * index on the GridView component, so we don't need to
-                 * handle focus state triggered by keyboard events here.
-                 * Moreover, we don't want mouse events, such as clicking, to
-                 * trigger a focus event either as the file with the current
-                 * tabIndexCoord will end up selected instead of the one the
-                 * user taps.
-                 */
-                e.stopPropagation();
-              }}
-              onClick={(e) => {
-                onClick(e);
-              }}
+            <Grid
               sx={{
-                height: "100%",
+                flexShrink: 0,
+                padding: "8px",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                height: "calc(100% - 9999999px)",
+                flexDirection: "column",
+                flexGrow: 1,
+              }}
+            >
+              <Avatar
+                src={file.thumbnailUrl}
+                variant="rounded"
+                sx={{
+                  width: "auto",
+                  height: "100%",
+                  aspectRatio: "1 / 1",
+                  fontSize: "5em",
+                  backgroundColor: "transparent",
+                  pointerEvents: "none",
+                }}
+                slotProps={{
+                  img: {
+                    role: "presentation",
+                  },
+                }}
+              >
+                <BrokenImageIcon fontSize="inherit" />
+              </Avatar>
+            </Grid>
+            <Grid
+              container
+              direction="row"
+              sx={{
+                alignItems: "baseline",
+                flexWrap: "nowrap",
+                padding: "8px",
+                paddingTop: 0,
               }}
             >
               <Grid
-                container
                 sx={{
-                  height: "100%",
-                  flexWrap: "nowrap",
+                  // give room for two lines of text
+                  lineHeight: NAME_STYLES.LINE_HEIGHT,
+                  fontSize: NAME_STYLES.FONT_SIZE,
+                  minHeight: `calc(2* ${NAME_STYLES.LINE_HEIGHT}* ${NAME_STYLES.FONT_SIZE})`,
+                  display: "flex",
                   flexDirection: "column",
+                  justifyContent: "end",
+                  flexGrow: 1,
+                  textAlign: "center",
                 }}
               >
-                <Grid
+                <Typography
                   sx={{
-                    flexShrink: 0,
-                    padding: "8px",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    height: "calc(100% - 9999999px)",
-                    flexDirection: "column",
-                    flexGrow: 1,
-                  }}
-                >
-                  <Avatar
-                    src={file.thumbnailUrl}
-                    variant="rounded"
-                    sx={{
-                      width: "auto",
-                      height: "100%",
-                      aspectRatio: "1 / 1",
-                      fontSize: "5em",
-                      backgroundColor: "transparent",
-                      pointerEvents: "none",
-                    }}
-                    slotProps={{
-                      img: {
-                        role: "presentation",
-                      },
-                    }}
-                  >
-                    <BrokenImageIcon fontSize="inherit" />
-                  </Avatar>
-                </Grid>
-                <Grid
-                  container
-                  direction="row"
-                  sx={{
-                    alignItems: "baseline",
-                    flexWrap: "nowrap",
-                    padding: "8px",
-                    paddingTop: 0,
-                  }}
-                >
-                  <Grid
-                    sx={{
-                      // give room for two lines of text
-                      lineHeight: NAME_STYLES.LINE_HEIGHT,
-                      fontSize: NAME_STYLES.FONT_SIZE,
-                      minHeight: `calc(2* ${NAME_STYLES.LINE_HEIGHT}* ${NAME_STYLES.FONT_SIZE})`,
-                      display: "flex",
-                      flexDirection: "column",
-                      justifyContent: "end",
-                      flexGrow: 1,
-                      textAlign: "center",
-                    }}
-                  >
-                    <Typography
-                      sx={{
-                        ...(selected
-                          ? {
-                              backgroundColor: (theme) =>
-                                window.matchMedia("(prefers-contrast: more)").matches
-                                  ? "black"
-                                  : theme.palette.callToAction.main,
-                              p: 0.25,
-                              borderRadius: "4px",
-                              mx: 0.5,
-                              color: (theme) =>
-                                window.matchMedia("(prefers-contrast: more)").matches
-                                  ? "white"
-                                  : theme.palette.callToAction.contrastText,
-                            }
-                          : {}),
-                        fontSize: "0.8125rem",
-                        fontWeight: window.matchMedia("(prefers-contrast: more)").matches ? 700 : 400,
-                        // wrap onto a second line, but use an ellipsis after that
-                        overflowWrap: "anywhere",
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        display: "-webkit-box",
-                        WebkitLineClamp: "2",
-                        WebkitBoxOrient: "vertical",
-                      }}
-                    >
-                      {file.name}
-                    </Typography>
-                  </Grid>
-                </Grid>
-              </Grid>
-              {/* Version 1 normally needs no badge, but a version being viewed
-                  historically always does, however low its number. */}
-              {typeof file.version === "number" && (file.version > 1 || typeof file.pinnedVersion === "number") && (
-                <Box
-                  aria-label={
-                    typeof file.pinnedVersion === "number"
-                      ? t("mainPanel.historicalVersionLabel", { version: file.version })
-                      : t("mainPanel.versionLabel", { version: file.version })
-                  }
-                  sx={(theme) => ({
-                    position: "absolute",
-                    top: "0",
-                    right: "0",
-                    margin: theme.spacing(0.25),
-                    padding: theme.spacing(0.25, 0.5),
-                    borderRadius: "5px",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: theme.spacing(0.25),
-                    color: window.matchMedia("(prefers-contrast: more)").matches
-                      ? "rgb(255,255,255)"
-                      : `hsl(${ACCENT_COLOR.contrastText.hue}deg, ${ACCENT_COLOR.contrastText.saturation}%, ${ACCENT_COLOR.contrastText.lightness}%, 100%)`,
-                    border: `1px solid hsl(${ACCENT_COLOR.background.hue}deg, ${ACCENT_COLOR.background.saturation}%, ${ACCENT_COLOR.background.lightness}%)`,
                     ...(selected
                       ? {
-                          borderColor: window.matchMedia("(prefers-contrast: more)").matches
-                            ? "black"
-                            : theme.palette.callToAction.main,
+                          backgroundColor: (theme) => (prefersMoreContrast ? "black" : theme.palette.callToAction.main),
+                          p: 0.25,
+                          borderRadius: "4px",
+                          mx: 0.5,
+                          color: (theme) => (prefersMoreContrast ? "white" : theme.palette.callToAction.contrastText),
                         }
                       : {}),
-                  })}
+                    fontSize: "0.8125rem",
+                    fontWeight: prefersMoreContrast ? 700 : 400,
+                    // wrap onto a second line, but use an ellipsis after that
+                    overflowWrap: "anywhere",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    display: "-webkit-box",
+                    WebkitLineClamp: "2",
+                    WebkitBoxOrient: "vertical",
+                  }}
                 >
-                  {`v${file.version}`}
-                  {/* The same clock as a version-pinned Inventory link. Decorative:
-                      the Box's own label already says the version is an old one. */}
-                  {typeof file.pinnedVersion === "number" && <HistoryIcon fontSize="inherit" />}
-                </Box>
-              )}
-            </CardActionArea>
-          </Card>
-        </Fade>
-      );
+                  {file.name}
+                </Typography>
+              </Grid>
+            </Grid>
+          </Grid>
+          {/* Version 1 normally needs no badge, but a version being viewed
+              historically always does, however low its number. */}
+          {typeof file.version === "number" && (file.version > 1 || typeof file.pinnedVersion === "number") && (
+            <Box
+              aria-label={
+                typeof file.pinnedVersion === "number"
+                  ? t("mainPanel.historicalVersionLabel", { version: file.version })
+                  : t("mainPanel.versionLabel", { version: file.version })
+              }
+              sx={(theme) => ({
+                position: "absolute",
+                top: "0",
+                right: "0",
+                margin: theme.spacing(0.25),
+                padding: theme.spacing(0.25, 0.5),
+                borderRadius: "5px",
+                display: "flex",
+                alignItems: "center",
+                gap: theme.spacing(0.25),
+                color: prefersMoreContrast
+                  ? "rgb(255,255,255)"
+                  : `hsl(${ACCENT_COLOR.contrastText.hue}deg, ${ACCENT_COLOR.contrastText.saturation}%, ${ACCENT_COLOR.contrastText.lightness}%, 100%)`,
+                border: `1px solid hsl(${ACCENT_COLOR.background.hue}deg, ${ACCENT_COLOR.background.saturation}%, ${ACCENT_COLOR.background.lightness}%)`,
+                ...(selected
+                  ? {
+                      borderColor: prefersMoreContrast ? "black" : theme.palette.callToAction.main,
+                    }
+                  : {}),
+              })}
+            >
+              {`v${file.version}`}
+              {/* The same clock as a version-pinned Inventory link. Decorative:
+                  the Box's own label already says the version is an old one. */}
+              {typeof file.pinnedVersion === "number" && <HistoryIcon fontSize="inherit" />}
+            </Box>
+          )}
+        </CardActionArea>
+      </Card>
+    </Fade>
+  );
+});
+
+const FileCardShell = observer(function FileCardShell({
+  file,
+  index,
+  cardWidthUnits,
+  isFocusTarget,
+  focusFileCardRef,
+  prefersMoreContrast,
+  prefersReducedMotion,
+  onCardClick,
+  onCardFocus,
+  onCardBlur,
+}: {
+  file: GalleryFile;
+  index: number;
+  cardWidthUnits: number;
+  isFocusTarget: boolean;
+  focusFileCardRef: React.MutableRefObject<HTMLDivElement | null>;
+  prefersMoreContrast: boolean;
+  prefersReducedMotion: boolean;
+  onCardClick: (event: React.MouseEvent, file: GalleryFile) => void;
+  onCardFocus: () => void;
+  onCardBlur: () => void;
+}) {
+  const { uploadFiles } = useGalleryActions();
+  const { openFolder } = useFolderOpen();
+  const selection = useGallerySelection();
+  const selected = useIsFileSelected(file);
+  const isBeingMoved = useIsBeingMoved();
+  const activeFileBeingMoved = React.useContext(DragActiveFileContext);
+  const { trackEvent } = React.useContext(AnalyticsContext);
+  const dropZone = useFileImportDropZone({
+    onDrop: (files) => {
+      void uploadFiles(file.id, files).then(() => {
+        trackEvent("user:drag_uploads:file:into_folder");
+      });
+      /*
+       * No need to refresh the listing as the uploaded file has been
+       * placed inside a folder into which the user cannot currently see
+       */
     },
-  ),
-);
-FileCard.displayName = "FileCard";
+    disabled: !file.isFolder,
+  });
+
+  /*
+   * When file.id can be null (some external filestores), we happen to
+   * not support drag-and-drop. If want to support drag-and-drop there
+   * in the future then we will need to combine id and pathAsString to
+   * create a unique id for every file.
+   */
+  const beingMoved = isBeingMoved(file, activeFileBeingMoved);
+  const { setNodeRef: setDropRef, isOver } = useDroppable({
+    id: file.id ?? -1,
+    disabled: !file.isFolder || beingMoved || file.id === null,
+    data: {
+      path: file.path,
+      destination: folderDestination(file),
+    },
+  });
+  const {
+    attributes,
+    listeners,
+    setNodeRef: setDragRef,
+  } = useDraggable({
+    disabled: file.id === null,
+    id: file.id ?? -1,
+    data: {
+      fileBeingMoved: file,
+    },
+  });
+  /*
+   * DndKit wants to set the role to "button" but if we do that then the
+   * keyboard controls of MUI's SimpleTreeView stop working. Keeping the
+   * correct role for tree items doesn't prevent DndKit from working. The
+   * attributes object is DndKit's own memoised value, so copy it rather than
+   * deleting from it.
+   */
+  const attributesWithoutRole = React.useMemo(() => {
+    const { role: _role, ...rest } = attributes;
+    return rest;
+  }, [attributes]);
+
+  /*
+   * The body's callbacks never change, so they read the latest of these
+   * values when they run. Handlers only run after a commit, by which time
+   * this layout effect has updated them.
+   */
+  const latest = React.useRef({ file, listeners, dropZone, openFolder });
+  React.useLayoutEffect(() => {
+    latest.current = { file, listeners, dropZone, openFolder };
+  });
+
+  /*
+   * When the user taps the FileCard, we don't want to immediately
+   * trigger useDraggable's listeners because otherwise react gets bogged
+   * down in re-rendering all of the FileCards a couple of times over
+   * before actually updating the new selection state. When the user taps,
+   * onMouseDown/onTouchStart trigger which causes a re-rendering with
+   * drag-and-drop active, then onMouseUp/onTouchEnd fire immediately
+   * after triggering another re-rendering with drag-and-drop not active,
+   * and then onClick fires to update the selection state.
+   *
+   * This ref contains a setTimeout handle that is
+   * intended to only fire onMouseDown/onTouchStart if the user holds the
+   * mouse key/their finger down for more than half a second to prevent
+   * these excessive re-renders and make the UI more responsive in
+   * updating the selection state.
+   */
+  const dndDebounce = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clearDndDebounce = React.useCallback(() => {
+    if (dndDebounce.current !== null) {
+      clearTimeout(dndDebounce.current);
+      dndDebounce.current = null;
+    }
+  }, []);
+  const onMouseDown = React.useCallback(
+    (event: React.MouseEvent<HTMLDivElement>) => {
+      clearDndDebounce();
+      dndDebounce.current = setTimeout(() => {
+        dndDebounce.current = null;
+        latest.current.listeners?.onMouseDown(event);
+      }, 500);
+    },
+    [clearDndDebounce],
+  );
+  const onTouchStart = React.useCallback(
+    (event: React.TouchEvent<HTMLDivElement>) => {
+      clearDndDebounce();
+      dndDebounce.current = setTimeout(() => {
+        dndDebounce.current = null;
+        latest.current.listeners?.onTouchStart(event);
+      }, 500);
+    },
+    [clearDndDebounce],
+  );
+  /*
+   * A card that is removed, or mounted again in another row, while held must
+   * not start a drag: a new card may already have registered the same file.
+   */
+  React.useEffect(() => clearDndDebounce, [clearDndDebounce]);
+  /*
+   * A folder opens on Space. Every other file leaves the key to the
+   * KeyboardSensor of the drag-and-drop mechanism, which picks it up.
+   */
+  const onKeyDown = React.useCallback((event: React.KeyboardEvent<HTMLDivElement>) => {
+    const { file: currentFile, listeners: currentListeners, openFolder: open } = latest.current;
+    if (currentFile.canOpen.isOk) {
+      if (event.key === " ") open(currentFile);
+      return;
+    }
+    currentListeners?.onKeyDown(event);
+  }, []);
+  const onDragEnter = React.useCallback((event: React.DragEvent) => latest.current.dropZone.onDragEnter(event), []);
+  const onDragOver = React.useCallback((event: React.DragEvent) => latest.current.dropZone.onDragOver(event), []);
+  const onDragLeave = React.useCallback((event: React.DragEvent) => latest.current.dropZone.onDragLeave(event), []);
+  const onDrop = React.useCallback((event: React.DragEvent) => latest.current.dropZone.onDrop(event), []);
+
+  /*
+   * One ref callback for the card's whole life. A new callback on each render
+   * would make React detach and re-attach it, and dnd-kit would unobserve and
+   * re-observe the card in its ResizeObserver during a drag.
+   */
+  const cardNode = React.useRef<HTMLDivElement | null>(null);
+  const nodeRef = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      cardNode.current = node;
+      setDropRef(node);
+      setDragRef(node);
+    },
+    [setDropRef, setDragRef],
+  );
+  React.useLayoutEffect(() => {
+    if (!isFocusTarget) return;
+    const node = cardNode.current;
+    focusFileCardRef.current = node;
+    return () => {
+      if (focusFileCardRef.current === node) focusFileCardRef.current = null;
+    };
+  }, [isFocusTarget, focusFileCardRef]);
+
+  // Only the entry fade uses this, so a later change of index changes nothing.
+  const [transitionDelayMs] = React.useState(() => (index + 1) * cardWidthUnits * 3);
+
+  return (
+    <FileCardBody
+      file={file}
+      selected={selected}
+      isOver={isOver}
+      isDropCandidate={activeFileBeingMoved !== null && file.isFolder && !beingMoved && !isOver}
+      inDraggedGroup={
+        activeFileBeingMoved !== null &&
+        (selection.includes(activeFileBeingMoved) ? selected : file.id === activeFileBeingMoved.id)
+      }
+      uploadOver={dropZone.over}
+      tabIndex={isFocusTarget ? 0 : -1}
+      transitionDelayMs={transitionDelayMs}
+      prefersMoreContrast={prefersMoreContrast}
+      prefersReducedMotion={prefersReducedMotion}
+      nodeRef={nodeRef}
+      attributes={attributesWithoutRole}
+      onMouseDown={onMouseDown}
+      onMouseUp={clearDndDebounce}
+      onTouchStart={onTouchStart}
+      onTouchEnd={clearDndDebounce}
+      onTouchCancel={clearDndDebounce}
+      onKeyDown={onKeyDown}
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      onCardClick={onCardClick}
+      onCardFocus={onCardFocus}
+      onCardBlur={onCardBlur}
+    />
+  );
+});
+const CARD_WIDTH = {
+  xs: 6,
+  sm: 4,
+  md: 4,
+  lg: 3,
+  xl: 2,
+};
 const GridView = observer(
   ({
     listing,
@@ -807,43 +929,75 @@ const GridView = observer(
     const { openSnippetPreview } = useSnippetPreview();
     const primaryAction = usePrimaryAction();
     const viewportDimensions = useViewportDimensions();
-    const cardWidth = {
-      xs: 6,
-      sm: 4,
-      md: 4,
-      lg: 3,
-      xl: 2,
-    };
-    const cols = 12 / cardWidth[viewportDimensions.viewportSize];
+    const prefersMoreContrast = useMediaQuery("(prefers-contrast: more)", { noSsr: true });
+    const prefersReducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)", { noSsr: true });
+    const cardWidthUnits = CARD_WIDTH[viewportDimensions.viewportSize];
+    const cols = 12 / cardWidthUnits;
+    const list = listing.tag === "list" ? listing.list : [];
 
     /*
-     * This coordinate specifies the roving tab-index.
-     * When user tabs to the grid, initially the first card has focus.  They
-     * can then use the arrow keys, as implemented below, to move that focus.
-     * If they then tab away from the table and back again, the last card they
-     * had focussed is remembered and returned to.
+     * The key of the file that is the roving tab stop. When the user tabs to
+     * the grid, initially the first card has focus. They can then use the
+     * arrow keys, as implemented below, to move that focus. If they then tab
+     * away from the grid and back again, the last card they had focussed is
+     * remembered and returned to. It is a key, not a position, so that it
+     * stays on the same file when files are inserted before it. When that
+     * file leaves the listing (moved or deleted), the tab stop stays at the
+     * same position, clamped to the listing, and adopts the file now there.
      */
-    const [tabIndexCoord, setTabIndexCoord] = React.useState({
-      x: 0,
-      y: 0,
+    const [tabStopKey, setTabStopKey] = React.useState<GalleryFile["key"] | null>(null);
+    const lastTabStopIndex = React.useRef(0);
+    const indexOfTabStopKey = list.findIndex((f) => f.key === tabStopKey);
+    const tabStopIndex =
+      indexOfTabStopKey === -1 ? Math.min(lastTabStopIndex.current, Math.max(list.length - 1, 0)) : indexOfTabStopKey;
+    const tabIndexCoord = { x: tabStopIndex % cols, y: Math.floor(tabStopIndex / cols) };
+    const fileAtTabStop: GalleryFile | undefined = list[tabStopIndex];
+    React.useLayoutEffect(() => {
+      lastTabStopIndex.current = tabStopIndex;
     });
+    React.useEffect(() => {
+      if (tabStopKey !== null && indexOfTabStopKey === -1 && fileAtTabStop) setTabStopKey(fileAtTabStop.key);
+    }, [tabStopKey, indexOfTabStopKey, fileAtTabStop]);
 
     /*
-     * the ref of the card that has focus, if the grid has focus, otherwise the
-     * ref of the card that would have focus if the grid had focus
+     * the card that has focus, if the grid has focus, otherwise the card that
+     * would have focus if the grid had focus. The card that is the tab stop
+     * puts its node here.
      */
     const focusFileCardRef = React.useRef<HTMLDivElement | null>(null);
+    const gridRef = React.useRef<HTMLDivElement | null>(null);
 
     /*
-     * When tabIndexCoord changes, perhaps because an arrow key has been
-     * tapped, we want to set focus to the card that should have focus.
-     * focusFileCardRef.current is automatically set to the card that should
-     * have focus when it is rendered, so we just need to call focus() on it.
+     * Whether focus is on a card, or was on one that has since been removed
+     * (the browser then leaves focus on the body, and may not send a blur).
+     * Focus elsewhere on the page is never pulled back into the grid.
      */
     const [gridHasFocus, setGridHasFocus] = React.useState(false);
+    const focusIsInOrLostFromGrid = (): boolean => {
+      if (!gridHasFocus) return false;
+      const active = document.activeElement;
+      if (active === null || active === document.body) return true;
+      return gridRef.current?.contains(active) ?? false;
+    };
+
+    /*
+     * When the tab stop changes, perhaps because an arrow key has been
+     * tapped, we want to set focus to the card that should have focus.
+     */
     React.useEffect(() => {
-      if (gridHasFocus) focusFileCardRef.current?.focus();
-    }, [tabIndexCoord]);
+      if (focusIsInOrLostFromGrid()) focusFileCardRef.current?.focus();
+    }, [tabStopKey]);
+
+    /*
+     * A card that moves to another row when the listing changes is mounted
+     * again, and the browser drops focus from the old node. Put it back on
+     * the same file.
+     */
+    React.useLayoutEffect(() => {
+      if (!gridHasFocus) return;
+      if (document.activeElement !== null && document.activeElement !== document.body) return;
+      focusFileCardRef.current?.focus();
+    }, [list]);
 
     /*
      * This variable stores the Id of the last file that was focussed -- either
@@ -865,10 +1019,158 @@ const GridView = observer(
      * that Id.
      */
     const [shiftOriginFileId, setShiftOriginFileId] = React.useState<null | Id>(null);
+
+    /*
+     * The card callbacks below never change, so that a card whose own state
+     * has not changed does not re-render. They read the current values from
+     * here when they run, which is always after a commit.
+     */
+    const latest = React.useRef({
+      list,
+      cols,
+      shiftOriginFileId,
+      selection,
+      primaryAction,
+      openFolder,
+      openImagePreview,
+      openPdfPreview,
+      openAsposePreview,
+      openSnapGenePreview,
+      openSnippetPreview,
+    });
+    React.useLayoutEffect(() => {
+      latest.current = {
+        list,
+        cols,
+        shiftOriginFileId,
+        selection,
+        primaryAction,
+        openFolder,
+        openImagePreview,
+        openPdfPreview,
+        openAsposePreview,
+        openSnapGenePreview,
+        openSnippetPreview,
+      };
+    });
+
+    const onCardFocus = React.useCallback(() => {
+      setGridHasFocus(true);
+    }, []);
+    const onCardBlur = React.useCallback(() => {
+      setGridHasFocus(false);
+    }, []);
+    const onCardClick = React.useCallback((e: React.MouseEvent, file: GalleryFile) => {
+      const {
+        list: currentList,
+        cols: currentCols,
+        shiftOriginFileId: currentShiftOriginFileId,
+        selection: currentSelection,
+      } = latest.current;
+      const index = currentList.findIndex((f) => f.key === file.key);
+      if (index === -1) return;
+      const x = index % currentCols;
+      const y = Math.floor(index / currentCols);
+      if (e.shiftKey) {
+        if (currentShiftOriginFileId === null) return;
+        const indexOfShiftOriginFile = currentList.findIndex((f) => f.id === currentShiftOriginFileId);
+        /*
+         * if shiftOriginFileId is an Id of a file that has been
+         * deleted then it will no longer be in the listing, will not
+         * be visible and this code should act as if no file has been
+         * focussed
+         */
+        if (indexOfShiftOriginFile === -1) return;
+        const shiftOriginX = indexOfShiftOriginFile % currentCols;
+        const shiftOriginY = Math.floor(indexOfShiftOriginFile / currentCols);
+        const toSelect = currentList.filter((_file, i) => {
+          const coord = {
+            x: i % currentCols,
+            y: Math.floor(i / currentCols),
+          };
+          return (
+            coord.x >= Math.min(x, shiftOriginX) &&
+            coord.x <= Math.max(x, shiftOriginX) &&
+            coord.y >= Math.min(y, shiftOriginY) &&
+            coord.y <= Math.max(y, shiftOriginY)
+          );
+        });
+        currentSelection.clear();
+        toSelect.forEach((f) => {
+          currentSelection.append(f);
+        });
+        setTabStopKey(file.key);
+      } else if (e.ctrlKey || e.metaKey) {
+        if (currentSelection.includes(file)) {
+          currentSelection.remove(file);
+        } else {
+          currentSelection.append(file);
+        }
+        setTabStopKey(file.key);
+      } else {
+        // on double click, try and figure out what the user would want
+        // to do with a file of this type based on what services are
+        // configured
+        if (e.detail > 1) {
+          const {
+            primaryAction: currentPrimaryAction,
+            openFolder: currentOpenFolder,
+            openImagePreview: currentOpenImagePreview,
+            openPdfPreview: currentOpenPdfPreview,
+            openAsposePreview: currentOpenAsposePreview,
+            openSnapGenePreview: currentOpenSnapGenePreview,
+            openSnippetPreview: currentOpenSnippetPreview,
+          } = latest.current;
+          currentPrimaryAction(file).do((action) => {
+            if (action.tag === "open") {
+              currentOpenFolder(file);
+              return;
+            }
+            if (action.tag === "image") {
+              void action.downloadHref().then((downloadHref) => {
+                currentOpenImagePreview(downloadHref, {
+                  caption: action.caption,
+                });
+              });
+              return;
+            }
+            if (action.tag === "collabora") {
+              window.open(action.url);
+              return;
+            }
+            if (action.tag === "officeonline") {
+              window.open(action.url);
+              return;
+            }
+            if (action.tag === "pdf") {
+              void action.downloadHref().then((downloadHref) => {
+                currentOpenPdfPreview(downloadHref);
+              });
+              return;
+            }
+            if (action.tag === "aspose") {
+              void currentOpenAsposePreview(file);
+            }
+            if (action.tag === "snapgene") {
+              void currentOpenSnapGenePreview(file);
+            }
+            if (action.tag === "snippet") {
+              void currentOpenSnippetPreview(file);
+            }
+          });
+          return;
+        }
+        currentSelection.clear();
+        currentSelection.append(file);
+        setShiftOriginFileId(file.id);
+        setTabStopKey(file.key);
+      }
+    }, []);
+
     if (listing.tag === "empty")
       return (
         <div key={listing.reason}>
-          <Fade in={true} timeout={window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 300}>
+          <Fade in={true} timeout={prefersReducedMotion ? 0 : 300}>
             <div>
               <PlaceholderLabel>
                 {listing.refreshing ? t("mainPanel.refreshing") : (listing.reason ?? t("mainPanel.noFolders"))}
@@ -880,6 +1182,7 @@ const GridView = observer(
     return (
       <>
         <Box
+          ref={gridRef}
           role="grid"
           aria-label={t("mainPanel.gridViewLabel")}
           aria-multiselectable="true"
@@ -902,7 +1205,7 @@ const GridView = observer(
               };
             } = {
               ArrowRight: ({ x, y }) => ({
-                x: Math.min(x + 1, cols),
+                x: Math.min(x + 1, cols - 1),
                 y,
               }),
               ArrowLeft: ({ x, y }) => ({
@@ -958,12 +1261,17 @@ const GridView = observer(
             setShiftOriginFileId(
               e.shiftKey ? (shiftOriginFileId ?? listing.list[y * cols + x].id) : listing.list[y * cols + x].id,
             );
-            setTabIndexCoord({
-              x,
-              y,
-            });
+            setTabStopKey(listing.list[y * cols + x].key);
           }}
-          onFocus={() => {
+          onFocus={(e) => {
+            if (!fileAtTabStop) return;
+            /*
+             * Keyboard entry focuses the tab-stop card. Record its file, so that
+             * the tab stop and the Shift anchor stay on it if files are later
+             * inserted before it. An existing anchor is kept.
+             */
+            const enteringTabStop = e.target === focusFileCardRef.current;
+            if (enteringTabStop && tabStopKey !== fileAtTabStop.key) setTabStopKey(fileAtTabStop.key);
             /*
              * This is so that when the grid first receives tab focus, and thus
              * no files have been selected, the file card with a tabIndex of 0 is
@@ -971,8 +1279,10 @@ const GridView = observer(
              * Pressing the escape key will clear the selection so when the grid
              * regains focus this will then run again
              */
-            const { x, y } = tabIndexCoord;
-            if (selection.isEmpty) selection.append(listing.list[y * cols + x]);
+            if (selection.isEmpty) {
+              selection.append(fileAtTabStop);
+              if (enteringTabStop && shiftOriginFileId === null) setShiftOriginFileId(fileAtTabStop.id);
+            }
           }}
         >
           {chunk(listing.list, cols).map((files: Array<GalleryFile>, y: number) => (
@@ -984,119 +1294,18 @@ const GridView = observer(
               }}
             >
               {files.map((file: GalleryFile, x: number) => (
-                <FileCard
-                  ref={x === tabIndexCoord.x && y === tabIndexCoord.y ? focusFileCardRef : null}
-                  onFocus={() => {
-                    setGridHasFocus(true);
-                  }}
-                  onBlur={() => {
-                    setGridHasFocus(false);
-                  }}
-                  selected={selection.includes(file)}
-                  file={file}
+                <FileCardShell
                   key={file.key}
+                  file={file}
                   index={y * cols + x}
-                  tabIndex={x === tabIndexCoord.x && y === tabIndexCoord.y ? 0 : -1}
-                  onClick={(e) => {
-                    if (e.shiftKey) {
-                      if (shiftOriginFileId === null) return;
-                      const indexOfShiftOriginFile = listing.list.findIndex((f) => f.id === shiftOriginFileId);
-                      /*
-                       * if shiftOriginFileId is an Id of a file that has been
-                       * deleted then it will no longer be in the listing, will not
-                       * be visible and this code should act as if no file has been
-                       * focussed
-                       */
-                      if (indexOfShiftOriginFile === -1) return;
-                      const tappedCoord = {
-                        x,
-                        y,
-                      };
-                      const shiftOriginX = indexOfShiftOriginFile % cols;
-                      const shiftOriginY = Math.floor(indexOfShiftOriginFile / cols);
-                      const toSelect = listing.list.filter((_file, i) => {
-                        const coord = {
-                          x: i % cols,
-                          y: Math.floor(i / cols),
-                        };
-                        return (
-                          coord.x >= Math.min(tappedCoord.x, shiftOriginX) &&
-                          coord.x <= Math.max(tappedCoord.x, shiftOriginX) &&
-                          coord.y >= Math.min(tappedCoord.y, shiftOriginY) &&
-                          coord.y <= Math.max(tappedCoord.y, shiftOriginY)
-                        );
-                      });
-                      selection.clear();
-                      toSelect.forEach((f) => {
-                        selection.append(f);
-                      });
-                      setTabIndexCoord({
-                        x,
-                        y,
-                      });
-                    } else if (e.ctrlKey || e.metaKey) {
-                      if (selection.includes(file)) {
-                        selection.remove(file);
-                      } else {
-                        selection.append(file);
-                      }
-                      setTabIndexCoord({
-                        x,
-                        y,
-                      });
-                    } else {
-                      // on double click, try and figure out what the user would want
-                      // to do with a file of this type based on what services are
-                      // configured
-                      if (e.detail > 1) {
-                        primaryAction(file).do((action) => {
-                          if (action.tag === "open") {
-                            openFolder(file);
-                            return;
-                          }
-                          if (action.tag === "image") {
-                            void action.downloadHref().then((downloadHref) => {
-                              openImagePreview(downloadHref, {
-                                caption: action.caption,
-                              });
-                            });
-                            return;
-                          }
-                          if (action.tag === "collabora") {
-                            window.open(action.url);
-                            return;
-                          }
-                          if (action.tag === "officeonline") {
-                            window.open(action.url);
-                            return;
-                          }
-                          if (action.tag === "pdf") {
-                            void action.downloadHref().then((downloadHref) => {
-                              openPdfPreview(downloadHref);
-                            });
-                            return;
-                          }
-                          if (action.tag === "aspose") {
-                            void openAsposePreview(file);
-                          }
-                          if (action.tag === "snapgene") {
-                            void openSnapGenePreview(file);
-                          }
-                          if (action.tag === "snippet") {
-                            void openSnippetPreview(file);
-                          }
-                        });
-                        return;
-                      }
-                      selection.clear();
-                      selection.append(file);
-                      setShiftOriginFileId(file.id);
-                      setTabIndexCoord({
-                        x,
-                        y,
-                      });
-                    }
-                  }}
+                  cardWidthUnits={cardWidthUnits}
+                  isFocusTarget={y * cols + x === tabStopIndex}
+                  focusFileCardRef={focusFileCardRef}
+                  prefersMoreContrast={prefersMoreContrast}
+                  prefersReducedMotion={prefersReducedMotion}
+                  onCardClick={onCardClick}
+                  onCardFocus={onCardFocus}
+                  onCardBlur={onCardBlur}
                 />
               ))}
             </Box>
@@ -1278,6 +1487,59 @@ type GalleryMainPanelArgs = {
   appliedSearchTerm: string;
   setAppliedSearchTerm: (term: string) => void;
 };
+/*
+ * Module constants, so that dnd-kit's sensors, and with them every card's
+ * listeners, stay the same object across renders of the panel.
+ */
+const POINTER_SENSOR_OPTIONS = {
+  activationConstraint: {
+    /*
+     * This is necessary otherwise tapping gets registered as dragging
+     */
+    delay: 500,
+    tolerance: 5,
+  },
+};
+const KEYBOARD_SENSOR_OPTIONS = {};
+
+/*
+ * The info panels read the whole selection to build their keys, so they read
+ * it in their own observers. A selection change then re-renders only them and
+ * not the panel that owns the DndContext.
+ */
+const LargeInfoPanelForSelection = observer(() => {
+  const selection = useGallerySelection();
+  return (
+    <InfoPanelForLargeViewports
+      /*
+       * When the selection changes we want to unmount the current
+       * info panel and mount a new one, thereby resetting any
+       * modified state. If we didn't have this key and simply
+       * re-rendered then if there was and still is one file selected
+       * then the new name would not match the state held by the name
+       * field so the component would think that it is in a modified
+       * state and should open the Save and Cancel buttons. Same
+       * applies to the Description field.
+       */
+      key={selection.asSet().reduce((acc, f) => `${acc},${f.key}`, "")}
+    />
+  );
+});
+const SmallInfoPanelForSelection = observer(() => {
+  const selection = useGallerySelection();
+  return selection
+    .asSet()
+    .only.map((file) => (
+      /*
+       * Same applies here, in that we want to unmount and mount a
+       * new info panel when the selection changes to reset any
+       * modified state.
+       */
+      <InfoPanelForSmallViewports key={file.key} file={file} />
+    ))
+    .orElse(null);
+});
+
 function GalleryMainPanel({
   selectedSection,
   path,
@@ -1330,25 +1592,10 @@ function GalleryMainPanel({
   const [sortMenuAnchorEl, setSortMenuAnchorEl] = React.useState<HTMLElement | null>(null);
   const { moveFiles } = useGalleryActions();
   const selection = useGallerySelection();
-  const mouseSensor = useSensor(MouseSensor, {
-    activationConstraint: {
-      /*
-       * This is necessary otherwise tapping gets registered as dragging
-       */
-      delay: 500,
-      tolerance: 5,
-    },
-  });
-  const touchSensor = useSensor(TouchSensor, {
-    activationConstraint: {
-      /*
-       * This is necessary otherwise tapping gets registered as dragging
-       */
-      delay: 500,
-      tolerance: 5,
-    },
-  });
-  const keyboardSensor = useSensor(KeyboardSensor, {});
+  const mouseSensor = useSensor(MouseSensor, POINTER_SENSOR_OPTIONS);
+  const touchSensor = useSensor(TouchSensor, POINTER_SENSOR_OPTIONS);
+  const keyboardSensor = useSensor(KeyboardSensor, KEYBOARD_SENSOR_OPTIONS);
+  const sensors = useSensors(mouseSensor, touchSensor, keyboardSensor);
   const setViewMode = (newViewMode: "grid" | "tree" | "carousel") => {
     _setViewMode(newViewMode);
     setViewMenuAnchorEl(null);
@@ -1377,7 +1624,7 @@ function GalleryMainPanel({
       ref={mainContentRef}
     >
       <DndContext
-        sensors={[mouseSensor, touchSensor, keyboardSensor]}
+        sensors={sensors}
         onDragEnd={(event) => {
           if (!event.over?.data.current) return;
           const fileBeingMoved = event.active.data.current?.fileBeingMoved as GalleryFile;
@@ -1738,31 +1985,9 @@ function GalleryMainPanel({
                   xl: 3,
                 }}
               >
-                <InfoPanelForLargeViewports
-                  /*
-                   * When the selection changes we want to unmount the current
-                   * info panel and mount a new one, thereby resetting any
-                   * modified state. If we didn't have this key and simply
-                   * re-rendered then if there was and still is one file selected
-                   * then the new name would not match the state held by the name
-                   * field so the component would think that it is in a modified
-                   * state and should open the Save and Cancel buttons. Same
-                   * applies to the Description field.
-                   */
-                  key={selection.asSet().reduce((acc, f) => `${acc},${f.key}`, "")}
-                />
+                <LargeInfoPanelForSelection />
               </Grid>
-              {selection
-                .asSet()
-                .only.map((file) => (
-                  /*
-                   * Same applies here, in that we want to unmount and mount a
-                   * new info panel when the selection changes to reset any
-                   * modified state.
-                   */
-                  <InfoPanelForSmallViewports key={file.key} file={file} />
-                ))
-                .orElse(null)}
+              <SmallInfoPanelForSelection />
             </Grid>
           </Grid>
           <DragOverlay>
