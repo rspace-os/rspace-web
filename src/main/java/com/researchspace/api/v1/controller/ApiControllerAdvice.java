@@ -56,7 +56,7 @@ public class ApiControllerAdvice extends RestControllerAdvice {
 
   protected @Autowired MessageSourceUtils messages;
 
-  @Value("${login.passwordVerification.waitSeconds:5}")
+  @Value("${login.passwordVerification.waitSeconds}")
   int passwordWaitSeconds;
 
   // 401

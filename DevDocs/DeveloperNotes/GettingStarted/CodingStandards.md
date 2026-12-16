@@ -95,9 +95,9 @@ There are three main profiles:
    stack and e2e CI use it.
 
 When you run `prod` locally, properties set the environment differences, not
-the profile. Examples are `email.enabled`, `license.server.active`,
-`aspose.enabled`, `api.throttling.enabled` and `rs.dev.groupcreation`, which
-creates the dev lab groups when the Liquibase `dev-test` seed users exist. It
+the profile. Examples are `email.enabled`, `aspose.enabled` and
+`rs.dev.groupcreation`, which creates the dev lab groups when the Liquibase
+`dev-test` seed users exist. It
 logs in as `sysadmin1` with the built-in password, so never set it on a
 customer server.
 Frontend dev mode turns on per-request cache busting and manifest reloads. It is

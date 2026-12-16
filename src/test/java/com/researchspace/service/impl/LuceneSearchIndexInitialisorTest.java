@@ -66,9 +66,9 @@ public class LuceneSearchIndexInitialisorTest {
     verify(indexer).indexFileStore(false);
   }
 
-  // Columns are deployment.properties values (empty: not set); defaultDeployment.properties sets
-  // rs.indexOnstartup=true. Two lenient placeholder configurers, as in
-  // applicationContext-resources.xml, resolve them.
+  // The first three columns are deployment.properties values (empty: not set);
+  // defaultDeployment.properties sets rs.indexOnstartup=true. One lenient placeholder
+  // configurer, as in applicationContext-resources.xml, resolves them.
   @ParameterizedTest(name = "old={0}, db={1}, attachment={2}")
   @CsvSource({
     "     , ,      ,      true,  true",
@@ -98,13 +98,8 @@ public class LuceneSearchIndexInitialisorTest {
       sources.remove(StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME);
       sources.remove(StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME);
       context.registerBean(
-          "deploymentProperties",
           PropertySourcesPlaceholderConfigurer.class,
-          () -> placeholderConfigurer(deployment, -1));
-      context.registerBean(
-          "defaultProperties",
-          PropertySourcesPlaceholderConfigurer.class,
-          () -> placeholderConfigurer(defaults, 0));
+          () -> placeholderConfigurer(defaults, deployment));
       context.registerBean(TextSearchDao.class, () -> searchDao);
       context.registerBean(IFileIndexer.class, () -> indexer);
       context.registerBean(LuceneSearchIndexInitialisor.class);
@@ -125,10 +120,9 @@ public class LuceneSearchIndexInitialisorTest {
   }
 
   private static PropertySourcesPlaceholderConfigurer placeholderConfigurer(
-      Properties properties, int order) {
+      Properties defaults, Properties deployment) {
     PropertySourcesPlaceholderConfigurer configurer = new PropertySourcesPlaceholderConfigurer();
-    configurer.setProperties(properties);
-    configurer.setOrder(order);
+    configurer.setPropertiesArray(defaults, deployment);
     configurer.setIgnoreUnresolvablePlaceholders(true);
     return configurer;
   }

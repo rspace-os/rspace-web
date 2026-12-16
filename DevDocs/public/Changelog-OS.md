@@ -6,6 +6,12 @@ You can find our official changelog at https://documentation.researchspace.com/a
 
 # Unreleased
 
+### Server
+
+Some changes in this release affect existing deployments:
+
+- RSDEV-1554 values in `defaultDeployment.properties` are no longer ignored when the code has its own default. On servers that don't set them in `deployment.properties`: `license.server.active` changes from true to false, so set `license.server.active=true` to keep license checking; the RaID client now uses the RaID demo server that the UI already listed; and with `api.beta.enabled=true`, the default, `POST /api/v1/status/touch` and file uploads through the API now set up a new user's account instead of failing
+
 # 2.29.0 2026-12-08
 
 ### Server

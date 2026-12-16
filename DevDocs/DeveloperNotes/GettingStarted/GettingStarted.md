@@ -446,7 +446,7 @@ bare `mvn jetty:run`, use `rspace-dev up --mailpit` instead (see
 The commands above use `prod`, the wiring customers run. It is also the default
 when you pass no profile. Properties in `deployments/dev/deployment.properties`
 set the development differences, for example `email.enabled`,
-`license.server.active`, `aspose.enabled` and `rs.dev.groupcreation`. To compare
+`aspose.enabled` and `rs.dev.groupcreation`. To compare
 against the legacy `run` wiring, pass `-Dspring.profiles.active=run` instead.
 
 If your local database was created while the app ran with `run` (the old
@@ -460,9 +460,6 @@ creation fail.
 `-Denvironment=drop-recreate-db` deletes the database and creates a new one. Use
 it only on a database you can lose, for example to get every example or to
 switch from `prod` to `run`.
-
-Note that when running through jetty, the `defaultDeployment.properties` file is not used for some reason.
-That means deployment properties that are not explicitly set in your `deployment.properties` file may have unexpected values. 
 
 #### Compiling RSpace production mode package
 

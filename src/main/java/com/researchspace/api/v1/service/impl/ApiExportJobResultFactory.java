@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Value;
 @Slf4j
 public class ApiExportJobResultFactory implements JobResultFactory<ApiExportJobResult> {
 
-  @Value("${archive.folder.storagetime:48}")
+  @Value("${archive.folder.storagetime}")
   private String storageTimeProperty = "48";
 
   private @Autowired ExportImport exporter;

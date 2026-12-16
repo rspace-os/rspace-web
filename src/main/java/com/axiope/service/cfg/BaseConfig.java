@@ -310,10 +310,10 @@ public abstract class BaseConfig {
   @Value("${mail.maxEmailsPerSecond:5}")
   private Integer maxEmailsPerSecond;
 
-  @Value("${mail.addressChunkSize:25}")
+  @Value("${mail.addressChunkSize}")
   private Integer addressChunkSize = 25;
 
-  @Value("${max.tiff.conversionSize:8192000}")
+  @Value("${max.tiff.conversionSize}")
   Long maxTiffConversionSize;
 
   @Value("${snapgene.web.url}")
@@ -759,8 +759,8 @@ public abstract class BaseConfig {
 
   @Bean
   PasswordGrantGuessLimiter passwordGrantGuessLimiter(
-      @Value("${oauth.passwordGrant.maxFailures:5}") int maxFailures,
-      @Value("${oauth.passwordGrant.failureWindowSeconds:600}") long failureWindowSeconds,
+      @Value("${oauth.passwordGrant.maxFailures}") int maxFailures,
+      @Value("${oauth.passwordGrant.failureWindowSeconds}") long failureWindowSeconds,
       SentinelPasswordCheck sentinelCheck) {
     // Only real accounts get an entry, so this is a memory backstop far above any user count.
     final long maxTrackedAccounts = 1_000_000;

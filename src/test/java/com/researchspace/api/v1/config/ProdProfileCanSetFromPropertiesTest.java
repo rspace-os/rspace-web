@@ -17,6 +17,7 @@ import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.IUserPermissionUtils;
 import com.researchspace.service.ApiAvailabilityHandler;
 import com.researchspace.service.FormManager;
+import com.researchspace.service.IContentInitializer;
 import com.researchspace.service.IconImageManager;
 import com.researchspace.service.OAuthTokenManager;
 import com.researchspace.service.RecordManager;
@@ -53,6 +54,7 @@ public class ProdProfileCanSetFromPropertiesTest {
     @Mock IUserPermissionUtils userPermissionUtils;
     @Mock OAuthTokenManager tokenManager;
     @Mock RecordManager recordManager;
+    @Mock IContentInitializer contentInitializer;
 
     private void initMocks() {
       MockitoAnnotations.openMocks(this);
@@ -92,6 +94,12 @@ public class ProdProfileCanSetFromPropertiesTest {
     RecordManager recordManager() {
       initMocks();
       return recordManager;
+    }
+
+    @Bean
+    IContentInitializer contentInitializer() {
+      initMocks();
+      return contentInitializer;
     }
   }
 

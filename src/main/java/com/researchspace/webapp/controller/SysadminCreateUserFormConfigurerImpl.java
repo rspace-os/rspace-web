@@ -10,7 +10,7 @@ import org.springframework.beans.factory.annotation.Value;
 
 public class SysadminCreateUserFormConfigurerImpl implements SysadminCreateUserFormConfigurer {
 
-  @Value("${deployment.sso.backdoorUserCreation.enabled:false}")
+  @Value("${deployment.sso.backdoorUserCreation.enabled}")
   private boolean ssoBackdoorUserCreationEnabled;
 
   private IPropertyHolder properties;

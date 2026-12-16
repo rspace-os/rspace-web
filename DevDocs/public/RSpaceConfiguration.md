@@ -154,6 +154,7 @@ Licensing
 RSpace uses an external license server to monitor and restrict the number of active users  on each installation.
 In order to use RSpace effectively, the installation server should have external access over the internet to https://legacy.researchspace.com:8093 to ensure the license can be verified.
 
+* License checking is on only when `license.server.active=true`.
 * Adding an RSpace license: please see section 'Editing Properties' below.
 
 Editing properties
@@ -306,8 +307,8 @@ The following properties enable BioPortal ontology term suggestions in tag autoc
 
 The following optional properties enable RSpace to connect to RaID API (if this integration is enabled):
 * **raid.server.config** configures the RaID server alias associated to *server url* .
-  **raid.server.config** should be configured (for local use) in dev/deployment.properties as we 
-                         have not got a central RaID server common to all RSpace instances.
+  The default configures the RaID demo server without client credentials; set **raid.server.config**
+  in deployment.properties to add credentials or use other RaID servers.
   * For example:
 ```
 raid.server.config={ 
@@ -555,7 +556,7 @@ These shouldn't need changing in production
 In system panel, it is possible to view latest error log and send to ResearchSpace
 * **sysadmin.errorfile.path** The path to the error log file. This file will be in the directory specified by `logging.dir` property.
 * **sysadmin.rspace.support.email** Email address to send error logfiles to. Default is `operations@researchspace.com`
-* **slow.request.time** A duration, in milliseconds, default = 2000. Requests taking longer than this duration will be logged to SlowRequests.txt
+* **slow.request.time** A duration, in milliseconds, default = 5000. Requests taking longer than this duration will be logged to SlowRequests.txt
 # 
 * **csrf.filters.enabled** true/false, default=`true`. Forces correct Origin and Referer headers to protect against CSRF.
 * **csrf.filters.acceptedDomains** If `csrf.filters.enabled=true`, this specifies additional URLs that will be accepted by RSpace's CSRF filter, e.g. https://myrspace-alias.myserver.com

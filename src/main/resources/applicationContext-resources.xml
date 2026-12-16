@@ -12,22 +12,14 @@
 	<bean id="messageSource" class="com.researchspace.service.JsonMessageSource">
 		<property name="useCodeAsDefaultMessage" value="true" />
 	</bean>
-   <!-- this is loaded first, and these properties override defaults 
-   ${propertyFileDirPlaceholder} is replaced  by Maven (build/test) 
-   , either with a literal  value, or another property reference, which will itself be resolved in as system property at
-   runtime startup -->
+   <!-- One placeholder, so later files override earlier ones before any inline ${key:default} applies.
+   ${propertyFileDirPlaceholder} is replaced by Maven (build/test), either with a literal value, or another
+   property reference, which will itself be resolved as a system property at runtime startup -->
     <context:property-placeholder
-       order="-1"
        ignore-unresolvable="true"
-       location="${propertyFileDirPlaceholder}/deployment.properties,classpath:rs.properties"
+       location="classpath:deployments/defaultDeployment.properties,${propertyFileDirPlaceholder}/deployment.properties,classpath:rs.properties"
     />
-   <!--   default properties, loaded after deployment specific  properties -->
-   <context:property-placeholder
-       order="0"
-       ignore-unresolvable="true"
-       location="classpath:deployments/defaultDeployment.properties"
-        /> 
-	
+
 
 	<!-- The properties here are obtained from the above property files and are repalced at
 	 runtime by Spring -->

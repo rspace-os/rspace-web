@@ -95,7 +95,7 @@ public class RepositoryConfigurationController extends BaseController {
     return uiConfigs;
   }
 
-  @Value("${dataverse.metadataLanguages:}")
+  @Value("${dataverse.metadataLanguages}")
   @Setter(AccessLevel.PROTECTED)
   protected String metadataLanguagesMap;
 

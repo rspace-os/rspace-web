@@ -41,16 +41,16 @@ public abstract class SecurityBaseConfig {
   @Autowired protected ApplicationContext context;
   @Autowired protected DeploymentPropertyConfig deploymentPropertyConfig;
 
-  @Value("${login.passwordVerification.maxConcurrent:8}")
+  @Value("${login.passwordVerification.maxConcurrent}")
   private int maxConcurrentPasswordVerifications;
 
-  @Value("${login.passwordVerification.maxQueued:32}")
+  @Value("${login.passwordVerification.maxQueued}")
   private int maxQueuedPasswordVerifications;
 
-  @Value("${login.passwordVerification.waitSeconds:5}")
+  @Value("${login.passwordVerification.waitSeconds}")
   private int passwordVerificationWaitSeconds;
 
-  @Value("${password.anonymousEncode.maxConcurrent:4}")
+  @Value("${password.anonymousEncode.maxConcurrent}")
   private int maxConcurrentAnonymousEncodes;
 
   @Bean

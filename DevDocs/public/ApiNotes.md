@@ -79,5 +79,5 @@ in Mb. Default is 1000 Mb.
 ## Enabling beta API
 
 Occasionally we introduce new API that we feel may be useful but may not be
-fully stable yet. This is clearly documented as such, and is also disabled
-by default. To use this API, set the property: `api.beta.enabled=true`
+fully stable yet. This is clearly documented as such. It is enabled by
+default; to turn it off, set the property: `api.beta.enabled=false`
