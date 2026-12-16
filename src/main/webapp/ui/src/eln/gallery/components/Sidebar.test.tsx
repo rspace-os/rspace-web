@@ -148,6 +148,50 @@ describe("Sidebar", () => {
     });
   });
 
+  describe("Upload Files", () => {
+    test("Inside an S3 filestore with direct upload, uploads the chosen files to the filestore", async () => {
+      mockAxios.onPost(`/api/v1/gallery/filestores/${S3_FILESTORE_ID}/upload`).reply(201, {});
+      // the input's accept="*" is not a pattern user-event understands
+      const user = userEvent.setup({ applyAccept: false });
+      const { baseElement } = render(<S3FilestoreSidebar directUploadEnabled />);
+
+      await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
+      const item = await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ });
+      expect(item).not.toHaveAttribute("aria-disabled", "true");
+      const input = baseElement.querySelector<HTMLInputElement>('input[type="file"]');
+      if (!input) throw new Error("No file input");
+      await user.upload(input, new File(["x"], "data.csv"));
+
+      await waitFor(() => {
+        const req = mockAxios.history.post.find((r) => r.url?.includes(`filestores/${S3_FILESTORE_ID}/upload`));
+        if (!req) throw new Error("No upload request");
+        expect((req.data as FormData).get("path")).toBe("");
+      });
+      expect(mockAxios.history.post.some((r) => r.url === "/")).toBe(false);
+    });
+
+    test("Inside an S3 filestore without direct upload, the upload item is disabled", async () => {
+      const user = userEvent.setup();
+      render(<S3FilestoreSidebar />);
+
+      await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
+      expect(await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    });
+
+    test("With direct upload but no write access, the upload item is disabled and says why", async () => {
+      const user = userEvent.setup();
+      render(<S3FilestoreSidebar directUploadEnabled canWrite={false} />);
+
+      await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
+      const item = await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ });
+      expect(item).toHaveAttribute("aria-disabled", "true");
+      expect(within(item).getByText("gallery:moveToS3.destination.noWriteAccess")).toBeVisible();
+    });
+  });
+
   describe("New Folder", () => {
     test("Clicking the Submit button should work", async () => {
       const user = userEvent.setup();

@@ -24,20 +24,27 @@ import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.BaseRecordManager;
 import com.researchspace.service.ExternalStorageManager;
 import com.researchspace.service.FilestoreAclChecker;
+import com.researchspace.service.FilestoreItemExistsException;
 import com.researchspace.service.FilestoreOperationForbiddenException;
 import com.researchspace.service.FilestoreWriteManager;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsManager;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectRetrievalFailureException;
@@ -311,6 +318,70 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
   }
 
   @Override
+  public String uploadLocalFileToFilestore(
+      Long filestoreId,
+      String folderPath,
+      String fileName,
+      InputStream content,
+      BindingResult errors,
+      User user)
+      throws BindException {
+    if (!isValidFileName(fileName)) {
+      addError(errors, "fileName", "netFileStores.write.fileName.invalid");
+    }
+    if (folderPath != null
+        && Arrays.stream(folderPath.split("/")).anyMatch(s -> s.equals(".") || s.equals(".."))) {
+      addError(errors, "path", "netFileStores.write.path.invalid");
+    }
+    throwBindExceptionIfErrors(errors);
+    NfsFileStore filestore = getFilestoreOrThrow(filestoreId, errors);
+    NfsFileSystem fileSystem = filestore.getFileSystem();
+    aclChecker.assertCanWrite(user, fileSystem);
+    WritableNfsClient client = resolveWritableClient(user, filestore, null, errors);
+    if (!"true".equals(fileSystem.getClientOption(NfsFileSystemOption.S3_DIRECT_UPLOAD_ENABLED))) {
+      throw new FilestoreOperationForbiddenException(
+          messages.getMessage("netFileStores.write.directUpload.disabled"));
+    }
+
+    WriteAttribution attribution =
+        new WriteAttribution(user.getUsername(), null, Instant.now(clock));
+    Path tempDir = null;
+    try {
+      // the backend takes the remote name from the local file, so it must carry the user's name
+      tempDir = Files.createTempDirectory("filestore-upload");
+      Path localFile = tempDir.resolve(fileName);
+      Files.copy(content, localFile);
+      String key =
+          client.uploadFile(
+              localFile.toFile(),
+              resolveAbsolute(filestore, folderPath),
+              attribution.metadataForRecord(null));
+      return toFilestoreRelative(filestore, key);
+    } catch (FileAlreadyExistsException e) {
+      log.warn("Not overwriting {} in filestore {}", e.getFile(), filestoreId);
+      throw new FilestoreItemExistsException(
+          messages.getMessage("netFileStores.write.fileName.exists", new Object[] {fileName}));
+    } catch (IOException e) {
+      log.error("Error uploading local file to filestore: ", e);
+      errors.addError(new ObjectError("file", e.getMessage()));
+      throw new BindException(errors);
+    } finally {
+      if (tempDir != null) {
+        FileUtils.deleteQuietly(tempDir.toFile());
+      }
+    }
+  }
+
+  private static boolean isValidFileName(String name) {
+    return StringUtils.isNotBlank(name)
+        && name.equals(name.strip())
+        && !StringUtils.containsAny(name, '/', '\\')
+        && !name.equals(".")
+        && !name.equals("..")
+        && name.chars().noneMatch(Character::isISOControl);
+  }
+
+  @Override
   public String moveWithinFilestore(
       Long filestoreId, String sourcePath, String destFolderPath, BindingResult errors, User user)
       throws BindException {
@@ -338,11 +409,13 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
 
   /** Strips the filestore's configured root prefix, so returned paths are filestore-relative. */
   private String toFilestoreRelative(NfsFileStore filestore, String absolutePath) {
-    String root = resolveAbsoluteFilestorePath(filestore);
-    if (StringUtils.isBlank(root)) {
-      return absolutePath;
+    // roots are saved with a leading slash, but S3 keys have none
+    String root = StringUtils.strip(resolveAbsoluteFilestorePath(filestore), "/");
+    String path = StringUtils.stripStart(absolutePath, "/");
+    if (StringUtils.isBlank(root) || path.equals(root)) {
+      return StringUtils.isBlank(root) ? path : "";
     }
-    return StringUtils.stripStart(StringUtils.removeStart(absolutePath, root), "/");
+    return path.startsWith(root + "/") ? path.substring(root.length() + 1) : path;
   }
 
   /**

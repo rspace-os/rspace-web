@@ -31,6 +31,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
@@ -116,13 +117,14 @@ public class S3NfsClientTest {
   }
 
   @Test
-  public void uploadFile_destinationKeyAlreadyExists_throwsIOExceptionAndDoesNotUpload()
+  public void uploadFile_destinationKeyAlreadyExists_throwsFileAlreadyExistsAndDoesNotUpload()
       throws IOException {
     when(s3Utilities.isFileInS3("dest/folder", "Picture1.png")).thenReturn(true);
     File source = new File("Picture1.png");
 
-    IOException ex =
-        assertThrows(IOException.class, () -> client.uploadFile(source, "dest/folder"));
+    FileAlreadyExistsException ex =
+        assertThrows(
+            FileAlreadyExistsException.class, () -> client.uploadFile(source, "dest/folder"));
     assertThat(ex.getMessage()).contains("already exists");
     verify(s3Utilities, never()).uploadToS3(any(), any(), any());
   }

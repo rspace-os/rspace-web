@@ -357,4 +357,55 @@ describe("useGalleryActions", () => {
       expect(toast).toMatchTextContent("Something went wrong: description too long, should be max 250 chars");
     });
   });
+
+  describe("uploadFilesToFilestore", () => {
+    function TestingUploadComponent({ files }: { files: ReadonlyArray<File> }) {
+      const { uploadFilesToFilestore } = useGalleryActions();
+      return (
+        <button type="button" onClick={() => void uploadFilesToFilestore(7, "dir/sub", files)}>
+          {"click me"}
+        </button>
+      );
+    }
+
+    test("sends one multipart request per file into the filestore folder", async () => {
+      const user = userEvent.setup();
+      const mockAxios = new MockAdapter(axios);
+      mockAxios.onPost("filestores/7/upload").reply(201, {});
+      render(
+        <Alerts>
+          <TestingUploadComponent files={[new File(["a"], "a.txt"), new File(["b"], "b.txt")]} />
+        </Alerts>,
+      );
+
+      await user.click(screen.getByRole("button", { name: "click me" }));
+
+      expect(await screen.findByText("gallery:actions.upload.success")).toBeVisible();
+      const bodies = mockAxios.history.post.map((r) => r.data as FormData);
+      expect(bodies.map((b) => (b.get("file") as File).name)).toEqual(["a.txt", "b.txt"]);
+      expect(bodies.map((b) => b.get("path"))).toEqual(["dir/sub", "dir/sub"]);
+    });
+
+    test("names each file that failed, with the server's reason", async () => {
+      const user = userEvent.setup();
+      const mockAxios = new MockAdapter(axios);
+      mockAxios
+        .onPost("filestores/7/upload")
+        .replyOnce(201, {})
+        .onPost("filestores/7/upload")
+        .replyOnce(409, { errors: ["A file named b.txt already exists in this folder"] });
+      render(
+        <Alerts>
+          <TestingUploadComponent files={[new File(["a"], "a.txt"), new File(["b"], "b.txt")]} />
+        </Alerts>,
+      );
+
+      await user.click(screen.getByRole("button", { name: "click me" }));
+
+      const toast = await screen.findByRole("alert");
+      expect(toast).toMatchTextContent("gallery:actions.upload.failed");
+      expect(toast).toMatchTextContent("b.txt: A file named b.txt already exists in this folder");
+      expect(toast).not.toMatchTextContent("a.txt:");
+    });
+  });
 });

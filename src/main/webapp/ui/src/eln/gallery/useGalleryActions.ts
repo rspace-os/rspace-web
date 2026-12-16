@@ -105,6 +105,9 @@ export function useGalleryActions(): {
   /** Create a folder inside an S3 filestore, under `path` ("" for the filestore root). */
   createRemoteFolder: (filestoreId: number, path: string, name: string) => Promise<void>;
 
+  /** Upload files from the user's computer into a folder of a filestore (folderPath "" for the root). */
+  uploadFilesToFilestore: (filestoreId: number, folderPath: string, files: ReadonlyArray<File>) => Promise<void>;
+
   /** Move items to another folder within the same S3 filestore (destPath "" for the root). */
   moveRemoteFiles: (sources: ReadonlyArray<RemoteFile>, destPath: string) => Promise<void>;
 
@@ -463,14 +466,14 @@ export function useGalleryActions(): {
    * failures are collected and reported together rather than aborting the batch. Callers supply
    * complete user-facing phrases (not assembled from fragments) so each is translatable as a unit.
    */
-  async function runPerItemFilestoreOp(
-    items: ReadonlyArray<RemoteFile>,
+  async function runPerItemFilestoreOp<T extends { name: string }>(
+    items: ReadonlyArray<T>,
     messages: {
       inProgress: string;
       success: (count: number) => string;
       failure: (count: number) => string;
     },
-    request: (api: ReturnType<typeof axios.create>, file: RemoteFile) => Promise<unknown>,
+    request: (api: ReturnType<typeof axios.create>, file: T) => Promise<unknown>,
   ) {
     const progressAlert = mkAlert({
       message: messages.inProgress,
@@ -507,6 +510,23 @@ export function useGalleryActions(): {
     } finally {
       removeAlert(progressAlert);
     }
+  }
+
+  async function uploadFilesToFilestore(filestoreId: number, folderPath: string, files: ReadonlyArray<File>) {
+    await runPerItemFilestoreOp(
+      files,
+      {
+        inProgress: t("actions.inProgress.uploading"),
+        success: (count) => t("actions.upload.success", { count }),
+        failure: (count) => t("actions.upload.failed", { count }),
+      },
+      (api, file) => {
+        const formData = new FormData();
+        formData.append("file", file);
+        formData.append("path", folderPath);
+        return api.post<unknown>(`filestores/${filestoreId}/upload`, formData);
+      },
+    );
   }
 
   /** Delete files/folders inside an S3 filestore (POST /filestores/{id}/delete per item). */
@@ -921,6 +941,7 @@ export function useGalleryActions(): {
 
   return {
     uploadFiles,
+    uploadFilesToFilestore,
     createFolder,
     createRemoteFolder,
     moveRemoteFiles,

@@ -2095,6 +2095,61 @@ paths:
                 $ref: "#/components/schemas/ExternalStorageOperationResult"
         "404":
           description: Filestore does not support folder creation.
+  "/gallery/filestores/{filestoreId}/upload":
+    post:
+      summary: Upload a file from your computer into a filestore folder
+      description: >
+        Uploads one file into the folder `path` (relative to the filestore
+        root; `""` or omitted for the root) of the filestore identified by
+        `filestoreId`, without creating a Gallery item. The file system must
+        have upload from users' computers enabled by the System Admin, and
+        the user must be on its write allowlist. The file carries the
+        creator and creation-time metadata. An existing file of the same name
+        is never overwritten. The request size is limited by the server's
+        `files.maxUploadSize`.
+      tags:
+        - Gallery Filestores
+      parameters:
+        - name: filestoreId
+          description: Filestore id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  description: The file to upload; its name becomes the file name in the filestore.
+                  type: string
+                  format: binary
+                path:
+                  description: Destination folder, relative to the filestore root.
+                  type: string
+              required:
+                - file
+        required: true
+      responses:
+        "201":
+          description: The uploaded file
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ExternalStorageOperationResult"
+        "400":
+          description: Invalid file name, or `.` or `..` in the folder path.
+        "401":
+          description: The user is not on the file system's write allowlist.
+        "403":
+          description: Upload from users' computers is not enabled for this file system.
+        "404":
+          description: Filestore does not support uploads.
+        "409":
+          description: A file with that name already exists in the folder.
   "/gallery/filestores/{filestoreId}/delete":
     post:
       summary: Delete a file or folder in an S3 filestore

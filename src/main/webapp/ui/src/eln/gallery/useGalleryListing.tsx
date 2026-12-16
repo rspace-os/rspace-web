@@ -568,6 +568,8 @@ export class Filestore implements GalleryFile {
   // Per-user write permission from the filestore's userPermissions snapshot.
   // Defaults to true when the backend supplies no snapshot (see Filestore parsing).
   readonly canWrite: boolean;
+  // Sysadmin setting: users may upload files from their computer into this filestore.
+  readonly directUploadEnabled: boolean;
   readonly ownerName: string;
 
   constructor({
@@ -577,6 +579,7 @@ export class Filestore implements GalleryFile {
     filesystemName,
     filesystemType,
     canWrite,
+    directUploadEnabled = false,
     ownerName,
   }: {
     id: Id;
@@ -585,6 +588,7 @@ export class Filestore implements GalleryFile {
     filesystemName: string;
     filesystemType: string;
     canWrite: boolean;
+    directUploadEnabled?: boolean;
     ownerName: string;
   }) {
     this.id = id;
@@ -596,6 +600,7 @@ export class Filestore implements GalleryFile {
     this.filesystemName = filesystemName;
     this.filesystemType = filesystemType;
     this.canWrite = canWrite;
+    this.directUploadEnabled = directUploadEnabled;
     this.ownerName = ownerName;
     this.path = [];
     this.metadata = {};
@@ -950,6 +955,22 @@ export class RemoteFile implements GalleryFile {
     const filestoreId = this.path[0].id;
     return `REMOTE_FILE_${idToString(filestoreId).elseThrow()}_${this.logicPath}`;
   }
+}
+
+/**
+ * Where files from the user's computer go when uploaded into *folder*: the filestore and the
+ * folder's path within it, or null unless *folder* is in a filestore with direct upload enabled.
+ */
+export function directUploadDestination(
+  folder: GalleryFile | undefined,
+): { filestoreId: number; canWrite: boolean; folderPath: string } | null {
+  const filestore = folder instanceof RemoteFile ? folder.path[0] : folder;
+  if (!(filestore instanceof Filestore) || !filestore.directUploadEnabled || filestore.id === null) return null;
+  return {
+    filestoreId: filestore.id,
+    canWrite: filestore.canWrite,
+    folderPath: folder instanceof RemoteFile ? folder.remotePath : "",
+  };
 }
 
 /**
@@ -1441,6 +1462,10 @@ export function useGalleryListing({
                       .flatMap(Parsers.isBoolean)
                       .orElse(true);
 
+                    const directUploadEnabled = Parsers.objectPath(["options", "S3_DIRECT_UPLOAD_ENABLED"], filesystem)
+                      .map((v) => v === "true")
+                      .orElse(false);
+
                     return Result.Ok<GalleryFile>(
                       new Filestore({
                         id,
@@ -1449,6 +1474,7 @@ export function useGalleryListing({
                         filesystemName,
                         filesystemType,
                         canWrite,
+                        directUploadEnabled,
                         ownerName: t("unknownOwner"),
                       }),
                     );

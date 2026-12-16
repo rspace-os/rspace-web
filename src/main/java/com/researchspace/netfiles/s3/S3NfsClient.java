@@ -21,6 +21,7 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FilterInputStream;
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -210,12 +211,13 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
    * filestore path like {@code /my-folder} behaves identically to {@code my-folder}. This keeps
    * uploads consistent with {@link #createFileTree}, which also normalises the path.
    */
+  @Override
   public String uploadFile(File source, String destDirectoryPath, Map<String, String> metadata)
       throws IOException {
     String normalizedDir = stripStartAndEndSlashFromPath(destDirectoryPath);
     if (s3Utilities.isFileInS3(normalizedDir, source.getName())) {
-      throw new IOException(
-          "File already exists at destination: " + joinPath(normalizedDir, source.getName()));
+      throw new FileAlreadyExistsException(
+          joinPath(normalizedDir, source.getName()), null, "File already exists at destination");
     }
     s3Utilities.uploadToS3(normalizedDir, source, metadata);
     return joinPath(normalizedDir, source.getName());

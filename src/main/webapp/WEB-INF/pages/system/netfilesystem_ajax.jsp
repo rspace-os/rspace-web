@@ -203,6 +203,18 @@
                         <spring:message code="system:usersPage.columns.disabled" /></label>
                 </td>
             </tr>
+            <tr class="fileSystemDetailsS3Row">
+                <td><label for="fileSystemS3DirectUpload">
+                    <spring:message code="system.netFileSystem.details.clientS3DirectUploadLabel" /></label></td>
+                <td>
+                    <label for="fileSystemS3DirectUploadEnabled">
+                        <input type="radio" id="fileSystemS3DirectUploadEnabled" name="fileSystemS3DirectUpload" value="true">
+                        <spring:message code="system:usersPage.columns.enabled" /></label>
+                    <label for="fileSystemS3DirectUploadDisabled">
+                        <input type="radio" id="fileSystemS3DirectUploadDisabled" name="fileSystemS3DirectUpload" value="false">
+                        <spring:message code="system:usersPage.columns.disabled" /></label>
+                </td>
+            </tr>
 
             <tr class="fileSystemDetailsS3Row">
                 <td colspan="2"><hr /></td>

@@ -6,6 +6,7 @@ import com.researchspace.api.v1.model.ApiGalleryFilestoreTransferRequest;
 import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.User;
 import com.researchspace.netfiles.FilestoreAuditMetadata;
+import java.io.InputStream;
 import java.util.Set;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -90,6 +91,26 @@ public interface FilestoreWriteManager {
    */
   String createFolderInFilestore(
       Long filestoreId, String parentPath, String folderName, BindingResult errors, User user)
+      throws BindException;
+
+  /**
+   * Uploads a file from the user's computer into a folder of a filestore whose filesystem has
+   * direct upload enabled ({@code S3_DIRECT_UPLOAD_ENABLED}), stamping the creator/creation-time
+   * audit metadata. Creates no Gallery record and never overwrites an existing file.
+   *
+   * @param folderPath filestore-relative path of the destination folder ({@code ""} for the root)
+   * @param fileName name of the new file; must not contain path separators
+   * @return the filestore-relative path of the uploaded file
+   * @throws FilestoreOperationForbiddenException (HTTP 403) if direct upload is not enabled
+   * @throws FilestoreItemExistsException (HTTP 409) if the folder already holds that name
+   */
+  String uploadLocalFileToFilestore(
+      Long filestoreId,
+      String folderPath,
+      String fileName,
+      InputStream content,
+      BindingResult errors,
+      User user)
       throws BindException;
 
   /**

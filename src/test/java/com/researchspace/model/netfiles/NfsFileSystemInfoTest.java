@@ -40,6 +40,16 @@ public class NfsFileSystemInfoTest {
   }
 
   @Test
+  public void testCopyConstructorS3IncludesDirectUploadFlag() {
+    NfsFileSystem fileSystem = new NfsFileSystem();
+    fileSystem.setClientOptions("S3_BUCKET_NAME=b\nS3_DIRECT_UPLOAD_ENABLED=true");
+    fileSystem.setClientType(NfsClientType.S3);
+    fileSystem.setAuthType(NfsAuthenticationType.NONE);
+    NfsFileSystemInfo testee = new NfsFileSystemInfo(fileSystem);
+    assertEquals("true", testee.getOptions().get("S3_DIRECT_UPLOAD_ENABLED"));
+  }
+
+  @Test
   public void testCopyConstructorUserDoesNotRequiresRootDirs() {
 
     NfsFileSystem fileSystem = new NfsFileSystem();

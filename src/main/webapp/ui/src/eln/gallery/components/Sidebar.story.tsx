@@ -153,7 +153,13 @@ export function FilestoresOnlySidebar(): React.ReactNode {
 
 /** Sidebar while browsing inside an S3 filestore root. */
 export const S3_FILESTORE_ID = 42;
-export function S3FilestoreSidebar(): React.ReactNode {
+export function S3FilestoreSidebar({
+  canWrite = true,
+  directUploadEnabled = false,
+}: {
+  canWrite?: boolean;
+  directUploadEnabled?: boolean;
+}): React.ReactNode {
   const { t } = useTranslation("gallery");
   const filestore = new Filestore({
     id: S3_FILESTORE_ID,
@@ -161,7 +167,8 @@ export function S3FilestoreSidebar(): React.ReactNode {
     filesystemId: 1,
     filesystemName: "s3",
     filesystemType: "S3",
-    canWrite: true,
+    canWrite,
+    directUploadEnabled,
     ownerName: t("unknownOwner"),
   });
   return <SidebarStory folderId={null} path={[filestore]} />;

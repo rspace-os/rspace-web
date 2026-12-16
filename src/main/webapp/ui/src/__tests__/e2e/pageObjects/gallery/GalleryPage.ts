@@ -147,8 +147,13 @@ export class GalleryPage extends BasePage {
     await this.isLoaded();
   }
 
+  /**
+   * Opens a filestore, or a folder inside one. Forced: items without an id, such as a filestore's
+   * files and folders, can't be dragged, so dnd-kit marks them aria-disabled.
+   */
   async openFilestore(name: string): Promise<void> {
-    await this.fileCell(name).dblclick();
+    await this.waitForFile(name);
+    await this.fileCell(name).dblclick({ force: true });
     await this.page
       .getByRole("navigation", { name: "Breadcrumbs" })
       .getByRole("button", { name, exact: true })
@@ -198,6 +203,18 @@ export class GalleryPage extends BasePage {
       throw new Error(`Download of "${fileName}" did not save to a local path.`);
     }
     return extractPdfText(path);
+  }
+
+  /** Uploads through Create > Upload Files into the open folder, which may be a filestore folder. */
+  async uploadFile(file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+    await this.sidebar.clickCreate();
+    const [fileChooser] = await Promise.all([
+      this.page.waitForEvent("filechooser"),
+      this.page.getByRole("menuitem", { name: "Upload Files" }).click(),
+    ]);
+    await fileChooser.setFiles(file);
+    await this.waitForFile(file.name);
+    await this.sidebar.waitUntilDismissed();
   }
 
   async uploadNewVersionOfSelected(filePath: string): Promise<void> {

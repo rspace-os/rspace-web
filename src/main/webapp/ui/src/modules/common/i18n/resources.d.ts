@@ -7176,6 +7176,13 @@ export default interface Resources {
         "delete": {
           "unsupportedBackend": "Delete is not supported by this filestore backend"
         },
+        "directUpload": {
+          "disabled": "Uploading files from your computer is not enabled for this filestore"
+        },
+        "fileName": {
+          "exists": "A file named {0} already exists in this folder",
+          "invalid": "File name cannot be empty, . or .., contain / or \\, or start or end with spaces"
+        },
         "filestore": {
           "backendNotWritable": "Filestore backend does not support write operations: {0}",
           "notFound": "Could not find file store with id: {0}"
@@ -7187,6 +7194,9 @@ export default interface Resources {
         },
         "move": {
           "unsupportedBackend": "Within-filestore move is not supported by this filestore backend"
+        },
+        "path": {
+          "invalid": "Folder path cannot contain . or .. as a folder name"
         },
         "recordIdsMandatory": "recordIds is mandatory",
         "rootModificationForbidden": "Cannot move or delete the filestore root",
@@ -9581,6 +9591,7 @@ export default interface Resources {
           "clientIrodsZone": "iRODS Zone",
           "clientLabel": "Client Type",
           "clientS3BucketName": "Bucket Name",
+          "clientS3DirectUploadLabel": "Upload from Users' Computers",
           "clientS3Label": "S3",
           "clientS3PathStyleLabel": "Path-Style Access",
           "clientS3Region": "Region",

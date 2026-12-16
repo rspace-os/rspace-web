@@ -38,6 +38,7 @@ import com.researchspace.model.core.GlobalIdPrefix;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystem;
+import com.researchspace.model.netfiles.NfsFileSystemOption;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.RecordInformation;
 import com.researchspace.model.views.CompositeRecordOperationResult;
@@ -91,6 +92,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindException;
@@ -742,6 +744,29 @@ class GalleryFilestoresApiControllerWriteOpsTest {
         .createFolder(
             "parent/newfolder",
             Map.of("rspace-created-by", USERNAME, "rspace-created-at", "2026-06-18T10:00:00Z"));
+  }
+
+  @Test
+  void uploadLocalFile_enabledS3Filestore_uploadsIntoGivenFolderWithCreatorMetadata()
+      throws Exception {
+    WritableNfsClient s3Client = setupS3FilestoreWithClient(5L);
+    nfsManager
+        .getNfsFileStore(5L)
+        .getFileSystem()
+        .setClientOption(NfsFileSystemOption.S3_DIRECT_UPLOAD_ENABLED, "true");
+    when(user.getUsername()).thenReturn(USERNAME);
+    when(s3Client.uploadFile(any(), eq("dir"), any())).thenReturn("dir/a.txt");
+    MockMultipartFile file =
+        new MockMultipartFile("file", "a.txt", "text/plain", "hello".getBytes());
+
+    ApiExternalStorageOperationResult result = controller.uploadLocalFile(5L, file, "dir", user);
+
+    verify(s3Client)
+        .uploadFile(
+            argThat(f -> "a.txt".equals(f.getName())),
+            eq("dir"),
+            eq(Map.of("rspace-created-by", USERNAME, "rspace-created-at", "2026-06-18T10:00:00Z")));
+    assertTrue(result.getFileInfoDetails().iterator().next().getSucceeded());
   }
 
   @Test

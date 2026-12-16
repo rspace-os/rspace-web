@@ -78,7 +78,7 @@ import {
   useAlertPreviewFailed,
   useGalleryActions,
 } from "../useGalleryActions";
-import { type GalleryFile, type Id, idToString } from "../useGalleryListing";
+import { directUploadDestination, type GalleryFile, type Id, idToString } from "../useGalleryListing";
 import { useGallerySelection } from "../useGallerySelection";
 import ActionsMenu from "./ActionsMenu";
 import { useAsposePreview } from "./CallableAsposePreview";
@@ -417,7 +417,7 @@ const FileCard = observer(
         LINE_HEIGHT: 1.5,
         FONT_SIZE: "0.8125rem",
       };
-      const { uploadFiles } = useGalleryActions();
+      const { uploadFiles, uploadFilesToFilestore } = useGalleryActions();
       const { openFolder } = useFolderOpen();
       const selection = useGallerySelection();
       const isBeingMoved = useIsBeingMoved();
@@ -426,6 +426,11 @@ const FileCard = observer(
       const { trackEvent } = React.useContext(AnalyticsContext);
       const { onDragEnter, onDragOver, onDragLeave, onDrop, over } = useFileImportDropZone({
         onDrop: (files) => {
+          const destination = directUploadDestination(file);
+          if (destination?.canWrite) {
+            void uploadFilesToFilestore(destination.filestoreId, destination.folderPath, files);
+            return;
+          }
           void uploadFiles(file.id, files).then(() => {
             trackEvent("user:drag_uploads:file:into_folder");
           });
@@ -1318,13 +1323,19 @@ function GalleryMainPanel({
 }: GalleryMainPanelArgs): React.ReactNode {
   const mainContentRef = useLandmark("Files Listing");
   const viewportDimensions = useViewportDimensions();
-  const { uploadFiles } = useGalleryActions();
+  const { uploadFiles, uploadFilesToFilestore } = useGalleryActions();
   const { t } = useTranslation("gallery");
   const { trackEvent } = React.useContext(AnalyticsContext);
   const { addAlert } = React.useContext(AlertContext);
   const { onDragEnter, onDragOver, onDragLeave, onDrop, over } = useFileImportDropZone({
     onDrop: (files) => {
       void (async () => {
+        const destination = directUploadDestination(path?.[path.length - 1]);
+        if (destination?.canWrite) {
+          await uploadFilesToFilestore(destination.filestoreId, destination.folderPath, files);
+          void refreshListing();
+          return;
+        }
         const fId = FetchingData.getSuccessValue<Id>(folderId).orElseGet(() => {
           addAlert(
             mkAlert({
