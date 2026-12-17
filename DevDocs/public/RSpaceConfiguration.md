@@ -176,8 +176,7 @@ By default, the `deployment.properties` file can be found in the `/etc/rspace` d
 `prod` Spring profile, set it to `true` and restart to give newly seeded users dev
 example content instead of production example content. Existing users' content
 doesn't change. RSpace creates missing shared forms and sample templates at startup
-and keeps them after you turn the flag off. The flag doesn't affect the `run`
-profile.
+and keeps them after you turn the flag off.
 
 Never enable this property on a customer server. RSpace logs a warning at startup
 when it is enabled.
@@ -492,6 +491,25 @@ The following properties are specific to SMB filesystems:
 
 * **netfilestores.smbj.withDfsEnabled** decides if SMBClient option `withDfsEnabled` should be used on initialization. Default is `false`
 * **netfilestores.smbj.name.match.path**  when true this will cause samba names to be superseded by file path names for the SMBv2/3 connector. It should normally be left as false.
+
+The following property is specific to iRODS filesystems that use the HTTP connector:
+
+* **netfilestores.irods.httpApi.allowHttp** whether an iRODS HTTP API URL may start with `http://`. Default is `false`: only `https://` URLs are saved or connected to. Set it to `true` for development and e2e tests only.
+
+#### iRODS over the HTTP API
+
+An iRODS file system whose connector is `HTTP` reaches the zone through an iRODS HTTP API server instead of the iRODS port 1247. The `HTTP` connector is offered only while the system setting `irods.http.available` is `ALLOWED` (System > Configuration > System Settings, under Storage and Document Management); it is `DENIED` by default. Switching it off later stops new HTTP file systems only: existing ones keep working and can still be edited. The sysadmin enters the server's full URL, version included, for example `https://irods.example.org/irods-http-api/0.7.0`. The iRODS side must provide:
+
+* one iRODS HTTP API server, version 0.7.0, per zone, running as a single instance (its login tokens are kept in its memory). The published 0.7.0 image is built on the iRODS 4.3.2 libraries and cannot read a file whose name or path contains a single quote: such files are listed, and opening one says why it cannot be read. An HTTP API 0.7.0 built on the iRODS 5.1.0 packages reads them;
+* iRODS 4.3.2 or later on the zone's catalog server (the connector's catalog queries use GenQuery2), and 4.3.5 or later for permissions given through a group: on 4.3.2 to 4.3.4 the catalog queries this connector uses for browsing and links leave out files and folders a user can reach only through a group, so a collection shared with a group looks empty; Move to iRODS does not rely on those queries alone to check that the destination name is free: it also asks the iRODS API, which sees files shared through a group, so such a file is refused as an existing name. On these versions such a file can still be overwritten or removed if that check itself fails at the moment of the move;
+* a rodsadmin account as `proxy_admin_account` in its configuration (with a rodsuser every login fails);
+* its `log_level` left at `info` (the default) or above: at `debug` and `trace` the server writes every request's Authorization header to its log, which is the user's iRODS password at login and the login token afterwards;
+* TLS in front of it (the server speaks plain HTTP), with a certificate the RSpace JVM trusts, and a proxy that accepts request bodies as large as the server's `max_size_of_request_body_in_bytes`: RSpace sizes each upload request from it, up to 4 MiB of file data plus multipart overhead, so a proxy limit below that (NGINX's default `client_max_body_size` is 1 MiB) makes Move to iRODS fail with HTTP 413 while login and browsing still work;
+* settings sized for RSpace: `requests.timeout_in_seconds` bounds every request, and RSpace keeps each transfer request to at most 4 MiB, so the default 30 seconds needs a link of about 1.1 Mbit/s or faster; raise it for slower links. RSpace itself also waits at most 60 seconds for each request (about 0.56 Mbit/s for 4 MiB), so raising the server setting above 60 seconds does not help.
+
+Move to iRODS refuses a destination name that is already taken, and refuses a second move of a file to the same destination while the first is running. It cannot protect a file that another iRODS client creates under the same name between RSpace's check and the upload, or writes into while the move runs: such a file can be overwritten, or removed for good if the move then fails.
+
+Only native iRODS passwords work with this connector; PAM stays on Jargon. On iRODS 5.1, a user whose password is stored only in the hashed form (`password_storage_mode` set to `hashed` and the legacy password removed) cannot log in through HTTP API 0.7.0, which checks passwords against the legacy store only; RSpace then reports wrong credentials. The iRODS Search Path must be the zone's home (for example `/tempZone/home`) or a folder below it: iRODS hides `/` and `/<zone>` from ordinary users, and unlike Jargon this connector does not build a path to the user's home through them. With such a Search Path a user's login is refused with a message that their account cannot read the folder the file system opens.
 
 ### Application behaviour
 These optional settings configure  behaviour of the RSpace application.

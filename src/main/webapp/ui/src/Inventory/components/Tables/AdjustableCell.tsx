@@ -9,6 +9,7 @@ import { RecordLink } from "../../../Inventory/components/RecordLink";
 import RecordLocation from "../../../Inventory/components/RecordLocation";
 import NavigateContext from "../../../stores/contexts/Navigate";
 import type { AdjustableTableRow, AdjustableTableRowLabel, CellContent } from "../../../stores/definitions/Tables";
+import { tagSearchUrl } from "../../Search/tagSearchUrl";
 
 type AdjustableCellArgs<T extends AdjustableTableRowLabel> = {
   dataSource: AdjustableTableRow<T>;
@@ -41,7 +42,7 @@ function AdjustableCell<T extends AdjustableTableRowLabel>({
     content = (
       <TagListing
         onClick={(tag) => {
-          navigate(`/inventory/search?query=l: (tags:"${tag.value}")`);
+          navigate(tagSearchUrl(tag.value));
         }}
         tags={cellContent.data}
         size="small"

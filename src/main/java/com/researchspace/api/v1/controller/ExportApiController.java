@@ -24,7 +24,6 @@ import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.RequestAttribute;
 
-/** Only active in 'run' mode while dev */
 @ApiController
 @Slf4j
 public class ExportApiController extends BaseApiController implements ExportApi {

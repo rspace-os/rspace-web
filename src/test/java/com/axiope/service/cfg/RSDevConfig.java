@@ -58,7 +58,7 @@ import org.springframework.mock.web.MockMultipartFile;
 @Configuration
 // No @EnableAsync: the dev profile deliberately runs async work synchronously for
 // deterministic tests (every task executor below is a SyncTaskExecutor). Async proxying
-// itself is exercised by the contexts that load TestAppConfig/ProductionConfig.
+// itself is exercised by the contexts that load ProductionConfig.
 @Profile("dev")
 public class RSDevConfig extends BaseConfig {
 

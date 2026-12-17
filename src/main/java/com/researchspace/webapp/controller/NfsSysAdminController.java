@@ -5,6 +5,8 @@ import com.researchspace.model.User;
 import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.service.FilestoreAclChecker;
 import com.researchspace.service.NfsManager;
+import com.researchspace.service.SystemPropertyName;
+import com.researchspace.service.SystemPropertyPermissionManager;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -37,15 +39,28 @@ public class NfsSysAdminController extends BaseController {
     this.nfsManager = nfsManager;
   }
 
+  @Autowired private SystemPropertyPermissionManager systemPropertyPermissionManager;
+
+  public void setSystemPropertyPermissionManager(
+      SystemPropertyPermissionManager systemPropertyPermissionManager) {
+    this.systemPropertyPermissionManager = systemPropertyPermissionManager;
+  }
+
   /**
-   * Returns netfilesystem page fragment (from JSP). Doesn't set any model properties.
+   * Returns netfilesystem page fragment (from JSP), with {@code irodsHttpAvailable} saying whether
+   * a new iRODS file system may use the HTTP connector (system setting {@code
+   * irods.http.available}).
    *
    * @return maintenance page view
    */
   @GetMapping("/ajax/view")
   public ModelAndView getFileSystemsView(Model model) {
     assertIsSysAdmin();
-    return new ModelAndView("system/netfilesystem_ajax");
+    return new ModelAndView("system/netfilesystem_ajax")
+        .addObject(
+            "irodsHttpAvailable",
+            systemPropertyPermissionManager.isPropertyAllowed(
+                (User) null, SystemPropertyName.IRODS_HTTP_AVAILABLE));
   }
 
   private void assertIsSysAdmin() {

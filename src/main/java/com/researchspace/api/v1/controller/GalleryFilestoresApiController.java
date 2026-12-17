@@ -1,6 +1,7 @@
 package com.researchspace.api.v1.controller;
 
 import com.researchspace.api.v1.GalleryFilestoresApi;
+import com.researchspace.api.v1.auth.ApiRuntimeException;
 import com.researchspace.api.v1.model.ApiExternalStorageOperationInfo;
 import com.researchspace.api.v1.model.ApiExternalStorageOperationResult;
 import com.researchspace.api.v1.model.ApiGalleryFilestoreAuditInfo;
@@ -15,6 +16,8 @@ import com.researchspace.api.v1.model.ApiGalleryFilestoreTransferRequest;
 import com.researchspace.model.DeploymentPropertyType;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
+import com.researchspace.model.field.LocalizedIOException;
+import com.researchspace.model.field.LocalizedIllegalStateException;
 import com.researchspace.model.netfiles.NfsAuthenticationType;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileStoreInfo;
@@ -338,12 +341,30 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
     assertFilestoresApiEnabled(user);
     NfsFileSystem filesystem = nfsManager.getFileSystem(filesystemId);
     aclChecker.assertCanRead(user, filesystem);
-    NfsClient nfsClient =
-        credentialsStore.validateCredentialsAndLoginNfs(credentials, errors, user, filesystem);
+    NfsClient nfsClient;
+    try {
+      nfsClient =
+          credentialsStore.validateCredentialsAndLoginNfs(credentials, errors, user, filesystem);
+    } catch (LocalizedIllegalStateException e) {
+      // the file system cannot be used as saved, such as an http URL no longer allowed
+      credentialsStore.removeUserCredentialsForFilesystem(user, filesystemId);
+      log.warn("Gallery login to file system {} refused: {}", filesystemId, e.getMessage());
+      throw new ApiRuntimeException(e.getMessage());
+    }
     try {
       nfsClient.tryConnectAndReadTarget("");
     } catch (Exception e) {
       credentialsStore.removeUserCredentialsForFilesystem(user, filesystemId);
+      // a reason the connector worded is shown as it is (422), not as "Wrong credentials?" (403);
+      // its message is its code, and the connector's codes take no arguments
+      if (e.getCause() instanceof LocalizedIOException coded) {
+        log.warn(
+            "Gallery login to file system {} refused: {} ({})",
+            filesystemId,
+            coded.getMessage(),
+            e.getMessage());
+        throw new ApiRuntimeException(coded.getMessage());
+      }
       throw new ExternalApiAuthorizationException(
           "Error connecting to filesystem ["
               + filesystem.getName()

@@ -17,6 +17,8 @@ import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsManager;
+import com.researchspace.service.SystemPropertyName;
+import com.researchspace.service.SystemPropertyPermissionManager;
 import com.researchspace.service.UserManager;
 import com.researchspace.testutils.TestFactory;
 import org.apache.shiro.authz.AuthorizationException;
@@ -24,6 +26,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -34,6 +38,7 @@ import org.springframework.ui.ExtendedModelMap;
 public class NfsSysAdminControllerTest {
   @Mock NfsManager netFilesMgr;
   @Mock UserManager userMgr;
+  @Mock SystemPropertyPermissionManager systemPropertyPermissionManager;
   MessageSourceUtils msgSource = new MessageSourceUtils(new JsonMessageSource());
   NfsSysAdminController nfsSystemCtrller;
   User sysadmin, otherUser;
@@ -44,6 +49,7 @@ public class NfsSysAdminControllerTest {
     nfsSystemCtrller = new NfsSysAdminController();
     nfsSystemCtrller.setUserManager(userMgr);
     nfsSystemCtrller.setNfsManager(netFilesMgr);
+    nfsSystemCtrller.setSystemPropertyPermissionManager(systemPropertyPermissionManager);
     nfsSystemCtrller.setMessageSource(msgSource);
     sysadmin = TestFactory.createAnyUserWithRole("any", Constants.SYSADMIN_ROLE);
     otherUser = TestFactory.createAnyUserWithRole("any", Constants.ADMIN_ROLE);
@@ -59,6 +65,21 @@ public class NfsSysAdminControllerTest {
     ExtendedModelMap model = new ExtendedModelMap();
 
     assertThrows(AuthorizationException.class, () -> nfsSystemCtrller.getFileSystemsView(model));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  public void theFileSystemsViewSaysWhetherTheHttpConnectorCanBeChosen(boolean allowed) {
+    when(systemPropertyPermissionManager.isPropertyAllowed(
+            (User) null, SystemPropertyName.IRODS_HTTP_AVAILABLE))
+        .thenReturn(allowed);
+
+    assertEquals(
+        allowed,
+        nfsSystemCtrller
+            .getFileSystemsView(new ExtendedModelMap())
+            .getModel()
+            .get("irodsHttpAvailable"));
   }
 
   @Test
