@@ -109,7 +109,6 @@
       "sysadminApiOnly": "Only sysadmin can use this API",
       "sysadminCreateSysadminOnly": "Only a sysadmin can create another sysadmin!",
       "sysadminIpRequired": "Sysadmin role with valid IP required for admin operations",
-      "userCreationSysadminOnly": "Creating user accounts requires a sysadmin role",
       "versionHistory": {
         "loginRequired": "Sorry, a Gallery item's version history is only available when you are logged in."
       }
@@ -311,8 +310,11 @@
   },
   "validation": {
     "barcode": {
+      "contentTooLong": "Barcode content is too long to fit within the maximum generated width of {0} pixels.",
+      "heightAboveMaximum": "Requested height must be at most {0} pixels.",
       "qrTextRequired": "QR code text cannot be empty",
-      "textRequired": "Barcode text cannot be empty"
+      "textRequired": "Barcode text cannot be empty",
+      "widthAboveMaximum": "Requested width must be at most {0} pixels."
     },
     "community": {
       "adminRoleRequired": "A community admin must have  an admin role"

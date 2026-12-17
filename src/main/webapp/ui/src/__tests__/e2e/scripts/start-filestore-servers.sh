@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Starts local S3 (MinIO), SFTP, Samba and iRODS servers for the mock-mode filestore e2e specs
-# (specs/system/config/filestores/), seeds each with the same test folder, and prints the
-# E2E_* variables those specs read. Reuses containers that are already running.
+# Starts local S3 (MinIO), SFTP, Samba and iRODS servers, and an iRODS HTTP API server in front of
+# that iRODS, for the mock-mode filestore e2e specs (specs/system/config/filestores/), seeds each with
+# the same test folder, and prints the E2E_* variables those specs read, E2E_IRODS_HTTP_FILESTORE_URL
+# included. Reuses containers that are already running.
 #
 #   ./start-filestore-servers.sh                       # print the variables (paste into ui/.env)
 #   ./start-filestore-servers.sh >> "$GITHUB_ENV"      # CI
@@ -11,7 +12,9 @@
 #   -Dnetfilestores.s3.global.credentials.accessKey / .secretKey
 # These are throwaway credentials for local containers, never real keys.
 #
-# Fixed host ports: SFTP uses 2222 because hosted runners hold 22, and SmbjClient always uses 445.
+# Fixed host ports: SFTP uses 2222 because hosted runners hold 22, SmbjClient always uses 445, and the
+# iRODS HTTP API uses 9010 because MinIO holds 9000. RSpace must allow its http URL with
+# -Dnetfilestores.irods.httpApi.allowHttp=true: the container has no TLS.
 # The SFTP URL is "localhost:2222" because SftpClient can't combine "sftp://" with a port.
 # iRODS needs a PostgreSQL catalogue next to it; the image is large (about 5 GB) and pulled once.
 set -euo pipefail
@@ -23,6 +26,7 @@ BUCKET=rspace-test
 PREFIX=${FILESTORE_CONTAINER_PREFIX:-rspace-e2e}
 NETWORK=${FILESTORE_DOCKER_NETWORK:-}
 IRODS_IMAGE=ghcr.io/bihealth/irods-docker:4.3.5-3
+IRODS_HTTP_API_IMAGE=irods/irods_http_api:0.7.0
 IRODS_ZONE=tempZone
 
 log() { echo "start-filestore-servers: $*" >&2; }
@@ -135,7 +139,43 @@ docker exec "$PREFIX-irods" su - irods -c "
   iput -rf /tmp/seed/playwright-test /$IRODS_ZONE/home/$USER_NAME/
   ichmod -r -M own $USER_NAME /$IRODS_ZONE/home/$USER_NAME/playwright-test" >/dev/null
 
-log "seeded all four; variables follow"
+# The HTTP API exits at start when iRODS does not answer, so it starts after the seed. Its proxy
+# account rods/rods comes with the iRODS image: throwaway credentials of a local container.
+IRODS_HTTP_API_CONFIG="${TMPDIR:-/tmp}/$PREFIX-irods-http.json"
+cat > "$IRODS_HTTP_API_CONFIG" <<CONFIG
+{
+  "http_server": {
+    "host": "0.0.0.0", "port": 9000,
+    "authentication": { "eviction_check_interval_in_seconds": 60, "basic": { "timeout_in_seconds": 3600 } },
+    "requests": { "threads": 3, "max_size_of_request_body_in_bytes": 8388608, "timeout_in_seconds": 30 },
+    "background_io": { "threads": 6 }
+  },
+  "irods_client": {
+    "host": "$PREFIX-irods", "port": 1247, "zone": "$IRODS_ZONE",
+    "enable_4_2_compatibility": false,
+    "proxy_admin_account": { "username": "rods", "password": "rods" },
+    "connection_pool": { "size": 6 },
+    "max_number_of_parallel_write_streams": 15,
+    "max_number_of_streams_per_parallel_write_handle": 3,
+    "max_number_of_bytes_per_read_operation": 1048576,
+    "max_number_of_bytes_per_write_operation": 1048576,
+    "max_number_of_rows_per_catalog_query": 15
+  }
+}
+CONFIG
+IRODS_HTTP_API_PUBLISH=()
+[ -n "$NETWORK" ] || IRODS_HTTP_API_PUBLISH=(-p 127.0.0.1:9010:9000)
+# ${a[@]+...} keeps an empty array from failing under set -u on macOS's bash 3.2
+start "$PREFIX-irods-http" --network "$IRODS_NETWORK" ${IRODS_HTTP_API_PUBLISH[@]+"${IRODS_HTTP_API_PUBLISH[@]}"} \
+  -v "$IRODS_HTTP_API_CONFIG:/config.json:ro" "$IRODS_HTTP_API_IMAGE"
+wait_for "iRODS HTTP API" 60 docker exec "$PREFIX-irods-http" wget -qO- http://localhost:9000/irods-http-api/0.7.0/info
+if [ -n "$NETWORK" ]; then
+  IRODS_HTTP_API_URL="http://$PREFIX-irods-http:9000/irods-http-api/0.7.0"
+else
+  IRODS_HTTP_API_URL="http://localhost:9010/irods-http-api/0.7.0"
+fi
+
+log "seeded all four and started the iRODS HTTP API; variables follow"
 cat <<EOF
 E2E_S3_FILESTORE_URL=http://$MINIO_HOST:9000
 E2E_S3_FILESTORE_BUCKET=$BUCKET
@@ -143,6 +183,7 @@ E2E_SFTP_FILESTORE_URL=$SFTP_ADDRESS
 E2E_SFTP_FILESTORE_HOST_KEY=$SFTP_HOST_KEY
 E2E_SAMBA_FILESTORE_URL=smb://$SAMBA_HOST
 E2E_IRODS_FILESTORE_URL=$IRODS_HOST
+E2E_IRODS_HTTP_FILESTORE_URL=$IRODS_HTTP_API_URL
 E2E_FILESTORE_USERNAME=$USER_NAME
 E2E_FILESTORE_PASSWORD=$USER_PASSWORD
 EOF

@@ -7,6 +7,7 @@
       "failed": "{0} could not complete:<br/>{1}<br/>{2}",
       "noDetails": "No error details in response",
       "status": {
+        "badRequest": "Status: {0} - the request was not valid.",
         "generic": "Status: {0}",
         "serverError": "Status: {0} - server error",
         "unauthorised": "Status: {0} - unauthorised or unavailable resource.",
@@ -491,6 +492,8 @@
         "fileSystemSaved": "File System saved",
         "gettingFileSystemsPageAction": "Getting File Systems page",
         "irodsHostLabel": "iRODS Host",
+        "irodsHttpApiUrlLabel": "iRODS HTTP API URL",
+        "irodsHttpApiUrlTitle": "Full URL of the iRODS HTTP API server, version included, for example https://irods.example.org/irods-http-api/0.7.0",
         "irodsUrlTitle": "iRODS hostname or IP without protocol",
         "retrievingFileSystemsAction": "Couldn't retrieve list of File Systems",
         "sambaUrlTitle": "Samba URL",

@@ -74,7 +74,7 @@
     <br />
 </div>
 
-<div id="fileSystemDetails" style="display:none">
+<div id="fileSystemDetails" style="display:none" data-irods-http-available="${irodsHttpAvailable}">
 
     <form id="fileSystemDetailsForm">
         <h3 id="fileSystemDetailsHeader"><spring:message code="system.netFileSystem.details.header" /></h3>
@@ -114,6 +114,15 @@
                         <spring:message code="system.netFileSystem.details.clientS3TypeAws" /></label>
                     <label><input type="radio" id="fileSystemClientTypeS3Other" name="fileSystemClientTypeS3" value="OTHER">
                         <spring:message code="system.netFileSystem.details.clientS3TypeOther" /></label>
+                </td>
+            </tr>
+            <tr class="fileSystemDetailsIrodsConnectorRow">
+                <td><label><spring:message code="system.netFileSystem.details.clientIrodsConnectorLabel" /></label></td>
+                <td>
+                    <label><input type="radio" id="fileSystemIrodsConnectorJargon" name="fileSystemIrodsConnector" value="JARGON">
+                        <spring:message code="system.netFileSystem.details.clientIrodsConnectorJargon" /></label>
+                    <label><input type="radio" id="fileSystemIrodsConnectorHttp" name="fileSystemIrodsConnector" value="HTTP">
+                        <spring:message code="system.netFileSystem.details.clientIrodsConnectorHttp" /></label>
                 </td>
             </tr>
 

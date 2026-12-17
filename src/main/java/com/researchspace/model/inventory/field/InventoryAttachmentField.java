@@ -15,6 +15,7 @@ import java.util.List;
 import lombok.AccessLevel;
 import lombok.Setter;
 import org.apache.commons.lang3.Validate;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.envers.Audited;
 import org.hibernate.search.mapper.pojo.mapping.definition.annotation.IndexedEmbedded;
 
@@ -47,6 +48,7 @@ public class InventoryAttachmentField extends InventoryEntityField {
   }
 
   @OneToMany(mappedBy = "inventoryEntityField", cascade = CascadeType.ALL, orphanRemoval = true)
+  @BatchSize(size = 20)
   public List<InventoryFile> getFiles() {
     return files;
   }

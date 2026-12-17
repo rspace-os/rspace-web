@@ -1,15 +1,24 @@
 package com.researchspace.api.v1.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.api.v1.auth.ApiRuntimeException;
 import com.researchspace.model.User;
+import com.researchspace.model.field.LocalizedIOException;
+import com.researchspace.model.field.LocalizedIllegalStateException;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.netfiles.ApiNfsCredentials;
+import com.researchspace.netfiles.NfsAuthException;
+import com.researchspace.netfiles.NfsClient;
+import com.researchspace.netfiles.NfsException;
 import com.researchspace.netfiles.NfsFactory;
 import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.NfsFileHandler;
@@ -149,5 +158,63 @@ class GalleryFilestoresApiControllerReadAclTest {
     } catch (Exception ignored) {
       // any non-ACL failure downstream is irrelevant to this test
     }
+  }
+
+  private NfsClient loginReaches(Long fsId, ApiNfsCredentials credentials) throws BindException {
+    NfsFileSystem fs = GalleryFilestoreTestUtils.createS3FileSystem(fsId);
+    fs.setReadAllowlist("*");
+    when(nfsManager.getFileSystem(fsId)).thenReturn(fs);
+    NfsClient nfsClient = mock(NfsClient.class);
+    when(credentialsStore.validateCredentialsAndLoginNfs(credentials, null, user, fs))
+        .thenReturn(nfsClient);
+    return nfsClient;
+  }
+
+  @Test
+  void loginRefusedForACodedReasonKeepsItInsteadOfWrongCredentials() throws Exception {
+    ApiNfsCredentials credentials = new ApiNfsCredentials();
+    NfsClient nfsClient = loginReaches(1L, credentials);
+    doThrow(
+            new NfsException(
+                "x", new LocalizedIOException("netFileStores.irods.httpApi.unsupportedVersion")))
+        .when(nfsClient)
+        .tryConnectAndReadTarget("");
+
+    ApiRuntimeException refused =
+        assertThrows(
+            ApiRuntimeException.class,
+            () -> controller.loginToFilesystem(1L, credentials, null, user));
+
+    assertEquals("netFileStores.irods.httpApi.unsupportedVersion", refused.getErrorCode());
+    verify(credentialsStore).removeUserCredentialsForFilesystem(user, 1L);
+  }
+
+  @Test
+  void loginRefusedForTheSavedUrlForgetsTheCredentials() throws Exception {
+    ApiNfsCredentials credentials = new ApiNfsCredentials();
+    NfsFileSystem fs = GalleryFilestoreTestUtils.createS3FileSystem(1L);
+    fs.setReadAllowlist("*");
+    when(nfsManager.getFileSystem(1L)).thenReturn(fs);
+    when(credentialsStore.validateCredentialsAndLoginNfs(credentials, null, user, fs))
+        .thenThrow(new LocalizedIllegalStateException("netFileStores.irods.httpApi.urlNotHttps"));
+
+    ApiRuntimeException refused =
+        assertThrows(
+            ApiRuntimeException.class,
+            () -> controller.loginToFilesystem(1L, credentials, null, user));
+
+    assertEquals("netFileStores.irods.httpApi.urlNotHttps", refused.getErrorCode());
+    verify(credentialsStore).removeUserCredentialsForFilesystem(user, 1L);
+  }
+
+  @Test
+  void loginRefusedForAnyOtherReasonIsStillWrongCredentials() throws Exception {
+    ApiNfsCredentials credentials = new ApiNfsCredentials();
+    NfsClient nfsClient = loginReaches(1L, credentials);
+    doThrow(new NfsAuthException("x", null)).when(nfsClient).tryConnectAndReadTarget("");
+
+    assertThrows(
+        ExternalApiAuthorizationException.class,
+        () -> controller.loginToFilesystem(1L, credentials, null, user));
   }
 }

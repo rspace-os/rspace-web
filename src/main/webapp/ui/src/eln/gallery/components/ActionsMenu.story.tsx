@@ -247,6 +247,21 @@ export function ActionsMenuWithNonFolder() {
   return renderWithProviders([nonFolderFile]);
 }
 
+/** An image whose download fails the way axios fails a blob request: the reason is in a JSON blob. */
+export function ActionsMenuWithImageThatCannotBeOpened({ reason }: { reason: string }) {
+  return renderWithProviders([
+    {
+      ...nonFolderFile,
+      downloadHref: () =>
+        Promise.reject(
+          Object.assign(new Error("Request failed with status code 500"), {
+            response: { data: new Blob([JSON.stringify({ message: reason })], { type: "application/json" }) },
+          }),
+        ),
+    },
+  ]);
+}
+
 export function ActionsMenuWithFolder() {
   return renderWithProviders([folderFile]);
 }

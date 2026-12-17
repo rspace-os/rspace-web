@@ -745,6 +745,21 @@ public class UserProfileControllerMVCIT extends MVCTestBase {
   }
 
   @Test
+  public void ajaxErrorsAreRenderedAsJson() throws Exception {
+    User user = createInitAndLoginAnyUser();
+
+    mockMvc
+        .perform(
+            get("/userform/ajax/miniprofile/{id}", Long.MAX_VALUE)
+                .principal(user::getUsername)
+                .header("X-Requested-With", "XMLHttpRequest")
+                .accept(MediaType.APPLICATION_JSON))
+        .andExpect(status().is5xxServerError())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.exceptionMessage").exists());
+  }
+
+  @Test
   public void profileEndpointsNotReachableUnderPublicViewPrefix() throws Exception {
     setPublishing(HierarchicalPermission.ALLOWED);
     User target = createInitAndLoginAnyUser();

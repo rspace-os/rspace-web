@@ -71,7 +71,13 @@ import {
   translateGallerySectionLabel,
 } from "../common";
 import usePrimaryAction from "../primaryActionHooks";
-import { type Destination, folderDestination, rootDestination, useGalleryActions } from "../useGalleryActions";
+import {
+  type Destination,
+  folderDestination,
+  rootDestination,
+  useAlertPreviewFailed,
+  useGalleryActions,
+} from "../useGalleryActions";
 import { type GalleryFile, type Id, idToString } from "../useGalleryListing";
 import { useGallerySelection } from "../useGallerySelection";
 import ActionsMenu from "./ActionsMenu";
@@ -812,6 +818,7 @@ const GridView = observer(
     const selection = useGallerySelection();
     const { openImagePreview } = useImagePreview();
     const { openPdfPreview } = usePdfPreview();
+    const alertPreviewFailed = useAlertPreviewFailed();
     const { openAsposePreview } = useAsposePreview();
     const { openSnapGenePreview } = useSnapGenePreview();
     const { openFolder } = useFolderOpen();
@@ -1066,11 +1073,14 @@ const GridView = observer(
                             return;
                           }
                           if (action.tag === "image") {
-                            void action.downloadHref().then((downloadHref) => {
-                              openImagePreview(downloadHref, {
-                                caption: action.caption,
-                              });
-                            });
+                            void action
+                              .downloadHref()
+                              .then((downloadHref) => {
+                                openImagePreview(downloadHref, {
+                                  caption: action.caption,
+                                });
+                              })
+                              .catch(alertPreviewFailed);
                             return;
                           }
                           if (action.tag === "collabora") {
@@ -1082,9 +1092,12 @@ const GridView = observer(
                             return;
                           }
                           if (action.tag === "pdf") {
-                            void action.downloadHref().then((downloadHref) => {
-                              openPdfPreview(downloadHref);
-                            });
+                            void action
+                              .downloadHref()
+                              .then((downloadHref) => {
+                                openPdfPreview(downloadHref);
+                              })
+                              .catch(alertPreviewFailed);
                             return;
                           }
                           if (action.tag === "aspose") {
