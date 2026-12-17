@@ -31,6 +31,7 @@ import com.researchspace.service.BaseRecordManager;
 import com.researchspace.service.FilestoreItemExistsException;
 import com.researchspace.service.FilestoreOperationForbiddenException;
 import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MediaContentMismatchException;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsManager;
 import com.researchspace.testutils.GalleryFilestoreTestUtils;
@@ -333,6 +334,65 @@ class FilestoreWriteManagerImplTest {
                     FS_ID, "dir", "data.csv", content("x"), errors, user));
     assertEquals("file", exception.getBindingResult().getGlobalError().getObjectName());
     assertFalse(uploaded.get(0).getParentFile().exists());
+  }
+
+  @Test
+  void uploadLocalFile_imageContentNotMatchingItsExtension_rejectedWithoutUploading()
+      throws Exception {
+    directUploadFilestore(true);
+    BindingResult errors = errors();
+
+    assertThrows(
+        MediaContentMismatchException.class,
+        () ->
+            manager.uploadLocalFileToFilestore(
+                FS_ID, "dir", "photo.png", content("not an image"), errors, user));
+    verify(client, never()).uploadFile(any(), any(), any());
+  }
+
+  @Test
+  void uploadLocalFile_anotherUsersFilestore_notFoundWithoutBuildingAClient() throws Exception {
+    User bob = mock(User.class);
+    when(bob.getUsername()).thenReturn("bob");
+    directUploadFilestore(true).setUser(bob);
+    BindingResult errors = errors();
+
+    BindException exception =
+        assertThrows(
+            BindException.class,
+            () ->
+                manager.uploadLocalFileToFilestore(
+                    FS_ID, "dir", "data.csv", content("x"), errors, user));
+    assertEquals(
+        "netFileStores.write.filestore.notFound",
+        exception.getBindingResult().getGlobalError().getCode());
+    verify(nfsFactory, never()).getNfsClient(any(), any(), any());
+  }
+
+  @Test
+  void uploadLocalFile_deletedFilestore_notFoundWithoutBuildingAClient() throws Exception {
+    directUploadFilestore(true).setDeleted(true);
+    BindingResult errors = errors();
+
+    assertThrows(
+        BindException.class,
+        () ->
+            manager.uploadLocalFileToFilestore(
+                FS_ID, "dir", "data.csv", content("x"), errors, user));
+    verify(nfsFactory, never()).getNfsClient(any(), any(), any());
+  }
+
+  @Test
+  void uploadLocalFile_disabledFileSystem_forbiddenWithoutBuildingAClient() throws Exception {
+    directUploadFilestore(true).getFileSystem().setDisabled(true);
+    BindingResult errors = errors();
+
+    assertThrows(
+        FilestoreOperationForbiddenException.class,
+        () ->
+            manager.uploadLocalFileToFilestore(
+                FS_ID, "dir", "data.csv", content("x"), errors, user));
+    verify(nfsFactory, never()).getNfsClient(any(), any(), any());
   }
 
   @Test

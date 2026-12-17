@@ -9,7 +9,6 @@ import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.User;
 import com.researchspace.model.netfiles.ExternalStorageLocation;
 import com.researchspace.model.netfiles.NfsAuthenticationType;
-import com.researchspace.model.netfiles.NfsClientType;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.model.netfiles.NfsFileSystemOption;
@@ -28,6 +27,8 @@ import com.researchspace.service.FilestoreAclChecker;
 import com.researchspace.service.FilestoreItemExistsException;
 import com.researchspace.service.FilestoreOperationForbiddenException;
 import com.researchspace.service.FilestoreWriteManager;
+import com.researchspace.service.MediaContentMismatchException;
+import com.researchspace.service.MediaFileContentValidator;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsManager;
 import java.io.IOException;
@@ -329,7 +330,7 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
       InputStream content,
       BindingResult errors,
       User user)
-      throws BindException {
+      throws BindException, MediaContentMismatchException {
     if (!isValidFileName(fileName)) {
       addError(errors, "fileName", "netFileStores.write.fileName.invalid");
     }
@@ -339,14 +340,14 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
     }
     throwBindExceptionIfErrors(errors);
     NfsFileStore filestore = getFilestoreOrThrow(filestoreId, errors);
+    if (filestore.isDeleted() || !user.getUsername().equals(filestore.getUser().getUsername())) {
+      addError(errors, "nfsFileStore", "netFileStores.write.filestore.notFound", filestoreId);
+      throw new BindException(errors);
+    }
     NfsFileSystem fileSystem = filestore.getFileSystem();
     aclChecker.assertCanWrite(user, fileSystem);
     // only S3 guarantees the 409 for an existing name; other backends need not refuse
-    boolean enabled =
-        fileSystem.getClientType() == NfsClientType.S3
-            && "true"
-                .equals(fileSystem.getClientOption(NfsFileSystemOption.S3_DIRECT_UPLOAD_ENABLED));
-    if (!enabled) {
+    if (!fileSystem.directUploadEnabled()) {
       throw new FilestoreOperationForbiddenException(
           messages.getMessage("netFileStores.write.directUpload.disabled"));
     }
@@ -359,7 +360,8 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
       // the backend takes the remote name from the local file, so it must carry the user's name
       tempDir = Files.createTempDirectory("filestore-upload");
       Path localFile = tempDir.resolve(fileName);
-      Files.copy(content, localFile);
+      Files.copy(
+          MediaFileContentValidator.verifyContentMatchesExtension(content, fileName), localFile);
       String destination = resolveAbsolute(filestore, folderPath);
       Map<String, String> metadata = attribution.metadataForRecord(null);
       for (int n = 1; ; n++) {
@@ -376,6 +378,9 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
           localFile = Files.move(localFile, tempDir.resolve(numbered));
         }
       }
+    } catch (MediaContentMismatchException e) {
+      // keep its 422 instead of the generic failed-upload 400
+      throw e;
     } catch (IOException e) {
       log.error("Error uploading local file to filestore: ", e);
       errors.addError(new ObjectError("file", e.getMessage()));

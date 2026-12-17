@@ -108,6 +108,8 @@ public interface FilestoreWriteManager {
    *     system's write allowlist
    * @throws FilestoreOperationForbiddenException (HTTP 403) if the filesystem is not S3 or direct
    *     upload is not enabled
+   * @throws MediaContentMismatchException (HTTP 422) if an image's content does not match its
+   *     extension, as for Gallery uploads
    * @throws FilestoreItemExistsException (HTTP 409) if no free numbered name is found
    */
   String uploadLocalFileToFilestore(
@@ -117,7 +119,7 @@ public interface FilestoreWriteManager {
       InputStream content,
       BindingResult errors,
       User user)
-      throws BindException;
+      throws BindException, MediaContentMismatchException;
 
   /**
    * Moves a file or folder to another folder within the same filestore (server-side, preserving the

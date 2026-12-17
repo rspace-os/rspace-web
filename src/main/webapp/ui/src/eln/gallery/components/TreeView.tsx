@@ -19,7 +19,7 @@ import type { Optional } from "../../../util/optional";
 import { type GallerySection, SELECTED_OR_FOCUS_BORDER } from "../common";
 import usePrimaryAction from "../primaryActionHooks";
 import { folderDestination, useAlertPreviewFailed, useGalleryActions } from "../useGalleryActions";
-import { directUploadDestination, type GalleryFile, useGalleryListing } from "../useGalleryListing";
+import { canDropFilesInto, directUploadDestination, type GalleryFile, useGalleryListing } from "../useGalleryListing";
 import { GallerySelection, useGallerySelection } from "../useGallerySelection";
 import { useAsposePreview } from "./CallableAsposePreview";
 import { useImagePreview } from "./CallableImagePreview";
@@ -251,7 +251,7 @@ const CustomTreeItem = observer(
           trackEvent("user:drag_uploads:file:into_folder");
         })();
       },
-      disabled: !file.isFolder,
+      disabled: !canDropFilesInto(file),
     });
     const { setNodeRef: setDropRef, isOver } = useDroppable({
       id: file.id ?? -1,

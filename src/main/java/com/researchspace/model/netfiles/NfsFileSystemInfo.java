@@ -19,6 +19,7 @@ public class NfsFileSystemInfo implements Serializable {
   private String name;
   private String url;
 
+  private boolean directUploadEnabled;
   private String clientType;
   private String authType;
 
@@ -37,6 +38,7 @@ public class NfsFileSystemInfo implements Serializable {
     NfsClientType type = nfsFileSystem.getClientType();
     clientType = type.name();
     authType = nfsFileSystem.getAuthType().name();
+    directUploadEnabled = nfsFileSystem.directUploadEnabled();
 
     if (NfsClientType.SMBJ == type) {
       options.put(
@@ -46,9 +48,6 @@ public class NfsFileSystemInfo implements Serializable {
       options.put(
           NfsFileSystemOption.S3_BUCKET_NAME.toString(),
           nfsFileSystem.getClientOption(NfsFileSystemOption.S3_BUCKET_NAME));
-      options.put(
-          NfsFileSystemOption.S3_DIRECT_UPLOAD_ENABLED.toString(),
-          nfsFileSystem.getClientOption(NfsFileSystemOption.S3_DIRECT_UPLOAD_ENABLED));
     } else if (nfsFileSystem.fileSystemRequiresUserRootDirs()) {
       options.put(
           NfsFileSystemOption.USER_DIRS_REQUIRED.toString(),

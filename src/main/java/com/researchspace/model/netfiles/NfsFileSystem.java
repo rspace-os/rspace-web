@@ -127,6 +127,16 @@ public class NfsFileSystem implements Serializable {
     return clientOptions.get(option.toString());
   }
 
+  /**
+   * Whether users may upload files from their computer into this file system's filestores: only for
+   * an enabled S3 file system whose sysadmin turned the option on.
+   */
+  public boolean directUploadEnabled() {
+    return !isDisabled()
+        && getClientType() == NfsClientType.S3
+        && "true".equals(getClientOption(NfsFileSystemOption.S3_DIRECT_UPLOAD_ENABLED));
+  }
+
   public void setClientOption(NfsFileSystemOption option, String value) {
     clientOptions.put(option.toString(), value);
   }

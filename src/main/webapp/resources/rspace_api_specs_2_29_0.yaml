@@ -2144,8 +2144,9 @@ paths:
                 $ref: "#/components/schemas/ExternalStorageOperationResult"
         "400":
           description: >
-            Invalid file name, `.` or `..` in the folder path, unknown filestore,
-            or the upload to the filestore failed.
+            Invalid file name, `.` or `..` in the folder path, a filestore that
+            does not exist or is not the user's, or the upload to the filestore
+            failed.
         "401":
           description: The user is not on the file system's write allowlist.
         "403":
@@ -2154,6 +2155,8 @@ paths:
             enabled for it.
         "409":
           description: The name and its numbered variants are all taken in the folder.
+        "422":
+          description: An image's content does not match its file extension.
   "/gallery/filestores/{filestoreId}/delete":
     post:
       summary: Delete a file or folder in an S3 filestore

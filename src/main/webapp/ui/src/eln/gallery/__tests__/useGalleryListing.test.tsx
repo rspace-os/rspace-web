@@ -9,6 +9,7 @@ import axios from "@/common/axios";
 import AlertContext from "@/stores/contexts/Alert";
 import * as FetchingData from "../../../util/fetchingData";
 import {
+  canDropFilesInto,
   Description,
   directUploadDestination,
   dummyId,
@@ -553,6 +554,23 @@ describe("direct upload into a filestore", () => {
     expect(directUploadDestination(folder)).toBeNull();
   });
 
+  test.each([
+    ["a filestore with direct upload and write access", s3Filestore({ directUploadEnabled: true }), true],
+    [
+      "a filestore with direct upload but no write access",
+      s3Filestore({ directUploadEnabled: true, canWrite: false }),
+      false,
+    ],
+    ["a filestore with the setting off", s3Filestore({ directUploadEnabled: false }), false],
+    [
+      "a folder of a filestore with the setting off",
+      makeRemoteFile({ folder: true, path: [makeFilestore("S3")] }),
+      false,
+    ],
+  ])("files can be dropped into %s: %s", (_label, folder, expected) => {
+    expect(canDropFilesInto(folder)).toBe(expected);
+  });
+
   function FilestoreFlags() {
     const listingOf = React.useMemo(
       () => ({ tag: "section" as const, section: "NetworkFiles" as const, path: [] }),
@@ -577,20 +595,20 @@ describe("direct upload into a filestore", () => {
     });
   }
 
-  test("only the value true of the file system option enables it", async () => {
-    const filestore = (id: number, name: string, options?: Record<string, string>) => ({
+  test("only the file system's directUploadEnabled true enables it", async () => {
+    const filestore = (id: number, name: string, directUploadEnabled?: unknown) => ({
       id,
       name,
-      fileSystem: { id: 10, name: "s3", clientType: "S3", ...(options ? { options } : {}) },
+      fileSystem: {
+        id: 10,
+        name: "s3",
+        clientType: "S3",
+        ...(directUploadEnabled === undefined ? {} : { directUploadEnabled }),
+      },
     });
     mockAxios
       .onGet(/gallery\/filestores$/)
-      .reply(200, [
-        filestore(1, "a", { S3_DIRECT_UPLOAD_ENABLED: "true" }),
-        filestore(2, "b", { S3_DIRECT_UPLOAD_ENABLED: "false" }),
-        filestore(3, "c", {}),
-        filestore(4, "d"),
-      ]);
+      .reply(200, [filestore(1, "a", true), filestore(2, "b", false), filestore(3, "c", "true"), filestore(4, "d")]);
 
     render(<FilestoreFlags />);
 

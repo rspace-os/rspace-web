@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 public class NfsFileSystemInfoTest {
 
@@ -40,23 +42,23 @@ public class NfsFileSystemInfoTest {
     assertEquals("S3", testee.getClientType());
   }
 
-  @Test
-  public void testCopyConstructorS3IncludesDirectUploadFlag() {
+  @ParameterizedTest
+  @CsvSource({
+    "S3, true, false, true",
+    "S3, false, false, false",
+    "S3, , false, false",
+    "S3, true, true, false",
+    "SFTP, true, false, false"
+  })
+  public void directUploadEnabledOnlyForAnEnabledS3FileSystemWithTheOptionTrue(
+      NfsClientType type, String option, boolean disabled, boolean expected) {
     NfsFileSystem fileSystem = new NfsFileSystem();
-    fileSystem.setClientOptions("S3_BUCKET_NAME=b\nS3_DIRECT_UPLOAD_ENABLED=true");
-    fileSystem.setClientType(NfsClientType.S3);
+    fileSystem.setClientOptions(option == null ? "" : "S3_DIRECT_UPLOAD_ENABLED=" + option);
+    fileSystem.setClientType(type);
     fileSystem.setAuthType(NfsAuthenticationType.NONE);
+    fileSystem.setDisabled(disabled);
     NfsFileSystemInfo testee = new NfsFileSystemInfo(fileSystem);
-    assertEquals("true", testee.getOptions().get("S3_DIRECT_UPLOAD_ENABLED"));
-  }
-
-  @Test
-  public void testCopyConstructorNonS3OmitsDirectUploadFlag() {
-    NfsFileSystem fileSystem = new NfsFileSystem();
-    fileSystem.setClientOptions("S3_DIRECT_UPLOAD_ENABLED=true");
-    fileSystem.setClientType(NfsClientType.SFTP);
-    fileSystem.setAuthType(NfsAuthenticationType.PASSWORD);
-    NfsFileSystemInfo testee = new NfsFileSystemInfo(fileSystem);
+    assertEquals(expected, testee.isDirectUploadEnabled());
     assertFalse(testee.getOptions().containsKey("S3_DIRECT_UPLOAD_ENABLED"));
   }
 

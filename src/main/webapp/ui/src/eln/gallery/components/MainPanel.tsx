@@ -78,7 +78,7 @@ import {
   useAlertPreviewFailed,
   useGalleryActions,
 } from "../useGalleryActions";
-import { directUploadDestination, type GalleryFile, type Id, idToString } from "../useGalleryListing";
+import { canDropFilesInto, directUploadDestination, type GalleryFile, type Id, idToString } from "../useGalleryListing";
 import { useGallerySelection } from "../useGallerySelection";
 import ActionsMenu from "./ActionsMenu";
 import { useAsposePreview } from "./CallableAsposePreview";
@@ -439,7 +439,7 @@ const FileCard = observer(
            * placed inside a folder into which the user cannot currently see
            */
         },
-        disabled: !file.isFolder,
+        disabled: !canDropFilesInto(file),
       });
 
       /*

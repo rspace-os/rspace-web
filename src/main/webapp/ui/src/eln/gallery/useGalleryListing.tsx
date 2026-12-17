@@ -973,6 +973,13 @@ export function directUploadDestination(
   };
 }
 
+/** Filestore folders take dropped files only where they can be uploaded straight to S3. */
+export function canDropFilesInto(folder: GalleryFile): boolean {
+  if (!folder.isFolder) return false;
+  if (!(folder instanceof Filestore || folder instanceof RemoteFile)) return true;
+  return Boolean(directUploadDestination(folder)?.canWrite);
+}
+
 /**
  * Returns `candidate` as a {@link Filestore} when it is a writable S3 filestore -- the only
  * filestores whose contents RSpace can create/move/delete -- otherwise null. Used to gate the
@@ -1462,8 +1469,8 @@ export function useGalleryListing({
                       .flatMap(Parsers.isBoolean)
                       .orElse(true);
 
-                    const directUploadEnabled = Parsers.objectPath(["options", "S3_DIRECT_UPLOAD_ENABLED"], filesystem)
-                      .map((v) => v === "true")
+                    const directUploadEnabled = Parsers.objectPath(["directUploadEnabled"], filesystem)
+                      .flatMap(Parsers.isBoolean)
                       .orElse(false);
 
                     return Result.Ok<GalleryFile>(
