@@ -253,7 +253,8 @@ describe("BondStrengthsDialog", () => {
     expect(onInsert).toHaveBeenCalledExactlyOnceWith({
       imageSrc: "data:image/png;base64,AAAA",
       imageAlt: "Structure with predicted bond strengths",
-      legend: "Values in kcal/mol. Atom numbers match the table. Red marks the weakest bond.",
+      legend:
+        "Values in kcal/mol. Atom numbers match the table. Red marks the weakest bond, or its atom when that bond is to a hydrogen. Bonds to hydrogen are only in the table.",
       forChemicalId: "42",
       caption:
         "Predicted bond strengths (bond dissociation enthalpy) from RSpace bond strength model 0.1.0. Typical error 0.8 kcal/mol against DFT, not checked against experiment. Calculated on November 18, 2026.",
@@ -312,6 +313,24 @@ describe("BondStrengthsDialog", () => {
     );
     expect(onClose).not.toHaveBeenCalled();
     restoreConsole();
+  });
+
+  it("cannot be closed while the result is going in", async () => {
+    const user = userEvent.setup();
+    const insert = Promise.withResolvers<BondStrengthsInsertOutcome>();
+    const onInsert = vi.fn<OnInsert>(() => insert.promise);
+    const onClose = vi.fn();
+    respondWith(toluene);
+    await renderDialog({ onInsert, onClose });
+
+    await user.click(await screen.findByRole("button", { name: "Insert into document" }));
+    await waitFor(() => expect(onInsert).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: "Close" })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(onClose).not.toHaveBeenCalled();
+
+    insert.resolve("inserted");
+    await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
   });
 
   it("says so and offers no insert when no bond has a value", async () => {

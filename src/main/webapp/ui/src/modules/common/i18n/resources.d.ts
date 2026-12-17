@@ -11466,7 +11466,7 @@ export default interface Resources {
         "document": {
           "caption": "Predicted bond strengths (bond dissociation enthalpy) from {name} {version}. Typical error {error} kcal/mol against DFT, not checked against experiment. Calculated on {date}.",
           "imageAlt": "Structure with predicted bond strengths",
-          "legend": "Values in kcal/mol. Atom numbers match the table. Red marks the weakest bond.",
+          "legend": "Values in kcal/mol. Atom numbers match the table. Red marks the weakest bond, or its atom when that bond is to a hydrogen. Bonds to hydrogen are only in the table.",
           "methodItem": "{label}: {value}",
           "skippedBonds": "{count, plural, one {Ring, double and triple bonds have no value (# bond).} other {Ring, double and triple bonds have no value (# bonds).}}",
           "weakestBond": "{label}, weakest bond"

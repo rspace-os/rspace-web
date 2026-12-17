@@ -424,12 +424,18 @@ function AboutCalculation({ method }: { method: SupportedBondStrengths["method"]
   );
 }
 
-function BondStrengthsResult({ onClose, chemId, revision, onInsert }: Omit<BondStrengthsDialogProps, "open">) {
+function BondStrengthsResult({
+  onClose,
+  chemId,
+  revision,
+  onInsert,
+  inserting,
+  setInserting,
+}: Omit<BondStrengthsDialogProps, "open"> & { inserting: boolean; setInserting: (inserting: boolean) => void }) {
   const { t, i18n } = useTranslation(["workspace", "common"]);
   const language = i18n.resolvedLanguage ?? i18n.language;
   const { data, isPending, isError } = useQuery(bondStrengthsQuery(chemId, revision));
   const supported = data?.supported ? data : null;
-  const [inserting, setInserting] = useState(false);
   const [insertProblem, setInsertProblem] = useState<"noPicture" | "failed" | null>(null);
   const rows = supported ? bondRows(t, language, supported.bonds) : [];
   const notes = supported ? noValueNotes(t, language, supported) : [];
@@ -458,7 +464,9 @@ function BondStrengthsResult({ onClose, chemId, revision, onInsert }: Omit<BondS
         {supported && <SupportedResult result={supported} rows={rows} notes={notes} />}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>{t("common:actions.close")}</Button>
+        <Button onClick={onClose} disabled={inserting}>
+          {t("common:actions.close")}
+        </Button>
         {supported && rows.length > 0 && onInsert && (
           <Button
             variant="contained"
@@ -500,13 +508,23 @@ export default function BondStrengthsDialog({ open, onClose, ...resultProps }: B
   const titleId = useId();
   // The editor sidebar and view mode open the dialog under different themes, so it brings its own.
   const theme = useMemo(() => createAccentedTheme(ACCENT_COLOR), []);
+  // Closing mid-insert would hide a missing picture or a failed insert.
+  const [inserting, setInserting] = useState(false);
 
   return (
     <ThemeProvider theme={theme}>
-      <Dialog open={open} onClose={onClose} aria-labelledby={titleId} maxWidth="md" fullWidth>
+      <Dialog
+        open={open}
+        onClose={() => {
+          if (!inserting) onClose();
+        }}
+        aria-labelledby={titleId}
+        maxWidth="md"
+        fullWidth
+      >
         <DialogTitle id={titleId}>{t("tinymce.bondStrengths.dialog.title")}</DialogTitle>
         {/* Dialog only mounts its children while open, so the request is made on open and not before. */}
-        <BondStrengthsResult onClose={onClose} {...resultProps} />
+        <BondStrengthsResult onClose={onClose} inserting={inserting} setInserting={setInserting} {...resultProps} />
       </Dialog>
     </ThemeProvider>
   );

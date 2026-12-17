@@ -225,7 +225,7 @@ Instructions on setting up a Snapgene server is in our Help documentation https:
 
 Instructions on setting up a Chemistry server is in our Help documentation https://documentation.researchspace.com/article/1jbygguzoa-setting-up-the-new-rspace-chemistry-service-on-docker
 
-* **chemistry.bondStrengths.enabled** Set to `true` to let users calculate predicted bond strengths for a structure from its chemistry info panel. Off by default. Needs a chemistry service with the bond strength model service running beside it.
+* **chemistry.bondStrengths.enabled** Set to `true` to let users calculate predicted bond strengths for a structure from its chemistry info panel. Off by default. Needs `chemistry.provider=indigo` and a chemistry service with the bond strength model service running beside it.
 
 ### Database
 
