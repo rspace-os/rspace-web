@@ -71,8 +71,8 @@ const RESULT_ATTRIBUTE = "data-bond-strengths-for";
  * the top level keeps the HTML valid when the image sits inside a list or a table cell.
  * A result already in the document for the same chemical is replaced where it stands. So is a
  * result straight after the structure whose chemical is no longer in the document, when that
- * structure is the only one in its block: import and copy give the structure a new id but keep
- * the old result.
+ * structure is the only one in its block: import gives the structure a new id but keeps the old
+ * result. Copy and paste update the result's id along with the structure's.
  * The result cannot be edited in place, because the next insert replaces it whole and would take
  * anything typed inside it along. When it ends the field, an empty line follows to keep writing on.
  * `pictureHtml` is the editor markup for the picture once it is stored in the Gallery.
