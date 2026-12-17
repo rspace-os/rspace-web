@@ -73,7 +73,7 @@ class UserGroupUniqueIT extends RealTransactionSpringTestBase {
                   + " 0, NULL), (2, 10, 200, 'u', 0, NULL), (5, 10, 200, 'u', 0, NULL), (3, 11,"
                   + " 101, 'u', 1, '2026-01-01'), (6, 11, 101, 'u', 0, NULL)");
         }
-        String file = "sqlUpdates/changeLog-user-group-unique.xml";
+        String file = "sqlUpdates/changeLog-rsdev-1629.xml";
         var changelog =
             ChangeLogParserFactory.getInstance()
                 .getParser(file, resources)
