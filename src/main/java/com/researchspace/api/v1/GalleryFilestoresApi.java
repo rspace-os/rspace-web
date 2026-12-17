@@ -129,7 +129,8 @@ public interface GalleryFilestoresApi {
 
   /**
    * Uploads one file from the user's computer into the folder {@code path} (relative to the
-   * filestore root) without creating a Gallery record. Error statuses are listed on {@link
+   * filestore root) without creating a Gallery record. Returns 404 if filestores are disabled for
+   * non-sysadmins; other error statuses are listed on {@link
    * com.researchspace.service.FilestoreWriteManager#uploadLocalFileToFilestore}.
    */
   @PostMapping(

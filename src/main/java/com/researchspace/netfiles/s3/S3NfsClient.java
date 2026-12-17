@@ -14,6 +14,7 @@ import com.researchspace.netfiles.NfsResourceDetails;
 import com.researchspace.netfiles.NfsTarget;
 import com.researchspace.netfiles.WritableNfsClient;
 import com.researchspace.netfiles.WriteAttribution;
+import com.researchspace.service.archive.export.ExportFailureException;
 import com.researchspace.service.aws.S3Utilities;
 import com.researchspace.service.aws.impl.S3UtilitiesImpl.S3FolderContentItem;
 import java.io.File;
@@ -217,9 +218,9 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
       throws IOException {
     String normalizedDir = stripStartAndEndSlashFromPath(destDirectoryPath);
     String key = joinPath(normalizedDir, source.getName());
-    // shortcut: check-then-put, so two writes of one name (file or folder) at the same moment can
-    // both succeed, the later file silently overwriting the earlier; a conditional PUT
-    // (If-None-Match) would stop the file overwrite once all S3 stores support it
+    // shortcut: check-then-put, so two writes of one name that overlap (including two uploads that
+    // pick the same numbered name) both succeed and the last to finish silently replaces the other;
+    // switch to a conditional PUT (If-None-Match) once all supported S3 stores honour it
     S3FolderContentItem existing = s3Utilities.getObjectDetails(key);
     if (existing != null) {
       throw new FileAlreadyExistsException(
@@ -230,7 +231,14 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
                   : "File already exists at destination: ")
               + key);
     }
-    SdkHttpResponse response = s3Utilities.uploadToS3(normalizedDir, source, metadata);
+    SdkHttpResponse response;
+    try {
+      response = s3Utilities.uploadToS3(normalizedDir, source, metadata);
+    } catch (ExportFailureException e) {
+      // the single-PUT uploader throws its export exception for checksum and local I/O failures
+      throw new IOException(e.getMessage(), e);
+    }
+    // the multipart uploader reports a failed or aborted upload in its response, not by throwing
     if (!response.isSuccessful()) {
       throw new IOException("S3 upload of " + key + " failed with status " + response.statusCode());
     }

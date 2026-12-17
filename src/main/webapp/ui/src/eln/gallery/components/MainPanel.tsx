@@ -1336,16 +1336,21 @@ function GalleryMainPanel({
           void refreshListing();
           return;
         }
-        const fId = FetchingData.getSuccessValue<Id>(folderId).orElseGet(() => {
+        // in the Filestores section, never fall back to folderId, which may still be a Gallery folder
+        const galleryFolderId =
+          selectedSection === GALLERY_SECTION.NETWORKFILES
+            ? Optional.empty<Id>()
+            : FetchingData.getSuccessValue<Id>(folderId).toOptional();
+        if (galleryFolderId.isEmpty()) {
           addAlert(
             mkAlert({
               variant: "error",
               message: t("mainPanel.cannotDropFiles"),
             }),
           );
-          throw new Error("Unknown folder id");
-        });
-        await uploadFiles(fId, files);
+          return;
+        }
+        await uploadFiles(galleryFolderId.orElse(null), files);
         void refreshListing();
         if (!path) return;
         if (path.length > 0) {

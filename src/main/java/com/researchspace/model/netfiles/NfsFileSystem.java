@@ -128,8 +128,8 @@ public class NfsFileSystem implements Serializable {
   }
 
   /**
-   * Whether users may upload files from their computer into this file system's filestores: only for
-   * an enabled S3 file system whose sysadmin turned the option on.
+   * Whether users may upload files from their computer into this file system's filestores. S3 only:
+   * the numbered-name retry needs a backend that refuses a taken name instead of overwriting it.
    */
   public boolean directUploadEnabled() {
     return !isDisabled()

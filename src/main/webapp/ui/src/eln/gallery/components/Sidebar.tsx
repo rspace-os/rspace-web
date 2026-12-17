@@ -39,7 +39,6 @@ import { useGalleryActions } from "../useGalleryActions";
 import {
   asWritableS3Filestore,
   directUploadDestination,
-  Filestore,
   type GalleryFile,
   type Id,
   RemoteFile,
@@ -56,7 +55,7 @@ const UploadMenuItem = ({
   tabIndex,
 }: {
   folderId: Result<Id>;
-  /** The current breadcrumb path; path[0] is the filestore when browsing one. */
+  /** The current breadcrumb path; the last entry is the open folder. */
   path: ReadonlyArray<GalleryFile> | null;
   onUploadComplete: () => void;
   onCancel: () => void;
@@ -72,17 +71,13 @@ const UploadMenuItem = ({
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const { trackEvent } = React.useContext(AnalyticsContext);
   const destination = directUploadDestination(path?.[path.length - 1]);
-  // Inside a filestore, files can only go into the filestore itself, never a Gallery folder.
   const upload: ((files: Array<File>) => Promise<void>) | null = destination?.canWrite
     ? (files) => uploadFilesToFilestore(destination.filestoreId, destination.folderPath, files)
-    : path?.[0] instanceof Filestore
-      ? null
-      : folderId
-          .map(
-            (fId) => (files: Array<File>) =>
-              uploadFiles(fId, files).then(() => trackEvent("user:uploaded:file:gallery")),
-          )
-          .orElse(null);
+    : folderId
+        .map(
+          (fId) => (files: Array<File>) => uploadFiles(fId, files).then(() => trackEvent("user:uploaded:file:gallery")),
+        )
+        .orElse(null);
 
   /*
    * This is necessary because React does not yet support the new cancel event
@@ -109,7 +104,7 @@ const UploadMenuItem = ({
         tabIndex={tabIndex}
         compact
         disabled={upload === null}
-        subheader={destination && !destination.canWrite ? t("moveToS3.destination.noWriteAccess") : undefined}
+        subheader={destination && !destination.canWrite ? t("sidebar.noWriteAccess") : undefined}
       />
       {upload && (
         <input
@@ -135,7 +130,7 @@ const NewFolderMenuItem = ({
   tabIndex,
 }: {
   folderId: Result<Id>;
-  /** The current breadcrumb path; path[0] is the filestore when browsing one. */
+  /** The current breadcrumb path; the last entry is the open folder. */
   path: ReadonlyArray<GalleryFile> | null;
   onDialogClose: (success: boolean) => void;
 
@@ -446,7 +441,12 @@ const Sidebar = ({
             >
               <UploadMenuItem
                 key={"upload"}
-                folderId={FetchingData.getSuccessValue(folderId)}
+                folderId={
+                  // in the Filestores section, never fall back to folderId, which may still be a Gallery folder
+                  selectedSection === "NetworkFiles"
+                    ? Result.Error([new Error("Filestores have no Gallery folder")])
+                    : FetchingData.getSuccessValue(folderId)
+                }
                 path={path}
                 onUploadComplete={() => {
                   void refreshListing();

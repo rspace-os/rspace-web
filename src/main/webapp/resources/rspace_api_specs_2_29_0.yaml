@@ -2102,13 +2102,13 @@ paths:
         Uploads one file into the folder `path` (relative to the filestore
         root; `""` or omitted for the root) of the filestore identified by
         `filestoreId`, without creating a Gallery item. The file system must
-        have upload from users' computers enabled by the System Admin, and
+        have Direct Upload enabled by the System Admin, and
         the user must be on its write allowlist. The file carries the
         creator and creation-time metadata. If the name is already taken in
         the folder, the file is saved as `name (1).ext`, `name (2).ext` and
-        so on; existing files are never overwritten. The response gives the
-        path the file was saved under. The request size is limited by the
-        server's `files.maxUploadSize`.
+        so on rather than overwrite an existing file. The path the file was
+        saved under is returned in `fileInfoDetails[0].fileName`. The request
+        size is limited by the server's `files.maxUploadSize`.
       tags:
         - Gallery Filestores
       parameters:
@@ -2145,14 +2145,16 @@ paths:
         "400":
           description: >
             Invalid file name, `.` or `..` in the folder path, a filestore that
-            does not exist or is not the user's, or the upload to the filestore
+            does not exist, was deleted or is not the user's, or the upload to the filestore
             failed.
         "401":
           description: The user is not on the file system's write allowlist.
         "403":
           description: >
-            The file system is not S3, or upload from users' computers is not
+            The file system is not S3, is disabled, or Direct Upload is not
             enabled for it.
+        "404":
+          description: Filestores are disabled on this server.
         "409":
           description: The name is taken in the folder and no free numbered name was found, because all of them are taken or the name is too long to add a number.
         "422":
@@ -5044,7 +5046,7 @@ components:
           type: number
           description: Rspace record id of the file
           example: 1
-        filename:
+        fileName:
           type: string
           description: the name of the file that was being copied or moved
           example: image1.png

@@ -1,7 +1,7 @@
 package com.researchspace.service;
 
 /**
- * Thrown by filestore write operations when an item with the same name already exists at the
+ * Thrown when an upload finds no free numbered name for a file whose name is taken at the
  * destination. Mapped to HTTP 409 by {@code ApiControllerAdvice}.
  */
 public class FilestoreItemExistsException extends RuntimeException {

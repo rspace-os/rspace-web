@@ -47,10 +47,12 @@ function SidebarStory({
   folderId,
   path,
   onlySection,
+  selectedSection = onlySection ?? "Images",
 }: {
   folderId: Id;
   path: ReadonlyArray<GalleryFile> | null;
   onlySection?: GallerySection;
+  selectedSection?: GallerySection;
 }): React.ReactNode {
   return (
     <React.StrictMode>
@@ -64,7 +66,7 @@ function SidebarStory({
                     <Alerts>
                       <LandmarksProvider>
                         <Sidebar
-                          selectedSection={onlySection ?? "Images"}
+                          selectedSection={selectedSection}
                           onlySection={onlySection}
                           setSelectedSection={() => {}}
                           drawerOpen={true}
@@ -151,6 +153,11 @@ export function FilestoresOnlySidebar(): React.ReactNode {
   return <SidebarStory folderId={dummyId()} path={null} onlySection="NetworkFiles" />;
 }
 
+/** The list of filestores while the folder id is still that of the Gallery folder browsed before. */
+export function FilestoresSectionSidebar(): React.ReactNode {
+  return <SidebarStory folderId={dummyId()} path={[]} selectedSection="NetworkFiles" />;
+}
+
 /** Sidebar while browsing inside an S3 filestore root. */
 export const S3_FILESTORE_ID = 42;
 export function S3FilestoreSidebar({
@@ -171,5 +178,5 @@ export function S3FilestoreSidebar({
     directUploadEnabled,
     ownerName: t("unknownOwner"),
   });
-  return <SidebarStory folderId={null} path={[filestore]} />;
+  return <SidebarStory folderId={null} path={[filestore]} selectedSection="NetworkFiles" />;
 }

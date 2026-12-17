@@ -346,7 +346,6 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
     }
     NfsFileSystem fileSystem = filestore.getFileSystem();
     aclChecker.assertCanWrite(user, fileSystem);
-    // only S3 guarantees the 409 for an existing name; other backends need not refuse
     if (!fileSystem.directUploadEnabled()) {
       throw new FilestoreOperationForbiddenException(
           messages.getMessage("netFileStores.write.directUpload.disabled"));
@@ -372,8 +371,7 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
           String numbered = numberedFileName(fileName, n);
           if (n > MAX_NUMBERED_NAMES || !isValidFileName(numbered)) {
             throw new FilestoreItemExistsException(
-                messages.getMessage(
-                    "netFileStores.write.fileName.exists", new Object[] {fileName}));
+                messages.getMessage("netFileStores.write.fileName.exists"));
           }
           localFile = Files.move(localFile, tempDir.resolve(numbered));
         }

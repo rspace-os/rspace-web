@@ -97,17 +97,17 @@ public interface FilestoreWriteManager {
    * Uploads a file from the user's computer into a folder of a filestore whose S3 filesystem has
    * direct upload enabled ({@code S3_DIRECT_UPLOAD_ENABLED}), stamping the creator/creation-time
    * audit metadata. Creates no Gallery record. If the name is taken in the folder, saves the file
-   * as {@code name (1).ext}, {@code name (2).ext} and so on; never overwrites.
+   * as {@code name (1).ext}, {@code name (2).ext} and so on rather than overwrite an existing file.
    *
    * @param folderPath filestore-relative path of the destination folder ({@code ""} for the root)
    * @param fileName name of the new file; must not contain path separators
    * @return the filestore-relative path of the uploaded file
-   * @throws BindException (HTTP 400) for an invalid file name or folder path, an unknown filestore,
-   *     or a failed upload
+   * @throws BindException (HTTP 400) for an invalid file name or folder path, a filestore that is
+   *     unknown, deleted or not the user's, or a failed upload
    * @throws org.apache.shiro.authz.AuthorizationException (HTTP 401) if the user is not on the file
    *     system's write allowlist
-   * @throws FilestoreOperationForbiddenException (HTTP 403) if the filesystem is not S3 or direct
-   *     upload is not enabled
+   * @throws FilestoreOperationForbiddenException (HTTP 403) if the filesystem is not S3, is
+   *     disabled, or direct upload is not enabled for it
    * @throws MediaContentMismatchException (HTTP 422) if an image's content does not match its
    *     extension, as for Gallery uploads
    * @throws FilestoreItemExistsException (HTTP 409) if no free numbered name is found

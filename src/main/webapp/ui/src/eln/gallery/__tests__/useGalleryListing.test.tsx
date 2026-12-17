@@ -561,10 +561,15 @@ describe("direct upload into a filestore", () => {
       s3Filestore({ directUploadEnabled: true, canWrite: false }),
       false,
     ],
-    ["a filestore with the setting off", s3Filestore({ directUploadEnabled: false }), false],
     [
-      "a folder of a filestore with the setting off",
+      "a folder of a filestore without direct upload",
       makeRemoteFile({ folder: true, path: [makeFilestore("S3")] }),
+      false,
+    ],
+    ["a Gallery folder", makeLocalGalleryFile({ type: "Folder" }), true],
+    [
+      "a file of a filestore with direct upload",
+      makeRemoteFile({ folder: false, path: [s3Filestore({ directUploadEnabled: true })] }),
       false,
     ],
   ])("files can be dropped into %s: %s", (_label, folder, expected) => {

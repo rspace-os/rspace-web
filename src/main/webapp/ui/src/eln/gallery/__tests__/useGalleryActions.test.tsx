@@ -406,9 +406,10 @@ describe("useGalleryActions", () => {
 
         await user.click(screen.getByRole("button", { name: "click me" }));
 
-        expect(await screen.findByRole("alert")).toMatchTextContent(
-          "Successfully uploaded files. This name was already taken, so the file was saved as: a.txt → a (1).txt",
-        );
+        expect(
+          await screen.findByText("This name was already taken, so the file was saved as: a.txt → a (1).txt"),
+        ).toBeVisible();
+        expect(screen.getByText("Successfully uploaded files.")).toBeVisible();
       });
 
       test("still names the renamed files when another file fails", async () => {
@@ -427,9 +428,10 @@ describe("useGalleryActions", () => {
 
         await user.click(screen.getByRole("button", { name: "click me" }));
 
-        expect(await screen.findByRole("alert")).toMatchTextContent(
-          "Failed to upload file. This name was already taken, so the file was saved as: a.txt → a (1).txt",
-        );
+        expect(
+          await screen.findByText("This name was already taken, so the file was saved as: a.txt → a (1).txt"),
+        ).toBeVisible();
+        expect(screen.getByText("Failed to upload file.")).toBeVisible();
       });
     });
 
@@ -440,7 +442,11 @@ describe("useGalleryActions", () => {
         .onPost("filestores/7/upload")
         .replyOnce(201, {})
         .onPost("filestores/7/upload")
-        .replyOnce(409, { errors: ["A file or folder named b.txt already exists in this folder"] });
+        .replyOnce(409, {
+          errors: [
+            "The name and its numbered names are all taken in this folder, or the name is too long to add a number",
+          ],
+        });
       render(
         <Alerts>
           <TestingUploadComponent files={[new File(["a"], "a.txt"), new File(["b"], "b.txt")]} />
@@ -451,7 +457,9 @@ describe("useGalleryActions", () => {
 
       const toast = await screen.findByRole("alert");
       expect(toast).toMatchTextContent("gallery:actions.upload.failed");
-      expect(toast).toMatchTextContent("b.txt: A file or folder named b.txt already exists in this folder");
+      expect(toast).toMatchTextContent(
+        "b.txt: The name and its numbered names are all taken in this folder, or the name is too long to add a number",
+      );
       expect(toast).not.toMatchTextContent("a.txt:");
     });
   });

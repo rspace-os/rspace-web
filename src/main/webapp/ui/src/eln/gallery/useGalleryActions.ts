@@ -514,16 +514,12 @@ export function useGalleryActions(): {
 
   async function uploadFilesToFilestore(filestoreId: number, folderPath: string, files: ReadonlyArray<File>) {
     const renamed: Array<string> = [];
-    const withRenames = (text: string) =>
-      renamed.length === 0
-        ? text
-        : `${text} ${t("actions.upload.renamed", { count: renamed.length, names: formatList(renamed, language) })}`;
     await runPerItemFilestoreOp(
       files,
       {
         inProgress: t("actions.inProgress.uploading"),
-        success: (count) => withRenames(t("actions.upload.success", { count })),
-        failure: (count) => withRenames(t("actions.upload.failed", { count })),
+        success: (count) => t("actions.upload.success", { count }),
+        failure: (count) => t("actions.upload.failed", { count }),
       },
       async (api, file) => {
         const formData = new FormData();
@@ -534,9 +530,19 @@ export function useGalleryActions(): {
           formData,
         );
         const savedAs = data.fileInfoDetails?.[0]?.fileName?.split("/").pop();
-        if (savedAs && savedAs !== file.name) renamed.push(`${file.name} → ${savedAs}`);
+        if (savedAs && savedAs !== file.name) {
+          renamed.push(t("actions.upload.renamedFile", { from: file.name, to: savedAs }));
+        }
       },
     );
+    if (renamed.length > 0) {
+      addAlert(
+        mkAlert({
+          variant: "notice",
+          message: t("actions.upload.renamed", { count: renamed.length, names: formatList(renamed, language) }),
+        }),
+      );
+    }
   }
 
   /** Delete files/folders inside an S3 filestore (POST /filestores/{id}/delete per item). */

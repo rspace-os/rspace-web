@@ -381,7 +381,7 @@
         "clientIrodsZone": "iRODS Zone",
         "clientLabel": "Client Type",
         "clientS3BucketName": "Bucket Name",
-        "clientS3DirectUploadLabel": "Upload from Users' Computers",
+        "clientS3DirectUploadLabel": "Direct Upload",
         "clientS3Label": "S3",
         "clientS3PathStyleLabel": "Path-Style Access",
         "clientS3Region": "Region",

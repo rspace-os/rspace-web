@@ -177,12 +177,10 @@ class ApiControllerAdviceTest {
 
     ResponseEntity<Object> response =
         advice.handleFilestoreItemExists(
-            new FilestoreItemExistsException("A file or folder named a.txt already exists"), null);
+            new FilestoreItemExistsException("No free name for a.txt"), null);
 
     assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
-    assertEquals(
-        "A file or folder named a.txt already exists",
-        ((ApiError) response.getBody()).getMessage());
+    assertEquals("No free name for a.txt", ((ApiError) response.getBody()).getMessage());
   }
 
   @Test

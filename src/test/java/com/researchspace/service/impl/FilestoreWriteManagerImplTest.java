@@ -1,6 +1,7 @@
 package com.researchspace.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -35,8 +36,10 @@ import com.researchspace.service.MediaContentMismatchException;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsManager;
 import com.researchspace.testutils.GalleryFilestoreTestUtils;
+import com.researchspace.testutils.RSpaceTestUtils;
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -351,6 +354,29 @@ class FilestoreWriteManagerImplTest {
   }
 
   @Test
+  void uploadLocalFile_validImageFromAnUnmarkableStream_uploadedUnchanged() throws Exception {
+    directUploadFilestore(true);
+    byte[] png = RSpaceTestUtils.getResourceAsByteArray("Picture1.png");
+    InputStream unmarkable =
+        new FilterInputStream(new ByteArrayInputStream(png)) {
+          @Override
+          public boolean markSupported() {
+            return false;
+          }
+        };
+    when(client.uploadFile(any(), eq("dir"), any()))
+        .thenAnswer(
+            inv -> {
+              assertArrayEquals(png, Files.readAllBytes(((File) inv.getArgument(0)).toPath()));
+              return "dir/photo.png";
+            });
+
+    manager.uploadLocalFileToFilestore(FS_ID, "dir", "photo.png", unmarkable, errors(), user);
+
+    verify(client).uploadFile(any(), eq("dir"), any());
+  }
+
+  @Test
   void uploadLocalFile_anotherUsersFilestore_notFoundWithoutBuildingAClient() throws Exception {
     User bob = mock(User.class);
     when(bob.getUsername()).thenReturn("bob");
@@ -374,11 +400,15 @@ class FilestoreWriteManagerImplTest {
     directUploadFilestore(true).setDeleted(true);
     BindingResult errors = errors();
 
-    assertThrows(
-        BindException.class,
-        () ->
-            manager.uploadLocalFileToFilestore(
-                FS_ID, "dir", "data.csv", content("x"), errors, user));
+    BindException exception =
+        assertThrows(
+            BindException.class,
+            () ->
+                manager.uploadLocalFileToFilestore(
+                    FS_ID, "dir", "data.csv", content("x"), errors, user));
+    assertEquals(
+        "netFileStores.write.filestore.notFound",
+        exception.getBindingResult().getGlobalError().getCode());
     verify(nfsFactory, never()).getNfsClient(any(), any(), any());
   }
 
@@ -439,19 +469,6 @@ class FilestoreWriteManagerImplTest {
   }
 
   @Test
-  void uploadLocalFile_numberedNamesTakenToo_countsUpToTheFirstFreeOne() throws Exception {
-    directUploadFilestore(true);
-    when(client.uploadFile(any(), eq("dir"), any()))
-        .thenThrow(new FileAlreadyExistsException("dir/data.csv"))
-        .thenThrow(new FileAlreadyExistsException("dir/data (1).csv"))
-        .thenReturn("dir/data (2).csv");
-
-    assertEquals(
-        "dir/data (2).csv",
-        manager.uploadLocalFileToFilestore(FS_ID, "dir", "data.csv", content("x"), errors(), user));
-  }
-
-  @Test
   void uploadLocalFile_noFreeNumberedName_conflictAndTempFileDeleted() throws Exception {
     directUploadFilestore(true);
     List<File> uploaded = new ArrayList<>();
@@ -468,7 +485,9 @@ class FilestoreWriteManagerImplTest {
         () ->
             manager.uploadLocalFileToFilestore(
                 FS_ID, "dir", "data.csv", content("x"), errors, user));
-    assertThat(uploaded).hasSizeGreaterThan(1);
+    assertThat(uploaded).hasSize(101);
+    assertEquals("data (1).csv", uploaded.get(1).getName());
+    assertEquals("data (100).csv", uploaded.get(100).getName());
     assertFalse(uploaded.get(0).getParentFile().exists());
   }
 

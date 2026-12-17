@@ -117,7 +117,7 @@
         "disabled": "Uploading files from your computer is not enabled for this filestore"
       },
       "fileName": {
-        "exists": "A file or folder named {0} already exists in this folder",
+        "exists": "The name and its numbered names are all taken in this folder, or the name is too long to add a number",
         "invalid": "File name must be 1 to 255 bytes long, must not be . or .., and must not contain / or \\ or control characters, or start or end with spaces"
       },
       "filestore": {
