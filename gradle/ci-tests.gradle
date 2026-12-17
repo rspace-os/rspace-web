@@ -28,8 +28,8 @@ tasks.withType(Test).configureEach {
   // Keep reports from earlier shards out of the current shard's publication.
   reports.junitXml.outputLocation = layout.buildDirectory.dir("test-results/${name}-shard${index}")
   reports.html.outputLocation = layout.buildDirectory.dir("reports/tests/${name}-shard${index}")
-  if (name in ['integrationTestRun', 'integrationTestProblematic']) {
-    // Preserve the existing order and shared database for these special groups.
+  if (name == 'integrationTestProblematic') {
+    // Preserve the existing order and shared database for this special group.
     onlyIf('Special integration groups run on shard 1') { index == 1 }
   } else {
     // A shard can contain no matching tags. A full unsharded run still fails if empty.

@@ -190,8 +190,8 @@ So, how to test in this case?
 
 Annotate the test class with `@ProductionProfileTestConfiguration`, which
 activates `prod`. Booting the prod context seeds data that nothing removes, so
-run the test in its own Maven execution, as `ProdConfigWiringTest` does in
-`unit-tests-production`.
+run the test in its own Gradle test task, as `ProdConfigWiringTest` does in
+`testProduction`.
 
 There is a special profile 'prod-test' that is used for testing
 production classes in a development environment, e.g., to test the

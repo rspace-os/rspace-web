@@ -31,7 +31,7 @@ configuration.
 | `./gradlew test -Dfast=true` | Run the pure unit tests (no database) |
 | `./gradlew test` | Run the unit and Spring tests; DB-backed tests start a throwaway MariaDB in Docker unless `-Djdbc.url` is set |
 | `./gradlew test -Dtest=MyClassTest` | Run one test class (see [-Dtest](#selecting-tests)) |
-| `./gradlew integrationTests` | Run the `*IT` tests: `integrationTest`, `integrationTestRun`, then `integrationTestProblematic` |
+| `./gradlew integrationTests` | Run the `*IT` tests: `integrationTest`, then `integrationTestProblematic` |
 | `./gradlew verify` | Run `test`, build the WAR, then run `integrationTests` |
 | `./gradlew check` | `test`, `integrationTests`, `spotlessCheck` and `checkPinnedVersions` |
 | `./gradlew war` | Build `build/libs/researchspace-<version>.war` |
@@ -124,11 +124,10 @@ a build number.
 |---|---|
 | `test` | `Test*`, `*Test`, `*Tests`, `*TestCase`, apart from `ProdConfigWiringTest` |
 | `testProduction` | `ProdConfigWiringTest`, after `test`, which triggers it |
-| `integrationTest` | `*IT`, apart from the two lists below |
-| `integrationTestRun` | `RunConfigWiringTestIT`, `SysAdminConfigControllerMVCIT`, `SysAdminSupportControllerMVCIT` |
+| `integrationTest` | `*IT`, apart from the list below |
 | `integrationTestProblematic` | `ExportApiControllerMVCIT` |
 
-`integrationTests` runs the three integration tasks in that order, and `verify` runs `test` and
+`integrationTests` runs the two integration tasks in that order, and `verify` runs `test` and
 `war` before them. Test tasks share one database, so they never run in parallel with each other.
 `ProdConfigWiringTest` boots the prod Spring context, which seeds built-in forms that tests such
 as `FormDaoTest` count, so it runs in `testProduction` instead (see
@@ -161,8 +160,7 @@ It replaces each test task's own class patterns, so `./gradlew test -Dtest=MyCla
 `*IT` class under `test`. A task with no matching class passes. Gradle's own
 `--tests '<pattern>'` also works, on one task at a time.
 
-So `integrationTests -Dtest=MyClassIT` runs the class three times, once in each integration task,
-as Maven's three Surefire executions did. Run one `*IT` class with `integrationTest -Dtest=...`.
+So `integrationTests -Dtest=MyClassIT` runs the class twice, once in each integration task. Run one `*IT` class with `integrationTest -Dtest=...`.
 
 ### CI test partitions and shards
 
@@ -177,14 +175,14 @@ top-level classes by the hash of their fully qualified name, modulo the shard co
 runner computes the same split without any timing data. Nested tests stay with their parent.
 The split balances class counts, not durations; it stays within about a minute of a
 duration-balanced split at two shards, but the gap grows with more shards.
-The run-profile and problematic integration groups retain their ordering and run on shard 1.
+The problematic integration group keeps its ordering and runs on shard 1.
 JUnit XML and HTML report directories have a `-shardN` suffix; CI publishes only its current
 shard, so switching shards locally cannot republish stale special-group results.
 Sharding cannot be combined with `-Dfast` or `-Dtest`; shard `test` with `-PtestSuite=slow`.
 
 To check selection without running test bodies, use `--test-dry-run` on each concrete test task,
 and compare the combined class/method inventory against the unpartitioned task. `integrationTests`
-is an aggregate; apply `--test-dry-run` to `integrationTest`, `integrationTestRun`, and
+is an aggregate; apply `--test-dry-run` to `integrationTest` and
 `integrationTestProblematic` individually.
 
 ### Retries
