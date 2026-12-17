@@ -110,7 +110,7 @@ Use React functional components with TypeScript. Prefer React Query for new serv
 <important if="writing backend tests">
 
 - Use JUnit 6 Jupiter imports from `org.junit.jupiter`.
-- The `test` task runs `Test*`, `*Test`, `*Tests`, and `*TestCase` classes. `integrationTests` runs `*IT` classes (`integrationTest`, plus `integrationTestRun` and `integrationTestProblematic` for classes `build.gradle` lists). `-Dtest=` replaces those patterns in every test task. Other names are not discovered.
+- The `test` task runs `Test*`, `*Test`, `*Tests`, and `*TestCase` classes. `integrationTests` runs `*IT` classes (`integrationTest`, plus `integrationTestProblematic` for classes `build.gradle` lists). `-Dtest=` replaces those patterns in every test task. Other names are not discovered.
 - DAO tests extend `SpringTransactionalTest`.
 - Commit-dependent service tests extend `RealTransactionSpringTestBase`; name them `*IT.java`.
 - Controller tests extend `MVCTestBase`; name them `*IT.java`.

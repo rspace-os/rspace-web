@@ -414,7 +414,6 @@ dependencies {
     exclude group: 'org.jetbrains', module: 'annotations'
     exclude group: 'com.github.rspace-os', module: 'rspace-core-util'
   }
-  implementation 'com.github.rspace-os:argos-java-client:1.0.1'
   implementation('com.github.rspace-os:dmptool-java-client:1.0.0') {
     exclude group: 'com.github.rspace-os', module: 'rda-dmp-common-standard'
   }
@@ -621,7 +620,6 @@ if (recreatesDatabase) {
 // ---------------------------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------------------------
-def runProfileITs = ['RunConfigWiringTestIT', 'SysAdminConfigControllerMVCIT', 'SysAdminSupportControllerMVCIT']
 def problematicITs = ['ExportApiControllerMVCIT']
 
 // With the configuration cache on, Gradle runs a project's tasks in parallel. Test tasks share one
@@ -755,23 +753,19 @@ def registerItTask = { String name, String desc, Closure configure ->
   }
 }
 
-def integrationTest = registerItTask('integrationTest', 'Runs the *IT tests, apart from the two groups below.') {
+def integrationTest = registerItTask('integrationTest', 'Runs the *IT tests, apart from the problematic ones.') {
   include '**/*IT.class'
-  (runProfileITs + problematicITs).each { exclude "**/${it}.class" }
-}
-def integrationTestRun = registerItTask('integrationTestRun', 'Runs the run-profile *IT tests.') {
-  runProfileITs.each { include "**/${it}.class" }
+  problematicITs.each { exclude "**/${it}.class" }
 }
 def integrationTestProblematic = registerItTask('integrationTestProblematic', 'Runs the problematic *IT tests.') {
   problematicITs.each { include "**/${it}.class" }
 }
-integrationTestRun.configure { mustRunAfter integrationTest }
-integrationTestProblematic.configure { mustRunAfter integrationTestRun }
+integrationTestProblematic.configure { mustRunAfter integrationTest }
 
 def integrationTests = tasks.register('integrationTests') {
-  description = 'Runs integrationTest, integrationTestRun and integrationTestProblematic, in that order.'
+  description = 'Runs integrationTest, then integrationTestProblematic.'
   group = LifecycleBasePlugin.VERIFICATION_GROUP
-  dependsOn integrationTest, integrationTestRun, integrationTestProblematic
+  dependsOn integrationTest, integrationTestProblematic
 }
 tasks.named('check') { dependsOn integrationTests }
 tasks.register('verify') {
@@ -802,7 +796,7 @@ if (flag('enableTestCoverage')) {
   def jacocoIntegrationTestReport = tasks.register('jacocoIntegrationTestReport', JacocoReport) {
     description = 'Writes the coverage report for the integration tests.'
     group = LifecycleBasePlugin.VERIFICATION_GROUP
-    def itTasks = [integrationTest, integrationTestRun, integrationTestProblematic]
+    def itTasks = [integrationTest, integrationTestProblematic]
     mustRunAfter itTasks
     // a task skipped by -Dtest leaves no exec file
     executionData.from(files(itTasks.collect { t -> t.map { it.extensions.getByType(JacocoTaskExtension).destinationFile } })
@@ -834,7 +828,7 @@ if (flag('enableTestCoverage')) {
     }
   }
   tasks.named('test') { finalizedBy 'jacocoTestReport' }
-  [integrationTest, integrationTestRun, integrationTestProblematic].each { t ->
+  [integrationTest, integrationTestProblematic].each { t ->
     t.configure { finalizedBy jacocoIntegrationTestReport }
   }
 }
