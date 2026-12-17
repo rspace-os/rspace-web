@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
@@ -42,12 +42,13 @@ vi.mock("../ChemCard", () => ({
     onClose,
     onInsertBondStrengths,
   }: {
-    item: { id: string };
+    item: { id: string; "data-rsrevision"?: string };
     onClose: (id?: string) => void;
     onInsertBondStrengths: (id: string | undefined, content: BondStrengthsDocumentContent) => Promise<unknown>;
   }) => (
     <section aria-label={`Chemical ${item.id}`}>
       <span>{item.id}</span>
+      <span>{`Revision ${item["data-rsrevision"] ?? "latest"}`}</span>
       <button onClick={() => onClose(item.id)} type="button">
         {"Close"}
       </button>
@@ -137,6 +138,21 @@ describe("SidebarInfo accessibility", () => {
     });
 
     expect(await screen.findByRole("region", { name: "Chemical chem-2" })).toBeVisible();
+  });
+
+  it("passes on the revision a restored document pins the chemistry image to", async () => {
+    const { iframe, iframeDocument } = createIframeWithDocument();
+    const chemicalImage = createChemicalImage(iframeDocument, "chem-4");
+    chemicalImage.setAttribute("data-rsrevision", "7");
+
+    render(<SidebarInfo iframe={iframe} />);
+
+    act(() => {
+      chemicalImage.dispatchEvent(new Event("click", { bubbles: true }));
+    });
+
+    const card = await screen.findByRole("region", { name: "Chemical chem-4" });
+    expect(within(card).getByText("Revision 7")).toBeInTheDocument();
   });
 
   it("removes cards when chemistry images are removed from the editor document", async () => {

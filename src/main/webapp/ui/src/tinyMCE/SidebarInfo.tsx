@@ -74,6 +74,7 @@ export default function SidebarInfo({ iframe }: SidebarInfoProps) {
     const item: SidebarItem = {
       id: element.id,
       imageSrc: element.getAttribute("src") ?? undefined,
+      "data-rsrevision": element.getAttribute("data-rsrevision") ?? undefined,
     };
 
     setItems((oldItems) => [item, ...oldItems.filter((existingItem) => existingItem.id !== item.id)]);
