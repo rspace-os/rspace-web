@@ -1765,6 +1765,7 @@ export default interface Resources {
       },
       "upload": {
         "failed": "{count, plural, one {Failed to upload file.} other {Failed to upload files.}}",
+        "renamed": "{count, plural, one {This name was already taken, so the file was saved as: {names}} other {These names were already taken, so the files were saved as: {names}}}",
         "success": "{count, plural, one {Successfully uploaded file.} other {Successfully uploaded files.}}"
       },
       "uploadNewVersion": {

@@ -96,7 +96,8 @@ public interface FilestoreWriteManager {
   /**
    * Uploads a file from the user's computer into a folder of a filestore whose S3 filesystem has
    * direct upload enabled ({@code S3_DIRECT_UPLOAD_ENABLED}), stamping the creator/creation-time
-   * audit metadata. Creates no Gallery record and refuses a name that already exists in the folder.
+   * audit metadata. Creates no Gallery record. If the name is taken in the folder, saves the file
+   * as {@code name (1).ext}, {@code name (2).ext} and so on; never overwrites.
    *
    * @param folderPath filestore-relative path of the destination folder ({@code ""} for the root)
    * @param fileName name of the new file; must not contain path separators
@@ -107,7 +108,7 @@ public interface FilestoreWriteManager {
    *     system's write allowlist
    * @throws FilestoreOperationForbiddenException (HTTP 403) if the filesystem is not S3 or direct
    *     upload is not enabled
-   * @throws FilestoreItemExistsException (HTTP 409) if the folder already holds that name
+   * @throws FilestoreItemExistsException (HTTP 409) if no free numbered name is found
    */
   String uploadLocalFileToFilestore(
       Long filestoreId,

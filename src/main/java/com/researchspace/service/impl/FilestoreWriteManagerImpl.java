@@ -61,6 +61,8 @@ import org.springframework.validation.ObjectError;
 @Service("filestoreWriteManager")
 public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
 
+  private static final int MAX_NUMBERED_NAMES = 100;
+
   @Autowired @Setter private NfsManager nfsManager;
   @Autowired @Setter private NfsFactory nfsFactory;
   @Autowired @Setter private BaseRecordManager baseRecordManager;
@@ -358,15 +360,22 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
       tempDir = Files.createTempDirectory("filestore-upload");
       Path localFile = tempDir.resolve(fileName);
       Files.copy(content, localFile);
-      String key =
-          client.uploadFile(
-              localFile.toFile(),
-              resolveAbsolute(filestore, folderPath),
-              attribution.metadataForRecord(null));
-      return toFilestoreRelative(filestore, key);
-    } catch (FileAlreadyExistsException e) {
-      throw new FilestoreItemExistsException(
-          messages.getMessage("netFileStores.write.fileName.exists", new Object[] {fileName}));
+      String destination = resolveAbsolute(filestore, folderPath);
+      Map<String, String> metadata = attribution.metadataForRecord(null);
+      for (int n = 1; ; n++) {
+        try {
+          return toFilestoreRelative(
+              filestore, client.uploadFile(localFile.toFile(), destination, metadata));
+        } catch (FileAlreadyExistsException e) {
+          String numbered = numberedFileName(fileName, n);
+          if (n > MAX_NUMBERED_NAMES || !isValidFileName(numbered)) {
+            throw new FilestoreItemExistsException(
+                messages.getMessage(
+                    "netFileStores.write.fileName.exists", new Object[] {fileName}));
+          }
+          localFile = Files.move(localFile, tempDir.resolve(numbered));
+        }
+      }
     } catch (IOException e) {
       log.error("Error uploading local file to filestore: ", e);
       errors.addError(new ObjectError("file", e.getMessage()));
@@ -376,6 +385,16 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
         FileUtils.deleteQuietly(tempDir.toFile());
       }
     }
+  }
+
+  /**
+   * {@code report.pdf} becomes {@code report (n).pdf}; a leading dot does not start an extension.
+   */
+  private static String numberedFileName(String name, int n) {
+    int dot = name.lastIndexOf('.');
+    return dot <= 0
+        ? name + " (" + n + ")"
+        : name.substring(0, dot) + " (" + n + ")" + name.substring(dot);
   }
 
   private static boolean isValidFileName(String name) {

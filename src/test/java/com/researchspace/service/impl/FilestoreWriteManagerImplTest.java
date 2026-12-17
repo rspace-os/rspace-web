@@ -1,5 +1,6 @@
 package com.researchspace.service.impl;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -9,6 +10,7 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -50,6 +52,7 @@ import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
@@ -345,15 +348,58 @@ class FilestoreWriteManagerImplTest {
     verify(client, never()).uploadFile(any(), any(), any());
   }
 
+  @ParameterizedTest
+  @CsvSource({
+    "data.csv, data (1).csv",
+    "README, README (1)",
+    ".env, .env (1)",
+    "a.tar.gz, a.tar (1).gz"
+  })
+  void uploadLocalFile_nameTaken_uploadedUnderANumberedName(String name, String renamed)
+      throws Exception {
+    directUploadFilestore(true);
+    List<String> tried = new ArrayList<>();
+    when(client.uploadFile(any(), eq("dir"), any()))
+        .thenAnswer(
+            inv -> {
+              File f = inv.getArgument(0);
+              tried.add(f.getName());
+              assertEquals("x", Files.readString(f.toPath()));
+              if (tried.size() == 1) {
+                throw new FileAlreadyExistsException("dir/" + f.getName());
+              }
+              return "dir/" + f.getName();
+            });
+
+    String result =
+        manager.uploadLocalFileToFilestore(FS_ID, "dir", name, content("x"), errors(), user);
+
+    assertEquals("dir/" + renamed, result);
+    assertEquals(List.of(name, renamed), tried);
+  }
+
   @Test
-  void uploadLocalFile_nameAlreadyExists_conflictAndTempFileDeleted() throws Exception {
+  void uploadLocalFile_numberedNamesTakenToo_countsUpToTheFirstFreeOne() throws Exception {
+    directUploadFilestore(true);
+    when(client.uploadFile(any(), eq("dir"), any()))
+        .thenThrow(new FileAlreadyExistsException("dir/data.csv"))
+        .thenThrow(new FileAlreadyExistsException("dir/data (1).csv"))
+        .thenReturn("dir/data (2).csv");
+
+    assertEquals(
+        "dir/data (2).csv",
+        manager.uploadLocalFileToFilestore(FS_ID, "dir", "data.csv", content("x"), errors(), user));
+  }
+
+  @Test
+  void uploadLocalFile_noFreeNumberedName_conflictAndTempFileDeleted() throws Exception {
     directUploadFilestore(true);
     List<File> uploaded = new ArrayList<>();
     when(client.uploadFile(any(), eq("dir"), any()))
         .thenAnswer(
             inv -> {
               uploaded.add(inv.getArgument(0));
-              throw new FileAlreadyExistsException("dir/data.csv");
+              throw new FileAlreadyExistsException("taken");
             });
     BindingResult errors = errors();
 
@@ -362,7 +408,22 @@ class FilestoreWriteManagerImplTest {
         () ->
             manager.uploadLocalFileToFilestore(
                 FS_ID, "dir", "data.csv", content("x"), errors, user));
+    assertThat(uploaded).hasSizeGreaterThan(1);
     assertFalse(uploaded.get(0).getParentFile().exists());
+  }
+
+  @Test
+  void uploadLocalFile_numberedNameWouldBeTooLong_conflictWithoutRetrying() throws Exception {
+    directUploadFilestore(true);
+    String name = "é".repeat(125) + "a.txt";
+    when(client.uploadFile(any(), eq("dir"), any()))
+        .thenThrow(new FileAlreadyExistsException("dir/" + name));
+    BindingResult errors = errors();
+
+    assertThrows(
+        FilestoreItemExistsException.class,
+        () -> manager.uploadLocalFileToFilestore(FS_ID, "dir", name, content("x"), errors, user));
+    verify(client, times(1)).uploadFile(any(), any(), any());
   }
 
   @ParameterizedTest

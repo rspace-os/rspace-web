@@ -513,18 +513,27 @@ export function useGalleryActions(): {
   }
 
   async function uploadFilesToFilestore(filestoreId: number, folderPath: string, files: ReadonlyArray<File>) {
+    const renamed: Array<string> = [];
     await runPerItemFilestoreOp(
       files,
       {
         inProgress: t("actions.inProgress.uploading"),
-        success: (count) => t("actions.upload.success", { count }),
+        success: (count) =>
+          renamed.length === 0
+            ? t("actions.upload.success", { count })
+            : `${t("actions.upload.success", { count })} ${t("actions.upload.renamed", { count: renamed.length, names: formatList(renamed, language) })}`,
         failure: (count) => t("actions.upload.failed", { count }),
       },
-      (api, file) => {
+      async (api, file) => {
         const formData = new FormData();
         formData.append("file", file);
         formData.append("path", folderPath);
-        return api.post<unknown>(`filestores/${filestoreId}/upload`, formData);
+        const { data } = await api.post<{ fileInfoDetails?: Array<{ fileName?: string }> }>(
+          `filestores/${filestoreId}/upload`,
+          formData,
+        );
+        const savedAs = data.fileInfoDetails?.[0]?.fileName?.split("/").pop();
+        if (savedAs && savedAs !== file.name) renamed.push(`${file.name} → ${savedAs}`);
       },
     );
   }

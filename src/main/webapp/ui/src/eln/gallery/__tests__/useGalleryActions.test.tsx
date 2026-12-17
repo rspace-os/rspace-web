@@ -3,6 +3,7 @@ import "@/__tests__/__mocks__/useOauthToken";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
+import { setupRealAppI18n } from "@/__tests__/helpers/realI18n";
 import axios from "@/common/axios";
 import Alerts from "../../../components/Alerts/Alerts";
 import RsSet from "../../../util/set";
@@ -384,6 +385,31 @@ describe("useGalleryActions", () => {
       const bodies = mockAxios.history.post.map((r) => r.data as FormData);
       expect(bodies.map((b) => (b.get("file") as File).name)).toEqual(["a.txt", "b.txt"]);
       expect(bodies.map((b) => b.get("path"))).toEqual(["dir/sub", "dir/sub"]);
+    });
+
+    describe("with English text", () => {
+      setupRealAppI18n();
+
+      test("tells the user which files were saved under a numbered name", async () => {
+        const user = userEvent.setup();
+        const mockAxios = new MockAdapter(axios);
+        mockAxios
+          .onPost("filestores/7/upload")
+          .replyOnce(201, { fileInfoDetails: [{ fileName: "dir/sub/a (1).txt", succeeded: true }] })
+          .onPost("filestores/7/upload")
+          .replyOnce(201, { fileInfoDetails: [{ fileName: "dir/sub/b.txt", succeeded: true }] });
+        render(
+          <Alerts>
+            <TestingUploadComponent files={[new File(["a"], "a.txt"), new File(["b"], "b.txt")]} />
+          </Alerts>,
+        );
+
+        await user.click(screen.getByRole("button", { name: "click me" }));
+
+        expect(await screen.findByRole("alert")).toMatchTextContent(
+          "Successfully uploaded files. This name was already taken, so the file was saved as: a.txt → a (1).txt",
+        );
+      });
     });
 
     test("names each file that failed, with the server's reason", async () => {
