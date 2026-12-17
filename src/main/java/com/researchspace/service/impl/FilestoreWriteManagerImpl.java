@@ -9,6 +9,7 @@ import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.User;
 import com.researchspace.model.netfiles.ExternalStorageLocation;
 import com.researchspace.model.netfiles.NfsAuthenticationType;
+import com.researchspace.model.netfiles.NfsClientType;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.model.netfiles.NfsFileSystemOption;
@@ -31,6 +32,7 @@ import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsManager;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -337,11 +339,16 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
     NfsFileStore filestore = getFilestoreOrThrow(filestoreId, errors);
     NfsFileSystem fileSystem = filestore.getFileSystem();
     aclChecker.assertCanWrite(user, fileSystem);
-    WritableNfsClient client = resolveWritableClient(user, filestore, null, errors);
-    if (!"true".equals(fileSystem.getClientOption(NfsFileSystemOption.S3_DIRECT_UPLOAD_ENABLED))) {
+    // only S3 guarantees the 409 for an existing name; other backends need not refuse
+    boolean enabled =
+        fileSystem.getClientType() == NfsClientType.S3
+            && "true"
+                .equals(fileSystem.getClientOption(NfsFileSystemOption.S3_DIRECT_UPLOAD_ENABLED));
+    if (!enabled) {
       throw new FilestoreOperationForbiddenException(
           messages.getMessage("netFileStores.write.directUpload.disabled"));
     }
+    WritableNfsClient client = resolveWritableClient(user, filestore, null, errors);
 
     WriteAttribution attribution =
         new WriteAttribution(user.getUsername(), null, Instant.now(clock));
@@ -358,7 +365,6 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
               attribution.metadataForRecord(null));
       return toFilestoreRelative(filestore, key);
     } catch (FileAlreadyExistsException e) {
-      log.warn("Not overwriting {} in filestore {}", e.getFile(), filestoreId);
       throw new FilestoreItemExistsException(
           messages.getMessage("netFileStores.write.fileName.exists", new Object[] {fileName}));
     } catch (IOException e) {
@@ -373,7 +379,9 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
   }
 
   private static boolean isValidFileName(String name) {
+    // the name becomes a local temp file name, and most file systems cap those at 255 bytes
     return StringUtils.isNotBlank(name)
+        && name.getBytes(StandardCharsets.UTF_8).length <= 255
         && name.equals(name.strip())
         && !StringUtils.containsAny(name, '/', '\\')
         && !name.equals(".")
@@ -412,10 +420,10 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
     // roots are saved with a leading slash, but S3 keys have none
     String root = StringUtils.strip(resolveAbsoluteFilestorePath(filestore), "/");
     String path = StringUtils.stripStart(absolutePath, "/");
-    if (StringUtils.isBlank(root) || path.equals(root)) {
-      return StringUtils.isBlank(root) ? path : "";
+    if (StringUtils.isBlank(root)) {
+      return path;
     }
-    return path.startsWith(root + "/") ? path.substring(root.length() + 1) : path;
+    return path.equals(root) ? "" : StringUtils.removeStart(path, root + "/");
   }
 
   /**

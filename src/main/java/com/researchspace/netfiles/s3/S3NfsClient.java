@@ -203,8 +203,8 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
   }
 
   /**
-   * S3-specific overload that attaches user-defined object metadata (e.g. RSpace username, op,
-   * record id) to the PutObject request. See {@link
+   * Attaches user-defined object metadata (e.g. creator and record id) to the PutObject request,
+   * and refuses a name already taken by a file or folder. See {@link
    * com.researchspace.service.aws.S3Utilities#uploadToS3(String, java.io.File, java.util.Map)}.
    *
    * <p>Leading and trailing slashes on {@code destDirectoryPath} are stripped before use, so a
@@ -215,12 +215,22 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
   public String uploadFile(File source, String destDirectoryPath, Map<String, String> metadata)
       throws IOException {
     String normalizedDir = stripStartAndEndSlashFromPath(destDirectoryPath);
-    if (s3Utilities.isFileInS3(normalizedDir, source.getName())) {
+    String key = joinPath(normalizedDir, source.getName());
+    // shortcut: check-then-put, so two writes of one name (file or folder) at the same moment can
+    // both succeed, the later file silently overwriting the earlier; a conditional PUT
+    // (If-None-Match) would stop the file overwrite once all S3 stores support it
+    S3FolderContentItem existing = s3Utilities.getObjectDetails(key);
+    if (existing != null) {
       throw new FileAlreadyExistsException(
-          joinPath(normalizedDir, source.getName()), null, "File already exists at destination");
+          null,
+          null,
+          (existing.isFolder()
+                  ? "A folder already exists at destination: "
+                  : "File already exists at destination: ")
+              + key);
     }
     s3Utilities.uploadToS3(normalizedDir, source, metadata);
-    return joinPath(normalizedDir, source.getName());
+    return key;
   }
 
   /**

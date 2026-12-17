@@ -117,8 +117,8 @@
         "disabled": "Uploading files from your computer is not enabled for this filestore"
       },
       "fileName": {
-        "exists": "A file named {0} already exists in this folder",
-        "invalid": "File name cannot be empty, . or .., contain / or \\, or start or end with spaces"
+        "exists": "A file or folder named {0} already exists in this folder",
+        "invalid": "File name must be 1 to 255 bytes long, must not be . or .., and must not contain / or \\ or control characters, or start or end with spaces"
       },
       "filestore": {
         "backendNotWritable": "Filestore backend does not support write operations: {0}",

@@ -393,7 +393,7 @@ describe("useGalleryActions", () => {
         .onPost("filestores/7/upload")
         .replyOnce(201, {})
         .onPost("filestores/7/upload")
-        .replyOnce(409, { errors: ["A file named b.txt already exists in this folder"] });
+        .replyOnce(409, { errors: ["A file or folder named b.txt already exists in this folder"] });
       render(
         <Alerts>
           <TestingUploadComponent files={[new File(["a"], "a.txt"), new File(["b"], "b.txt")]} />
@@ -404,7 +404,7 @@ describe("useGalleryActions", () => {
 
       const toast = await screen.findByRole("alert");
       expect(toast).toMatchTextContent("gallery:actions.upload.failed");
-      expect(toast).toMatchTextContent("b.txt: A file named b.txt already exists in this folder");
+      expect(toast).toMatchTextContent("b.txt: A file or folder named b.txt already exists in this folder");
       expect(toast).not.toMatchTextContent("a.txt:");
     });
   });

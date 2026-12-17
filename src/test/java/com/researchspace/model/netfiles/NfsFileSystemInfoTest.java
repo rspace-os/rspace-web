@@ -1,6 +1,7 @@
 package com.researchspace.model.netfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -47,6 +48,16 @@ public class NfsFileSystemInfoTest {
     fileSystem.setAuthType(NfsAuthenticationType.NONE);
     NfsFileSystemInfo testee = new NfsFileSystemInfo(fileSystem);
     assertEquals("true", testee.getOptions().get("S3_DIRECT_UPLOAD_ENABLED"));
+  }
+
+  @Test
+  public void testCopyConstructorNonS3OmitsDirectUploadFlag() {
+    NfsFileSystem fileSystem = new NfsFileSystem();
+    fileSystem.setClientOptions("S3_DIRECT_UPLOAD_ENABLED=true");
+    fileSystem.setClientType(NfsClientType.SFTP);
+    fileSystem.setAuthType(NfsAuthenticationType.PASSWORD);
+    NfsFileSystemInfo testee = new NfsFileSystemInfo(fileSystem);
+    assertFalse(testee.getOptions().containsKey("S3_DIRECT_UPLOAD_ENABLED"));
   }
 
   @Test

@@ -167,7 +167,27 @@ describe("Sidebar", () => {
         if (!req) throw new Error("No upload request");
         expect((req.data as FormData).get("path")).toBe("");
       });
-      expect(mockAxios.history.post.some((r) => r.url === "/")).toBe(false);
+      expect(mockAxios.history.post.some((r) => r.baseURL === "/api/v1/files")).toBe(false);
+    });
+
+    test("In a Gallery folder, uploads the chosen files into that folder", async () => {
+      mockAxios.onPost("/").reply(200, {});
+      const user = userEvent.setup({ applyAccept: false });
+      const { baseElement } = render(<DefaultSidebar />);
+
+      await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
+      const item = await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ });
+      expect(item).not.toHaveAttribute("aria-disabled", "true");
+      const input = baseElement.querySelector<HTMLInputElement>('input[type="file"]');
+      if (!input) throw new Error("No file input");
+      await user.upload(input, new File(["x"], "data.csv"));
+
+      await waitFor(() => {
+        const req = mockAxios.history.post.find((r) => r.baseURL === "/api/v1/files");
+        if (!req) throw new Error("No Gallery upload request");
+        expect((req.data as FormData).get("folderId")).not.toBeNull();
+      });
+      expect(mockAxios.history.post.some((r) => r.url?.includes("filestores/"))).toBe(false);
     });
 
     test("Inside an S3 filestore without direct upload, the upload item is disabled", async () => {

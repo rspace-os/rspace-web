@@ -129,9 +129,8 @@ public interface GalleryFilestoresApi {
 
   /**
    * Uploads one file from the user's computer into the folder {@code path} (relative to the
-   * filestore root) without creating a Gallery record. The filesystem must have direct upload
-   * enabled (403 otherwise); an existing file of the same name is not overwritten (409). Unwritable
-   * backends produce 404.
+   * filestore root) without creating a Gallery record. Error statuses are listed on {@link
+   * com.researchspace.service.FilestoreWriteManager#uploadLocalFileToFilestore}.
    */
   @PostMapping(
       value = "/filestores/{filestoreId}/upload",

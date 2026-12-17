@@ -73,10 +73,8 @@ const UploadMenuItem = ({
   const { trackEvent } = React.useContext(AnalyticsContext);
   const destination = directUploadDestination(path?.[path.length - 1]);
   // Inside a filestore, files can only go into the filestore itself, never a Gallery folder.
-  const upload: ((files: Array<File>) => Promise<void>) | null = destination
-    ? destination.canWrite
-      ? (files) => uploadFilesToFilestore(destination.filestoreId, destination.folderPath, files)
-      : null
+  const upload: ((files: Array<File>) => Promise<void>) | null = destination?.canWrite
+    ? (files) => uploadFilesToFilestore(destination.filestoreId, destination.folderPath, files)
     : path?.[0] instanceof Filestore
       ? null
       : folderId

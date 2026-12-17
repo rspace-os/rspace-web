@@ -2104,8 +2104,8 @@ paths:
         `filestoreId`, without creating a Gallery item. The file system must
         have upload from users' computers enabled by the System Admin, and
         the user must be on its write allowlist. The file carries the
-        creator and creation-time metadata. An existing file of the same name
-        is never overwritten. The request size is limited by the server's
+        creator and creation-time metadata. A name that already exists in the
+        folder is refused. The request size is limited by the server's
         `files.maxUploadSize`.
       tags:
         - Gallery Filestores
@@ -2141,15 +2141,17 @@ paths:
               schema:
                 $ref: "#/components/schemas/ExternalStorageOperationResult"
         "400":
-          description: Invalid file name, or `.` or `..` in the folder path.
+          description: >
+            Invalid file name, `.` or `..` in the folder path, unknown filestore,
+            or the upload to the filestore failed.
         "401":
           description: The user is not on the file system's write allowlist.
         "403":
-          description: Upload from users' computers is not enabled for this file system.
-        "404":
-          description: Filestore does not support uploads.
+          description: >
+            The file system is not S3, or upload from users' computers is not
+            enabled for it.
         "409":
-          description: A file with that name already exists in the folder.
+          description: A file or folder with that name already exists in the folder.
   "/gallery/filestores/{filestoreId}/delete":
     post:
       summary: Delete a file or folder in an S3 filestore

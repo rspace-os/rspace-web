@@ -16,6 +16,7 @@ import com.researchspace.api.v1.model.ApiGalleryFilestoreOperationRequest;
 import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.User;
 import com.researchspace.model.field.LocalizedUnsupportedOperationException;
+import com.researchspace.model.netfiles.NfsClientType;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystemOption;
 import com.researchspace.netfiles.DeletableTarget;
@@ -33,6 +34,7 @@ import com.researchspace.service.NfsManager;
 import com.researchspace.testutils.GalleryFilestoreTestUtils;
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileAlreadyExistsException;
@@ -48,6 +50,7 @@ import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
@@ -245,27 +248,25 @@ class FilestoreWriteManagerImplTest {
             any(),
             eq("dir"),
             eq(Map.of("rspace-created-by", "alice", "rspace-created-at", "2026-06-18T12:00:00Z")));
-    assertFalse(uploaded.get(0).exists());
+    assertFalse(uploaded.get(0).getParentFile().exists());
   }
 
   @Test
   void uploadLocalFile_withConfiguredRootPrefix_returnsFilestoreRelativePath() throws Exception {
-    // filestore roots are saved with a leading slash, S3 keys come back without one
     directUploadFilestore(true).setPath("/bucket-prefix");
     when(client.uploadFile(any(), eq("/bucket-prefix/sub"), any()))
         .thenReturn("bucket-prefix/sub/data.csv");
 
     String result =
-        manager.uploadLocalFileToFilestore(FS_ID, "sub", "data.csv", content("x"), errors(), user);
+        manager.uploadLocalFileToFilestore(FS_ID, "/sub", "data.csv", content("x"), errors(), user);
 
     assertEquals("sub/data.csv", result);
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"..", "../outside", "sub/../..", "./sub"})
-  void uploadLocalFile_dotSegmentInFolderPath_rejectedWithoutUploading(String folderPath)
+  void uploadLocalFile_dotSegmentInFolderPath_rejectedBeforeLookingUpTheFilestore(String folderPath)
       throws Exception {
-    directUploadFilestore(true);
     BindingResult errors = errors();
 
     BindException exception =
@@ -275,34 +276,65 @@ class FilestoreWriteManagerImplTest {
                 manager.uploadLocalFileToFilestore(
                     FS_ID, folderPath, "data.csv", content("x"), errors, user));
     assertCodedGlobalError(exception, "path", "netFileStores.write.path.invalid");
-    verify(client, never()).uploadFile(any(), any(), any());
+    verify(nfsManager, never()).getNfsFileStore(any());
   }
 
-  @Test
-  void uploadLocalFile_disabledOrUnset_forbiddenWithoutUploading() throws Exception {
-    directUploadFilestore(false);
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(booleans = false)
+  void uploadLocalFile_optionNotTrue_forbiddenWithoutUploading(Boolean option) throws Exception {
+    if (option != null) {
+      directUploadFilestore(option);
+    }
     BindingResult errors = errors();
+
     assertThrows(
         FilestoreOperationForbiddenException.class,
         () ->
             manager.uploadLocalFileToFilestore(
                 FS_ID, "dir", "data.csv", content("x"), errors, user));
+    verify(nfsFactory, never()).getNfsClient(any(), any(), any());
+  }
 
-    // existing S3 filesystems have no value for the option
-    when(nfsManager.getNfsFileStore(FS_ID))
-        .thenReturn(GalleryFilestoreTestUtils.createS3FileSystemAndFileStore(FS_ID, "fs", user));
-    BindingResult unsetErrors = errors();
+  @Test
+  void uploadLocalFile_optionSetOnNonS3FileSystem_forbiddenWithoutBuildingAClient()
+      throws Exception {
+    directUploadFilestore(true).getFileSystem().setClientType(NfsClientType.IRODS);
+    BindingResult errors = errors();
+
     assertThrows(
         FilestoreOperationForbiddenException.class,
         () ->
             manager.uploadLocalFileToFilestore(
-                FS_ID, "dir", "data.csv", content("x"), unsetErrors, user));
-    verify(client, never()).uploadFile(any(), any(), any());
+                FS_ID, "dir", "data.csv", content("x"), errors, user));
+    verify(nfsFactory, never()).getNfsClient(any(), any(), any());
+  }
+
+  @Test
+  void uploadLocalFile_backendFails_badRequestAndTempDirectoryDeleted() throws Exception {
+    directUploadFilestore(true);
+    List<File> uploaded = new ArrayList<>();
+    when(client.uploadFile(any(), eq("dir"), any()))
+        .thenAnswer(
+            inv -> {
+              uploaded.add(inv.getArgument(0));
+              throw new IOException("boom");
+            });
+    BindingResult errors = errors();
+
+    BindException exception =
+        assertThrows(
+            BindException.class,
+            () ->
+                manager.uploadLocalFileToFilestore(
+                    FS_ID, "dir", "data.csv", content("x"), errors, user));
+    assertEquals("file", exception.getBindingResult().getGlobalError().getObjectName());
+    assertFalse(uploaded.get(0).getParentFile().exists());
   }
 
   @Test
   void uploadLocalFile_userNotOnWriteAllowlist_deniedWithoutUploading() throws Exception {
-    directUploadFilestore(true).getFileSystem().setWriteAllowlist("bob");
+    directUploadFilestore(false).getFileSystem().setWriteAllowlist("bob");
     BindingResult errors = errors();
 
     assertThrows(
@@ -330,13 +362,26 @@ class FilestoreWriteManagerImplTest {
         () ->
             manager.uploadLocalFileToFilestore(
                 FS_ID, "dir", "data.csv", content("x"), errors, user));
-    assertFalse(uploaded.get(0).exists());
+    assertFalse(uploaded.get(0).getParentFile().exists());
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"", " ", "..", ".", "../evil.txt", "a/b.txt", "a\\b.txt", " lead.txt"})
-  void uploadLocalFile_invalidFileName_rejectedWithoutUploading(String fileName) throws Exception {
-    directUploadFilestore(true);
+  @NullSource
+  @ValueSource(
+      strings = {
+        "",
+        " ",
+        "..",
+        ".",
+        "../evil.txt",
+        "a/b.txt",
+        "a\\b.txt",
+        " lead.txt",
+        "trail.txt ",
+        "a\tb.txt"
+      })
+  void uploadLocalFile_invalidFileName_rejectedBeforeLookingUpTheFilestore(String fileName)
+      throws Exception {
     BindingResult errors = errors();
 
     BindException exception =
@@ -346,7 +391,45 @@ class FilestoreWriteManagerImplTest {
                 manager.uploadLocalFileToFilestore(
                     FS_ID, "dir", fileName, content("x"), errors, user));
     assertCodedGlobalError(exception, "fileName", "netFileStores.write.fileName.invalid");
-    verify(client, never()).uploadFile(any(), any(), any());
+    verify(nfsManager, never()).getNfsFileStore(any());
+  }
+
+  @Test
+  void uploadLocalFile_fileNameTooLongForTheServer_rejectedBeforeLookingUpTheFilestore()
+      throws Exception {
+    BindingResult errors = errors();
+    String name = "é".repeat(125) + "ab.txt";
+
+    BindException exception =
+        assertThrows(
+            BindException.class,
+            () ->
+                manager.uploadLocalFileToFilestore(FS_ID, "dir", name, content("x"), errors, user));
+    assertCodedGlobalError(exception, "fileName", "netFileStores.write.fileName.invalid");
+    verify(nfsManager, never()).getNfsFileStore(any());
+  }
+
+  @Test
+  void uploadLocalFile_fileNameOfExactly255Bytes_uploaded() throws Exception {
+    directUploadFilestore(true);
+    String name = "é".repeat(125) + "a.txt";
+    when(client.uploadFile(any(), eq("dir"), any())).thenReturn("dir/" + name);
+
+    assertEquals(
+        "dir/" + name,
+        manager.uploadLocalFileToFilestore(FS_ID, "dir", name, content("x"), errors(), user));
+  }
+
+  @Test
+  void moveWithinFilestore_keyUnderSiblingPrefix_notStrippedAsIfUnderTheRoot() throws Exception {
+    var filestore = GalleryFilestoreTestUtils.createS3FileSystemAndFileStore(FS_ID, "fs", user);
+    filestore.setPath("/bucket-prefix");
+    when(nfsManager.getNfsFileStore(FS_ID)).thenReturn(filestore);
+    when(client.moveWithin(any(), any())).thenReturn("bucket-prefix-other/a.txt");
+
+    assertEquals(
+        "bucket-prefix-other/a.txt",
+        manager.moveWithinFilestore(FS_ID, "src/a.txt", "dest", errors(), user));
   }
 
   private static void assertCodedGlobalError(

@@ -204,7 +204,7 @@
                 </td>
             </tr>
             <tr class="fileSystemDetailsS3Row">
-                <td><label for="fileSystemS3DirectUpload">
+                <td><label>
                     <spring:message code="system.netFileSystem.details.clientS3DirectUploadLabel" /></label></td>
                 <td>
                     <label for="fileSystemS3DirectUploadEnabled">

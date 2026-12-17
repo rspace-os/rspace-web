@@ -119,13 +119,27 @@ public class S3NfsClientTest {
   @Test
   public void uploadFile_destinationKeyAlreadyExists_throwsFileAlreadyExistsAndDoesNotUpload()
       throws IOException {
-    when(s3Utilities.isFileInS3("dest/folder", "Picture1.png")).thenReturn(true);
+    when(s3Utilities.getObjectDetails("dest/folder/Picture1.png"))
+        .thenReturn(new S3FolderContentItem("Picture1.png", false, 10L, Instant.now()));
     File source = new File("Picture1.png");
 
     FileAlreadyExistsException ex =
         assertThrows(
             FileAlreadyExistsException.class, () -> client.uploadFile(source, "dest/folder"));
     assertThat(ex.getMessage()).contains("already exists");
+    verify(s3Utilities, never()).uploadToS3(any(), any(), any());
+  }
+
+  @Test
+  public void uploadFile_folderOfThatNameExists_throwsFileAlreadyExistsAndDoesNotUpload()
+      throws IOException {
+    when(s3Utilities.getObjectDetails("dest/data"))
+        .thenReturn(new S3FolderContentItem("data", true, null, null));
+    File source = new File("data");
+
+    FileAlreadyExistsException ex =
+        assertThrows(FileAlreadyExistsException.class, () -> client.uploadFile(source, "dest"));
+    assertThat(ex.getMessage()).contains("A folder already exists");
     verify(s3Utilities, never()).uploadToS3(any(), any(), any());
   }
 

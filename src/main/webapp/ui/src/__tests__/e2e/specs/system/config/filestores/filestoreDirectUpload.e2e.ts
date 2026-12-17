@@ -18,10 +18,17 @@ test.describe("s3 filestore direct upload", { tag: tags.SYSTEM }, () => {
     await pageGallery.openFilestoresSection();
     await pageGallery.openFilestore(filestore.name);
     await pageGallery.openFilestore(folder);
-    await pageGallery.uploadFile({ name, mimeType: "text/plain", buffer: Buffer.from("uploaded") });
-    await expect(pageGallery.fileCell(name)).toBeVisible();
-
-    // The bucket outlives the run, and in real mode it is shared.
-    await deleteFromFilestore(filestore, `${folder}/${name}`);
+    let passed = false;
+    try {
+      await pageGallery.uploadFile({ name, mimeType: "text/plain", buffer: Buffer.from("uploaded") });
+      await expect(pageGallery.fileCell(name)).toBeVisible();
+      passed = true;
+    } finally {
+      // The bucket outlives the run, and in real mode it is shared. After a failure the file may
+      // not exist, so only a passing test reports a failed cleanup.
+      await deleteFromFilestore(filestore, `${folder}/${name}`).catch((e: unknown) => {
+        if (passed) throw e;
+      });
+    }
   });
 });

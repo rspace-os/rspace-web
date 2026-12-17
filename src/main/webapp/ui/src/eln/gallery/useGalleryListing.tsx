@@ -568,7 +568,7 @@ export class Filestore implements GalleryFile {
   // Per-user write permission from the filestore's userPermissions snapshot.
   // Defaults to true when the backend supplies no snapshot (see Filestore parsing).
   readonly canWrite: boolean;
-  // Sysadmin setting: users may upload files from their computer into this filestore.
+  // Sysadmin setting of the file system: users may upload files from their computer into its filestores.
   readonly directUploadEnabled: boolean;
   readonly ownerName: string;
 

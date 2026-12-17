@@ -42,7 +42,7 @@ public interface WritableNfsClient extends NfsClient {
 
   /**
    * Variant of {@link #uploadFile(File, String)} that attaches audit metadata to the uploaded
-   * object. Default ignores metadata — only backends with native metadata (e.g. S3) override this.
+   * object. Default ignores metadata.
    *
    * @throws java.nio.file.FileAlreadyExistsException if the destination name is taken, for backends
    *     that refuse to overwrite

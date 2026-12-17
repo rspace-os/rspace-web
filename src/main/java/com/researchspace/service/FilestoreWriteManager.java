@@ -94,14 +94,19 @@ public interface FilestoreWriteManager {
       throws BindException;
 
   /**
-   * Uploads a file from the user's computer into a folder of a filestore whose filesystem has
+   * Uploads a file from the user's computer into a folder of a filestore whose S3 filesystem has
    * direct upload enabled ({@code S3_DIRECT_UPLOAD_ENABLED}), stamping the creator/creation-time
-   * audit metadata. Creates no Gallery record and never overwrites an existing file.
+   * audit metadata. Creates no Gallery record and refuses a name that already exists in the folder.
    *
    * @param folderPath filestore-relative path of the destination folder ({@code ""} for the root)
    * @param fileName name of the new file; must not contain path separators
    * @return the filestore-relative path of the uploaded file
-   * @throws FilestoreOperationForbiddenException (HTTP 403) if direct upload is not enabled
+   * @throws BindException (HTTP 400) for an invalid file name or folder path, an unknown filestore,
+   *     or a failed upload
+   * @throws org.apache.shiro.authz.AuthorizationException (HTTP 401) if the user is not on the file
+   *     system's write allowlist
+   * @throws FilestoreOperationForbiddenException (HTTP 403) if the filesystem is not S3 or direct
+   *     upload is not enabled
    * @throws FilestoreItemExistsException (HTTP 409) if the folder already holds that name
    */
   String uploadLocalFileToFilestore(
