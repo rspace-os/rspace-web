@@ -5,11 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
 import com.researchspace.model.RSChemElement;
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.IControllerInputValidator;
@@ -17,7 +14,6 @@ import com.researchspace.model.dtos.chemistry.ChemConversionInputDto;
 import com.researchspace.model.dtos.chemistry.ChemicalSearchRequestDTO;
 import com.researchspace.model.dtos.chemistry.ConvertedStructureDto;
 import com.researchspace.model.field.ErrorList;
-import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.ChemistryService;
 import com.researchspace.service.FolderManager;
 import com.researchspace.service.JsonMessageSource;
@@ -56,7 +52,6 @@ public class RSChemControllerTest {
   @Mock private FolderManager folderManager;
   @Mock private IControllerInputValidator validator;
   @Mock private ChemistryService chemicalService;
-  @Mock private IPropertyHolder properties;
   private @InjectMocks RSChemController rsChemController;
   private Principal mockPrincipal;
   private User user;
@@ -74,41 +69,6 @@ public class RSChemControllerTest {
 
     imageInBase64 =
         "base64String,AADDEEDDASDGFDFGFDGDFHTRFHFHHHREFGDDFERERRTYETEAFDKSFDKSKLREOFK4KK4KFKDKFJHKSKF";
-  }
-
-  @Test
-  public void bondStrengthsAreHiddenWhileTheDeploymentPropertyIsOff() {
-    when(properties.isBondStrengthsEnabled()).thenReturn(false);
-
-    ResponseEntity<AjaxReturnObject<JsonNode>> response =
-        rsChemController.getBondStrengths(1L, null, mockPrincipal);
-
-    assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
-    verifyNoInteractions(chemicalService);
-  }
-
-  @Test
-  public void bondStrengthsAreReturnedWhenTheDeploymentPropertyIsOn() {
-    JsonNode result = JsonNodeFactory.instance.objectNode().put("supported", true);
-    when(userMgr.getUserByUsername(user.getUsername())).thenReturn(user);
-    when(properties.isBondStrengthsEnabled()).thenReturn(true);
-    when(chemicalService.getBondStrengths(1L, 3, user)).thenReturn(result);
-
-    assertEquals(
-        result, rsChemController.getBondStrengths(1L, 3, mockPrincipal).getBody().getData());
-  }
-
-  @Test
-  public void bondStrengthsForUnknownChemicalReturnAnError() {
-    when(userMgr.getUserByUsername(user.getUsername())).thenReturn(user);
-    when(properties.isBondStrengthsEnabled()).thenReturn(true);
-    when(chemicalService.getBondStrengths(1L, null, user)).thenReturn(null);
-
-    AjaxReturnObject<JsonNode> response =
-        rsChemController.getBondStrengths(1L, null, mockPrincipal).getBody();
-
-    assertNull(response.getData());
-    assertNotNull(response.getErrorMsg());
   }
 
   @Test

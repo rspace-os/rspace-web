@@ -1,6 +1,5 @@
 package com.researchspace.webapp.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.researchspace.core.util.ListFormatUtils;
 import com.researchspace.model.ChemElementsFormat;
 import com.researchspace.model.EcatChemistryFile;
@@ -425,30 +424,6 @@ public class RSChemController extends BaseController {
       return new AjaxReturnObject<>(
           ErrorList.of(getText("chem.errors.infoUnavailable", new Object[] {chemId})));
     }
-  }
-
-  /**
-   * Predicted bond strengths for a chemical element. Unsupported structures come back as a normal
-   * result with {@code supported: false}.
-   */
-  @GetMapping("ajax/bondStrengths")
-  @ResponseBody
-  public ResponseEntity<AjaxReturnObject<JsonNode>> getBondStrengths(
-      @RequestParam("chemId") long chemId,
-      @RequestParam(value = "revision", required = false) Integer revision,
-      Principal principal) {
-    if (!properties.isBondStrengthsEnabled()) {
-      return ResponseEntity.notFound().build();
-    }
-    User subject = getUserByUsername(principal.getName());
-    JsonNode bondStrengths = chemistryService.getBondStrengths(chemId, revision, subject);
-    if (bondStrengths == null) {
-      log.info("No chem element found for id {} and revision {}", chemId, revision);
-      return ResponseEntity.ok(
-          new AjaxReturnObject<>(
-              ErrorList.of(getText("chem.errors.elementNotFound", new Object[] {chemId}))));
-    }
-    return ResponseEntity.ok(new AjaxReturnObject<>(bondStrengths));
   }
 
   @Data
