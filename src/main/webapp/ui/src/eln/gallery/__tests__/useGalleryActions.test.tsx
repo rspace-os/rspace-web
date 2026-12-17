@@ -410,6 +410,27 @@ describe("useGalleryActions", () => {
           "Successfully uploaded files. This name was already taken, so the file was saved as: a.txt → a (1).txt",
         );
       });
+
+      test("still names the renamed files when another file fails", async () => {
+        const user = userEvent.setup();
+        const mockAxios = new MockAdapter(axios);
+        mockAxios
+          .onPost("filestores/7/upload")
+          .replyOnce(201, { fileInfoDetails: [{ fileName: "dir/sub/a (1).txt", succeeded: true }] })
+          .onPost("filestores/7/upload")
+          .replyOnce(400, { errors: ["Upload failed"] });
+        render(
+          <Alerts>
+            <TestingUploadComponent files={[new File(["a"], "a.txt"), new File(["b"], "b.txt")]} />
+          </Alerts>,
+        );
+
+        await user.click(screen.getByRole("button", { name: "click me" }));
+
+        expect(await screen.findByRole("alert")).toMatchTextContent(
+          "Failed to upload file. This name was already taken, so the file was saved as: a.txt → a (1).txt",
+        );
+      });
     });
 
     test("names each file that failed, with the server's reason", async () => {

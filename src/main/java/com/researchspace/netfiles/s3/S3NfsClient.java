@@ -28,6 +28,7 @@ import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
+import software.amazon.awssdk.http.SdkHttpResponse;
 
 @Slf4j
 public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient {
@@ -229,7 +230,10 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
                   : "File already exists at destination: ")
               + key);
     }
-    s3Utilities.uploadToS3(normalizedDir, source, metadata);
+    SdkHttpResponse response = s3Utilities.uploadToS3(normalizedDir, source, metadata);
+    if (!response.isSuccessful()) {
+      throw new IOException("S3 upload of " + key + " failed with status " + response.statusCode());
+    }
     return key;
   }
 

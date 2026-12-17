@@ -514,15 +514,16 @@ export function useGalleryActions(): {
 
   async function uploadFilesToFilestore(filestoreId: number, folderPath: string, files: ReadonlyArray<File>) {
     const renamed: Array<string> = [];
+    const withRenames = (text: string) =>
+      renamed.length === 0
+        ? text
+        : `${text} ${t("actions.upload.renamed", { count: renamed.length, names: formatList(renamed, language) })}`;
     await runPerItemFilestoreOp(
       files,
       {
         inProgress: t("actions.inProgress.uploading"),
-        success: (count) =>
-          renamed.length === 0
-            ? t("actions.upload.success", { count })
-            : `${t("actions.upload.success", { count })} ${t("actions.upload.renamed", { count: renamed.length, names: formatList(renamed, language) })}`,
-        failure: (count) => t("actions.upload.failed", { count }),
+        success: (count) => withRenames(t("actions.upload.success", { count })),
+        failure: (count) => withRenames(t("actions.upload.failed", { count })),
       },
       async (api, file) => {
         const formData = new FormData();

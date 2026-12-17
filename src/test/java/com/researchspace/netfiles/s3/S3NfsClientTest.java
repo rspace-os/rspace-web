@@ -15,6 +15,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.api.v1.model.ApiExternalStorageOperationResult;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.netfiles.DeletableTarget;
 import com.researchspace.netfiles.FilestoreAuditMetadata;
@@ -42,6 +43,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import software.amazon.awssdk.http.SdkHttpResponse;
 
 @ExtendWith(MockitoExtension.class)
 public class S3NfsClientTest {
@@ -52,6 +54,11 @@ public class S3NfsClientTest {
   @BeforeEach
   void setUp() {
     client = new S3NfsClient("testUser", s3Utilities);
+  }
+
+  private void s3AcceptsUploads() {
+    when(s3Utilities.uploadToS3(any(), any(), any()))
+        .thenReturn(SdkHttpResponse.builder().statusCode(200).build());
   }
 
   private DestClientFixture newDestClient() {
@@ -78,6 +85,7 @@ public class S3NfsClientTest {
 
   @Test
   public void uploadFile_uploadsToS3AndReturnsKey() throws IOException {
+    s3AcceptsUploads();
     File source = new File("Picture1.png");
     String key = client.uploadFile(source, "dest/folder");
 
@@ -87,6 +95,7 @@ public class S3NfsClientTest {
 
   @Test
   public void uploadFile_withMetadata_passesMetadataToS3Utilities() throws IOException {
+    s3AcceptsUploads();
     File source = new File("Picture1.png");
     Map<String, String> metadata = Map.of("rspace-user", "alice", "rspace-record-id", "42");
 
@@ -98,6 +107,7 @@ public class S3NfsClientTest {
 
   @Test
   public void uploadFile_leadingSlashInDestPath_stripsLeadingSlash() throws IOException {
+    s3AcceptsUploads();
     File source = new File("Picture1.png");
 
     String key = client.uploadFile(source, "/dest/folder");
@@ -108,12 +118,36 @@ public class S3NfsClientTest {
 
   @Test
   public void uploadFile_emptyDestPath_uploadsToRootAndReturnsFilename() throws IOException {
+    s3AcceptsUploads();
     File source = new File("Picture1.png");
 
     String key = client.uploadFile(source, "");
 
     assertEquals("Picture1.png", key);
     verify(s3Utilities).uploadToS3("", source, Collections.emptyMap());
+  }
+
+  @Test
+  public void uploadFile_s3ReportsFailure_throwsIOException() {
+    // the multipart uploader reports a failed or aborted upload in its response, not by throwing
+    when(s3Utilities.uploadToS3(any(), any(), any()))
+        .thenReturn(SdkHttpResponse.builder().statusCode(500).build());
+
+    assertThrows(IOException.class, () -> client.uploadFile(new File("big.bin"), "dest"));
+  }
+
+  @Test
+  public void uploadFilesToNfs_s3ReportsFailure_marksRecordFailed() {
+    when(s3Utilities.uploadToS3(any(), any(), any()))
+        .thenReturn(SdkHttpResponse.builder().statusCode(500).build());
+    WriteAttribution attribution =
+        new WriteAttribution("alice", Map.of(123L, "big"), Instant.now());
+
+    ApiExternalStorageOperationResult result =
+        client.uploadFilesToNfs("dest", Map.of(123L, new File("big.bin")), attribution);
+
+    assertThat(result.getSucceededRecordIds()).isEmpty();
+    assertEquals(1, result.getFailedRecords().size());
   }
 
   @Test
@@ -145,6 +179,7 @@ public class S3NfsClientTest {
 
   @Test
   public void uploadFilesToNfs_withAttribution_callsUploadToS3WithPerRecordMetadata() {
+    s3AcceptsUploads();
     File f1 = new File("file1.png");
     File f2 = new File("file2.png");
     WriteAttribution attribution =
