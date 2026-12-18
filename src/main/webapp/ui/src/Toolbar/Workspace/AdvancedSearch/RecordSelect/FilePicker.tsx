@@ -22,6 +22,9 @@ import RootFolder from "./RootFolder";
 
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
 class FilePicker extends React.Component<any, any> {
+  // Parent folder of each listed record, kept across dialog opens to clear a collapsed folder's selected children.
+  parentOf: Map<string, string> = new Map();
+
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
   constructor(props: any) {
     super(props);
@@ -122,12 +125,16 @@ class FilePicker extends React.Component<any, any> {
           </Typography>
         )}
         <Dialog open={this.state.dialogOpen} onClose={this.closeDialog} maxWidth="sm" fullWidth={true}>
-          <DialogTitle id="form-dialog-title">
+          <DialogTitle>
             {i18n.t("workspace:toolbar.filePicker.dialogTitle", { count: this.state.globalSelect.length })}
           </DialogTitle>
           <DialogContent>
             <List component="nav" aria-labelledby="nested-list-subheader">
-              <RootFolder globalSelect={this.state.selectedFiles} updateSelectedFiles={this.updateSelectedFiles} />
+              <RootFolder
+                globalSelect={this.state.selectedFiles}
+                updateSelectedFiles={this.updateSelectedFiles}
+                parentOf={this.parentOf}
+              />
             </List>
           </DialogContent>
           <DialogActions>
