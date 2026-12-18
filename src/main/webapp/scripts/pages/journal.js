@@ -49,7 +49,6 @@ function journal($, extensions = default_extensions) {
         searchModeOn: false,
         notebookName: options.notebookName,
         entryCount: options.entryCount,
-        displayedRecordIds: null,
         baseURL: null,
         globalId: null,
         modificationDate: null,
@@ -621,7 +620,6 @@ function journal($, extensions = default_extensions) {
         url: path + journalSettings.parentRecordId + "/" + journalPrivateVars.historyPosition + "/" + refresh,
         success: function(data, status, xhr) {
           journalPrivateVars.moreItemsAvailable = xhr.getResponseHeader('moreItemsAvailable') == 'true';
-          journalPrivateVars.displayedRecordIds = [];
           methods._generateRibbonHtmlForEntryList(data);
         }
       });
@@ -641,7 +639,6 @@ function journal($, extensions = default_extensions) {
           var minutes = (date.getMinutes() < 10) ? "0" + date.getMinutes() : date.getMinutes();
           var dateString = date.toISOString().split('T')[0] + " " + date.getHours() + ":" + minutes;
           var selectedEntryClass = (journalPrivateVars.selectedRecordId == entry.id) ? "journalSelectedEntry" : "";
-          journalPrivateVars.displayedRecordIds[i] = "journalEntry" + entry.id;
           var entryData = {
             id: "journalEntry" + entry.id,
             name: entry.name,
@@ -671,17 +668,7 @@ function journal($, extensions = default_extensions) {
     _journalEntryInRibbonClickHandler: function(recordId) {
         $(".journalEntry").removeClass("journalSelectedEntry");
         $("#journalEntry" + recordId).addClass("journalSelectedEntry");
-
-        var position = 0;
-
-        if (journalPrivateVars.searchModeOn) {
-          methods.loadEntryById(recordId);
-        } else {
-          position = ((journalPrivateVars.historyPosition - 1) * 7) + journalPrivateVars.displayedRecordIds.indexOf(recordId);
-          journalPrivateVars.recordPosition = position;
-          journalPrivateVars.selectedRecordId = recordId;
-          methods.loadEntry(0);
-        }
+        methods.loadEntryById(recordId);
     },
 
     /* =========================
@@ -719,7 +706,6 @@ function journal($, extensions = default_extensions) {
         },
         success: function(data, status, xhr) {
           journalPrivateVars.moreItemsAvailable = xhr.getResponseHeader('moreItemsAvailable') == 'true';
-          journalPrivateVars.displayedRecordIds = [];
 
           if (data.length === 0) {
             var ribbonHtml = methods._generateRibbonHtml(0);

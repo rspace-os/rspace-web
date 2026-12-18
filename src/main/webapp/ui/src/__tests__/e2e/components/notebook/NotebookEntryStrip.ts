@@ -1,5 +1,29 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
+type LoadedEntry = { id: number; name: string; position: number };
+
+/**
+ * Clicks a ribbon card and returns the loaded entry. A card click must open
+ * that card's record by ID, not by its position in the ribbon page.
+ */
+export async function clickRibbonCard(page: Page, name: string): Promise<LoadedEntry> {
+  // Legacy Mustache ribbon: the card has no role; its id is "journalEntry<record id>".
+  const card = page.locator(".journalEntry").filter({ has: page.getByTitle(`Name: '${name}'`) });
+  const cardId = Number((await card.getAttribute("id"))?.replace("journalEntry", ""));
+  expect(Number.isInteger(cardId), `Ribbon card for "${name}" has a record ID`).toBe(true);
+  const [response] = await Promise.all([
+    page.waitForResponse((res) => /\/journal\/ajax\/retrieveEntry(ById)?\//.test(new URL(res.url()).pathname)),
+    card.click(),
+  ]);
+  expect(new URL(response.url()).pathname, "A ribbon click loads the clicked record by ID").toMatch(
+    new RegExp(`/journal/ajax/retrieveEntryById/\\d+/${cardId}$`),
+  );
+  expect(response.ok(), "Loading the clicked notebook entry succeeds").toBe(true);
+  const entry = (await response.json()) as LoadedEntry;
+  expect(entry.id, "The opened entry is the clicked card").toBe(cardId);
+  return entry;
+}
+
 export class NotebookEntryStrip {
   readonly entryCounter: Locator;
   readonly nextButton: Locator;
@@ -25,7 +49,10 @@ export class NotebookEntryStrip {
       await this.waitForEntryContent(name);
       return;
     }
-    await this.navigateAndWaitForEntry(this.entryThumbnail(name), { name });
+    const { total } = await this.getEntryCount();
+    const entry = await clickRibbonCard(this.page, name);
+    expect(entry.name).toBe(name);
+    await this.waitForLoadedEntry(entry, total);
   }
 
   async next(): Promise<void> {
@@ -38,25 +65,19 @@ export class NotebookEntryStrip {
     await this.navigateAndWaitForEntry(this.prevButton, { position: current - 2 });
   }
 
-  private async navigateAndWaitForEntry(
-    target: Locator,
-    expected: { name: string } | { position: number },
-  ): Promise<void> {
+  private async navigateAndWaitForEntry(target: Locator, expected: { position: number }): Promise<void> {
     const { total } = await this.getEntryCount();
     const [response] = await Promise.all([
-      this.page.waitForResponse((res) => {
-        const path = new URL(res.url()).pathname;
-        return path.startsWith("/journal/ajax/retrieveEntry/") || path.startsWith("/journal/ajax/retrieveEntryById/");
-      }),
+      this.page.waitForResponse((res) => new URL(res.url()).pathname.startsWith("/journal/ajax/retrieveEntry/")),
       target.click(),
     ]);
     expect(response.ok(), "Loading the requested notebook entry succeeds").toBe(true);
-    const entry = (await response.json()) as { id: number; name: string; position: number };
-    if ("name" in expected) {
-      expect(entry.name).toBe(expected.name);
-    } else {
-      expect(entry.position).toBe(expected.position);
-    }
+    const entry = (await response.json()) as LoadedEntry;
+    expect(entry.position).toBe(expected.position);
+    await this.waitForLoadedEntry(entry, total);
+  }
+
+  private async waitForLoadedEntry(entry: LoadedEntry, total: number): Promise<void> {
     // The counter is temporarily emptied before journal.js renders the new entry.
     // Wait for the complete position and identity rather than accepting that loading state.
     await expect(this.entryCounter).toHaveText(`Entry ${entry.position + 1} of ${total}`);
