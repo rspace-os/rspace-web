@@ -21,6 +21,13 @@ import {
   RemoteFile,
 } from "./useGalleryListing";
 
+/*
+ * How long a download's object URL is kept after the click that starts it.
+ * The browser reads the blob after the click, so the URL must outlive that
+ * hand-off; FileSaver.js uses the same fixed delay.
+ */
+const DOWNLOAD_REVOKE_DELAY_MS = 40_000;
+
 const ONE_MINUTE_IN_MS = 60 * 1000;
 // Uploads need longer than the gallery clients' 1-minute default.
 const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
@@ -836,9 +843,23 @@ export function useGalleryActions(): {
         await Promise.allSettled(
           [...files].map(async (file) => {
             const link = document.createElement("a");
+            link.download = file.name;
+            if (file.downloadBlob) {
+              /*
+               * This download owns its URL: the listing's own URL for the file
+               * may be released, as when a picker closes, before the browser
+               * has read it.
+               */
+              const url = URL.createObjectURL(await file.downloadBlob());
+              link.href = url;
+              link.click();
+              setTimeout(() => {
+                URL.revokeObjectURL(url);
+              }, DOWNLOAD_REVOKE_DELAY_MS);
+              return file;
+            }
             if (!file.downloadHref) throw new Error(`Cannot download ${file.name}`);
             link.href = await file.downloadHref();
-            link.download = file.name;
             link.click();
             return file;
           }),

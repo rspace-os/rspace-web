@@ -1,15 +1,24 @@
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import "@/__tests__/__mocks__/useOauthToken";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
+import { HttpResponse, http } from "msw/http";
+import { server } from "@/__tests__/mswServer";
 import axios from "@/common/axios";
 import Alerts from "../../../components/Alerts/Alerts";
 import RsSet from "../../../util/set";
 import { rootDestination, useGalleryActions } from "../useGalleryActions";
 import { Description, dummyId, LocalGalleryFile } from "../useGalleryListing";
 
+// Tests below install Axios mock adapters; restoring the original lets the download test use MSW.
+const originalAdapter = axios.defaults.adapter;
+
 describe("useGalleryActions", () => {
+  afterEach(() => {
+    axios.defaults.adapter = originalAdapter;
+  });
+
   describe("duplicateFiles", () => {
     function TestingDuplicateComponent() {
       const { duplicateFiles } = useGalleryActions();
@@ -355,6 +364,83 @@ describe("useGalleryActions", () => {
       const toast = await screen.findByRole("alert");
       expect(toast).toMatchTextContent("gallery:actions.description.updateFailed");
       expect(toast).toMatchTextContent("Something went wrong: description too long, should be max 250 chars");
+    });
+  });
+  describe("download", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    });
+
+    function makeImage() {
+      return new LocalGalleryFile({
+        id: 12,
+        globalId: "GF12",
+        name: "photo.jpg",
+        extension: "jpg",
+        creationDate: new Date(),
+        modificationDate: new Date(),
+        type: "Image",
+        isSystemFolder: false,
+        isSharedFolder: false,
+        ownerId: 1,
+        ownerName: "Joe Bloggs",
+        ownerUsername: "joebloggs",
+        description: new Description({ key: "empty" }),
+        version: 1,
+        size: 1024,
+        path: [],
+        thumbnailId: null,
+        gallerySection: "Images",
+        originalImageId: null,
+        metadata: {},
+        token: "",
+      });
+    }
+
+    function TestingDownloadComponent({ file }: { file: LocalGalleryFile }) {
+      const { download } = useGalleryActions();
+      return (
+        <button type="button" onClick={() => void download(new RsSet([file]))}>
+          {"Download"}
+        </button>
+      );
+    }
+
+    test("saves through a URL of its own, which releasing the listing does not revoke", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      let requests = 0;
+      server.use(
+        http.get("/api/v1/files/12/file", () => {
+          requests++;
+          return new HttpResponse(new Blob(["content"]));
+        }),
+      );
+      const revokeObjectURL = vi.spyOn(URL, "revokeObjectURL");
+      const clicked: Array<string> = [];
+      vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+        clicked.push(this.href);
+      });
+      const file = makeImage();
+      const previewUrl = await file.downloadHref?.();
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<TestingDownloadComponent file={file} />);
+
+      await user.click(screen.getByRole("button", { name: "Download" }));
+      await vi.waitFor(() => {
+        expect(clicked).toHaveLength(1);
+      });
+      const [downloadUrl] = clicked;
+      file.deconstructor();
+
+      expect(downloadUrl).not.toBe(previewUrl);
+      await vi.waitFor(() => {
+        expect(revokeObjectURL).toHaveBeenCalledWith(previewUrl);
+      });
+      expect(revokeObjectURL).not.toHaveBeenCalledWith(downloadUrl);
+      vi.advanceTimersByTime(40_000);
+      expect(revokeObjectURL).toHaveBeenCalledWith(downloadUrl);
+      expect(requests).toBe(1);
     });
   });
 });
