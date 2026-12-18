@@ -1,12 +1,21 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import "@/__tests__/__mocks__/useOauthToken";
 import "@/__tests__/__mocks__/matchMedia";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { ThemeProvider } from "@mui/material/styles";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
+import { BrowserRouter } from "react-router";
 import { expectAccessible } from "@/__tests__/accessibility";
+import createAccentedTheme from "@/accentedTheme";
 import axios from "@/common/axios";
+import Alerts from "@/components/Alerts/Alerts";
+import { LandmarksProvider } from "@/components/LandmarksContext";
+import { UiPreferences } from "@/hooks/api/useUiPreference";
+import { ACCENT_COLOR } from "../../../assets/branding/rspace/gallery";
 import allIntegrationsAreDisabled from "../../apps/__tests__/allIntegrationsAreDisabled.json";
+import Sidebar from "./Sidebar";
 import {
   DefaultSidebar,
   FilestoresOnlySidebar,
@@ -145,6 +154,50 @@ describe("Sidebar", () => {
       await screen.findByRole("button", { name: "common:actions.create" });
       // the nine sections other than Filestores, which this deployment has switched off
       expect(within(screen.getByRole("navigation")).getAllByRole("button")).toHaveLength(9);
+    });
+  });
+
+  describe("Shrinking the viewport", () => {
+    const originalWidth = window.innerWidth;
+    afterEach(() => {
+      window.innerWidth = originalWidth;
+    });
+
+    test("leaves closing the drawer to the page, which owns both drawer states", async () => {
+      const closeTemporaryDrawer = vi.fn();
+      window.innerWidth = 1600;
+      render(
+        <BrowserRouter>
+          <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+            <QueryClientProvider client={queryClient}>
+              <UiPreferences>
+                <Alerts>
+                  <LandmarksProvider>
+                    <Sidebar
+                      selectedSection="Images"
+                      setSelectedSection={() => {}}
+                      drawerOpen
+                      closeTemporaryDrawer={closeTemporaryDrawer}
+                      folderId={{ tag: "loading" }}
+                      path={null}
+                      refreshListing={() => Promise.resolve()}
+                      id="sidebar"
+                    />
+                  </LandmarksProvider>
+                </Alerts>
+              </UiPreferences>
+            </QueryClientProvider>
+          </ThemeProvider>
+        </BrowserRouter>,
+      );
+      await screen.findByRole("button", { name: "common:actions.create" });
+
+      act(() => {
+        window.innerWidth = 500;
+        window.dispatchEvent(new Event("resize"));
+      });
+
+      expect(closeTemporaryDrawer).not.toHaveBeenCalled();
     });
   });
 

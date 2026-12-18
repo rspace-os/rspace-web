@@ -14,7 +14,6 @@ import Divider from "@mui/material/Divider";
 import List from "@mui/material/List";
 import { paperClasses } from "@mui/material/Paper";
 import TextField from "@mui/material/TextField";
-import { autorun } from "mobx";
 import { observer } from "mobx-react-lite";
 import React, { Suspense } from "react";
 import { useTranslation } from "react-i18next";
@@ -338,7 +337,12 @@ type SidebarArgs = {
   selectedSection: GallerySection | null;
   setSelectedSection: (section: GallerySection) => void;
   drawerOpen: boolean;
-  setDrawerOpen: (open: boolean) => void;
+  /**
+   * Closes the drawer when it floats over the page on a small viewport. It
+   * must never change the larger-viewport preference: a menu action that
+   * completes after the viewport changes would otherwise save it as closed.
+   */
+  closeTemporaryDrawer: () => void;
   folderId: FetchingData.Fetched<Id>;
   path: ReadonlyArray<GalleryFile> | null;
   refreshListing: () => Promise<void>;
@@ -350,7 +354,7 @@ const Sidebar = ({
   selectedSection,
   setSelectedSection,
   drawerOpen,
-  setDrawerOpen,
+  closeTemporaryDrawer,
   folderId,
   path,
   refreshListing,
@@ -363,11 +367,6 @@ const Sidebar = ({
   const viewport = useViewportDimensions();
   const filestoresEnabled = useDeploymentProperty("netfilestores.enabled");
   const { t } = useTranslation(["gallery", "common"]);
-  React.useEffect(() => {
-    autorun(() => {
-      if (viewport.isViewportSmall) setDrawerOpen(false);
-    });
-  }, [viewport]);
   const showFilestores = FetchingData.getSuccessValue(filestoresEnabled)
     .flatMap(Parsers.isBoolean)
     .flatMap(Parsers.isTrue)
@@ -381,7 +380,7 @@ const Sidebar = ({
       anchor="left"
       variant={viewport.isViewportSmall ? "temporary" : "permanent"}
       onClose={() => {
-        if (viewport.isViewportSmall) setDrawerOpen(false);
+        if (viewport.isViewportSmall) closeTemporaryDrawer();
       }}
       role="region"
       aria-label={t("sidebar.sectionsDrawerLabel")}
@@ -423,7 +422,7 @@ const Sidebar = ({
             <SidebarCreateMenu
               anchorEl={newMenuAnchorEl}
               onClose={() => {
-                if (viewport.isViewportSmall) setDrawerOpen(false);
+                if (viewport.isViewportSmall) closeTemporaryDrawer();
                 setNewMenuAnchorEl(null);
               }}
             >
@@ -433,11 +432,11 @@ const Sidebar = ({
                 onUploadComplete={() => {
                   void refreshListing();
                   setNewMenuAnchorEl(null);
-                  if (viewport.isViewportSmall) setDrawerOpen(false);
+                  if (viewport.isViewportSmall) closeTemporaryDrawer();
                 }}
                 onCancel={() => {
                   setNewMenuAnchorEl(null);
-                  if (viewport.isViewportSmall) setDrawerOpen(false);
+                  if (viewport.isViewportSmall) closeTemporaryDrawer();
                 }}
               />
               <NewFolderMenuItem
@@ -447,14 +446,14 @@ const Sidebar = ({
                 onDialogClose={(success) => {
                   if (success) void refreshListing();
                   setNewMenuAnchorEl(null);
-                  if (viewport.isViewportSmall) setDrawerOpen(false);
+                  if (viewport.isViewportSmall) closeTemporaryDrawer();
                 }}
               />
               <AddFilestoreMenuItem
                 onMenuClose={(success) => {
                   if (success) void refreshListing();
                   setNewMenuAnchorEl(null);
-                  if (viewport.isViewportSmall) setDrawerOpen(false);
+                  if (viewport.isViewportSmall) closeTemporaryDrawer();
                 }}
               />
               {/* Keep other menu items visible while DMP translations load. */}
@@ -472,7 +471,7 @@ const Sidebar = ({
               onClose={() => {
                 setDmpImportTarget(null);
                 setNewMenuAnchorEl(null);
-                if (viewport.isViewportSmall) setDrawerOpen(false);
+                if (viewport.isViewportSmall) closeTemporaryDrawer();
               }}
               onImport={() => {
                 if (selectedSection === "DMPs") {
@@ -508,7 +507,7 @@ const Sidebar = ({
                 selected
                 onClick={() => {
                   setSelectedSection(onlySection);
-                  if (viewport.isViewportSmall) setDrawerOpen(false);
+                  if (viewport.isViewportSmall) closeTemporaryDrawer();
                 }}
               />
             </List>
@@ -529,7 +528,7 @@ const Sidebar = ({
                   selected={selectedSection === "Images"}
                   onClick={() => {
                     setSelectedSection("Images");
-                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                    if (viewport.isViewportSmall) closeTemporaryDrawer();
                   }}
                 />
                 <DrawerTab
@@ -542,7 +541,7 @@ const Sidebar = ({
                   selected={selectedSection === "Audios"}
                   onClick={() => {
                     setSelectedSection("Audios");
-                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                    if (viewport.isViewportSmall) closeTemporaryDrawer();
                   }}
                 />
                 <DrawerTab
@@ -555,7 +554,7 @@ const Sidebar = ({
                   selected={selectedSection === "Videos"}
                   onClick={() => {
                     setSelectedSection("Videos");
-                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                    if (viewport.isViewportSmall) closeTemporaryDrawer();
                   }}
                 />
                 <DrawerTab
@@ -568,7 +567,7 @@ const Sidebar = ({
                   selected={selectedSection === "Documents"}
                   onClick={() => {
                     setSelectedSection("Documents");
-                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                    if (viewport.isViewportSmall) closeTemporaryDrawer();
                   }}
                 />
                 <DrawerTab
@@ -581,7 +580,7 @@ const Sidebar = ({
                   selected={selectedSection === "Chemistry"}
                   onClick={() => {
                     setSelectedSection("Chemistry");
-                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                    if (viewport.isViewportSmall) closeTemporaryDrawer();
                   }}
                 />
                 <DrawerTab
@@ -594,7 +593,7 @@ const Sidebar = ({
                   selected={selectedSection === "Miscellaneous"}
                   onClick={() => {
                     setSelectedSection("Miscellaneous");
-                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                    if (viewport.isViewportSmall) closeTemporaryDrawer();
                   }}
                 />
                 <DrawerTab
@@ -607,7 +606,7 @@ const Sidebar = ({
                   selected={selectedSection === "Snippets"}
                   onClick={() => {
                     setSelectedSection("Snippets");
-                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                    if (viewport.isViewportSmall) closeTemporaryDrawer();
                   }}
                 />
               </List>
@@ -629,7 +628,7 @@ const Sidebar = ({
                     selected={selectedSection === "NetworkFiles"}
                     onClick={() => {
                       setSelectedSection("NetworkFiles");
-                      if (viewport.isViewportSmall) setDrawerOpen(false);
+                      if (viewport.isViewportSmall) closeTemporaryDrawer();
                     }}
                   />
                 )}
@@ -643,7 +642,7 @@ const Sidebar = ({
                   selected={selectedSection === "DMPs"}
                   onClick={() => {
                     setSelectedSection("DMPs");
-                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                    if (viewport.isViewportSmall) closeTemporaryDrawer();
                   }}
                 />
                 <DrawerTab
@@ -656,7 +655,7 @@ const Sidebar = ({
                   selected={selectedSection === "PdfDocuments"}
                   onClick={() => {
                     setSelectedSection("PdfDocuments");
-                    if (viewport.isViewportSmall) setDrawerOpen(false);
+                    if (viewport.isViewportSmall) closeTemporaryDrawer();
                   }}
                 />
               </List>
