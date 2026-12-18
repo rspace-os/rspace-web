@@ -1,7 +1,5 @@
 package com.researchspace.booking.service;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
-
 import com.researchspace.booking.dao.BookingCalendarQuery;
 import com.researchspace.booking.dao.BookingItemQuery;
 import com.researchspace.booking.dao.TimeSlotBookingDao;
@@ -200,9 +198,7 @@ public class BookingCatalogueManagerImpl implements BookingCatalogueManager {
       int page,
       int limit,
       User caller) {
-    if (!featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, caller)) {
-      throw new NotFoundException();
-    }
+    BookingAccessGuards.requireEnabled(featureFlags, caller, NotFoundException::new);
     return scope(
             null,
             null,
@@ -229,14 +225,7 @@ public class BookingCatalogueManagerImpl implements BookingCatalogueManager {
   private record Scope(ResourceRequest request, Predicate restriction) {
 
     ResourceRequest page(int page, int limit) {
-      return new ResourceRequest(
-          request.filter(),
-          request.serverConstraint(),
-          request.sort(),
-          new ResourceRequest.Page(page, limit),
-          request.fieldSelections(),
-          request.includes(),
-          request.runtime());
+      return request.withPage(new ResourceRequest.Page(page, limit));
     }
   }
 
@@ -250,9 +239,7 @@ public class BookingCatalogueManagerImpl implements BookingCatalogueManager {
       Capability capability,
       User caller,
       Predicate restriction) {
-    if (!featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, caller)) {
-      throw new NotFoundException();
-    }
+    BookingAccessGuards.requireEnabled(featureFlags, caller, NotFoundException::new);
     if (!targetTypes.isEmpty() && !targetTypes.contains("INSTRUMENT")) {
       return Optional.empty();
     }
@@ -391,9 +378,7 @@ public class BookingCatalogueManagerImpl implements BookingCatalogueManager {
         found.stream()
             .mapToLong(
                 configuration ->
-                    Math.max(
-                        configuration.getBufferBeforeMinutes(),
-                        configuration.getBufferAfterMinutes()))
+                    configuration.getBufferBeforeMinutes() + configuration.getBufferAfterMinutes())
             .max()
             .orElse(0);
     return bookings
@@ -413,9 +398,7 @@ public class BookingCatalogueManagerImpl implements BookingCatalogueManager {
       int page,
       int limit,
       User caller) {
-    if (!featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, caller)) {
-      throw new NotFoundException();
-    }
+    BookingAccessGuards.requireEnabled(featureFlags, caller, NotFoundException::new);
     if (!targetTypes.isEmpty() && !targetTypes.contains("INSTRUMENT")) {
       return new LocationPage(List.of(), page, limit, 0);
     }

@@ -1,6 +1,5 @@
 package com.researchspace.booking.api.v2;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -21,6 +20,8 @@ import com.researchspace.service.UserManager;
 import com.researchspace.service.impl.AbstractAppInitializor;
 import com.researchspace.testutils.ApiV2Fixture;
 import com.researchspace.testutils.ApiV2WebIntegrationTest;
+import com.researchspace.testutils.BookingFlagScope;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -54,7 +55,7 @@ class BookingSettingsControllerMVCIT {
   private ApiV2Fixture fixture;
   private MockMvc mockMvc;
   private User sysadmin;
-  private boolean originalBookingEnabled;
+  private BookingFlagScope bookingFlag;
   private BookingSchedulingSettings originalSettings;
   private BookingDisplaySettings originalDisplaySettings;
 
@@ -65,9 +66,7 @@ class BookingSettingsControllerMVCIT {
     sysadmin = userManager.getUserByUsername(AbstractAppInitializor.SYSADMIN_UNAME);
     originalSettings = BookingSchedulingSettings.from(settingsManager.getDefaults(sysadmin));
     originalDisplaySettings = BookingDisplaySettings.from(settingsManager.getDefaults(sysadmin));
-    originalBookingEnabled =
-        featureFlags.getFeatureFlag(BOOKING_ENABLED, sysadmin).orElseThrow().isBaselineValue();
-    setBookingEnabled(true);
+    bookingFlag = BookingFlagScope.enable(featureFlags, sysadmin);
   }
 
   @AfterEach
@@ -91,7 +90,7 @@ class BookingSettingsControllerMVCIT {
         current.getConfigurationVersion(),
         sysadmin,
         sysadmin);
-    setBookingEnabled(originalBookingEnabled);
+    bookingFlag.close();
     fixture.cleanUp();
   }
 
@@ -113,11 +112,28 @@ class BookingSettingsControllerMVCIT {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body(true)))
         .andExpect(status().isForbidden());
+
+    BookingConfigurationDefaults before = settingsManager.getDefaults(sysadmin);
+    mockMvc
+        .perform(
+            patch("/api/v2/booking-settings/admin")
+                .header("apiKey", fixture.userKey())
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("If-Match", "\"" + before.getConfigurationVersion() + "\"")
+                .content(
+                    """
+                    {"openingHours":[{"dayOfWeek":1,"start":"09:00","end":"17:00"},
+                                      {"dayOfWeek":6,"start":"10:00","end":"16:00"}]}
+                    """))
+        .andExpect(status().isForbidden());
+    BookingConfigurationDefaults after = settingsManager.getDefaults(sysadmin);
+    assertEquals(before.getConfigurationVersion(), after.getConfigurationVersion());
+    assertEquals(before.getOpeningHours(), after.getOpeningHours());
   }
 
   @Test
   void rejectsRequestsWhenBookingIsDisabled() throws Exception {
-    setBookingEnabled(false);
+    bookingFlag.set(false);
     mockMvc
         .perform(get("/api/v2/booking-settings").header("apiKey", fixture.userKey()))
         .andExpect(status().isNotFound());
@@ -366,13 +382,6 @@ class BookingSettingsControllerMVCIT {
         .andExpect(jsonPath("$.code").value("errors.booking.configuration.stale"));
   }
 
-  private void setBookingEnabled(boolean enabled) {
-    featureFlags
-        .updateFeatureFlag(
-            BOOKING_ENABLED, new FeatureFlagManager.Patch(enabled, false, null), sysadmin, sysadmin)
-        .orElseThrow();
-  }
-
   private static String body(boolean allowDoubleBooking) {
     return """
     {"allowDoubleBooking":%s}
@@ -386,6 +395,82 @@ class BookingSettingsControllerMVCIT {
           "Unexpected server error: " + result.getResponse().getContentAsString(),
           result.getResolvedException());
     }
+  }
+
+  @Test
+  void validatesTheBoundRequestBeforeCallingTheManager() throws Exception {
+    long version = settingsManager.getDefaults(sysadmin).getConfigurationVersion();
+
+    mockMvc
+        .perform(
+            patch("/api/v2/booking-settings/admin")
+                .header("apiKey", fixture.sysadminKey())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"slotGranularityMinutes":0}
+                    """)
+                .header("If-Match", "\"" + version + "\""))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("errors.api.v2.invalidRequest"));
+  }
+
+  @Test
+  void persistsIndependentHoursAndTreatsNullAsNoChange() throws Exception {
+    long version = settingsManager.getDefaults(sysadmin).getConfigurationVersion();
+    patchDefaults(
+            """
+            {"openingHours":[{"dayOfWeek":6,"start":"10:00","end":"16:00"},
+                             {"dayOfWeek":1,"start":"09:00","end":"17:00"}]}
+            """,
+            version)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.openingHours[0].dayOfWeek").value(1))
+        .andExpect(jsonPath("$.openingHours[1].start").value("10:00"));
+    BookingConfigurationDefaults changed = settingsManager.getDefaults(sysadmin);
+    patchDefaults("{\"openingHours\":null}", changed.getConfigurationVersion())
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.openingHours.length()").value(2));
+    mockMvc
+        .perform(get("/api/v2/booking-settings").header("apiKey", fixture.userKey()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.openingHours[1].end").value("16:00"))
+        .andExpect(jsonPath("$.openingStart").doesNotExist())
+        .andExpect(jsonPath("$.openDays").doesNotExist());
+    assertEquals(
+        changed.getOpeningHours(), settingsManager.getDefaults(sysadmin).getOpeningHours());
+  }
+
+  @Test
+  void rejectsCoercedOrInconsistentSchedulesWithoutWriting() throws Exception {
+    BookingConfigurationDefaults before = settingsManager.getDefaults(sysadmin);
+    long version = before.getConfigurationVersion();
+    for (String invalid :
+        List.of(
+            "[1]",
+            "[]",
+            "[{\"dayOfWeek\":\"1\",\"start\":\"09:00\",\"end\":\"17:00\"}]",
+            "[{\"dayOfWeek\":1.5,\"start\":\"09:00\",\"end\":\"17:00\"}]",
+            "[{\"dayOfWeek\":3,\"start\":\"10:00\",\"end\":\"16:00\",\"extra\":1}]",
+            "[{\"dayOfWeek\":3,\"start\":\"10:00\",\"end\":\"16:00\"},"
+                + "{\"dayOfWeek\":3,\"start\":\"09:00\",\"end\":\"17:00\"}]")) {
+      patchDefaults("{\"openingHours\":%s}".formatted(invalid), version)
+          .andDo(BookingSettingsControllerMVCIT::failOnUnexpectedServerError)
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("errors.booking.configuration.openingHours.invalid"));
+    }
+    BookingConfigurationDefaults after = settingsManager.getDefaults(sysadmin);
+    assertEquals(version, after.getConfigurationVersion());
+    assertEquals(before.getOpeningHours(), after.getOpeningHours());
+  }
+
+  private ResultActions patchDefaults(String body, long version) throws Exception {
+    return mockMvc.perform(
+        patch("/api/v2/booking-settings/admin")
+            .header("apiKey", fixture.sysadminKey())
+            .contentType(MediaType.APPLICATION_JSON)
+            .header("If-Match", "\"" + version + "\"")
+            .content(body));
   }
 
   @Test
@@ -456,14 +541,5 @@ class BookingSettingsControllerMVCIT {
           .andExpect(jsonPath("$.code").value("errors.api.v2.invalidRequest"));
     }
     assertEquals(version, settingsManager.getDefaults(sysadmin).getConfigurationVersion());
-  }
-
-  private ResultActions patchDefaults(String body, long version) throws Exception {
-    return mockMvc.perform(
-        patch("/api/v2/booking-settings/admin")
-            .header("apiKey", fixture.sysadminKey())
-            .contentType(MediaType.APPLICATION_JSON)
-            .header("If-Match", "\"" + version + "\"")
-            .content(body));
   }
 }

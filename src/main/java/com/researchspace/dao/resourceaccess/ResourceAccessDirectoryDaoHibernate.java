@@ -46,7 +46,7 @@ public class ResourceAccessDirectoryDaoHibernate implements ResourceAccessDirect
 
   @Override
   public List<ResourceAccessDirectoryRow> search(String query, int limit, User subject) {
-    String pattern = "%" + LikeEscaper.escape(query.toLowerCase(Locale.ROOT)) + "%";
+    String pattern = LikeEscaper.containsPattern(query.toLowerCase(Locale.ROOT));
     Session session = sessionFactory.getCurrentSession();
     boolean sysadmin = subject.hasSysadminRole();
     StringBuilder userQuery =

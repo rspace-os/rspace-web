@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { todayInTimeZone } from "@/modules/booking/domain/bookingDisplayPreferences";
+import { bookingDateTimeFormatter } from "@/modules/booking/domain/bookingTime";
 
 /** The first day of the current month in `timeZone`. */
 export function monthStartForTimeZone(timeZone: string): Temporal.PlainDate {
@@ -14,11 +15,11 @@ export function formatDayPickerDate(
   locale: string,
   options: Intl.DateTimeFormatOptions,
 ): string {
-  return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(utcMidnight(date));
+  return bookingDateTimeFormatter(locale, { ...options, timeZone: "UTC" }).format(utcMidnight(date));
 }
 
 export function formatCalendarDate(dateKey: string, locale: string): string {
-  return new Intl.DateTimeFormat(locale, {
+  return bookingDateTimeFormatter(locale, {
     weekday: "long",
     day: "numeric",
     month: "long",

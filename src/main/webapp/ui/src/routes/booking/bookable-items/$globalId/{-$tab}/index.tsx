@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import BookableItemPage from "@/modules/booking/pages/bookable-items/BookableItemPage";
+import { bookingConfigurationTargetQuery } from "@/modules/booking/pages/bookable-items/bookingConfigurationApi";
 import {
   bookableItemParams,
   bookableItemSearch,
@@ -9,6 +10,7 @@ import {
 export const Route = createFileRoute("/booking/bookable-items/$globalId/{-$tab}/")({
   params: bookableItemParams,
   validateSearch: bookableItemSearch,
+  staticData: { bookingNoticeHost: "item-detail" },
   beforeLoad: async ({ context, params, search }) => {
     if (await isBookableItemTabHidden(context.queryClient, params.globalId, params.tab)) {
       throw redirect({
@@ -18,6 +20,9 @@ export const Route = createFileRoute("/booking/bookable-items/$globalId/{-$tab}/
         replace: true,
       });
     }
+  },
+  loader: ({ context, params }) => {
+    void context.queryClient.ensureQueryData(bookingConfigurationTargetQuery(params.globalId)).catch(() => undefined);
   },
   component: BookableItemPage,
 });

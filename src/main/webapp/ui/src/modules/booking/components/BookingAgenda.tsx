@@ -10,7 +10,7 @@ import {
   groupBookingsByStartDate,
 } from "@/modules/booking/domain/bookingAgenda";
 import { useBookingTimeFormat } from "@/modules/booking/domain/bookingDisplayPreferences";
-import { bookingLocale, currentWallClock } from "@/modules/booking/domain/bookingTime";
+import { bookingDisplayLocale, currentWallClock } from "@/modules/booking/domain/bookingTime";
 import { BookingSummaryCard } from "./BookingSummaryCard";
 
 type ControlledExpansion = {
@@ -37,7 +37,7 @@ export function BookingAgenda(props: BookingAgendaProps) {
   const [localExpandedIds, setLocalExpandedIds] = useState<ReadonlySet<number>>(() => new Set());
   const bookingIds = new Set(props.bookings.map(({ id }) => id));
   const expandedIds = props.expandedIds ?? new Set([...localExpandedIds].filter((id) => bookingIds.has(id)));
-  const locale = bookingLocale();
+  const locale = bookingDisplayLocale(timeFormat);
   const groups = groupBookingsByStartDate(props.bookings, props.timeZone);
   const todayDate = currentWallClock(Temporal.Instant.fromEpochMilliseconds(props.now), props.timeZone).date;
   const currentYear = Temporal.PlainDate.from(todayDate).year;

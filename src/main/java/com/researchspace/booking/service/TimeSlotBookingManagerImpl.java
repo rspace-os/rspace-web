@@ -23,9 +23,7 @@ import com.researchspace.model.booking.TimeSlotBooking;
 import com.researchspace.model.collection.AccessContext;
 import com.researchspace.model.collection.AccessResult;
 import com.researchspace.model.collection.CollectionDescription;
-import com.researchspace.model.collection.FieldSelection;
 import com.researchspace.model.collection.FilterExpression;
-import com.researchspace.model.collection.IncludeTree;
 import com.researchspace.model.collection.Operator;
 import com.researchspace.model.collection.RelationshipReadAccess;
 import com.researchspace.model.collection.ResourcePage;
@@ -40,6 +38,7 @@ import jakarta.persistence.OptimisticLockException;
 import jakarta.ws.rs.NotFoundException;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -116,7 +115,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
   @Override
   public ResourcePage<TimeSlotBooking> getBookings(
       ResourceRequest request, User actor, RsqlCollectionQuery.Predicate restriction) {
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(actor);
     ResourceRequest authorized = authorizeRead(bookingDescription, request, actor);
     ResourcePage<TimeSlotBooking> page =
         restriction == null
@@ -128,14 +127,14 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
 
   @Override
   public long countBookings(ResourceRequest request, User actor) {
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(actor);
     return bookingDao.countReadableResources(
         authorizeRead(bookingDescription, request, actor), targetAccess(actor));
   }
 
   @Override
   public Optional<TimeSlotBooking> getBooking(Long id, User actor) {
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(actor);
     Optional<TimeSlotBooking> booking =
         bookingDao
             .getReadableResources(
@@ -149,7 +148,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
 
   @Override
   public void requireCanViewAudit(TimeSlotBooking booking, User actor) {
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(actor);
     requireCapability(
         booking.getBookingConfiguration(), actor, BookingResourceRoleScheme.VIEW_AUDIT);
   }
@@ -216,7 +215,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
   }
 
   private Date calendarCutoff(User actor, Date refreshedAt, int maxEvents) {
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(actor);
     Objects.requireNonNull(refreshedAt, "Calendar refresh time");
     if (maxEvents < 1) {
       throw new IllegalArgumentException("Calendar event limit must be positive");
@@ -241,8 +240,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
   @Override
   public Optional<TimeSlotBooking> replayCreate(
       Create create, String key, User subject, User actor) {
-    requireAuthenticated(subject);
-    requireAuthenticated(actor);
+    BookingAccessGuards.requireActive(subject, actor);
     Optional<TimeSlotBooking> existing = bookingDao.findByCreatorAndKey(actor.getId(), key);
     existing.ifPresent(
         booking -> {
@@ -260,7 +258,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
 
   @Override
   public TimeSlotBooking createBooking(Create create, String key, User subject, User actor) {
-    requireAuthenticated(subject);
+    BookingAccessGuards.requireActive(subject, actor);
     Objects.requireNonNull(create, "Create booking command");
     requireInstrument(create.target());
     validateWindow(create.start(), create.end());
@@ -270,14 +268,12 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
                 () -> configurationDao.lockActiveByTarget(create.target().reference()))
             .filter(BookingConfiguration::isEnabled)
             .orElseThrow(BookingTargetUnavailableException::new);
-    if (!accessManager
-        .resolveForMutation(configuration, subject)
-        .hasCapability(
-            create.kind() == BookingEventKind.MAINTENANCE
-                ? BookingResourceRoleScheme.CREATE_BLOCKOUT
-                : BookingResourceRoleScheme.CREATE_BOOKING)) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
-    }
+    BookingItemPermissions.requireForMutation(
+        accessManager.resolveForMutation(configuration, subject),
+        create.kind() == BookingEventKind.MAINTENANCE
+            ? BookingResourceRoleScheme.CREATE_BLOCKOUT
+            : BookingResourceRoleScheme.CREATE_BOOKING,
+        BookingTargetUnavailableException::new);
     BookingSchedulingPolicy.ConflictInterval conflict =
         validateScheduling(configuration, create.kind(), create.start(), create.end());
     requireNoConflict(
@@ -286,7 +282,8 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
         create.end(),
         conflict,
         null,
-        conflictingKinds(configuration, create.kind()));
+        conflictingKinds(configuration, create.kind()),
+        create.kind());
 
     validateWindow(create.start(), create.end());
     Date now = new Date();
@@ -329,7 +326,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
 
   private Optional<TimeSlotBooking> updateBooking(
       Long id, Patch patch, Long expectedVersion, User subject, User actor) {
-    requireAuthenticated(subject);
+    BookingAccessGuards.requireActive(subject, actor);
     Objects.requireNonNull(patch, "Patch booking command");
     String cancellationReason = normalizeCancellationReason(patch.cancellationReason());
     validateCancellationReason(cancellationReason, patch.state());
@@ -371,6 +368,8 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
               if (!booking.getStartTime().toInstant().isAfter(clock.instant())) {
                 throw new BookingStateTransitionException();
               }
+              Instant previousStart = booking.getStartTime().toInstant();
+              Instant previousEnd = booking.getEndTime().toInstant();
               Date start = patch.start() == null ? booking.getStartTime() : patch.start();
               Date end = patch.end() == null ? booking.getEndTime() : patch.end();
               boolean intervalChanged =
@@ -388,7 +387,8 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
                     end,
                     conflict,
                     booking.getId(),
-                    conflictingKinds(configuration, booking.getKind()));
+                    conflictingKinds(configuration, booking.getKind()),
+                    booking.getKind());
               }
               if (patch.purposeSupplied()) {
                 validatePurpose(patch.purpose());
@@ -412,8 +412,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
                 bookingNotificationService.notify(
                     saved, actor, NotificationType.NOTIFICATION_BOOKING_CANCELLED);
               } else if (booking.getKind() == BookingEventKind.BOOKING && intervalChanged) {
-                bookingNotificationService.notify(
-                    saved, actor, NotificationType.NOTIFICATION_BOOKING_CHANGED);
+                bookingNotificationService.notifyChanged(saved, actor, previousStart, previousEnd);
               }
               events.publishEvent(
                   new TimeSlotBookingAuditEvent(actor, subject, saved, AuditAction.WRITE));
@@ -510,7 +509,8 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
       Date end,
       BookingSchedulingPolicy.ConflictInterval buffered,
       Long excludedId,
-      Set<BookingEventKind> includedKinds) {
+      Set<BookingEventKind> includedKinds,
+      BookingEventKind requestedKind) {
     Optional<TimeSlotBooking> overlap =
         BookingCurrentReads.read(
             () ->
@@ -519,24 +519,31 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
     if (overlap.isPresent()) {
       throw new BookingOverlapException(ConflictingEvent.of(overlap.get()));
     }
-    if (buffered.start().getTime() == start.getTime()
-        && buffered.end().getTime() == end.getTime()) {
-      return;
-    }
-    Optional<TimeSlotBooking> bufferConflict =
-        BookingCurrentReads.read(
-            () ->
-                bookingDao.findFirstOverlap(
-                    configuration.getId(),
-                    buffered.start(),
-                    buffered.end(),
-                    excludedId,
-                    includedKinds));
-    if (bufferConflict.isPresent()) {
-      throw new BookingBufferConflictException(
-          ConflictingEvent.of(bufferConflict.get()),
-          configuration.getBufferBeforeMinutes(),
-          configuration.getBufferAfterMinutes());
+    long before = configuration.getBufferBeforeMinutes();
+    long after = configuration.getBufferAfterMinutes();
+    if (before + after == 0) return;
+    for (BookingEventKind existingKind : includedKinds) {
+      boolean maintenance = requestedKind == BookingEventKind.MAINTENANCE;
+      if (maintenance && existingKind == BookingEventKind.MAINTENANCE) continue;
+      long startGap =
+          maintenance ? after : existingKind == BookingEventKind.BOOKING ? before + after : before;
+      long endGap =
+          maintenance ? before : existingKind == BookingEventKind.BOOKING ? before + after : after;
+      Date searchStart = Date.from(start.toInstant().minus(startGap, ChronoUnit.MINUTES));
+      Date searchEnd = Date.from(end.toInstant().plus(endGap, ChronoUnit.MINUTES));
+      Optional<TimeSlotBooking> bufferConflict =
+          BookingCurrentReads.read(
+              () ->
+                  bookingDao.findFirstOverlap(
+                      configuration.getId(),
+                      searchStart,
+                      searchEnd,
+                      excludedId,
+                      Set.of(existingKind)));
+      if (bufferConflict.isPresent()) {
+        throw new BookingBufferConflictException(
+            ConflictingEvent.of(bufferConflict.get()), before, after);
+      }
     }
   }
 
@@ -635,7 +642,8 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
         end,
         conflict,
         booking.getId(),
-        conflictingKinds(configuration, booking.getKind()));
+        conflictingKinds(configuration, booking.getKind()),
+        booking.getKind());
     booking.setState(BookingState.CONFIRMED);
     booking.setCancellationReason(null);
     booking.setUpdatedAt(new Date());
@@ -692,17 +700,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
   }
 
   private static ResourceRequest idRequest(Long id) {
-    return new ResourceRequest(
-        new FilterExpression.Comparison("id", Operator.EQUAL, List.of(id), false),
-        List.of(),
-        new ResourceRequest.Page(1, 1),
-        FieldSelection.all(),
-        IncludeTree.empty());
-  }
-
-  private static void requireAuthenticated(User actor) {
-    if (actor == null) {
-      throw new AuthorizationException("errors.api.v2.authenticationRequired");
-    }
+    return ResourceRequest.unpaged(
+        new FilterExpression.Comparison("id", Operator.EQUAL, List.of(id), false));
   }
 }

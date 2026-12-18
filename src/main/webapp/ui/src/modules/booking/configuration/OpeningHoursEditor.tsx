@@ -87,7 +87,8 @@ function TimeRange({
       step={60}
       required
       disabled={disabled}
-      className="w-32"
+      // Phones use the larger base font, which needs more room for a 12-hour time such as "08:00 AM".
+      className="w-36 shrink-0 md:w-32"
       value={boundary === "end" && hours.end === "24:00" ? "00:00" : hours[boundary]}
       aria-invalid={invalid || undefined}
       aria-describedby={
@@ -105,7 +106,7 @@ function TimeRange({
     <fieldset aria-labelledby={labelledBy} className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         {showTimes && (
-          <div className="flex min-w-0 max-w-full items-center gap-2">
+          <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
             {input("start")}
             <span aria-hidden="true" className="shrink-0 text-muted-foreground">
               {t("settings.openingHours.rangeSeparator")}
@@ -133,7 +134,7 @@ function TimeRange({
 
 /** Seven independent weekday intervals. Closing a day retains its hours for this edit session. */
 export function OpeningHoursEditor({ form, disabled, layout }: { form: FormStore; disabled: boolean; layout: Layout }) {
-  const { t, i18n } = useTranslation("booking");
+  const { t } = useTranslation("booking");
   const id = useId();
   const field = useField(form, { path: ["openingHours"] });
   const entries = Array.isArray(field.input) ? (field.input as OpeningHoursEntry[]) : [];
@@ -166,7 +167,7 @@ export function OpeningHoursEditor({ form, disabled, layout }: { form: FormStore
       >
         {ALL_ISO_WEEKDAYS.map((day) => {
           const entry = entries.find((candidate) => candidate.dayOfWeek === day);
-          const dayName = formatIsoWeekday(day, "long", i18n.language === "cimode" ? "en-US" : i18n.language);
+          const dayName = formatIsoWeekday(day);
           return (
             <li key={day} className="flex flex-wrap items-start gap-x-4 gap-y-2 px-3 py-3">
               <div className="flex min-h-9 w-28 shrink-0 items-center gap-2">

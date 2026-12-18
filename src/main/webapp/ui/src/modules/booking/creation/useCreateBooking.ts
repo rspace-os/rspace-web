@@ -5,10 +5,13 @@ import { useRef } from "react";
 import * as v from "valibot";
 import type { BookingConflict } from "@/modules/booking/domain/availability";
 import { type BookingMutation, createBooking } from "@/modules/booking/domain/booking";
-import { invalidateBookingListOperation } from "@/modules/booking/domain/bookingInvalidation";
+import {
+  invalidateBookingCatalogueQueries,
+  invalidateBookingListOperation,
+} from "@/modules/booking/domain/bookingInvalidation";
 import { MAX_BOOKING_DURATION_MINUTES } from "@/modules/booking/domain/bookingOpeningHours";
 import { formatDurationMinutes } from "@/modules/booking/domain/bookingTime";
-import { ApiV2ProblemError, ApiV2SessionEndedError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { ApiV2ProblemError, ApiV2SessionEndedError, isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import type { ErrorType } from "@/modules/common/api/v2/apiV2Fetch";
 
 import {
@@ -51,7 +54,7 @@ export function bookingProblemDetails(error: unknown): v.InferOutput<typeof Book
 
 /** The server rejected the window because it overlaps, or is within the buffer of, another event. */
 export function isBookingConflictError(error: unknown): boolean {
-  return error instanceof ApiV2ProblemError && (error.code === OVERLAP_CODE || error.code === BUFFER_CODE);
+  return isApiV2Problem(error, { code: [OVERLAP_CODE, BUFFER_CODE] });
 }
 
 /** The event a conflict rejection names, shaped like a client-side conflict so the form can list it. */
@@ -91,6 +94,7 @@ const BOOKING_PROBLEM_KEYS = {
   "errors.booking.timeSlotBooking.overlap": "bookings.errors.overlap",
   [BUFFER_CODE]: "bookings.errors.overlap",
   "errors.booking.timeSlotBooking.granularity": "bookings.errors.granularity",
+  "errors.booking.timeSlotBooking.dayEndMissing": "bookings.errors.dayEndMissingRejected",
   "errors.booking.timeSlotBooking.openingHours": "bookings.errors.openingHours",
   "errors.booking.timeSlotBooking.target.unavailable": "bookings.errors.targetUnavailable",
   "errors.api.v2.forbidden": "bookings.errors.forbidden",
@@ -114,34 +118,27 @@ export function bookingProblemKey(error: unknown): BookingProblemKey {
   return isMappedBookingProblemCode(error.code) ? BOOKING_PROBLEM_KEYS[error.code] : "bookings.errors.generic";
 }
 
+export function bookingCreationProblemKey(
+  error: unknown,
+): ReturnType<typeof bookingProblemKey> | "bookings.errors.outcomeUncertain" {
+  return isBookingOutcomeUncertain(error) ? "bookings.errors.outcomeUncertain" : bookingProblemKey(error);
+}
+
 export function bookingProblemMessage(
   error: unknown,
   t: TFunction<"booking">,
   maxBookingDurationMinutes?: number,
 ): string {
-  if (error instanceof ApiV2ProblemError && error.code === BUFFER_CODE) {
-    const { bufferBeforeMinutes = 0, bufferAfterMinutes = 0 } = bookingProblemDetails(error);
+  if (isApiV2Problem(error, { code: BUFFER_CODE })) {
+    const { bufferBeforeMinutes, bufferAfterMinutes } = bookingProblemDetails(error);
+    if (bufferBeforeMinutes === undefined || bufferAfterMinutes === undefined) {
+      return t("bookings.errors.bufferUnknown");
+    }
     const before = formatDurationMinutes(bufferBeforeMinutes);
     const after = formatDurationMinutes(bufferAfterMinutes);
-    if (bufferBeforeMinutes > 0 && bufferAfterMinutes > 0) {
-      return t("bookings.errors.buffer", {
-        before,
-        after,
-      });
-    }
-    if (bufferBeforeMinutes > 0) {
-      return t("bookings.errors.bufferBefore", {
-        before,
-      });
-    }
-    if (bufferAfterMinutes > 0) {
-      return t("bookings.errors.bufferAfter", {
-        after,
-      });
-    }
-    return t("bookings.errors.bufferUnknown");
+    return t("bookings.errors.buffer", { before, after });
   }
-  if (error instanceof ApiV2ProblemError && error.code === MAXIMUM_DURATION_CODE) {
+  if (isApiV2Problem(error, { code: MAXIMUM_DURATION_CODE })) {
     const limit = bookingProblemDetails(error).maximumDurationMinutes ?? maxBookingDurationMinutes;
     if (limit) return maximumDurationMessage(limit, t);
   }
@@ -154,10 +151,6 @@ function systemDurationMessage(t: TFunction<"booking">): string {
   return t("bookings.errors.duration", {
     duration: formatDurationMinutes(MAX_BOOKING_DURATION_MINUTES, undefined, { largestUnit: "hour" }),
   });
-}
-
-export function bookingCreationProblemKey(error: unknown): BookingProblemKey | "bookings.errors.outcomeUncertain" {
-  return isBookingOutcomeUncertain(error) ? "bookings.errors.outcomeUncertain" : bookingProblemKey(error);
 }
 
 /** The maximum-duration rejection with the limit spelled out, shared with the client-side check. */
@@ -232,28 +225,23 @@ export function useCreateBooking() {
       if (
         isBookingOutcomeUncertain(error) ||
         isBookingConflictError(error) ||
-        (error instanceof ApiV2ProblemError && error.code === "errors.booking.timeSlotBooking.concurrentModification")
+        isApiV2Problem(error, { code: "errors.booking.timeSlotBooking.concurrentModification" })
       ) {
         void Promise.all([
           invalidateListBookings(queryClient),
           invalidateCountBookings(queryClient),
-          invalidateBookingListOperation(queryClient, "catalogue"),
-          invalidateBookingListOperation(queryClient, "availabilityCounts"),
-          invalidateBookingListOperation(queryClient, "locations"),
-          invalidateBookingListOperation(queryClient, "calendarCatalogue"),
+          invalidateBookingCatalogueQueries(queryClient),
           invalidateBookingListOperation(queryClient, "calendarEvents"),
         ]);
       }
-      if (error instanceof ApiV2ProblemError && error.code === "errors.booking.timeSlotBooking.target.unavailable") {
+      if (isApiV2Problem(error, { code: "errors.booking.timeSlotBooking.target.unavailable" })) {
         const id = submission.target.configurationId;
         void Promise.all([
           invalidateListBookingConfigurations(queryClient),
           invalidateCountBookingConfigurations(queryClient),
           invalidateGetBookingConfiguration(queryClient, id),
           invalidateListBookingConfigurationAuditEvents(queryClient, id),
-          invalidateBookingListOperation(queryClient, "catalogue"),
-          invalidateBookingListOperation(queryClient, "availabilityCounts"),
-          invalidateBookingListOperation(queryClient, "calendarCatalogue"),
+          invalidateBookingCatalogueQueries(queryClient),
         ]);
       }
     },

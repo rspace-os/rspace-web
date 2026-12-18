@@ -23,8 +23,11 @@ public interface BookingDisplayPreferencesManager {
   /** Returns the subject's override or the current global Booking display defaults. */
   ResolvedBookingDisplayPreferences get(User subject, User actor);
 
-  /** Returns display preferences when Booking is available to the notification recipient. */
-  Optional<ResolvedBookingDisplayPreferences> getForNotificationRecipient(User recipient);
+  /**
+   * Returns the user's own display preferences, or empty when Booking is not available to them
+   * (inactive account or Booking off), a normal state that callers fall back from.
+   */
+  Optional<ResolvedBookingDisplayPreferences> findWhereAvailable(User user);
 
   /**
    * Resolves display preferences from a recipient whose preferences were loaded in the current

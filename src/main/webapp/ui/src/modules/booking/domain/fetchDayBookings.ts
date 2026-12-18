@@ -1,7 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { queryOptions, skipToken } from "@tanstack/react-query";
 import { isPlainObject, uniq } from "es-toolkit";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { apiV2Fields } from "@/modules/common/api/v2/apiV2Selected";
 import { type ApiV2WhereObject, apiV2WhereToRsql } from "@/modules/common/api/v2/apiV2Where";
 import {
@@ -122,8 +122,7 @@ async function fetchPage(
     signal.throwIfAborted();
     return { ...result, docs: mapSelectedBookings(result.docs) };
   } catch (error) {
-    if (error instanceof ApiV2ProblemError && (error.status === 414 || error.status === 431))
-      throw new CalendarAvailabilityRequestTooLargeError();
+    if (isApiV2Problem(error, { status: [414, 431] })) throw new CalendarAvailabilityRequestTooLargeError();
     throw error;
   }
 }

@@ -19,7 +19,7 @@ import {
   ensureBookingDetails,
 } from "@/modules/booking/domain/booking";
 import { wallClockDraftFromInstants } from "@/modules/booking/domain/bookingTime";
-import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { isApiV2Problem } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   getGetBookingQueryKey,
   getUpdateBookingMutationOptions,
@@ -60,7 +60,7 @@ export default function BookingInlineEditForm() {
 function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
   const { t } = useTranslation(["booking", "common"]);
   const { t: bookingT } = useTranslation("booking");
-  const { booking, displayTimeZone, formId, editButtonRef, announce, refreshBooking } = useBookingEvent();
+  const { booking, displayTimeZone, formId, editButtonRef, reportBookingUpdated, refreshBooking } = useBookingEvent();
   const [base] = useState(booking);
   const [saved, setSaved] = useState(false);
   const [conflict, setConflict] = useState(false);
@@ -70,6 +70,7 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
   const saveButtonRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const configuration = useBookableItemConfiguration(editable(base) ? base.target.globalId : undefined);
+  const dirty = Boolean(draftBridge.formState?.dirty || draftBridge.adjustmentPending || draftBridge.interactionActive);
   const toView = useCallback(() => {
     void navigate({
       to: "/booking/calendar/bookings/$id",
@@ -99,19 +100,17 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
           { cancelRefetch: false },
         );
       }
-      announce(t("bookings.details.edit.saved"));
+      if (updated) reportBookingUpdated(updated, base.target?.value.name ?? t("common:values.unknownItem"));
     },
     onError: async (error) => {
-      if (error instanceof ApiV2ProblemError && error.status === 412) {
+      if (isApiV2Problem(error, { status: 412 })) {
         // The conflict alert focuses itself when it mounts.
         setConflict(true);
         return;
       }
       if (
         isBookingOutcomeUncertain(error) ||
-        (error instanceof ApiV2ProblemError &&
-          (error.code === "errors.api.v2.forbidden" ||
-            error.code === "errors.booking.timeSlotBooking.state.transition"))
+        isApiV2Problem(error, { code: ["errors.api.v2.forbidden", "errors.booking.timeSlotBooking.state.transition"] })
       ) {
         await refreshBooking();
       }
@@ -129,20 +128,18 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
     },
   });
 
-  const dirty = Boolean(draftBridge.formState?.dirty || draftBridge.adjustmentPending || draftBridge.interactionActive);
-
   const { release } = useDirtyNavigationGuard({
     dirty: !saved && editable(booking) && dirty,
     pending: mutation.isPending && !saved,
   });
+
   const resetMutation = mutation.reset;
-  const handleStateChange = useCallback(
-    (state: BookingFormState) => {
-      draftBridge.onStateChange(state);
-      if (mutation.isError && !conflict) resetMutation();
-    },
-    [draftBridge.onStateChange, resetMutation, mutation.isError, conflict],
-  );
+  const handleStateChange = (state: BookingFormState) => {
+    draftBridge.onStateChange(state);
+    if (mutation.isError && !conflict) {
+      resetMutation();
+    }
+  };
 
   const originalDraft = wallClockDraftFromInstants(base.start, base.end, displayTimeZone);
   const availability = useBookingDraftAvailability({
@@ -188,9 +185,9 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
     <>
       <div ref={panelRef} className="min-w-0 @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1">
         <Panel
-          heading={t(
-            base.kind === "MAINTENANCE" ? "bookings.details.edit.maintenanceTitle" : "bookings.details.edit.title",
-          )}
+          heading={
+            base.kind === "MAINTENANCE" ? t("bookings.details.edit.maintenanceTitle") : t("bookings.details.edit.title")
+          }
           headingId="booking-details-heading"
           headingRef={focusOnMount}
           action={
@@ -275,6 +272,7 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
         <div className="min-w-0 @4xl:col-start-2 @4xl:row-start-2">
           <BookingDayTimelineAside
             target={configuration.data}
+            eventKind={base.kind === "MAINTENANCE" ? "MAINTENANCE" : "BOOKING"}
             formContainerRef={panelRef}
             draft={draftBridge.draft ?? originalDraft}
             timezone={displayTimeZone}

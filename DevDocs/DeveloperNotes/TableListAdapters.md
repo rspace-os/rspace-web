@@ -33,26 +33,22 @@ Unrelated OpenAPI properties and extensions do not need table-specific validatio
 
 Use this procedure for most new tables.
 
-### 1. Define the document schema
+### 1. Use the generated read schema
 
-Sparse REST API v2 responses omit unselected fields. Make these fields optional in the schema.
-
-Keep the ID and title fields required when every table request selects them.
+Import the model and component schema generated from the backend contract. For an
+instrument table, these are:
 
 ```ts
-import * as v from "valibot";
-
-export const ExperimentSchema = v.object({
-  id: v.string(),
-  title: v.string(),
-  owner: v.optional(v.string()),
-  ownerId: v.optional(v.number()),
-  enabled: v.optional(v.boolean()),
-  modifiedAt: v.optional(v.string()),
-});
-
-export type Experiment = v.InferOutput<typeof ExperimentSchema>;
+import type { InstrumentsRead } from "@/modules/common/api/v2/generated/models";
+import { InstrumentsReadSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 ```
+
+Generated reads permit sparse responses. The adapter requires the selected fields at
+runtime with `v.required(v.pick(...))`; do not duplicate the response schema. A domain
+row type with different values or relationships supplies an explicit `mapDocument`.
+
+The fictional configuration below assumes an `ExperimentsRead` model generated after
+adding that backend resource. Real tables import their resource's generated model.
 
 ### 2. Define one collection configuration
 
@@ -116,7 +112,7 @@ export const experimentConfig = {
       readOnly: true,
     },
   ],
-} satisfies CollectionConfig<Experiment>;
+} satisfies CollectionConfig<ExperimentsRead>;
 ```
 
 The adapter replaces field capabilities with the generated API rules. The table cannot offer an unsupported sort or filter.
@@ -209,12 +205,12 @@ You can split large configuration parts into files. Keep the final exported valu
 ```ts
 export const experimentFields = [
   // Field entries.
-] satisfies CollectionConfig<Experiment>["fields"];
+] satisfies CollectionConfig<ExperimentsRead>["fields"];
 
 export const experimentConfig = {
   // Collection settings.
   fields: experimentFields,
-} satisfies CollectionConfig<Experiment>;
+} satisfies CollectionConfig<ExperimentsRead>;
 ```
 
 ### 3. Add custom renderers when required
@@ -268,7 +264,7 @@ and `dataScope`, never cache keys. Identity changes reload through the token pro
 The hook reads the resource fields, filters, sort rules, and limits from
 `modules/common/api/v2/generated/tableListMetadata.ts`, which `pnpm run generate:api-v2` writes from the
 OpenAPI document (`scripts/api-v2-valibot/tableMetadata.ts`). It creates REST API v2 query parameters,
-sends the collection request through its registry entry, and returns mapped rows and a row count.
+sends the collection request through its generated registry operation, and returns mapped rows and a row count.
 
 The metadata ships with the frontend build, so it changes only when `generate:api-v2` runs again and the frontend is rebuilt.
 
@@ -307,8 +303,11 @@ endpoints, and [Collection forms](./CollectionForms.md) for create and edit form
 collection fields.
 
 API v2 tables load count-free pages and request `totals=true` separately once per
-filter/sort combination. The total uses the generated collection key with `totals: true` and a fixed first page.
-Generated invalidation refreshes both page and total queries.
+filter/sort combination. The total uses the same `api-v2` resource, endpoint and
+authorization prefix as page queries, without paging or column projection in its
+key. Invalidate that prefix after writes to refresh both the current page and its
+total. Until the total arrives, pagination shows “of many”; next-page availability
+always follows the page response's `hasNextPage`.
 
 When wire and domain objects differ, pass `mapDocument` with the generated schema.
 The adapter validates `v.required(v.pick(schema, selected))` before invoking the mapper.

@@ -5,11 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.api.v2.json.ApiV2JsonBody;
-import com.researchspace.api.v2.json.ApiV2JsonMappers;
 import com.researchspace.service.MessageSourceUtils;
 import jakarta.servlet.RequestDispatcher;
 import java.util.List;
@@ -21,7 +19,6 @@ import org.springframework.context.support.StaticMessageSource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
-import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
@@ -207,11 +204,8 @@ class ApiV2PreHandlerProblemResolverTest {
   private MockMvc bodyMvc() {
     StaticMessageSource source = new StaticMessageSource();
     source.addMessage("errors.api.v2.invalidRequest", Locale.ENGLISH, "Invalid request");
-    MappingJackson2HttpMessageConverter converter = new MappingJackson2HttpMessageConverter();
-    converter.getObjectMapper().enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
-    ApiV2JsonMappers.register(converter);
     return MockMvcBuilders.standaloneSetup(new BodyController())
-        .setMessageConverters(converter)
+        .setMessageConverters(ApiV2ProblemTestSupport.bodyConverter())
         .setControllerAdvice(
             new ApiV2ControllerAdvice(
                 new MessageSourceUtils(source),

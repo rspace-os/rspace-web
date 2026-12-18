@@ -25,7 +25,8 @@ import org.springframework.web.method.ControllerAdviceBean;
 class BookingApiV2ConcurrencyAdviceTest {
   private final MessageSourceUtils messages = mock(MessageSourceUtils.class);
   private final BookingApiV2ControllerAdvice advice =
-      new BookingApiV2ControllerAdvice(messages, new ApiV2ProblemFactory(messages));
+      new BookingApiV2ControllerAdvice(
+          messages, new ApiV2ProblemFactory(messages), mock(BookingViewerClock.class));
 
   @Test
   void appliesToBookingControllers() {

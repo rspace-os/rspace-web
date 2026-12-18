@@ -81,7 +81,7 @@ describe("createApiV2CollectionAdapter", () => {
   it("validates the selected fields only", () => {
     const selected = adapter.selectedFields(state);
     const sparse = [{ id: "1", title: "A", owner: "Ada", enabled: true }];
-    const envelope = { ...v2ListEnvelope(sparse), totalDocs: 1, limit: 10 };
+    const envelope = v2ListEnvelope(sparse, { limit: 10, totals: 1 });
 
     expect(adapter.parseResponse({ ...envelope, docs: sparse }, selected)).toEqual({
       rows: sparse,

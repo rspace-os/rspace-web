@@ -20,7 +20,7 @@ import com.researchspace.api.v2.auth.ApiV2Caller;
 import com.researchspace.api.v2.controller.ApiV2ControllerAdvice;
 import com.researchspace.api.v2.controller.ApiV2PreHandlerProblemResolver;
 import com.researchspace.api.v2.controller.ApiV2ProblemFactory;
-import com.researchspace.api.v2.json.ApiV2JsonMappers;
+import com.researchspace.api.v2.controller.ApiV2ProblemTestSupport;
 import com.researchspace.booking.service.BookingNotificationSubscriptionConflictException;
 import com.researchspace.booking.service.BookingNotificationSubscriptionManager;
 import com.researchspace.booking.service.BookingNotificationSubscriptionManager.PreferenceChanges;
@@ -58,17 +58,19 @@ class BookingNotificationSubscriptionControllerTest {
 
   @BeforeEach
   void setUp() {
-    MappingJackson2HttpMessageConverter jsonConverter = new MappingJackson2HttpMessageConverter();
-    ApiV2JsonMappers.register(
-        jsonConverter,
-        BookingNotificationSubscriptionController.PreferenceReplacement.class,
-        BookingNotificationSubscriptionController.SubscriptionReplacement.class,
-        BookingNotificationSubscriptionController.Lookup.class);
+    MappingJackson2HttpMessageConverter jsonConverter =
+        ApiV2ProblemTestSupport.bodyConverter(
+            BookingNotificationSubscriptionController.PreferenceReplacement.class,
+            BookingNotificationSubscriptionController.SubscriptionReplacement.class,
+            BookingNotificationSubscriptionController.Lookup.class);
     mvc =
         MockMvcBuilders.standaloneSetup(new BookingNotificationSubscriptionController(manager))
             .setControllerAdvice(
                 new ApiV2ControllerAdvice(messages(), new ApiV2ProblemFactory(messages())),
-                new BookingApiV2ControllerAdvice(messages(), new ApiV2ProblemFactory(messages())))
+                new BookingApiV2ControllerAdvice(
+                    messages(),
+                    new ApiV2ProblemFactory(messages()),
+                    mock(BookingViewerClock.class)))
             .setMessageConverters(jsonConverter, new WebConfig.YamlJackson2HttpMessageConverter())
             .build();
   }
