@@ -966,9 +966,47 @@ function _getSnapGeneTemplate(id, oldIconSrc) {
   return $newAttachmentDiv;
 }
 
+/*
+ * URL of a script that the page loads on first use, versioned by the JSP (#onDemandScripts),
+ * or its plain path on pages without that element.
+ */
+function _onDemandScriptUrl(key, path) {
+  var holder = document.getElementById('onDemandScripts');
+  return (holder && holder.dataset[key]) || path;
+}
+
+function _loadPrism() {
+  if (window.Prism && window.Prism.highlightElement) {
+    return Promise.resolve();
+  }
+  // stops Prism highlighting the whole page itself once loaded
+  window.Prism = window.Prism || {};
+  window.Prism.manual = true;
+  return RS.loadScriptOnce(_onDemandScriptUrl('prism', '/scripts/tinymce/tinymce5109/plugins/codesample/js/prism.js'));
+}
+
+function _loadTableExport() {
+  if ($.fn.tableExport) {
+    return Promise.resolve();
+  }
+  // tableexport reads window.saveAs when it runs
+  return RS.loadScriptOnce(_onDemandScriptUrl('fileSaver', '/scripts/bower_components/file-saverjs/FileSaver.js'))
+    .then(function () {
+      return RS.loadScriptOnce(_onDemandScriptUrl('tableExport', '/scripts/bower_components/tableexport.js/dist/js/tableexport.js'));
+    });
+}
+
 function applyCodeSampleHighlights($node) {
-  $node.find('pre[class*="language-"]').each(function () {
-    Prism.highlightElement(this);
+  var $codeSamples = $node.find('pre[class*="language-"]');
+  if ($codeSamples.length === 0) {
+    return Promise.resolve();
+  }
+  return _loadPrism().then(function () {
+    $codeSamples.each(function () {
+      Prism.highlightElement(this);
+    });
+  }, function (error) {
+    console.warn('Code samples not highlighted', error);
   });
 }
 
@@ -1741,7 +1779,10 @@ function addDownloadButtonToTables($tables) {
       on: {
         click: function (e) {
           var $table = $(this).siblings('table');
-          if ($table.is('table')) {
+          if (!$table.is('table')) {
+            return;
+          }
+          _loadTableExport().then(function () {
             var exportOptions = { formats: ['csv'], exportButtons: false };
             if ($table.hasClass('rsCalcTable')) {
               exportOptions.headers = false;
@@ -1751,7 +1792,9 @@ function addDownloadButtonToTables($tables) {
             var tableid = $table.attr('id');
             var exportData = rs_tableExport.getExportData()[tableid].csv;
             rs_tableExport.export2file(exportData.data, exportData.mimeType, exportData.filename, exportData.fileExtension);
-          }
+          }, function (error) {
+            console.warn('Table export failed to load', error);
+          });
         }
       }
     });
