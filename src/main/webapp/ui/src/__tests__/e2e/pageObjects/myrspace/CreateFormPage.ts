@@ -1,4 +1,4 @@
-import type { Locator } from "@playwright/test";
+import type { FrameLocator, Locator } from "@playwright/test";
 import {
   FieldEditorDialogComponent,
   type FormFieldType,
@@ -37,7 +37,8 @@ export class CreateFormPage extends BasePage {
   }
 
   async rename(name: string): Promise<void> {
-    await this.page.getByText("Name: Untitled", { exact: true }).click();
+    // The click handler is on the name itself, not on the "Name:" label beside it.
+    await this.page.locator("#documentName").getByText("Untitled", { exact: true }).click();
     const dialog = this.page.getByRole("dialog", { name: "Rename" });
     await dialog.getByRole("textbox", { name: "Please enter a new name" }).fill(name);
     await dialog.getByRole("button", { name: "Rename" }).click();
@@ -68,6 +69,10 @@ export class CreateFormPage extends BasePage {
 
   fieldRow(name: string): Locator {
     return this.page.getByRole("row").filter({ has: this.page.getByText(name, { exact: false }) });
+  }
+
+  textFieldPreview(name: string): FrameLocator {
+    return this.fieldRow(name).locator("iframe").contentFrame();
   }
 
   fieldRowAt(index: number): Locator {
