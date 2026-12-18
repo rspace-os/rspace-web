@@ -24,6 +24,12 @@ You can find our official changelog at https://documentation.researchspace.com/a
 
 - RSDEV-2064 barcode API limits the generated image size
 
+### Server
+
+- RSpace now bundles the MariaDB Connector/J JDBC driver instead of MySQL Connector/J. `jdbc:mysql:` URLs and
+  `com.mysql` driver class names in `deployment.properties` still work but are deprecated. See the
+  [Migrating-RSpace-to-MariaDB-Connector-J.md](Migrating-RSpace-to-MariaDB-Connector-J.md) guide.
+
 # 2.29.0 2026-12-08
 
 ### Server
