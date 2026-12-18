@@ -8,7 +8,6 @@ import com.researchspace.model.EcatChemistryFile;
 import com.researchspace.model.RSChemElement;
 import com.researchspace.model.dtos.chemistry.ChemicalExportFormat;
 import com.researchspace.model.dtos.chemistry.ChemicalExportType;
-import com.researchspace.service.ChemistryService;
 import com.researchspace.service.FileDuplicateStrategy;
 import com.researchspace.service.IApplicationInitialisor;
 import com.researchspace.service.chemistry.ChemistryClientException;
@@ -27,20 +26,33 @@ import org.apache.commons.lang3.ArrayUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationContext;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
+/**
+ * Regenerates the images of MOL and KET chemistry elements when {@code
+ * chemistry.service.reGenerateOpenSourceImages} is true.
+ *
+ * <p>Elements are processed in pages of {@link #pageSize} ids, each page in its own {@code
+ * REQUIRES_NEW} transaction, so memory stays bounded and a failure rolls back only its page;
+ * earlier pages stay committed and a rerun starts again from the first element.
+ *
+ * <p>When called inside an actual transaction (the startup transaction of {@link
+ * GlobalInitManagerImpl}), regeneration runs after that transaction commits, so no page waits on a
+ * row the startup transaction holds, such as a new file store root. If that transaction does not
+ * commit, regeneration is skipped and a warning is logged. Without a surrounding transaction it
+ * runs at once. A page failure throws {@link IllegalStateException} naming the format and id range.
+ */
 @NoArgsConstructor
 @Slf4j
-@Transactional
 public class ChemistryImageUpdateInitialisor implements IApplicationInitialisor {
 
   @Value("${chemistry.service.reGenerateOpenSourceImages}")
   @Setter(AccessLevel.PACKAGE)
   private boolean reGenerateImages;
-
-  @Autowired
-  @Setter(AccessLevel.PACKAGE)
-  ChemistryService chemistryService;
 
   @Autowired
   @Setter(AccessLevel.PACKAGE)
@@ -58,7 +70,15 @@ public class ChemistryImageUpdateInitialisor implements IApplicationInitialisor 
   @Setter(AccessLevel.PACKAGE)
   FileStore compositeFileStore;
 
-  int updatedImages = 0;
+  private TransactionTemplate pageTransaction;
+
+  int pageSize = 200;
+
+  @Autowired
+  void setTransactionManager(PlatformTransactionManager transactionManager) {
+    pageTransaction = new TransactionTemplate(transactionManager);
+    pageTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+  }
 
   @Override
   public void onInitialAppDeployment() {}
@@ -72,36 +92,109 @@ public class ChemistryImageUpdateInitialisor implements IApplicationInitialisor 
       log.info("'chemistry.service.reGenerateOpenSourceImages' set to false, regeneration skipped");
       return;
     }
-    log.info("running chemistry image update initialisor");
+    if (TransactionSynchronizationManager.isSynchronizationActive()
+        && TransactionSynchronizationManager.isActualTransactionActive()) {
+      log.info("chemistry image regeneration will run after the startup transaction commits");
+      TransactionSynchronizationManager.registerSynchronization(
+          new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+              regenerateAll();
+            }
 
-    // chemicals added as files are MOL format
-    List<RSChemElement> molsToUpdate =
-        chemistryService.getAllChemicalsByFormat(ChemElementsFormat.MOL);
-    for (RSChemElement chemElement : molsToUpdate) {
-      // oldest RSpace databases may have MOL elements without connected ecatChemistryFile
-      if (chemElement.getEcatChemFileId() != null) {
-        EcatChemistryFile chemistryFile = ecatChemistryFileDao.get(chemElement.getEcatChemFileId());
-        updateImage(
-            chemElement,
-            chemistryFile.getChemString(),
-            FileNameUtils.getExtension(Path.of(chemistryFile.getFileName())));
-      }
+            @Override
+            public void afterCompletion(int status) {
+              if (status != STATUS_COMMITTED) {
+                log.warn(
+                    "chemistry image regeneration skipped: the surrounding transaction did not"
+                        + " commit");
+              }
+            }
+          });
+    } else {
+      regenerateAll();
     }
-
-    // chemicals drawn in the chemical editor are in KET format
-    List<RSChemElement> ketToUpdate =
-        chemistryService.getAllChemicalsByFormat(ChemElementsFormat.KET);
-    for (RSChemElement chemElement : ketToUpdate) {
-      updateImage(chemElement, chemElement.getChemElements(), "ket");
-    }
-
-    log.info(
-        "re-generated {} out of {} open-source chemistry images.",
-        updatedImages,
-        molsToUpdate.size() + ketToUpdate.size());
   }
 
-  private void updateImage(
+  private void regenerateAll() {
+    log.info("running chemistry image update initialisor");
+    // chemicals added as files are MOL format, chemicals drawn in the editor are KET
+    PageResult mol = regenerateFormat(ChemElementsFormat.MOL);
+    PageResult ket = regenerateFormat(ChemElementsFormat.KET);
+    log.info(
+        "re-generated {} out of {} open-source chemistry images.",
+        mol.updated() + ket.updated(),
+        mol.idCount() + ket.idCount());
+  }
+
+  private PageResult regenerateFormat(ChemElementsFormat format) {
+    log.info("re-generating {} chemistry images", format);
+    long afterId = 0;
+    int idCount = 0;
+    int updated = 0;
+    int pages = 0;
+    while (true) {
+      final long cursor = afterId;
+      IdRange range = new IdRange();
+      PageResult page;
+      try {
+        page = pageTransaction.execute(status -> regeneratePage(format, cursor, range));
+      } catch (RuntimeException e) {
+        throw new IllegalStateException(failureMessage(format, cursor, range), e);
+      }
+      pages++;
+      idCount += page.idCount();
+      updated += page.updated();
+      if (page.idCount() < pageSize) {
+        break;
+      }
+      afterId = range.last;
+    }
+    log.info(
+        "re-generated {} out of {} {} chemistry images in {} pages",
+        updated,
+        idCount,
+        format,
+        pages);
+    return new PageResult(idCount, updated);
+  }
+
+  private PageResult regeneratePage(ChemElementsFormat format, long afterId, IdRange range) {
+    List<Long> ids = rsChemElementDao.getIdPageWithFormat(format, afterId, pageSize);
+    if (ids.isEmpty()) {
+      return new PageResult(0, 0);
+    }
+    range.first = ids.get(0);
+    range.last = ids.get(ids.size() - 1);
+    log.debug("re-generating {} chemistry images with ids {}..{}", format, range.first, range.last);
+    int updated = 0;
+    for (RSChemElement chemElement : rsChemElementDao.getByIds(ids)) {
+      if (format == ChemElementsFormat.MOL) {
+        // oldest RSpace databases may have MOL elements without connected ecatChemistryFile
+        if (chemElement.getEcatChemFileId() != null) {
+          EcatChemistryFile chemistryFile =
+              ecatChemistryFileDao.get(chemElement.getEcatChemFileId());
+          if (updateImage(
+              chemElement,
+              chemistryFile.getChemString(),
+              FileNameUtils.getExtension(Path.of(chemistryFile.getFileName())))) {
+            updated++;
+          }
+        }
+      } else if (updateImage(chemElement, chemElement.getChemElements(), "ket")) {
+        updated++;
+      }
+    }
+    return new PageResult(ids.size(), updated);
+  }
+
+  private static String failureMessage(ChemElementsFormat format, long afterId, IdRange range) {
+    String position =
+        range.first == null ? "ids after " + afterId : "ids " + range.first + ".." + range.last;
+    return "Chemistry image regeneration failed for " + format + " " + position;
+  }
+
+  private boolean updateImage(
       RSChemElement chemElement, String chemFileContents, String chemFileFormat) {
     try {
       byte[] chemImage =
@@ -123,10 +216,19 @@ public class ChemistryImageUpdateInitialisor implements IApplicationInitialisor 
         }
         chemElement.setDataImage(chemImage);
         rsChemElementDao.save(chemElement);
-        updatedImages++;
+        return true;
       }
     } catch (IOException | ChemistryClientException e) {
-      log.warn("problem re-generating the image for RSChemElement with id: " + chemElement.getId());
+      log.warn(
+          "problem re-generating the image for RSChemElement with id: {}", chemElement.getId(), e);
     }
+    return false;
   }
+
+  private static final class IdRange {
+    private Long first;
+    private Long last;
+  }
+
+  private record PageResult(int idCount, int updated) {}
 }
