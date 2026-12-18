@@ -249,6 +249,25 @@ public class RecordSigningManagerImpl implements RecordSigningManager {
   }
 
   @Override
+  public boolean hasPendingWitnessRequest(Long recordId, User user) {
+    Signature signature = signatureDao.getSignatureByRecordId(recordId);
+    Witness witness = signature == null ? null : getWitnessedBy(recordId, user);
+    if (witness == null || witness.isWitnessed() || witness.isDeclined()) {
+      return false;
+    }
+    MessageOrRequest request = signature.getWitnessRequest();
+    if (request == null) {
+      return true;
+    }
+    return !CommunicationStatus.CANCELLED.equals(request.getStatus())
+        && request.getRecipients().stream()
+            .noneMatch(
+                target ->
+                    user.equals(target.getRecipient())
+                        && CommunicationStatus.REJECTED.equals(target.getStatus()));
+  }
+
+  @Override
   public boolean isSigned(Long recordId) {
     BaseRecord record = recordDao.get(recordId);
     return record.isSigned();
