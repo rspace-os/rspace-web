@@ -462,18 +462,23 @@ public class IrodsHttpApi {
         form.add("truncate", offset == 0 ? "1" : "0");
         form.add("bytes", chunk);
         DataObject stored;
+        boolean accepted = false;
         try {
           expectSuccess("write", post("write", headers, form));
+          accepted = true;
           // the server answers success without testing its last block or the close, and the next
           // chunk at its own offset would hide a lost tail behind the right final size
           stored =
               dataObjectByPath(path)
                   .orElseThrow(() -> new IOException("No iRODS object after a write"));
         } catch (IOException e) {
-          if (confirmed == null) {
-            throw e;
+          if (confirmed != null) {
+            throw new PartlyWrittenException(confirmed.id(), e);
           }
-          throw new PartlyWrittenException(confirmed.id(), e);
+          if (accepted) {
+            throw new UnconfirmedWriteException(e);
+          }
+          throw e;
         }
         offset += chunk.length;
         if (stored.size() != offset) {
@@ -486,8 +491,23 @@ public class IrodsHttpApi {
     }
   }
 
+  /** A write iRODS accepted at least part of: some or all of the bytes may be at the path. */
+  public static class UnconfirmedWriteException extends IOException {
+    public UnconfirmedWriteException(IOException cause) {
+      this("iRODS accepted a write whose result could not be confirmed", cause);
+    }
+
+    UnconfirmedWriteException(String message, Throwable cause) {
+      super(message, cause);
+    }
+
+    UnconfirmedWriteException(String message) {
+      super(message);
+    }
+  }
+
   /** A write stopped after iRODS had confirmed part of it, as the object with this id. */
-  public static class PartlyWrittenException extends IOException {
+  public static class PartlyWrittenException extends UnconfirmedWriteException {
     private final long id;
 
     public PartlyWrittenException(long id, IOException cause) {

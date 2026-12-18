@@ -935,6 +935,25 @@ class IrodsHttpClientTest {
     verify(api, never()).dataObjectById(anyLong());
   }
 
+  // iRODS accepted the first chunk but its lookup failed: a one-chunk file may be all there
+  @Test
+  void aDirectWriteWhoseFirstChunkCannotBeConfirmedNamesTheFile(@TempDir Path dir)
+      throws Exception {
+    File source = file(dir, "a.txt", "abc");
+    aFreeNameIn(source, false);
+    when(api.write(source, TARGET))
+        .thenThrow(new IrodsHttpApi.UnconfirmedWriteException(new IOException("catalog down")));
+
+    ApiExternalStorageOperationInfo info = move(source);
+
+    assertFalse(info.getSucceeded());
+    assertEquals(
+        "RSpace could not confirm the move. The file may have been stored in the destination"
+            + " folder as a.txt; check it in iRODS before you try again.",
+        info.getReason());
+    verify(api, never()).remove(anyString());
+  }
+
   // without an id, what is at the name could be another client's file: nothing is claimed about it
   @Test
   void aDirectWriteIrodsRefusesRemovesNothing(@TempDir Path dir) throws Exception {
