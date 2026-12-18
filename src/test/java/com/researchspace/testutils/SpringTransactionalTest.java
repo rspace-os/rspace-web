@@ -223,6 +223,14 @@ public abstract class SpringTransactionalTest extends BaseManagerTestCaseBase {
 
   /** Hibernate statistics of one entity class for the action, run on an empty session and cache. */
   protected EntityStatistics entityStatisticsFor(Class<?> entity, Executable action) {
+    return statisticsFor(action).getEntityStatistics(entity.getName());
+  }
+
+  /**
+   * Hibernate statistics for the action, run on an empty session and cache. Read them before the
+   * next call, which clears them.
+   */
+  protected Statistics statisticsFor(Executable action) {
     flushDatabaseState();
     clearSessionAndEvictAll();
     sessionFactory.getCache().evictAllRegions();
@@ -233,7 +241,7 @@ public abstract class SpringTransactionalTest extends BaseManagerTestCaseBase {
     try {
       action.execute();
       flushDatabaseState();
-      return stats.getEntityStatistics(entity.getName());
+      return stats;
     } catch (Throwable e) {
       return ExceptionUtils.rethrow(e);
     } finally {
