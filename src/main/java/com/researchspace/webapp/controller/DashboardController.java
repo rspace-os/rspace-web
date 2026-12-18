@@ -348,7 +348,7 @@ public class DashboardController extends BaseController {
       return null;
     }
     try {
-      return ZoneId.of(timeZone.getID());
+      return timeZone.toZoneId();
     } catch (DateTimeException ex) {
       return null;
     }

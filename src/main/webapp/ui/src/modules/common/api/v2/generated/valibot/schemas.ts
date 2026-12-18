@@ -54,6 +54,7 @@ export const BookingOwnerHealthSchema = native.BookingOwnerHealth;
 export const BookingSettingsDocumentSchema = native.BookingSettingsDocument;
 export const BookingSettingsPatchSchema = native.BookingSettingsPatch;
 export const BookingStateSchema = native.BookingState;
+export const BookingTimeFormatSchema = native.BookingTimeFormat;
 export const BookingTimezoneModeSchema = native.BookingTimezoneMode;
 export const BookingsCreateSchema = native.BookingsCreate;
 export const BookingsReadSchema = native.BookingsRead;

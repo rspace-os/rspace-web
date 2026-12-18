@@ -1,7 +1,11 @@
 import { Temporal } from "@js-temporal/polyfill";
+import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
+import { server } from "@/__tests__/mswServer";
+import { getMyBookingPreferences } from "@/modules/common/api/v2/generated/users/users";
 import {
   bookingTimeZoneOptions,
+  mapBookingDisplayPreferences,
   minuteOfDay,
   resolveBookingDisplayPreferences,
   todayInTimeZone,
@@ -12,9 +16,12 @@ const inherited = {
   availabilityWindowEnd: "18:00",
   timezoneMode: "BROWSER" as const,
   customTimezone: null,
+  timeFormat: "AUTOMATIC" as const,
   institutionTimezone: "Europe/Berlin",
   overridden: false,
 };
+
+const readDocument = async () => mapBookingDisplayPreferences(await getMyBookingPreferences());
 
 describe("Booking display preferences", () => {
   it("resolves browser, institution, and custom modes from one document shape", () => {
@@ -48,5 +55,20 @@ describe("Booking display preferences", () => {
     expect(bookingTimeZoneOptions("Etc/GMT+1", "Pacific/Auckland", "America/New_York")).toEqual(
       expect.arrayContaining(["UTC", "Etc/GMT+1", "Pacific/Auckland", "America/New_York"]),
     );
+  });
+
+  it("reads the time format and rejects unknown ones", async () => {
+    let document: object = inherited;
+    server.use(http.get("/api/v2/users/me/booking-preferences", () => HttpResponse.json(document)));
+
+    const automatic = await readDocument();
+    expect(automatic.timeFormat).toBe("AUTOMATIC");
+    expect(resolveBookingDisplayPreferences(automatic).timeFormat).toBe("AUTOMATIC");
+
+    document = { ...inherited, timeFormat: "H24" };
+    expect(resolveBookingDisplayPreferences(await readDocument()).timeFormat).toBe("H24");
+
+    document = { ...inherited, timeFormat: "SOMETIMES" };
+    await expect(readDocument()).rejects.toThrow();
   });
 });

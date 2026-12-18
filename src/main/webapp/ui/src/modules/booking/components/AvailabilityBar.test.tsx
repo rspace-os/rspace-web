@@ -326,8 +326,8 @@ describe("AvailabilityBar", () => {
     expect(within(dialog).getByText("2 events")).toBeVisible();
     expect(within(dialog).getByText("Booking")).toBeVisible();
     expect(within(dialog).getByText("Outside opening hours")).toBeVisible();
-    expect(within(dialog).getByText("09:30–10:10")).toBeVisible();
-    expect(within(dialog).getByText("09:00–10:00")).toBeVisible();
+    expect(within(dialog).getByText(/^09:30\s*–\s*10:10$/)).toBeVisible();
+    expect(within(dialog).getByText(/^09:00\s*–\s*10:00$/)).toBeVisible();
     expect(within(dialog).queryByText("Booked and outside opening hours")).not.toBeInTheDocument();
     expect(dialog).not.toHaveTextContent("Aug 12, 2026");
     expect(dialog).not.toHaveTextContent("Sensitive purpose");
@@ -369,7 +369,9 @@ describe("AvailabilityBar", () => {
       );
       const dialog = await screen.findByRole("dialog");
       const disclosure = within(dialog).getByLabelText(
-        `Show details for ${kind === "BOOKING" ? "Confocal microscope" : "Maintenance"}, 09:00–10:00`,
+        new RegExp(
+          `^Show details for ${kind === "BOOKING" ? "Confocal microscope" : "Maintenance"}, 09:00\\s*–\\s*10:00$`,
+        ),
       );
       expect(within(dialog).getByText(kind === "BOOKING" ? "Booked by Ada Lovelace" : "Maintenance")).toBeVisible();
       await user.click(disclosure);
@@ -412,7 +414,7 @@ describe("AvailabilityBar", () => {
 
     await user.click(await screen.findByRole("button"));
     const dialog = await screen.findByRole("dialog");
-    const disclosure = within(dialog).getByLabelText("Show details for Maintenance, 09:00–10:00");
+    const disclosure = within(dialog).getByLabelText(/^Show details for Maintenance, 09:00\s*–\s*10:00$/);
     await user.click(disclosure);
 
     expect(within(dialog).getByText("Created by")).toBeVisible();
@@ -473,7 +475,7 @@ describe("AvailabilityBar", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByLabelText("Show details for Confocal microscope, 09:00–10:00"));
+    await user.click(within(dialog).getByLabelText(/^Show details for Confocal microscope, 09:00\s*–\s*10:00$/));
 
     expect(within(dialog).getByText("Booked by Ada Lovelace")).toBeVisible();
     expect(within(dialog).getByText("Cell imaging")).toBeVisible();
