@@ -22,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.axiope.search.IFileIndexer;
 import com.axiope.search.InventorySearchConfig.InventorySearchDeletedOption;
@@ -33,6 +35,7 @@ import com.researchspace.api.v1.model.ApiBarcode;
 import com.researchspace.api.v1.model.ApiBasket;
 import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiExtraField;
+import com.researchspace.api.v1.model.ApiInstrument;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo.ApiInventoryRecordType;
 import com.researchspace.api.v1.model.ApiInventorySearchResult;
@@ -40,6 +43,7 @@ import com.researchspace.api.v1.model.ApiSample;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiSubSampleInfoWithSampleInfo;
+import com.researchspace.booking.service.BookableInstruments;
 import com.researchspace.core.util.IPagination;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.SortOrder;
@@ -87,6 +91,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 import org.apache.commons.lang3.RandomStringUtils;
 import org.apache.lucene.queryparser.classic.ParseException;
 import org.apache.shiro.authz.AuthorizationException;
@@ -94,6 +99,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 
 public class SearchManagerTest extends SearchSpringTestBase {
   private @Autowired DocumentTagManager documentTagManager;
@@ -2158,32 +2165,33 @@ public class SearchManagerTest extends SearchSpringTestBase {
 
     // both samples and subsamples are found by default search
     ApiInventorySearchResult result =
-        searchMgr.searchInventoryWithSimpleQuery("myS*", null, null, null, null, null, u);
+        searchMgr.searchInventoryWithSimpleQuery("myS*", null, null, null, null, null, null, u);
     assertEquals(4, result.getTotalHits().intValue());
 
     // mark first sample as deleted
     sampleApiMgr.markSampleAsDeleted(sample1.getId(), false, u);
 
     // default search doesn't return deleted sample, nor subsample of deleted sample
-    result = searchMgr.searchInventoryWithSimpleQuery("myS*", null, null, null, null, null, u);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("myS*", null, null, null, null, null, null, u);
     assertEquals(2, result.getTotalHits().intValue());
 
     // same when exclude deleted is chosen explicitly
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "myS*", null, null, null, InventorySearchDeletedOption.EXCLUDE, null, u);
+            "myS*", null, null, null, InventorySearchDeletedOption.EXCLUDE, null, null, u);
     assertEquals(2, result.getTotalHits().intValue());
 
     // with "include" both active and deleted are returned
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "myS*", null, null, null, InventorySearchDeletedOption.INCLUDE, null, u);
+            "myS*", null, null, null, InventorySearchDeletedOption.INCLUDE, null, null, u);
     assertEquals(4, result.getTotalHits().intValue());
 
     // can also search just deleted
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "myS*", null, null, null, InventorySearchDeletedOption.DELETED_ONLY, null, u);
+            "myS*", null, null, null, InventorySearchDeletedOption.DELETED_ONLY, null, null, u);
     assertEquals(2, result.getTotalHits().intValue());
   }
 
@@ -2206,7 +2214,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
 
     // both samples and subsamples are found by default search
     ApiInventorySearchResult result =
-        searchMgr.searchInventoryWithSimpleQuery("myS*", null, null, null, null, null, u);
+        searchMgr.searchInventoryWithSimpleQuery("myS*", null, null, null, null, null, null, u);
     assertEquals(2, result.getTotalHits().intValue());
 
     // search with 1st basket finds subsample
@@ -2218,6 +2226,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
             null,
             null,
             null,
+            null,
             u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(subSampleGlobalId, result.getRecords().get(0).getGlobalId());
@@ -2225,7 +2234,14 @@ public class SearchManagerTest extends SearchSpringTestBase {
     // search with empty basket finds nothing
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "myS*", null, new GlobalIdentifier(emptyBasket.getGlobalId()), null, null, null, u);
+            "myS*",
+            null,
+            new GlobalIdentifier(emptyBasket.getGlobalId()),
+            null,
+            null,
+            null,
+            null,
+            u);
     assertEquals(0, result.getTotalHits().intValue());
   }
 
@@ -2259,11 +2275,12 @@ public class SearchManagerTest extends SearchSpringTestBase {
 
     // no results for "unknown" name
     ApiInventorySearchResult result =
-        searchMgr.searchInventoryWithSimpleQuery("unknown", null, null, null, null, null, u);
+        searchMgr.searchInventoryWithSimpleQuery("unknown", null, null, null, null, null, null, u);
     assertEquals(0, result.getTotalHits().intValue());
 
     // two results for "mysample" name, default ordering (name asc)
-    result = searchMgr.searchInventoryWithSimpleQuery("mysample", null, null, null, null, null, u);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("mysample", null, null, null, null, null, null, u);
     assertThat(result.getRecords()).hasSize(2);
     assertEquals(2, result.getTotalHits().intValue());
     assertEquals(sample1.getGlobalId(), result.getRecords().get(0).getGlobalId());
@@ -2273,51 +2290,61 @@ public class SearchManagerTest extends SearchSpringTestBase {
         PaginationCriteria.createDefaultForClass(InventoryRecord.class);
     pg.setResultsPerPage(1);
     pg.setOrderBy(SearchUtils.ORDER_BY_NAME);
-    result = searchMgr.searchInventoryWithSimpleQuery("mysample", null, null, null, null, pg, u);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("mysample", null, null, null, null, null, pg, u);
     assertThat(result.getRecords()).hasSize(1);
     assertEquals(2, result.getTotalHits().intValue());
     assertEquals(sample2.getGlobalId(), result.getRecords().get(0).getGlobalId());
 
     // one result for "test2" (from tag)
-    result = searchMgr.searchInventoryWithSimpleQuery("test2", null, null, null, null, null, u);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("test2", null, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(sample2.getId(), result.getRecords().get(0).getId());
 
     // one result for "desc1"
-    result = searchMgr.searchInventoryWithSimpleQuery("desc1", null, null, null, null, null, u);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("desc1", null, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(sample2.getId(), result.getRecords().get(0).getId());
 
     // one result for "template" (from template field content)
-    result = searchMgr.searchInventoryWithSimpleQuery("junit", null, null, null, null, null, u);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("junit", null, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(sample2.getId(), result.getRecords().get(0).getId());
 
     // two results from "field content" (from template field and extra field)
     result =
-        searchMgr.searchInventoryWithSimpleQuery("field content", null, null, null, null, null, u);
+        searchMgr.searchInventoryWithSimpleQuery(
+            "field content", null, null, null, null, null, null, u);
     assertEquals(2, result.getTotalHits().intValue());
 
     // two results from "B456" (from sample barcode data and description)
-    result = searchMgr.searchInventoryWithSimpleQuery("B456", null, null, null, null, null, u);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("B456", null, null, null, null, null, null, u);
     assertEquals(2, result.getTotalHits().intValue());
 
     // no results from partial search term
-    result = searchMgr.searchInventoryWithSimpleQuery("jun", null, null, null, null, null, u);
+    result = searchMgr.searchInventoryWithSimpleQuery("jun", null, null, null, null, null, null, u);
     assertEquals(0, result.getTotalHits().intValue());
-    result = searchMgr.searchInventoryWithSimpleQuery("jun?", null, null, null, null, null, u);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("jun?", null, null, null, null, null, null, u);
     assertEquals(0, result.getTotalHits().intValue());
 
     // all results from wildcard search
-    result = searchMgr.searchInventoryWithSimpleQuery("jun??", null, null, null, null, null, u);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("jun??", null, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
-    result = searchMgr.searchInventoryWithSimpleQuery("jun*", null, null, null, null, null, u);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("jun*", null, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
 
     // full-wildcard search rejected
     assertThrows(
         IllegalArgumentException.class,
-        () -> searchMgr.searchInventoryWithSimpleQuery("**", null, null, null, null, null, u));
+        () ->
+            searchMgr.searchInventoryWithSimpleQuery("**", null, null, null, null, null, null, u));
   }
 
   @Test
@@ -2360,44 +2387,53 @@ public class SearchManagerTest extends SearchSpringTestBase {
 
     // search that matches both samples
     ApiInventorySearchResult result =
-        searchMgr.searchInventoryWithSimpleQuery("mySample", null, null, null, null, null, u);
+        searchMgr.searchInventoryWithSimpleQuery("mySample", null, null, null, null, null, null, u);
     assertEquals(2, result.getTotalHits().intValue());
 
     // search matching 2nd subsample
     result =
-        searchMgr.searchInventoryWithSimpleQuery("subsampleTag1", null, null, null, null, null, u);
+        searchMgr.searchInventoryWithSimpleQuery(
+            "subsampleTag1", null, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(apiSubSample.getGlobalId(), result.getRecords().get(0).getGlobalId());
 
     // search matching 2nd sample, 2nd subsample and a container
-    result = searchMgr.searchInventoryWithSimpleQuery("test2", null, null, null, null, null, u);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("test2", null, null, null, null, null, null, u);
     assertEquals(3, result.getTotalHits().intValue());
 
     // limit search to samples
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "test2", InventorySearchType.SAMPLE, null, null, null, null, u);
+            "test2", InventorySearchType.SAMPLE, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(sample2.getGlobalId(), result.getRecords().get(0).getGlobalId());
 
     // limit search to subsamples
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "test2", InventorySearchType.SUBSAMPLE, null, null, null, null, u);
+            "test2", InventorySearchType.SUBSAMPLE, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(apiSubSample.getGlobalId(), result.getRecords().get(0).getGlobalId());
 
     // limit search to containers
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "test2", InventorySearchType.CONTAINER, null, null, null, null, u);
+            "test2", InventorySearchType.CONTAINER, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(topContainer.getGlobalId(), result.getRecords().get(0).getGlobalId());
 
     // search inside the container
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "cont*", null, new GlobalIdentifier(topContainer.getGlobalId()), null, null, null, u);
+            "cont*",
+            null,
+            new GlobalIdentifier(topContainer.getGlobalId()),
+            null,
+            null,
+            null,
+            null,
+            u);
     assertEquals(2, result.getTotalHits().intValue());
     assertEquals("container 2", result.getRecords().get(0).getName());
     assertEquals("container 3", result.getRecords().get(1).getName());
@@ -2405,7 +2441,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
     // search inside the sample
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "my*", null, new GlobalIdentifier(sample2.getGlobalId()), null, null, null, u);
+            "my*", null, new GlobalIdentifier(sample2.getGlobalId()), null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(apiSubSample.getTags(), result.getRecords().get(0).getTags());
   }
@@ -2436,29 +2472,31 @@ public class SearchManagerTest extends SearchSpringTestBase {
     // search that matches both samples
     ApiInventorySearchResult result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "http://test.one/a", null, null, null, null, null, u);
+            "http://test.one/a", null, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(sample1.getGlobalId(), result.getRecords().get(0).getGlobalId());
 
     // search matching 2nd subsample through barcode match
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "https://test.two/b", null, null, null, null, null, u);
+            "https://test.two/b", null, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(apiSubSample.getGlobalId(), result.getRecords().get(0).getGlobalId());
     // serach matching 2nd subsample through tags match
     result =
-        searchMgr.searchInventoryWithSimpleQuery("www.test.two/b", null, null, null, null, null, u);
+        searchMgr.searchInventoryWithSimpleQuery(
+            "www.test.two/b", null, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(apiSubSample.getGlobalId(), result.getRecords().get(0).getGlobalId());
 
     // some partial search still matching one or another
-    result = searchMgr.searchInventoryWithSimpleQuery("test.one", null, null, null, null, null, u);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("test.one", null, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(sample1.getGlobalId(), result.getRecords().get(0).getGlobalId());
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "http://test.two", null, null, null, null, null, u);
+            "http://test.two", null, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(apiSubSample.getGlobalId(), result.getRecords().get(0).getGlobalId());
   }
@@ -2479,7 +2517,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
 
     // default search should finds all types, including templates
     ApiInventorySearchResult result =
-        searchMgr.searchInventoryWithSimpleQuery("junit", null, null, null, null, null, user);
+        searchMgr.searchInventoryWithSimpleQuery("junit", null, null, null, null, null, null, user);
     assertEquals(4, result.getTotalHits().intValue());
     assertEquals("junit test template", result.getRecords().get(0).getName());
     assertEquals(ApiInventoryRecordType.SAMPLE_TEMPLATE, result.getRecords().get(0).getType());
@@ -2490,7 +2528,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
     // try templates-excluded search
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "junit", InventorySearchType.SAMPLE, null, null, null, null, user);
+            "junit", InventorySearchType.SAMPLE, null, null, null, null, null, user);
     assertEquals(2, result.getTotalHits().intValue());
     assertEquals("junit test complex sample", result.getRecords().get(0).getName());
     assertEquals("sample from junit test template", result.getRecords().get(1).getName());
@@ -2498,7 +2536,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
     // try templates-only search
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "junit", InventorySearchType.SAMPLE_TEMPLATE, null, null, null, null, user);
+            "junit", InventorySearchType.SAMPLE_TEMPLATE, null, null, null, null, null, user);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals("junit test template", result.getRecords().get(0).getName());
 
@@ -2508,6 +2546,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
             "sample",
             null,
             new GlobalIdentifier("IT" + complexSample.getTemplateId()),
+            null,
             null,
             null,
             null,
@@ -2521,6 +2560,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
             "sample",
             null,
             new GlobalIdentifier("IT" + sampleFromCustomTemplate.getTemplateId()),
+            null,
             null,
             null,
             null,
@@ -2554,12 +2594,13 @@ public class SearchManagerTest extends SearchSpringTestBase {
 
     // user u2 can see only their sample, not u1's sample
     ApiInventorySearchResult result =
-        searchMgr.searchInventoryWithSimpleQuery("inve*", null, null, null, null, pgCrit, u2);
+        searchMgr.searchInventoryWithSimpleQuery("inve*", null, null, null, null, null, pgCrit, u2);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals("u2's inventorySearchTestSample", result.getRecords().get(0).getName());
 
     // u1 can see both theirs, and pi's sample
-    result = searchMgr.searchInventoryWithSimpleQuery("inve*", null, null, null, null, pgCrit, u1);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("inve*", null, null, null, null, null, pgCrit, u1);
     assertEquals(2, result.getTotalHits().intValue());
     assertEquals("pi's inventorySearchTestSample", result.getRecords().get(0).getName());
     assertEquals("u1's inventorySearchTestSample", result.getRecords().get(1).getName());
@@ -2567,7 +2608,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
     // user can limit the search to samples belonging to a particular owner
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "inve*", null, null, pi.getUsername(), null, pgCrit, u1);
+            "inve*", null, null, pi.getUsername(), null, null, pgCrit, u1);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals("pi's inventorySearchTestSample", result.getRecords().get(0).getName());
 
@@ -2575,7 +2616,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
     User sysAdminUser = getSysAdminUser();
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "inventorySearchTestSample", null, null, null, null, pgCrit, sysAdminUser);
+            "inventorySearchTestSample", null, null, null, null, null, pgCrit, sysAdminUser);
     assertEquals(3, result.getTotalHits().intValue());
     assertEquals("pi's inventorySearchTestSample", result.getRecords().get(0).getName());
     assertEquals("u1's inventorySearchTestSample", result.getRecords().get(1).getName());
@@ -2586,7 +2627,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
         IllegalArgumentException.class,
         () ->
             searchMgr.searchInventoryWithSimpleQuery(
-                "inve*", null, null, null, null, null, sysAdminUser));
+                "inve*", null, null, null, null, null, null, sysAdminUser));
   }
 
   @Test
@@ -2618,12 +2659,13 @@ public class SearchManagerTest extends SearchSpringTestBase {
 
     // user u1 can see only their sample, not u2's nor pi's sample
     ApiInventorySearchResult result =
-        searchMgr.searchInventoryWithSimpleQuery("inve*", null, null, null, null, pgCrit, u1);
+        searchMgr.searchInventoryWithSimpleQuery("inve*", null, null, null, null, null, pgCrit, u1);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals("u1's inventorySearchTestSample", result.getRecords().get(0).getName());
 
     // u2 can see both theirs, and pi's sample
-    result = searchMgr.searchInventoryWithSimpleQuery("inve*", null, null, null, null, pgCrit, u2);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("inve*", null, null, null, null, null, pgCrit, u2);
     assertEquals(2, result.getTotalHits().intValue());
     assertEquals("pi's inventorySearchTestSample", result.getRecords().get(0).getName());
     assertEquals("u2's inventorySearchTestSample", result.getRecords().get(1).getName());
@@ -2641,7 +2683,8 @@ public class SearchManagerTest extends SearchSpringTestBase {
     flushToSearchIndices();
 
     // now u1 can see both their sample, and u2's
-    result = searchMgr.searchInventoryWithSimpleQuery("inve*", null, null, null, null, pgCrit, u1);
+    result =
+        searchMgr.searchInventoryWithSimpleQuery("inve*", null, null, null, null, null, pgCrit, u1);
     assertEquals(2, result.getTotalHits().intValue());
     assertEquals("u1's inventorySearchTestSample", result.getRecords().get(0).getName());
     assertEquals("u2's inventorySearchTestSample", result.getRecords().get(1).getName());
@@ -2650,7 +2693,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
     User sysAdminUser = getSysAdminUser();
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "inventorySearchTestSample", null, null, null, null, pgCrit, sysAdminUser);
+            "inventorySearchTestSample", null, null, null, null, null, pgCrit, sysAdminUser);
     assertEquals(3, result.getTotalHits().intValue());
     assertEquals("pi's inventorySearchTestSample", result.getRecords().get(0).getName());
     assertEquals("u1's inventorySearchTestSample", result.getRecords().get(1).getName());
@@ -2677,20 +2720,21 @@ public class SearchManagerTest extends SearchSpringTestBase {
 
     // search for sample's global id
     ApiInventorySearchResult result =
-        searchMgr.searchInventoryWithSimpleQuery(sampleGlobalId, null, null, null, null, null, u);
+        searchMgr.searchInventoryWithSimpleQuery(
+            sampleGlobalId, null, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(sampleGlobalId, result.getRecords().get(0).getGlobalId());
 
     /* search for numeric string matching sample id - user probably expects exact string match, not a record with equal id */
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            sample.getId() + "", null, null, null, null, null, u);
+            sample.getId() + "", null, null, null, null, null, null, u);
     assertEquals(0, result.getTotalHits().intValue());
 
     // limit search to samples
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            sampleGlobalId, InventorySearchType.SAMPLE, null, null, null, null, u);
+            sampleGlobalId, InventorySearchType.SAMPLE, null, null, null, null, null, u);
     assertEquals(1, result.getTotalHits().intValue());
 
     // limit search to samples but with workbench filter active (PRT-483)
@@ -2699,6 +2743,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
             sampleGlobalId,
             InventorySearchType.SAMPLE,
             new GlobalIdentifier(workbench.getGlobalId()),
+            null,
             null,
             null,
             null,
@@ -2714,19 +2759,27 @@ public class SearchManagerTest extends SearchSpringTestBase {
             null,
             InventorySearchDeletedOption.DELETED_ONLY,
             null,
+            null,
             u);
     assertEquals(0, result.getTotalHits().intValue());
 
     // limit search to containers
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            sampleGlobalId, InventorySearchType.CONTAINER, null, null, null, null, u);
+            sampleGlobalId, InventorySearchType.CONTAINER, null, null, null, null, null, u);
     assertEquals(0, result.getTotalHits().intValue());
 
     // limit search to containers
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            deletedContainerGlobalId, InventorySearchType.CONTAINER, null, null, null, null, u);
+            deletedContainerGlobalId,
+            InventorySearchType.CONTAINER,
+            null,
+            null,
+            null,
+            null,
+            null,
+            u);
     assertEquals(0, result.getTotalHits().intValue());
 
     // limit search to containers but include deleted
@@ -2737,6 +2790,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
             null,
             null,
             InventorySearchDeletedOption.INCLUDE,
+            null,
             null,
             u);
     assertEquals(1, result.getTotalHits().intValue());
@@ -2750,6 +2804,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
             null,
             InventorySearchDeletedOption.INCLUDE,
             null,
+            null,
             u);
     assertEquals(0, result.getTotalHits().intValue());
 
@@ -2759,6 +2814,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
             subSampleGlobalId,
             InventorySearchType.ALL,
             new GlobalIdentifier(workbench.getGlobalId()),
+            null,
             null,
             null,
             null,
@@ -2774,6 +2830,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
             null,
             null,
             null,
+            null,
             u);
     assertEquals(1, result.getTotalHits().intValue());
 
@@ -2783,6 +2840,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
             subSampleGlobalId,
             InventorySearchType.ALL,
             new GlobalIdentifier(deletedContainer.getGlobalId()),
+            null,
             null,
             null,
             null,
@@ -2853,14 +2911,21 @@ public class SearchManagerTest extends SearchSpringTestBase {
     // user u1 can only find a group-shared container with text search
     ApiInventorySearchResult result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "inve*", InventorySearchType.ALL, null, null, null, pgCrit, u1);
+            "inve*", InventorySearchType.ALL, null, null, null, null, pgCrit, u1);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals("pi's inventorySearchTestContainer", result.getRecords().get(0).getName());
 
     // user u1 may find public details of private sample searched by id
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            piPrivateSample.getGlobalId(), InventorySearchType.ALL, null, null, null, null, u1);
+            piPrivateSample.getGlobalId(),
+            InventorySearchType.ALL,
+            null,
+            null,
+            null,
+            null,
+            null,
+            u1);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals("pi's inventorySearchTestSample", result.getRecords().get(0).getName());
     assertTrue(result.getRecords().get(0).isClearedForPublicView());
@@ -2868,7 +2933,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
     // may also find details of subsample and container when searching by barcode
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            TEST_BARCODE, InventorySearchType.ALL, null, null, null, null, u1);
+            TEST_BARCODE, InventorySearchType.ALL, null, null, null, null, null, u1);
     assertEquals(2, result.getTotalHits().intValue());
     assertTrue(result.getRecords().get(0).isClearedForPublicView());
     assertTrue(result.getRecords().get(1).isClearedForPublicView());
@@ -2876,7 +2941,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
     // barcode search works for unrelated user too
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            TEST_BARCODE, InventorySearchType.ALL, null, null, null, null, unrelatedUser);
+            TEST_BARCODE, InventorySearchType.ALL, null, null, null, null, null, unrelatedUser);
     assertEquals(2, result.getTotalHits().intValue());
     assertTrue(result.getRecords().get(0).isClearedForPublicView());
     assertTrue(result.getRecords().get(1).isClearedForPublicView());
@@ -2894,14 +2959,21 @@ public class SearchManagerTest extends SearchSpringTestBase {
     // user u1 still only finds container with text search
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            "inve*", InventorySearchType.ALL, null, null, null, pgCrit, u1);
+            "inve*", InventorySearchType.ALL, null, null, null, null, pgCrit, u1);
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals("pi's inventorySearchTestContainer", result.getRecords().get(0).getName());
 
     // u1 can find sample/subsample with global id search though
     result =
         searchMgr.searchInventoryWithSimpleQuery(
-            piPrivateSample.getGlobalId(), InventorySearchType.ALL, null, null, null, null, u1);
+            piPrivateSample.getGlobalId(),
+            InventorySearchType.ALL,
+            null,
+            null,
+            null,
+            null,
+            null,
+            u1);
     assertEquals(1, result.getTotalHits().intValue());
     ApiInventoryRecordInfo piSampleInfoAsSeenByU1 = result.getRecords().get(0);
     assertEquals("pi's inventorySearchTestSample", piSampleInfoAsSeenByU1.getName());
@@ -2919,6 +2991,7 @@ public class SearchManagerTest extends SearchSpringTestBase {
             null,
             null,
             null,
+            null,
             u1);
     assertEquals(1, result.getTotalHits().intValue());
     ApiInventoryRecordInfo piSubSampleInfoAsSeenByU1 = result.getRecords().get(0);
@@ -2932,5 +3005,38 @@ public class SearchManagerTest extends SearchSpringTestBase {
         ((ApiSubSampleInfoWithSampleInfo) piSubSampleInfoAsSeenByU1)
             .getSampleInfo()
             .isClearedForLimitedView());
+  }
+
+  @Test
+  public void bookableFilterMatchesInstrumentIdsOnlyOnInstruments() {
+    User u = createInitAndLoginAnyUser();
+    ApiInstrument instrument = createBasicInstrumentForUser(u, "bookableIdClash instrument");
+    ApiSampleWithFullSubSamples sample = createBasicSampleForUser(u, "bookableIdClash sample");
+    flushToSearchIndices();
+    // The sample's ID stands for a bookable instrument with the same numeric ID.
+    BookableInstruments bookableInstruments = mock(BookableInstruments.class);
+    when(bookableInstruments.idsFor(u)).thenReturn(Set.of(instrument.getId(), sample.getId()));
+    Object searchManager = AopTestUtils.getUltimateTargetObject(searchMgr);
+    Object original = ReflectionTestUtils.getField(searchManager, "bookableInstruments");
+    ReflectionTestUtils.setField(searchManager, "bookableInstruments", bookableInstruments);
+    try {
+      for (String query : List.of("bookableIdClash", sample.getGlobalId())) {
+        assertThat(recordIds(query, true, u)).doesNotContain(sample.getId());
+        assertThat(recordIds(query, false, u)).contains(sample.getId());
+      }
+      assertThat(recordIds("bookableIdClash", true, u)).containsExactly(instrument.getId());
+      assertThat(recordIds("bookableIdClash", false, u)).doesNotContain(instrument.getId());
+    } finally {
+      ReflectionTestUtils.setField(searchManager, "bookableInstruments", original);
+    }
+  }
+
+  private List<Long> recordIds(String query, boolean bookable, User user) {
+    return searchMgr
+        .searchInventoryWithSimpleQuery(query, null, null, null, null, bookable, null, user)
+        .getRecords()
+        .stream()
+        .map(ApiInventoryRecordInfo::getId)
+        .toList();
   }
 }

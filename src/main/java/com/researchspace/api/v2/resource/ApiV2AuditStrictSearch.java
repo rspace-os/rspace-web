@@ -214,7 +214,8 @@ public final class ApiV2AuditStrictSearch {
                 request.search(),
                 request.searchableFields(),
                 readableFields,
-                request.relatedIdentifierFields());
+                request.relatedIdentifierFields(),
+                request.requiredFields());
         CachedScan hit;
         synchronized (cache) {
           cache
@@ -362,7 +363,8 @@ public final class ApiV2AuditStrictSearch {
       String text,
       Set<String> searchableFields,
       FieldSelection readableFields,
-      Set<String> relatedFields) {}
+      Set<String> relatedFields,
+      Map<String, String> requiredFields) {}
 
   private record CachedScan(long created, ScanResult results, Map<Path, FileManifest> manifest) {}
 
@@ -604,6 +606,7 @@ public final class ApiV2AuditStrictSearch {
       int lineNumber) {
     if (!restricted.getDomains().contains(line.domain())
         || !restricted.getActions().contains(line.action())
+        || !requiredFieldsMatch(line, request)
         || !identifierMatches(line, request)
         || !actorMatches(restricted, line.username())
         || !textMatches(line, request)) {
@@ -623,6 +626,19 @@ public final class ApiV2AuditStrictSearch {
   private static boolean inWindow(Instant timestamp, Request request) {
     return !timestamp.isBefore(request.fromInclusive())
         && timestamp.isBefore(request.toExclusive());
+  }
+
+  private static boolean requiredFieldsMatch(ParsedLine line, Request request) {
+    for (var required : request.requiredFields().entrySet()) {
+      Object value = line.result().getEvent().getData().getData();
+      for (String part : required.getKey().split("\\.")) {
+        value = value instanceof Map<?, ?> fields ? fields.get(part) : null;
+      }
+      if (value == null || !required.getValue().equals(value.toString())) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private static boolean identifierMatches(ParsedLine line, Request request) {
@@ -820,7 +836,8 @@ public final class ApiV2AuditStrictSearch {
       boolean bypassActorDirectory,
       String search,
       Set<String> searchableFields,
-      Set<String> relatedIdentifierFields) {
+      Set<String> relatedIdentifierFields,
+      Map<String, String> requiredFields) {
 
     public Request(
         Instant fromInclusive,
@@ -843,7 +860,8 @@ public final class ApiV2AuditStrictSearch {
           false,
           null,
           Set.of(),
-          Set.of());
+          Set.of(),
+          Map.of());
     }
 
     public Request(
@@ -868,7 +886,8 @@ public final class ApiV2AuditStrictSearch {
           bypassActorDirectory,
           null,
           Set.of(),
-          Set.of());
+          Set.of(),
+          Map.of());
     }
 
     public Request(
@@ -894,7 +913,8 @@ public final class ApiV2AuditStrictSearch {
           bypassActorDirectory,
           search,
           Set.of(),
-          Set.of());
+          Set.of(),
+          Map.of());
     }
 
     public Request {
@@ -915,6 +935,7 @@ public final class ApiV2AuditStrictSearch {
       requestedUsernames = Set.copyOf(requestedUsernames);
       search = search == null ? null : foldForSearch(search.trim());
       search = search == null || search.isBlank() ? null : search;
+      requiredFields = Map.copyOf(requiredFields);
       searchableFields = Set.copyOf(searchableFields);
       relatedIdentifierFields = Set.copyOf(relatedIdentifierFields);
     }
