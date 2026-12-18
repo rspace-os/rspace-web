@@ -312,6 +312,12 @@ public interface IPropertyHolder extends Versionable {
 
   boolean isAsposeEnabled();
 
+  /**
+   * Whether users can calculate predicted bond strengths for chemical structures. Needs a chemistry
+   * service with the bond strength model.
+   */
+  boolean isBondStrengthsEnabled();
+
   String getChemistryProvider();
 
   String getDeploymentDescription();

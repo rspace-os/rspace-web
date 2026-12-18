@@ -270,6 +270,9 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Value("${aspose.enabled:true}")
   private String asposeEnabled;
 
+  @Value("${chemistry.bondStrengths.enabled:false}")
+  private String bondStrengthsEnabled;
+
   @Value("${chemistry.provider}")
   private String chemistryProvider;
 
@@ -562,6 +565,11 @@ public class PropertyHolder implements IMutablePropertyHolder {
 
   public boolean isAsposeEnabled() {
     return Boolean.parseBoolean(asposeEnabled);
+  }
+
+  @Override
+  public boolean isBondStrengthsEnabled() {
+    return Boolean.parseBoolean(bondStrengthsEnabled);
   }
 
   public String getChemistryProvider() {

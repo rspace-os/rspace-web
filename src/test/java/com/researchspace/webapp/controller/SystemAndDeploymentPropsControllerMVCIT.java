@@ -68,6 +68,7 @@ public class SystemAndDeploymentPropsControllerMVCIT extends MVCTestBase {
     // .. and property files
     assertNotNull(data.get("baseURL"));
     assertThat(data).containsKeys("sysadmin.delete.user", "deployment.cloud");
+    assertEquals("false", data.get("chemistry.bondStrengths.enabled"));
   }
 
   @Test
