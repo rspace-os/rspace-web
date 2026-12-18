@@ -81,6 +81,31 @@ run `pnpm run lint` / `pnpm run lint:fix` from the command line.
 Some notes on things to watch out for with using React in this codebase.
 
 
+### Effects, refs and memoization
+
+`useEffect`, `useRef`, `useMemo`, `useCallback` and `memo` are discouraged, not
+banned. Most uses have a better home:
+
+- Server state: React Query (queries and mutations), not an effect that
+  fetches into `useState`.
+- URL and navigation state: router state, search params and loaders, where the
+  page uses a router.
+- Shared client state: React context or the module's existing store (MobX in
+  legacy areas), not an effect that copies state between components.
+- Form state and validation: TanStack Form for new forms.
+- Reacting to a user action: the event handler, not an effect that watches a
+  flag.
+- DOM access: a ref (object or callback), only where a DOM node is truly
+  needed (focus, measuring, mounting a third-party widget).
+- A value that must persist across renders without affecting them, such as a
+  timer ID to cancel on unmount: a ref.
+
+In code you add or rewrite, keep a hand-written effect, ref or memoization
+only when none of these fits, and justify it in a one-line comment next to it.
+Leave untouched legacy uses alone. Memoize only for a measured
+cost or a library that needs a stable identity; plain re-renders are usually
+fast enough.
+
 ### Lazy loading components
 
 React has a mechanism for lazily loading sections of the UI, so that only users
