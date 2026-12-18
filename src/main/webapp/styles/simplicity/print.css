@@ -21,7 +21,9 @@
 }
 
 table { page-break-inside:auto }
-div   { page-break-inside:avoid; } /* This is the key */
+.attachmentDiv, .attachmentChemDiv { break-inside: avoid; }
+/* Keep a field's heading row on the same page as the field's content */
+.field-name { break-after: avoid; }
 thead { display:table-header-group }
 tfoot { display:table-footer-group }
 
