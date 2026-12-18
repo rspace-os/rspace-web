@@ -1,0 +1,21 @@
+{
+  "copyright": "© 2026 ResearchSpace",
+  "license": "RSpace est un logiciel libre sous licence AGPL, reposant sur des bibliothèques open source.",
+  "links": {
+    "changelog": "Journal des modifications",
+    "sourceCode": "Code source",
+    "website": "Site web"
+  },
+  "logo": {
+    "alt": "Logo RSpace"
+  },
+  "support": {
+    "accountLabel": "Pour les questions relatives aux comptes et aux groupes, écrivez à :",
+    "generalLabel": "Pour l'assistance générale, écrivez à :"
+  },
+  "title": "À propos de RSpace",
+  "version": {
+    "loading": "Chargement de la version...",
+    "unavailable": "Version indisponible"
+  }
+}
