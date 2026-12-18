@@ -10,7 +10,6 @@ import {
 const window = {
   start: Temporal.Instant.from("1970-01-01T00:00:00Z"),
   end: Temporal.Instant.from("1970-01-02T00:00:00Z"),
-  mine: false,
   page: 1,
   limit: 1,
 };
