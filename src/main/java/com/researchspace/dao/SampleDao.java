@@ -69,6 +69,12 @@ public interface SampleDao extends SampleEntityDao<Sample> {
       Long templateId, Long version, User user);
 
   /**
+   * Counts the samples {@link #getSamplesLinkingOlderTemplateVersionForUser} returns, without
+   * loading them.
+   */
+  long countSamplesLinkingOlderTemplateVersionForUser(Long templateId, Long version, User user);
+
+  /**
    * Use this method over standard 'save' to persist new Sample without getting
    * ConstraintViolationException.
    *

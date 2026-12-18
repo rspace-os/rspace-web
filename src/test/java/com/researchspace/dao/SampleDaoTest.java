@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.researchspace.api.v1.model.ApiSampleTemplate;
+import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.InventoryRecord;
@@ -65,6 +67,42 @@ public class SampleDaoTest extends SpringTransactionalTest {
 
     sampleApiMgr.markSampleAsDeleted(created.getId(), false, user);
     assertFalse(sampleDao.entityNameExistsForUser(name, user));
+  }
+
+  @Test
+  public void countOfSamplesOnOlderTemplateVersionMatchesTheList() {
+    User user = createAndSaveRandomUser();
+    User otherUser = createAndSaveRandomUser();
+    ApiSampleTemplate template = createBasicSampleTemplate(user);
+    Long templateId = template.getId();
+    createSampleFromTemplate(templateId, user);
+    createSampleFromTemplate(templateId, user);
+    Long deletedId = createSampleFromTemplate(templateId, user);
+    sampleApiMgr.markSampleAsDeleted(deletedId, false, user);
+
+    ApiSampleTemplate rename = new ApiSampleTemplate();
+    rename.setId(templateId);
+    rename.setName("junit test template v2");
+    Long newVersion = sampleApiMgr.updateApiSampleTemplate(rename, user).getVersion();
+    Long oldVersion = template.getVersion();
+
+    assertEquals(
+        2, sampleDao.countSamplesLinkingOlderTemplateVersionForUser(templateId, newVersion, user));
+    assertEquals(
+        sampleDao.getSamplesLinkingOlderTemplateVersionForUser(templateId, newVersion, user).size(),
+        sampleDao.countSamplesLinkingOlderTemplateVersionForUser(templateId, newVersion, user));
+    assertEquals(
+        0,
+        sampleDao.countSamplesLinkingOlderTemplateVersionForUser(
+            templateId, newVersion, otherUser));
+    assertEquals(
+        0, sampleDao.countSamplesLinkingOlderTemplateVersionForUser(templateId, oldVersion, user));
+  }
+
+  private Long createSampleFromTemplate(Long templateId, User user) {
+    ApiSampleWithFullSubSamples sample = new ApiSampleWithFullSubSamples("from template");
+    sample.setTemplateId(templateId);
+    return sampleApiMgr.createNewApiSample(sample, user).getId();
   }
 
   @Test
