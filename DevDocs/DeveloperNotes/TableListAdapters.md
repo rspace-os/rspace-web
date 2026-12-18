@@ -22,11 +22,12 @@ may be zero. Runtime descriptors must include their catalog limits and `via` val
 Missing values are errors rather than client-side defaults. The list response must reference
 a local Read component through `docs.items.$ref`.
 
-Absent relationship/runtime extensions mean no such capabilities. Optional titles, picker metadata
-and formats remain optional. Selector schemas support declared JSON types, nullable type unions
-and nonempty scalar `oneOf` variants. Mixed primitive variants use a text input. Other
-composition/reference forms are rejected in selectors. Unrelated OpenAPI properties and
-extensions do not need table-specific validation.
+Absent relationship/runtime extensions mean no such capabilities. Optional titles, picker metadata,
+formats and row bounds remain optional. Nullable Java-record properties may be absent or explicitly
+null, depending on the serializer; a null `defaultValue` means no default. Selector schemas support
+the generator's scalar types, nullable type unions and nonempty scalar `oneOf` variants. Mixed
+primitive variants use a text input. Other composition/reference forms are rejected in selectors.
+Unrelated OpenAPI properties and extensions do not need table-specific validation.
 
 ## REST API v2 setup
 
@@ -119,6 +120,33 @@ export const experimentConfig = {
 ```
 
 The adapter replaces field capabilities with the generated API rules. The table cannot offer an unsupported sort or filter.
+
+### Declared object arrays
+
+Use `type: "array"` with a non-empty `fields` list of named child fields. Child fields reuse
+scalar metadata such as `required`, `nullable`, `readOnly`, `defaultValue` and
+`writeConstraints`. Embedded `type: "object"` and array children declare their own fields,
+so custom editors receive the complete recursive definition. Configuration resolution
+rejects duplicate names, cycles, missing children and embedded relationships.
+
+Arrays and embedded objects cannot be filtered or sorted. Set `form: false` for a dedicated
+editor outside `RenderFields`, or provide `form.component` for a custom editor that receives
+`form`, `disabled`, `fieldConfig` and the control's `id`, `describedBy` and `invalid` state.
+The shared field wrapper handles labels, errors and visibility conditions; read-only fields
+disable their custom editor. Embedded children use their parent editor and cannot
+declare query capabilities. There is no generic row editor. Relationship fields
+retain their existing `hasMany` behavior; scalar multiplicity remains deferred.
+
+The table-metadata generator (`scripts/api-v2-valibot/tableMetadata.ts`) follows the list
+response's `docs.items` reference to its Read component. Each declared array or object property publishes recursive backend `FieldSchema[]`
+directly in `x-rspace-fields`. The adapter uses these children for the configured field,
+including child types, required/nullable/read-only flags, defaults and write constraints. Child
+labels come from the collection config; the generator checks each child's title but does not emit it.
+The extension remains on the property when `items` uses a named reference, as `roleSources`
+does. The generator does not derive children from that reference or from a resource's name.
+Configured array/object fields must have this extension when using generated metadata;
+handwritten metadata can retain the configured child definitions. Invalid or empty recursive
+definitions fail `generate:api-v2`. Array row bounds come from `minItems` and `maxItems`.
 
 ### Fields of a relationship target
 
@@ -273,8 +301,9 @@ The hook passes an `AbortSignal` to the generated request. TanStack Query can ca
 ## Related guides
 
 See [Table List interactions](./TableListInteractions.md) for shared interactions and filters,
-and [Table List data sources](./TableListDataSources.md) for rows already in the browser and other
-endpoints.
+[Table List data sources](./TableListDataSources.md) for rows already in the browser and other
+endpoints, and [Collection forms](./CollectionForms.md) for create and edit forms built from the same
+collection fields.
 
 API v2 tables load count-free pages and request `totals=true` separately once per
 filter/sort combination. The total uses the generated collection key with `totals: true` and a fixed first page.
