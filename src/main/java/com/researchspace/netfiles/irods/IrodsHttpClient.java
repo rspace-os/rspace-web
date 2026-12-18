@@ -363,8 +363,9 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
     } catch (IrodsHttpApi.IncompleteWriteException e) {
       log.warn("iRODS stored {} incompletely", target, e);
       return failed(recordId, file, "incompleteAtDestination", nameOf(target));
-    } catch (IrodsHttpApi.PartlyWrittenException e) {
-      // a later chunk or its lookup failed: the file may even be complete
+    } catch (IrodsHttpApi.UnconfirmedWriteException e) {
+      // iRODS accepted at least one chunk but what it holds is unknown: the file may even be
+      // complete
       log.warn("Could not confirm what iRODS stored at {}", target, e);
       return failed(recordId, file, "moveUnconfirmed", nameOf(target));
     } catch (IOException e) {

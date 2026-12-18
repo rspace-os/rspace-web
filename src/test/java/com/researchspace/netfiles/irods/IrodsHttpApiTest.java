@@ -813,7 +813,26 @@ class IrodsHttpApiTest {
         assertThrows(
             IOException.class, () -> api.write(source, "/tempZone/home/alice/missing/a.txt"));
 
-    // nothing was confirmed, so nothing at the name can be claimed as the write's own
+    // iRODS refused the request, so nothing at the name can be the write's own
+    assertFalse(failed instanceof IrodsHttpApi.UnconfirmedWriteException);
+  }
+
+  // iRODS accepted the first chunk, but whether it is stored is unknown
+  @Test
+  void aFirstChunkWhoseLookupFailsIsAnUnconfirmedWriteWithoutAnId(@TempDir Path dir)
+      throws IOException {
+    File source = Files.writeString(dir.resolve("a.txt"), "abc").toFile();
+    expectLogin();
+    expectWrite();
+    server
+        .expect(requestToPathWithQuery(BASE + "/query", Map.of("op", "execute_genquery")))
+        .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+
+    IOException failed =
+        assertThrows(IOException.class, () -> api.write(source, "/tempZone/home/alice/a.txt"));
+
+    server.verify();
+    assertTrue(failed instanceof IrodsHttpApi.UnconfirmedWriteException);
     assertFalse(failed instanceof IrodsHttpApi.PartlyWrittenException);
   }
 
