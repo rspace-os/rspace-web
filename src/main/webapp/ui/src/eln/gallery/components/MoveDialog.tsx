@@ -19,7 +19,7 @@ import type RsSet from "../../../util/set";
 import type { GallerySection } from "../common";
 import { folderDestination, rootDestination, useGalleryActions } from "../useGalleryActions";
 import { type GalleryFile, useGalleryListing } from "../useGalleryListing";
-import { GallerySelection, useGallerySelection } from "../useGallerySelection";
+import { GallerySelection, useClearSelectionWhenClosed, useGallerySelection } from "../useGallerySelection";
 import PlaceholderLabel from "./PlaceholderLabel";
 import TreeView from "./TreeView";
 
@@ -60,6 +60,7 @@ const MoveDialog = observer(
     });
     const { moveFiles } = useGalleryActions();
     const selection = useGallerySelection();
+    useClearSelectionWhenClosed(open);
 
     React.useEffect(() => {
       if (open) void refreshListingInsideDialog();
