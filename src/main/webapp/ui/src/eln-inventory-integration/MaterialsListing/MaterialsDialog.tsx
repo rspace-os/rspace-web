@@ -12,7 +12,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { Observer, observer } from "mobx-react-lite";
 import type React from "react";
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { helpDocsArticleUrl } from "@/modules/common/i18n/TransRichText";
 import Analytics from "../../components/Analytics";
@@ -110,10 +110,19 @@ const CardWrapper = forwardRef<React.ElementRef<typeof Grid>, CardWrapperArgs & 
 
 CardWrapper.displayName = "CardWrapper";
 
-function BigButton({ icon, onClick }: { onClick: () => void; icon: React.ReactNode }): React.ReactNode {
+function BigButton({
+  icon,
+  onClick,
+  label,
+}: {
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+}): React.ReactNode {
   return (
     <IconButton
       component="div"
+      aria-label={label}
       size="small"
       color="primary"
       onClick={onClick}
@@ -197,7 +206,7 @@ const ActionsBar = observer(
     canEdit: boolean;
   }) => {
     const { moveStore, materialsStore } = useStores();
-    const { t } = useTranslation("inventory");
+    const { t } = useTranslation(["inventory", "common"]);
     const anyDataInList = (currentList?.materials.length ?? -1) > 0;
     const originalList = materialsStore.originalList;
     const canEditQuantities = currentList?.canEditQuantities;
@@ -270,7 +279,11 @@ const ActionsBar = observer(
         {!standalonePage && currentList?.id !== null && (
           <Grid>
             <CustomTooltip title={t("materialsListing.actions.viewInNewTab")}>
-              <BigButton icon={<PopoutPrintIcon />} onClick={onOpenStandalone} />
+              <BigButton
+                icon={<PopoutPrintIcon />}
+                onClick={onOpenStandalone}
+                label={t("materialsListing.actions.viewInNewTab")}
+              />
             </CustomTooltip>
           </Grid>
         )}
@@ -281,6 +294,7 @@ const ActionsBar = observer(
               onClick={() => {
                 window.print();
               }}
+              label={t("common:toolbar.print")}
             />
           </Grid>
         )}
@@ -356,29 +370,65 @@ function MaterialsDialog({ open, setOpen, standalonePage = false }: DialogArgs):
     }
   };
 
+  // One message handler per pop-out window, each bound to the list that window shows.
+  const popOutHandlers = useRef(new Map<Window, (event: MessageEvent) => void>());
+  const deletedListIds = useRef(new Set<number>());
+
+  const removePopOutHandler = (popup: Window) => {
+    const handler = popOutHandlers.current.get(popup);
+    if (handler) window.removeEventListener("message", handler);
+    popOutHandlers.current.delete(popup);
+  };
+
+  useEffect(() => {
+    const handlers = popOutHandlers.current;
+    return () => {
+      for (const handler of handlers.values()) window.removeEventListener("message", handler);
+      handlers.clear();
+    };
+  }, []);
+
   const onOpenStandalone = () => {
     if (!currentList?.id) throw new Error("List must have an id.");
-    window.open(`${location.origin}/listOfMaterials/${currentList.id}`);
-    window.addEventListener("message", ({ origin, data }) => {
+    const listId = currentList.id;
+    const elnFieldId = currentList.elnFieldId;
+    const popup = window.open(`${location.origin}/listOfMaterials/${listId}`);
+    if (!popup) return;
+
+    // A closed pop-out has already sent its "closing" message.
+    for (const other of [...popOutHandlers.current.keys()]) {
+      if (other.closed) removePopOutHandler(other);
+    }
+
+    const handler = ({ origin, source, data }: MessageEvent) => {
       // checking origin is a vital security check
-      if (origin === window.origin) {
-        switch (data) {
-          case "closing":
-            if (materialsStore.currentList) {
-              const list = materialsStore.currentList;
-              void materialsStore.getMaterialsListing(list.id).then((lom) => {
-                materialsStore.replaceListInField(lom, list.elnFieldId);
-              });
+      if (origin !== window.origin || source !== popup) return;
+      switch (data) {
+        case "closing":
+          if (deletedListIds.current.has(listId)) break;
+          void materialsStore.getMaterialsListing(listId, { makeCurrent: false }).then((lom) => {
+            // Apply the result to what is selected when it arrives, not when it was requested.
+            if (deletedListIds.current.has(listId)) return;
+            if (materialsStore.currentList?.id === listId) {
+              materialsStore.setCurrentList(lom);
+            } else if (materialsStore.fieldLists.get(elnFieldId)?.some((l) => l.id === listId)) {
+              materialsStore.replaceListInField(lom, elnFieldId);
             }
-            break;
-          case "deleted":
-            setOpen(false);
+          });
+          break;
+        case "deleted":
+          deletedListIds.current.add(listId);
+          removePopOutHandler(popup);
+          if (materialsStore.currentList?.id === listId) {
             materialsStore.setCurrentList(undefined);
-            refetch();
-            break;
-        }
+            setOpen(false);
+          }
+          void materialsStore.getFieldMaterialsListings(elnFieldId);
+          break;
       }
-    });
+    };
+    popOutHandlers.current.set(popup, handler);
+    window.addEventListener("message", handler);
   };
 
   return (
