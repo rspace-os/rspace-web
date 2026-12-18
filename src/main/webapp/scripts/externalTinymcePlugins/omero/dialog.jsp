@@ -12,6 +12,7 @@
   <%-- global.js skips its ready-handler setup when currentUser is undefined; this page has always run it. --%>
   <script>if (typeof window.currentUser === "undefined") { window.currentUser = ""; }</script>
   <rst:bundle bundle="tinymceOmero" />
+  <link rel="stylesheet" href="<rst:assetUrl value='/styles/google-roboto-font/Roboto_300_400_500_700.css'/>" />
   <link rel="stylesheet" type="text/css" href="<rst:assetUrl value='/styles/bootstrap-custom-flat.css'/>" />
 </head>
 

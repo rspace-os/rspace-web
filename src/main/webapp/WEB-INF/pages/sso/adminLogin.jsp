@@ -6,6 +6,7 @@
     <script src="<rst:assetUrl value='/scripts/bower_components/bootstrap/dist/js/bootstrap.js'/>"></script>
 
     <link href="<rst:assetUrl value='/styles/sign-in-up-common.css'/>" rel="stylesheet">
+    <link rel="stylesheet" href="<rst:assetUrl value='/styles/google-roboto-font/Roboto_300_400_500_700.css'/>" />
     <link href="<rst:assetUrl value='/styles/bootstrap-custom-flat.css'/>" rel="stylesheet">
     <link href="<rst:assetUrl value='/styles/simplicity/header.css'/>" rel="stylesheet">
     <link href="<rst:assetUrl value='/styles/authentication/login.css'/>" rel="stylesheet">
