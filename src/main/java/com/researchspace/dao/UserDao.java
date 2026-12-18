@@ -244,8 +244,11 @@ public interface UserDao extends GenericDao<User, Long> {
    * Basic information on at most {@code maxResults} users in {@code scope} whose first name, last
    * name, email, username or tags match {@code term}, using the same matching as {@link
    * #searchUsers(String)}. Reads scalar columns and role names only; no {@link User} entity is
-   * loaded. Results are ordered by last name descending, except {@link UserSearchScope.Kind#PI_OF},
-   * ordered by username; see {@link UserSearchScope} for the scopes.
+   * loaded. Results are ordered by last name descending for {@link
+   * UserSearchScope.Kind#ALL_ENABLED} and {@link UserSearchScope.Kind#COMMUNITY}, by username for
+   * {@link UserSearchScope.Kind#PI_OF}, and by last name, first name and username ascending for
+   * {@link UserSearchScope.Kind#ALL_ANY_STATUS} and {@link
+   * UserSearchScope.Kind#COMMUNITY_ANY_STATUS}; see {@link UserSearchScope} for the scopes.
    *
    * @param scope the users that may be returned
    * @param term a search term, or null or empty for no term filter

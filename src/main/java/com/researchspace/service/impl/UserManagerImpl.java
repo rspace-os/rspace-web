@@ -585,6 +585,31 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   }
 
   @Override
+  public List<UserBasicInfo> searchRunAsCandidates(
+      User subject, String principalName, String term, int maxResults) {
+    UserSearchScope scope = null;
+    if (subject.hasRole(Role.SYSTEM_ROLE)) {
+      scope = UserSearchScope.allAnyStatus();
+    } else if (subject.hasRole(Role.ADMIN_ROLE)) {
+      Long adminId =
+          userDao
+              .findIdIfHasAnyRole(principalName, Role.SYSTEM_ROLE, Role.ADMIN_ROLE)
+              .orElseThrow(() -> new IllegalArgumentException("User must be an admin"));
+      List<Community> comms = communityDao.listCommunitiesForAdmin(adminId);
+      if (!comms.isEmpty()) {
+        scope = UserSearchScope.communityAnyStatus(comms.get(0).getId());
+      }
+    }
+    if (StringUtils.isNotEmpty(term)) {
+      assertSearchTermLength(term);
+    }
+    if (scope == null) {
+      return new ArrayList<>();
+    }
+    return userDao.searchUserInfoInScope(scope, term, maxResults);
+  }
+
+  @Override
   public boolean userExists(String username) {
     return userDao.userExists(username);
   }
