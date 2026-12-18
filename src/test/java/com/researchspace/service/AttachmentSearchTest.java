@@ -6,6 +6,7 @@ import static com.researchspace.testutils.SearchTestUtils.createAdvSearchCfg;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
+import com.axiope.search.FileSearchStrategy;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.EcatMediaFile;
@@ -30,21 +31,26 @@ public class AttachmentSearchTest extends SearchSpringTestBase {
 
   @TempDir public File tempIndexFolder;
   @Autowired FileIndexSearcher searcher;
+  private FileSearchStrategy sharedStrategy;
+  private LuceneSearchStrategy testStrategy;
 
   @BeforeEach
   public void setUp() throws Exception {
     super.setUp();
     fileIndexer.setIndexFolderDirectly(tempIndexFolder);
 
-    LuceneSearchStrategy searchSTrategy = new LuceneSearchStrategy();
-    searchSTrategy.setIndexFolderDirectly(tempIndexFolder);
-    searcher.setFileSearchStrategy(searchSTrategy);
+    sharedStrategy = searcher.getFileSearchStrategy();
+    testStrategy = new LuceneSearchStrategy();
+    testStrategy.setIndexFolderDirectly(tempIndexFolder);
+    searcher.setFileSearchStrategy(testStrategy);
 
     initialiseFileIndexer();
   }
 
   @AfterEach
   public void tearDown() throws IOException {
+    searcher.setFileSearchStrategy(sharedStrategy);
+    testStrategy.close();
     super.tearDown();
   }
 
