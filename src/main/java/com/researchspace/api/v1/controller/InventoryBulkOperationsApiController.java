@@ -70,7 +70,7 @@ public class InventoryBulkOperationsApiController extends BaseApiInventoryContro
         new InventoryBulkOperationConfig(bulkApiRequest, user);
     if (bulkApiRequest.isRollbackOnError()) {
       ApiInventoryBulkOperationResult initialValidationResult =
-          validateRecordsBeforeRunningBulkOperation(bulkOpConfig.getRecords(), errors);
+          validateRecordsBeforeRunningBulkOperation(bulkOpConfig.getRecords());
       if (initialValidationResult.getErrorCount() > 0) {
         return initialValidationResult;
       }
@@ -85,7 +85,7 @@ public class InventoryBulkOperationsApiController extends BaseApiInventoryContro
    * @return result object with 'results' list that stops on first found validation error
    */
   private ApiInventoryBulkOperationResult validateRecordsBeforeRunningBulkOperation(
-      List<ApiInventoryRecordInfo> records, BindingResult errors) {
+      List<ApiInventoryRecordInfo> records) {
 
     ApiInventoryBulkOperationResult result = new ApiInventoryBulkOperationResult();
     for (ApiInventoryRecordInfo recInfo : records) {

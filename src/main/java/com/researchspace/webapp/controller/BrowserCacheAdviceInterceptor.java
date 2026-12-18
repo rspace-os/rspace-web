@@ -61,15 +61,12 @@ public class BrowserCacheAdviceInterceptor implements HandlerInterceptor {
     if (handler instanceof HandlerMethod) {
       HandlerMethod handlerNtv = (HandlerMethod) handler;
       setCacheAdvice(response, handlerNtv);
-      setETagAdvice(request, response, handlerNtv, mav);
+      setETagAdvice(request, response, handlerNtv);
     }
   }
 
   private void setETagAdvice(
-      HttpServletRequest request,
-      HttpServletResponse response,
-      HandlerMethod handler,
-      ModelAndView mav) {
+      HttpServletRequest request, HttpServletResponse response, HandlerMethod handler) {
     EtagBrowserCacheAdvice bca = handler.getMethod().getAnnotation(EtagBrowserCacheAdvice.class);
     if (bca != null) {
       if (EtagBrowserCacheAdvice.URL.equals(bca.cacheStrategy())) {

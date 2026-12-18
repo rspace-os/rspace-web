@@ -312,13 +312,12 @@ public class ExportObjectGenerator {
     addAttachmentFilesToExport(context, fieldContents);
     updateInteralLinksInExport(context, fieldContents, exportList);
     addExternalWorkFlowData(context, fieldContents);
-    addStoichiometryData(context, fieldContents, aconfig.getExporter());
+    addStoichiometryData(context, aconfig.getExporter());
     addResourcesFiles(archiveField);
     updateIframeLinks(archiveField);
   }
 
-  private void addStoichiometryData(
-      FieldExportContext context, FieldContents fieldContents, User exporter) {
+  private void addStoichiometryData(FieldExportContext context, User exporter) {
     String htmlContent = context.getArchiveField().getFieldData();
     if (htmlContent.contains("data-stoichiometry-table")) {
       StoichiometryExporter stoichiometryExporter =

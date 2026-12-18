@@ -199,8 +199,7 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
 
           if (isPermitted) {
             if (fieldParser.hasChemElement(rsChemElement.getId(), field.getFieldData())) {
-              addStructuredDocumentToSearchResults(
-                  user, searchResult, rsChemElement, structuredDocument);
+              addStructuredDocumentToSearchResults(searchResult, rsChemElement, structuredDocument);
             }
           }
         }
@@ -268,7 +267,6 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
   }
 
   private void addStructuredDocumentToSearchResults(
-      User user,
       List<ChemSearchedItem> lstChemSearchedItems,
       RSChemElement rsChemElement,
       StructuredDocument structuredDocument) {

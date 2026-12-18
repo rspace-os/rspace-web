@@ -32,14 +32,13 @@ public class JcifsFileTreeCreator {
 
   public NfsFileTreeNode createTree(SmbFile target, NtlmPasswordAuthentication auth)
       throws IOException {
-    convert(target, auth);
+    convert(target);
     return rootNode;
   }
 
   // ------------ support methods ----------------------------
 
-  private void convert(SmbFile rootSmbFile, NtlmPasswordAuthentication authenticator)
-      throws IOException {
+  private void convert(SmbFile rootSmbFile) throws IOException {
 
     if (rootSmbFile == null) {
       return;

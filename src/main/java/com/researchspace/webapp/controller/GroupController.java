@@ -524,7 +524,7 @@ public class GroupController extends BaseController {
     pgCrit.setGetAllResults();
     User subject = userManager.getAuthenticatedUserInSession();
 
-    ISearchResults<Group> allGrps = doGroupList(subject, pgCrit, pgCrit.getPageNumber().intValue());
+    ISearchResults<Group> allGrps = doGroupList(subject, pgCrit);
     List<GroupListResult> groupDisplay = new ArrayList<GroupListResult>();
     for (Group group : allGrps.getResults()) {
       GroupListResult r = new GroupListResult(group.getId(), group.getDisplayName());
@@ -533,8 +533,7 @@ public class GroupController extends BaseController {
     return new AjaxReturnObject<>(groupDisplay, null);
   }
 
-  private ISearchResults<Group> doGroupList(
-      User subject, PaginationCriteria<Group> pgCrit, int pageNum) {
+  private ISearchResults<Group> doGroupList(User subject, PaginationCriteria<Group> pgCrit) {
     if (pgCrit.getSearchCriteria() == null) {
       pgCrit.setSearchCriteria(new GroupSearchCriteria());
     }

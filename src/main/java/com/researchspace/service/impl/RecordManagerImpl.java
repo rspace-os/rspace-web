@@ -226,7 +226,7 @@ public class RecordManagerImpl implements RecordManager {
     List<Field> listFields = createdDoc.getFields();
     createdDoc.setAllFieldsValid(listFields.stream().allMatch(Field::isMandatoryStateSatisfied));
     createdDoc.notifyDelta(
-        DeltaType.CREATED_FROM_TEMPLATE, getTemplateCreationDeltaMsg(templateId, copy, createdDoc));
+        DeltaType.CREATED_FROM_TEMPLATE, getTemplateCreationDeltaMsg(templateId, copy));
     // the copy inherits the template owner's createdBy/modifiedBy, so reset to the creator
     // (RSDEV-1144)
     createdDoc.setCreatedBy(user.getUsername());
@@ -246,8 +246,7 @@ public class RecordManagerImpl implements RecordManager {
   }
 
   // logs as json string for presentation in the UI
-  private String getTemplateCreationDeltaMsg(
-      long id, RecordCopyResult copy, StructuredDocument rc) {
+  private String getTemplateCreationDeltaMsg(long id, RecordCopyResult copy) {
     ObjectNode el = JacksonUtil.createObjectNode();
     el.put("deltaType", DeltaType.CREATED_FROM_TEMPLATE.name());
     el.put("globalId", copy.getOriginalFromId(id).getGlobalIdentifier());

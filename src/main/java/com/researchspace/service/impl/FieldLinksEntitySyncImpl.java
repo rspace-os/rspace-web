@@ -55,7 +55,7 @@ public class FieldLinksEntitySyncImpl implements FieldLinksEntitiesSynchronizer 
         permanentField, subject, incomingChangesRelativeToTempField, newFieldData);
     logSyncStageTime(sw, "updating field attachments");
 
-    updateInternalLinks(permanentField, subject, incomingChangesRelativeToTempField, newFieldData);
+    updateInternalLinks(permanentField, incomingChangesRelativeToTempField);
     logSyncStageTime(sw, "updating internal links");
 
     nfsFieldLinkManager.reindex(permanentField, newFieldData);
@@ -78,8 +78,7 @@ public class FieldLinksEntitySyncImpl implements FieldLinksEntitiesSynchronizer 
     stopWatch.start();
   }
 
-  private void updateInternalLinks(
-      Field persistentField, User subject, FieldContentDelta delta, String newFieldData) {
+  private void updateInternalLinks(Field persistentField, FieldContentDelta delta) {
     updateAddedLinks(persistentField, delta);
     updateRemovedLinks(persistentField, delta);
   }
