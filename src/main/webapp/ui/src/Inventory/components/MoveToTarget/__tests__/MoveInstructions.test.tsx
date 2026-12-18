@@ -1,5 +1,7 @@
 import "@/stores/stores/RootStore";
+import "@/__tests__/__mocks__/matchMedia";
 import { render } from "@testing-library/react";
+import { runInAction } from "mobx";
 import { describe, expect, test, vi } from "vitest";
 import SearchContext from "../../../../stores/contexts/Search";
 import { mockFactory } from "../../../../stores/definitions/__tests__/Factory/mocking";
@@ -56,6 +58,27 @@ describe("MoveInstructions", () => {
       </SearchContext.Provider>,
     );
     expect(container).toHaveTextContent("inventory:moveToTarget.messages.visualContainerNoImage");
+  });
+  test("Visual container whose locations image is still downloading", () => {
+    const search = new Search({
+      factory: mockFactory(),
+    });
+    const scopedResult = makeMockContainer({ cType: "IMAGE" });
+    runInAction(() => {
+      scopedResult.locationsImageLoading = true;
+    });
+    const { container } = render(
+      <SearchContext.Provider
+        value={{
+          search,
+          differentSearchForSettingActiveResult: search,
+          scopedResult,
+        }}
+      >
+        <MoveInstructions />
+      </SearchContext.Provider>,
+    );
+    expect(container).not.toHaveTextContent("inventory:moveToTarget.messages.visualContainerNoImage");
   });
   test("Visual container with locations image but without locations", async () => {
     const search = new Search({

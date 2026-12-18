@@ -138,7 +138,7 @@ function PreviewImage(): React.ReactNode {
             <Dragger container={container} parentRef={imgRef} />
           </>
         )}
-        {container.locationsImage && container.loading && <OverlayLoadingSpinner />}
+        {(container.locationsImage ? container.loading : container.locationsImageLoading) && <OverlayLoadingSpinner />}
       </Box>
     </DragAndDrop.Context>
   );

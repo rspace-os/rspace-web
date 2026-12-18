@@ -67,6 +67,16 @@ export default class InventoryBaseRecordCollection<ResultSubtype extends Invento
     return this.records.size;
   }
 
+  private get imagesLoading(): boolean {
+    return Array.from(this.records).some((r) => r.imageLoading && !r.newBase64Image);
+  }
+
+  /** Like InventoryBaseRecord.uploadGuard, true only while every record's guard is. */
+  uploadGuard(): () => boolean {
+    const guards = Array.from(this.records, (r) => r.uploadGuard());
+    return () => guards.every((isCurrent) => isCurrent());
+  }
+
   get fieldValues(): InventoryBaseRecordCollectionEditableFields {
     const currentDescriptions = new Set(Array.from(this.records, (r) => r.description));
 
@@ -99,7 +109,8 @@ export default class InventoryBaseRecordCollection<ResultSubtype extends Invento
     );
 
     const currentSharingMode = new Set(Array.from(this.records, (r) => r.sharingMode));
-    const currentImage = firstValue(currentImages);
+    // An image still downloading counts as varying, like images that differ.
+    const currentImage = this.imagesLoading ? null : firstValue(currentImages);
 
     return {
       image: currentImage ?? null,
@@ -139,7 +150,7 @@ export default class InventoryBaseRecordCollection<ResultSubtype extends Invento
     const currentTags = new Set(Array.from(this.records, (r) => r.tags));
     const currentImages = new Set(Array.from(this.records, (r) => r.image));
     return {
-      image: currentImages.size === 1 ? null : "Enable to set image for all items",
+      image: currentImages.size === 1 && !this.imagesLoading ? null : "Enable to set image for all items",
       newBase64Image: null,
       name: currentNames.size === 1 ? null : "Varies",
       description: currentDescriptions.size === 1 ? null : "Varies",
