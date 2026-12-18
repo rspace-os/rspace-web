@@ -87,11 +87,13 @@ public class FieldDaoHibernate extends GenericDaoHibernate<Field, Long> implemen
 
   @Override
   public int logAutosave(Field temp, Field permanent) {
-    // we don't need entity management here, not yet anyway
+    // Without a declared query space Hibernate treats a native insert as touching every table and
+    // clears the whole second-level and query cache on each autosave.
     return getSession()
         .createNativeQuery(
             "insert into FieldAutosaveLog values (NULL, :tempField_id, :date, :fieldData,"
                 + " :fieldId)")
+        .addSynchronizedQuerySpace("FieldAutosaveLog")
         .setParameter("tempField_id", temp.getId())
         .setParameter("date", Instant.now())
         .setParameter("fieldData", temp.getFieldData())
