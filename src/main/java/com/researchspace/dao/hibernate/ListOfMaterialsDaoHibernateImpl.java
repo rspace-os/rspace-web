@@ -34,24 +34,21 @@ public class ListOfMaterialsDaoHibernateImpl extends GenericDaoHibernate<ListOfM
   @Override
   public List<ListOfMaterials> findLomsByInvRecGlobalId(GlobalIdentifier invRecGlobalId) {
 
-    if (GlobalIdPrefix.BE.equals(invRecGlobalId.getPrefix())
-        || GlobalIdPrefix.IT.equals(invRecGlobalId.getPrefix())) {
-      return List.of(); // return early, workbench and templates shouldn't ever be on LoM
-    }
-
-    String invRecTypeColumnName;
-    if (GlobalIdPrefix.SA.equals(invRecGlobalId.getPrefix())) {
-      invRecTypeColumnName = "sample_id";
-    } else if (GlobalIdPrefix.SS.equals(invRecGlobalId.getPrefix())) {
-      invRecTypeColumnName = "subSample_id";
-    } else if (GlobalIdPrefix.IC.equals(invRecGlobalId.getPrefix())) {
-      invRecTypeColumnName = "container_id";
-    } else if (GlobalIdPrefix.IN.equals(invRecGlobalId.getPrefix())
-        || GlobalIdPrefix.NT.equals(invRecGlobalId.getPrefix())) {
-      invRecTypeColumnName = "instrumentEntity_id";
-    } else {
+    GlobalIdPrefix prefix = invRecGlobalId.getPrefix();
+    if (!ListOfMaterialsDao.supportsReverseLookup(prefix)) {
+      if (GlobalIdPrefix.BE.equals(prefix) || GlobalIdPrefix.IT.equals(prefix)) {
+        return List.of(); // return early, workbench and templates shouldn't ever be on LoM
+      }
       throw new IllegalArgumentException("unsupported lom search global id type");
     }
+
+    String invRecTypeColumnName =
+        switch (prefix) {
+          case SA -> "sample_id";
+          case SS -> "subSample_id";
+          case IC -> "container_id";
+          default -> "instrumentEntity_id";
+        };
 
     List<Long> lomIds =
         sessionFactory
@@ -64,6 +61,9 @@ public class ListOfMaterialsDaoHibernateImpl extends GenericDaoHibernate<ListOfM
             .setParameter("invRecId", invRecGlobalId.getDbId())
             .addScalar("parentLom_id", StandardBasicTypes.LONG)
             .list();
+    if (lomIds.isEmpty()) {
+      return List.of();
+    }
 
     return sessionFactory
         .getCurrentSession()

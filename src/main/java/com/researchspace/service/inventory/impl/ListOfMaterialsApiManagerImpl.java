@@ -30,6 +30,7 @@ import jakarta.ws.rs.NotFoundException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.Validate;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -96,10 +97,27 @@ public class ListOfMaterialsApiManagerImpl implements ListOfMaterialsApiManager 
   private ApiListOfMaterials createPopulatedApiLomWithDocumentInfo(
       ListOfMaterials dbLom, User user) {
     ApiListOfMaterials apiLom = createApiLomWithDocumentInfo(dbLom, user);
+    // every material is in this list, so a readable list document grants each limited read;
+    // checked lazily, at most once, and only if a material needs the list fallback
+    BooleanSupplier lomDocReadable =
+        new BooleanSupplier() {
+          private Boolean readable;
+
+          @Override
+          public boolean getAsBoolean() {
+            if (readable == null) {
+              readable =
+                  permissionUtils.isPermitted(
+                      dbLom.getElnField().getStructuredDocument(), PermissionType.READ, user);
+            }
+            return readable;
+          }
+        };
     for (int i = 0; i < dbLom.getMaterials().size(); i++) {
       InventoryRecord invRec = dbLom.getMaterials().get(i).getInventoryRecord();
       ApiInventoryRecordInfo apiInvRec = apiLom.getMaterials().get(i).getRecord();
-      sampleApiManager.setOtherFieldsForOutgoingApiInventoryRecord(apiInvRec, invRec, user);
+      sampleApiManager.setOtherFieldsForOutgoingApiInventoryRecord(
+          apiInvRec, invRec, user, lomDocReadable);
     }
     return apiLom;
   }
