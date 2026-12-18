@@ -6,7 +6,8 @@ public final class InvalidBookingSchedulingSettingsException extends RuntimeExce
     GRANULARITY("errors.booking.configuration.granularity.invalid"),
     OPENING_HOURS("errors.booking.configuration.openingHours.invalid"),
     BUFFER("errors.booking.configuration.buffer.invalid"),
-    MAXIMUM_DURATION("errors.booking.configuration.maximumDuration.invalid");
+    MAXIMUM_DURATION("errors.booking.configuration.maximumDuration.invalid"),
+    TIME_ZONE("errors.booking.configuration.timeZone.invalid");
 
     private final String errorCode;
 

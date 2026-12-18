@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { PencilIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { BookingInstrumentTimeTooltip } from "@/modules/booking/components/BookingInstrumentTimeTooltip";
 import { InlineFieldGroup, inlineFieldRowClassName } from "@/modules/common/collection-form/InlineFieldGroup";
 import { buttonVariants } from "@/modules/common/ui/button";
 import { UserBadge } from "@/modules/common/ui/user-badge";
@@ -18,13 +19,22 @@ export function BookingDetailsView() {
     [
       t("bookings.details.when"),
       <span key="when">
-        <time dateTime={booking.start.toString()}>
-          {formatBookingEventDateTime(booking.start, displayTimeZone, i18n.language)}
-        </time>
-        {" – "}
-        <time dateTime={booking.end.toString()}>
-          {formatBookingEventDateTime(booking.end, displayTimeZone, i18n.language)}
-        </time>
+        <BookingInstrumentTimeTooltip
+          start={booking.start}
+          end={booking.end}
+          displayTimeZone={displayTimeZone}
+          instrumentTimeZone={booking.timezone}
+        >
+          <span>
+            <time dateTime={booking.start.toString()}>
+              {formatBookingEventDateTime(booking.start, displayTimeZone, i18n.language)}
+            </time>
+            {" – "}
+            <time dateTime={booking.end.toString()}>
+              {formatBookingEventDateTime(booking.end, displayTimeZone, i18n.language)}
+            </time>
+          </span>
+        </BookingInstrumentTimeTooltip>
         <span className="text-muted-foreground">{` · ${t("bookableItemDetails.minutes", { count: durationMinutes })}`}</span>
       </span>,
     ],
