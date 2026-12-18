@@ -9,7 +9,9 @@ import axios from "@/common/axios";
 import AlertContext from "@/stores/contexts/Alert";
 import * as FetchingData from "../../../util/fetchingData";
 import {
+  canDropFilesInto,
   Description,
+  directUploadDestination,
   dummyId,
   Filestore,
   type GalleryFile,
@@ -514,5 +516,107 @@ describe("LocalGalleryFile.canMoveToS3", () => {
     expect(file.canMoveToS3.orElseGet(([e]) => e)).toMatchObject({
       message: expect.stringContaining("folder"),
     });
+  });
+});
+
+describe("direct upload into a filestore", () => {
+  function s3Filestore({ directUploadEnabled, canWrite = true }: { directUploadEnabled: boolean; canWrite?: boolean }) {
+    return new Filestore({
+      id: 42,
+      name: "My Filestore",
+      filesystemId: 10,
+      filesystemName: "My S3 Filesystem",
+      filesystemType: "S3",
+      canWrite,
+      directUploadEnabled,
+      ownerName: "gallery:unknownOwner",
+    });
+  }
+
+  test("the filestore itself is its root folder", () => {
+    expect(directUploadDestination(s3Filestore({ directUploadEnabled: true, canWrite: false }))).toEqual({
+      filestoreId: 42,
+      canWrite: false,
+      folderPath: "",
+    });
+  });
+
+  test("a folder inside it uploads to that folder's path", () => {
+    const folder = makeRemoteFile({ folder: true, path: [s3Filestore({ directUploadEnabled: true })] });
+    expect(directUploadDestination(folder)).toEqual({ filestoreId: 42, canWrite: true, folderPath: "/test.jpg" });
+  });
+
+  test.each([
+    ["the setting is off", s3Filestore({ directUploadEnabled: false })],
+    ["a folder of a filestore with the setting off", makeRemoteFile({ folder: true, path: [makeFilestore("S3")] })],
+    ["there is no folder", undefined],
+  ])("there is no destination when %s", (_label, folder) => {
+    expect(directUploadDestination(folder)).toBeNull();
+  });
+
+  test.each([
+    ["a filestore with direct upload and write access", s3Filestore({ directUploadEnabled: true }), true],
+    [
+      "a filestore with direct upload but no write access",
+      s3Filestore({ directUploadEnabled: true, canWrite: false }),
+      false,
+    ],
+    [
+      "a folder of a filestore without direct upload",
+      makeRemoteFile({ folder: true, path: [makeFilestore("S3")] }),
+      false,
+    ],
+    ["a Gallery folder", makeLocalGalleryFile({ type: "Folder" }), true],
+    [
+      "a file of a filestore with direct upload",
+      makeRemoteFile({ folder: false, path: [s3Filestore({ directUploadEnabled: true })] }),
+      false,
+    ],
+  ])("files can be dropped into %s: %s", (_label, folder, expected) => {
+    expect(canDropFilesInto(folder)).toBe(expected);
+  });
+
+  function FilestoreFlags() {
+    const listingOf = React.useMemo(
+      () => ({ tag: "section" as const, section: "NetworkFiles" as const, path: [] }),
+      [],
+    );
+    const { galleryListing } = useGalleryListing({
+      listingOf,
+      searchTerm: "",
+      sortOrder: "DESC",
+      orderBy: "modificationDate",
+    });
+    return FetchingData.match(galleryListing, {
+      loading: () => "loading",
+      error: () => "error",
+      success: (listing) =>
+        listing.tag === "list"
+          ? listing.list
+              .map((f) => `${f.name}=${f instanceof Filestore && f.directUploadEnabled}`)
+              .sort()
+              .join(",")
+          : listing.reason,
+    });
+  }
+
+  test("only the file system's directUploadEnabled true enables it", async () => {
+    const filestore = (id: number, name: string, directUploadEnabled?: unknown) => ({
+      id,
+      name,
+      fileSystem: {
+        id: 10,
+        name: "s3",
+        clientType: "S3",
+        ...(directUploadEnabled === undefined ? {} : { directUploadEnabled }),
+      },
+    });
+    mockAxios
+      .onGet(/gallery\/filestores$/)
+      .reply(200, [filestore(1, "a", true), filestore(2, "b", false), filestore(3, "c", "true"), filestore(4, "d")]);
+
+    render(<FilestoreFlags />);
+
+    expect(await screen.findByText("a=true,b=false,c=false,d=false")).toBeInTheDocument();
   });
 });

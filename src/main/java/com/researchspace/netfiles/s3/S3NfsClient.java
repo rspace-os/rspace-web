@@ -14,6 +14,7 @@ import com.researchspace.netfiles.NfsResourceDetails;
 import com.researchspace.netfiles.NfsTarget;
 import com.researchspace.netfiles.WritableNfsClient;
 import com.researchspace.netfiles.WriteAttribution;
+import com.researchspace.service.archive.export.ExportFailureException;
 import com.researchspace.service.aws.S3Utilities;
 import com.researchspace.service.aws.impl.S3UtilitiesImpl.S3FolderContentItem;
 import java.io.File;
@@ -21,12 +22,14 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FilterInputStream;
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
+import software.amazon.awssdk.http.SdkHttpResponse;
 
 @Slf4j
 public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient {
@@ -202,23 +205,44 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
   }
 
   /**
-   * S3-specific overload that attaches user-defined object metadata (e.g. RSpace username, op,
-   * record id) to the PutObject request. See {@link
+   * Attaches user-defined object metadata (e.g. creator and record id) to the PutObject request,
+   * and refuses a name already taken by a file or folder. See {@link
    * com.researchspace.service.aws.S3Utilities#uploadToS3(String, java.io.File, java.util.Map)}.
    *
    * <p>Leading and trailing slashes on {@code destDirectoryPath} are stripped before use, so a
    * filestore path like {@code /my-folder} behaves identically to {@code my-folder}. This keeps
    * uploads consistent with {@link #createFileTree}, which also normalises the path.
    */
+  @Override
   public String uploadFile(File source, String destDirectoryPath, Map<String, String> metadata)
       throws IOException {
     String normalizedDir = stripStartAndEndSlashFromPath(destDirectoryPath);
-    if (s3Utilities.isFileInS3(normalizedDir, source.getName())) {
-      throw new IOException(
-          "File already exists at destination: " + joinPath(normalizedDir, source.getName()));
+    String key = joinPath(normalizedDir, source.getName());
+    // shortcut: check-then-put, so two writes of one name that overlap (including two uploads that
+    // pick the same numbered name) both succeed and the last to finish silently replaces the other;
+    // switch to a conditional PUT (If-None-Match) once all supported S3 stores honour it
+    S3FolderContentItem existing = s3Utilities.getObjectDetails(key);
+    if (existing != null) {
+      throw new FileAlreadyExistsException(
+          null,
+          null,
+          (existing.isFolder()
+                  ? "A folder already exists at destination: "
+                  : "File already exists at destination: ")
+              + key);
     }
-    s3Utilities.uploadToS3(normalizedDir, source, metadata);
-    return joinPath(normalizedDir, source.getName());
+    SdkHttpResponse response;
+    try {
+      response = s3Utilities.uploadToS3(normalizedDir, source, metadata);
+    } catch (ExportFailureException e) {
+      // the single-PUT uploader throws its export exception for checksum and local I/O failures
+      throw new IOException(e.getMessage(), e);
+    }
+    // the multipart uploader reports a failed or aborted upload in its response, not by throwing
+    if (!response.isSuccessful()) {
+      throw new IOException("S3 upload of " + key + " failed with status " + response.statusCode());
+    }
+    return key;
   }
 
   /**

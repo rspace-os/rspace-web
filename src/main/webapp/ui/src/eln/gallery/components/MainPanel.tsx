@@ -78,7 +78,7 @@ import {
   useAlertPreviewFailed,
   useGalleryActions,
 } from "../useGalleryActions";
-import { type GalleryFile, type Id, idToString } from "../useGalleryListing";
+import { canDropFilesInto, directUploadDestination, type GalleryFile, type Id, idToString } from "../useGalleryListing";
 import { useGallerySelection } from "../useGallerySelection";
 import ActionsMenu from "./ActionsMenu";
 import { useAsposePreview } from "./CallableAsposePreview";
@@ -417,7 +417,7 @@ const FileCard = observer(
         LINE_HEIGHT: 1.5,
         FONT_SIZE: "0.8125rem",
       };
-      const { uploadFiles } = useGalleryActions();
+      const { uploadFiles, uploadFilesToFilestore } = useGalleryActions();
       const { openFolder } = useFolderOpen();
       const selection = useGallerySelection();
       const isBeingMoved = useIsBeingMoved();
@@ -426,6 +426,11 @@ const FileCard = observer(
       const { trackEvent } = React.useContext(AnalyticsContext);
       const { onDragEnter, onDragOver, onDragLeave, onDrop, over } = useFileImportDropZone({
         onDrop: (files) => {
+          const destination = directUploadDestination(file);
+          if (destination?.canWrite) {
+            void uploadFilesToFilestore(destination.filestoreId, destination.folderPath, files);
+            return;
+          }
           void uploadFiles(file.id, files).then(() => {
             trackEvent("user:drag_uploads:file:into_folder");
           });
@@ -434,7 +439,7 @@ const FileCard = observer(
            * placed inside a folder into which the user cannot currently see
            */
         },
-        disabled: !file.isFolder,
+        disabled: !canDropFilesInto(file),
       });
 
       /*
@@ -1318,23 +1323,34 @@ function GalleryMainPanel({
 }: GalleryMainPanelArgs): React.ReactNode {
   const mainContentRef = useLandmark("Files Listing");
   const viewportDimensions = useViewportDimensions();
-  const { uploadFiles } = useGalleryActions();
+  const { uploadFiles, uploadFilesToFilestore } = useGalleryActions();
   const { t } = useTranslation("gallery");
   const { trackEvent } = React.useContext(AnalyticsContext);
   const { addAlert } = React.useContext(AlertContext);
   const { onDragEnter, onDragOver, onDragLeave, onDrop, over } = useFileImportDropZone({
     onDrop: (files) => {
       void (async () => {
-        const fId = FetchingData.getSuccessValue<Id>(folderId).orElseGet(() => {
+        const destination = directUploadDestination(path?.[path.length - 1]);
+        if (destination?.canWrite) {
+          await uploadFilesToFilestore(destination.filestoreId, destination.folderPath, files);
+          void refreshListing();
+          return;
+        }
+        // in the Filestores section, never fall back to folderId, which may still be a Gallery folder
+        const galleryFolderId =
+          selectedSection === GALLERY_SECTION.NETWORKFILES
+            ? Optional.empty<Id>()
+            : FetchingData.getSuccessValue<Id>(folderId).toOptional();
+        if (galleryFolderId.isEmpty()) {
           addAlert(
             mkAlert({
               variant: "error",
               message: t("mainPanel.cannotDropFiles"),
             }),
           );
-          throw new Error("Unknown folder id");
-        });
-        await uploadFiles(fId, files);
+          return;
+        }
+        await uploadFiles(galleryFolderId.orElse(null), files);
         void refreshListing();
         if (!path) return;
         if (path.length > 0) {

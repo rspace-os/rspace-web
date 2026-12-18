@@ -36,18 +36,27 @@ import * as Parsers from "../../../util/parsers";
 import Result from "../../../util/result";
 import { type GallerySection, gallerySectionIcon, translateGallerySectionLabel } from "../common";
 import { useGalleryActions } from "../useGalleryActions";
-import { asWritableS3Filestore, type GalleryFile, type Id, RemoteFile } from "../useGalleryListing";
+import {
+  asWritableS3Filestore,
+  directUploadDestination,
+  type GalleryFile,
+  type Id,
+  RemoteFile,
+} from "../useGalleryListing";
 import AddFilestoreDialog from "./AddFilestoreDialog";
 import SidebarCreateMenu from "./SidebarCreateMenu";
 
 const UploadMenuItem = ({
   folderId,
+  path,
   onUploadComplete,
   onCancel,
   autoFocus,
   tabIndex,
 }: {
   folderId: Result<Id>;
+  /** The current breadcrumb path; the last entry is the open folder. */
+  path: ReadonlyArray<GalleryFile> | null;
   onUploadComplete: () => void;
   onCancel: () => void;
 
@@ -57,10 +66,18 @@ const UploadMenuItem = ({
   autoFocus?: boolean;
   tabIndex?: number;
 }) => {
-  const { uploadFiles } = useGalleryActions();
+  const { uploadFiles, uploadFilesToFilestore } = useGalleryActions();
   const { t } = useTranslation("gallery");
   const inputRef = React.useRef<HTMLInputElement | null>(null);
   const { trackEvent } = React.useContext(AnalyticsContext);
+  const destination = directUploadDestination(path?.[path.length - 1]);
+  const upload: ((files: Array<File>) => Promise<void>) | null = destination?.canWrite
+    ? (files) => uploadFilesToFilestore(destination.filestoreId, destination.folderPath, files)
+    : folderId
+        .map(
+          (fId) => (files: Array<File>) => uploadFiles(fId, files).then(() => trackEvent("user:uploaded:file:gallery")),
+        )
+        .orElse(null);
 
   /*
    * This is necessary because React does not yet support the new cancel event
@@ -86,27 +103,22 @@ const UploadMenuItem = ({
         autoFocus={autoFocus}
         tabIndex={tabIndex}
         compact
-        disabled={folderId.isError}
+        disabled={upload === null}
+        subheader={destination && !destination.canWrite ? t("sidebar.noWriteAccess") : undefined}
       />
-      {folderId
-        .map((fId) => (
-          <input
-            key={null}
-            ref={inputRef}
-            accept="*"
-            hidden
-            multiple
-            onChange={({ target: { files } }) => {
-              if (files === null) return;
-              void uploadFiles(fId, [...files]).then(() => {
-                onUploadComplete();
-                trackEvent("user:uploaded:file:gallery");
-              });
-            }}
-            type="file"
-          />
-        ))
-        .orElse(null)}
+      {upload && (
+        <input
+          ref={inputRef}
+          accept="*"
+          hidden
+          multiple
+          onChange={({ target: { files } }) => {
+            if (files === null) return;
+            void upload([...files]).then(onUploadComplete);
+          }}
+          type="file"
+        />
+      )}
     </>
   );
 };
@@ -118,7 +130,7 @@ const NewFolderMenuItem = ({
   tabIndex,
 }: {
   folderId: Result<Id>;
-  /** The current breadcrumb path; path[0] is the filestore when browsing one. */
+  /** The current breadcrumb path; the last entry is the open folder. */
   path: ReadonlyArray<GalleryFile> | null;
   onDialogClose: (success: boolean) => void;
 
@@ -429,7 +441,13 @@ const Sidebar = ({
             >
               <UploadMenuItem
                 key={"upload"}
-                folderId={FetchingData.getSuccessValue(folderId)}
+                folderId={
+                  // in the Filestores section, never fall back to folderId, which may still be a Gallery folder
+                  selectedSection === "NetworkFiles"
+                    ? Result.Error([new Error("Filestores have no Gallery folder")])
+                    : FetchingData.getSuccessValue(folderId)
+                }
+                path={path}
                 onUploadComplete={() => {
                   void refreshListing();
                   setNewMenuAnchorEl(null);

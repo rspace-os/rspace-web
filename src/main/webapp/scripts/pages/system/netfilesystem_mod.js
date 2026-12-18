@@ -160,6 +160,7 @@ function displayFileSystemDetailsDiv(fileSystem) {
     $('#fileSystemSftpServerPublicKey').val("");
     $('#fileSystemS3Region').val("");
     $('#fileSystemS3BucketName').val("");
+    $('#fileSystemS3DirectUploadDisabled').prop('checked', true);
 
     if (isSambaClient) {
         $('#fileSystemSambaDomain').val(clientOptions.SAMBA_DOMAIN);
@@ -179,6 +180,9 @@ function displayFileSystemDetailsDiv(fileSystem) {
         var s3pathStyleEnabled = clientOptions.S3_PATH_STYLE_ACCESS_ENABLED === 'true';
         $('#fileSystemS3PathStyleEnabled').prop('checked', s3pathStyleEnabled);
         $('#fileSystemS3PathStyleDisabled').prop('checked', !s3pathStyleEnabled);
+        var s3DirectUploadEnabled = clientOptions.S3_DIRECT_UPLOAD_ENABLED === 'true';
+        $('#fileSystemS3DirectUploadEnabled').prop('checked', s3DirectUploadEnabled);
+        $('#fileSystemS3DirectUploadDisabled').prop('checked', !s3DirectUploadEnabled);
     }
     
     var isPasswordAuth = isExistingFileSystem && fileSystem.authType === 'PASSWORD';
@@ -286,7 +290,8 @@ function saveFileSystem() {
         }
         clientOptions = "S3_REGION=" + s3Region
             + "\nS3_BUCKET_NAME=" + s3BucketName
-            + "\nS3_PATH_STYLE_ACCESS_ENABLED=" + s3PathStyleEnabled;
+            + "\nS3_PATH_STYLE_ACCESS_ENABLED=" + s3PathStyleEnabled
+            + "\nS3_DIRECT_UPLOAD_ENABLED=" + $('#fileSystemS3DirectUploadEnabled').prop('checked');
     }
 
     var readAllowlist = collectAllowlistValue('Read');
