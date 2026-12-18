@@ -71,7 +71,7 @@ public abstract class ApiInventoryRecordInfo extends IdentifiableNameableApiObje
   private String modifiedByFullName;
 
   @JsonProperty("deleted")
-  private boolean deleted;
+  private Boolean deleted;
 
   @EqualsAndHashCode.Exclude
   @JsonProperty("deletedDate")
@@ -87,8 +87,10 @@ public abstract class ApiInventoryRecordInfo extends IdentifiableNameableApiObje
 
   // A null list element ("tags": [null]) would 500 downstream; element-level @NotNull turns it
   // into a clean 400 at binding.
+  // No default: in a request, an omitted or null list leaves the tags unchanged and an empty list
+  // clears them. Responses always set the list from the database record.
   @JsonProperty("tags")
-  private List<@NotNull ApiTagInfo> tags = new ArrayList<>();
+  private List<@NotNull ApiTagInfo> tags;
 
   @JsonProperty(value = "type")
   private ApiInventoryRecordType type;
@@ -282,12 +284,11 @@ public abstract class ApiInventoryRecordInfo extends IdentifiableNameableApiObje
 
   public static boolean tagDifferenceExists(
       ApiInventoryRecordInfo original, ApiInventoryRecordInfo latest) {
-    boolean originalHadTags = !original.getTags().isEmpty();
-    boolean updatedHasTags = !latest.getTags().isEmpty();
-    if ((originalHadTags != updatedHasTags) || (!original.getTags().equals(latest.getTags()))) {
-      return true;
-    }
-    return false;
+    return !tagsOrEmpty(original).equals(tagsOrEmpty(latest));
+  }
+
+  private static List<ApiTagInfo> tagsOrEmpty(ApiInventoryRecordInfo invRec) {
+    return invRec.getTags() == null ? List.of() : invRec.getTags();
   }
 
   /**
@@ -427,9 +428,9 @@ public abstract class ApiInventoryRecordInfo extends IdentifiableNameableApiObje
       contentChanged = true;
     }
 
-    /* Careful - for fields/extra fieds/etc. empty incoming list will do nothing, but for tags it'll be treated
-    as a request to clear the tags. this is for backward compatibility where tags were just a simple string.
-    If you don't want to change the tags, the incoming list must be null, not empty. */
+    /* Careful - for fields/extra fields/etc. an empty incoming list does nothing, but for tags it clears
+    them, for backward compatibility with tags stored as a simple string. A null list (omitted from the
+    request) leaves the tags unchanged. */
     String existingTags = invRec.getTags() == null ? "" : invRec.getTags();
     if (getTags() != null && !getDBStringFromTags().equals(existingTags)) {
       invRec.setTagMetaData(getDBStringFromTags());
@@ -680,6 +681,8 @@ public abstract class ApiInventoryRecordInfo extends IdentifiableNameableApiObje
       throw new IllegalStateException(
           "cannot create instance of class: " + getClass().toString(), e);
     }
+    // a view that leaves the tags out shows none, rather than a null list
+    result.setTags(new ArrayList<>());
     return result;
   }
 

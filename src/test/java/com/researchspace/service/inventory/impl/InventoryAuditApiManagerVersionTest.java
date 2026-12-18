@@ -99,7 +99,7 @@ public class InventoryAuditApiManagerVersionTest {
     ApiSample result = mgr.getApiSampleVersion(sample, 2L);
 
     assertNotNull(result);
-    assertFalse(result.isHistoricalVersion());
+    assertFalse(result.getHistoricalVersion());
     assertEquals(2L, result.getVersion());
     // current version is served from the live entity, no audit lookup
     verifyNoInteractions(auditManager);
@@ -119,7 +119,7 @@ public class InventoryAuditApiManagerVersionTest {
     ApiSample result = mgr.getApiSampleVersion(current, 2L);
 
     assertNotNull(result);
-    assertTrue(result.isHistoricalVersion());
+    assertTrue(result.getHistoricalVersion());
     assertEquals(2L, result.getVersion());
     assertEquals(380L, result.getRevisionId());
     assertEquals("SA42v2", result.getGlobalId());
@@ -139,7 +139,7 @@ public class InventoryAuditApiManagerVersionTest {
     ApiSample result = mgr.getApiSampleVersion(current, 1L);
 
     assertNotNull(result);
-    assertTrue(result.isHistoricalVersion());
+    assertTrue(result.getHistoricalVersion());
   }
 
   @Test
@@ -158,7 +158,7 @@ public class InventoryAuditApiManagerVersionTest {
     ApiSubSample result = mgr.getApiSubSampleVersion(current, 2L);
 
     assertNotNull(result);
-    assertFalse(result.isHistoricalVersion());
+    assertFalse(result.getHistoricalVersion());
     assertEquals(2L, result.getVersion());
     verifyNoInteractions(auditManager);
   }
@@ -170,7 +170,7 @@ public class InventoryAuditApiManagerVersionTest {
     ApiInstrument result = mgr.getApiInstrumentVersion(current, 1L);
 
     assertNotNull(result);
-    assertFalse(result.isHistoricalVersion());
+    assertFalse(result.getHistoricalVersion());
     verifyNoInteractions(auditManager);
   }
 
@@ -186,7 +186,7 @@ public class InventoryAuditApiManagerVersionTest {
     ApiSubSample result = mgr.getApiSubSampleVersion(current, 1L);
 
     assertNotNull(result);
-    assertTrue(result.isHistoricalVersion());
+    assertTrue(result.getHistoricalVersion());
     assertEquals(1L, result.getVersion());
     assertEquals(100L, result.getRevisionId());
     assertEquals("SS9v1", result.getGlobalId());
@@ -219,7 +219,7 @@ public class InventoryAuditApiManagerVersionTest {
     ApiContainer result = mgr.getApiContainerVersion(current, 2L);
 
     assertNotNull(result);
-    assertTrue(result.isHistoricalVersion());
+    assertTrue(result.getHistoricalVersion());
     assertEquals(2L, result.getVersion());
     assertEquals(250L, result.getRevisionId());
     assertEquals("IC10v2", result.getGlobalId());
@@ -233,7 +233,7 @@ public class InventoryAuditApiManagerVersionTest {
     ApiContainer result = mgr.getApiContainerVersion(current, 1L);
 
     assertNotNull(result);
-    assertFalse(result.isHistoricalVersion());
+    assertFalse(result.getHistoricalVersion());
     verifyNoInteractions(auditManager);
   }
 
@@ -249,7 +249,7 @@ public class InventoryAuditApiManagerVersionTest {
     ApiInstrument result = mgr.getApiInstrumentVersion(current, 1L);
 
     assertNotNull(result);
-    assertTrue(result.isHistoricalVersion());
+    assertTrue(result.getHistoricalVersion());
     assertEquals(100L, result.getRevisionId());
     assertEquals("IN7v1", result.getGlobalId());
   }

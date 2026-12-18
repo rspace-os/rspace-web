@@ -14,6 +14,7 @@ import com.researchspace.model.units.RSUnitDef;
 import com.researchspace.testutils.SpringTransactionalTest;
 import com.researchspace.testutils.TestFactory;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import org.junit.jupiter.api.Test;
 
 public class ApiSubSampleTest extends SpringTransactionalTest {
@@ -135,6 +136,8 @@ public class ApiSubSampleTest extends SpringTransactionalTest {
     // ApiSubSampleInfo-level properties
     subSampleWithJustLimitedViewProperties.setParentContainers(apiSubSample.getParentContainers());
     subSampleWithJustLimitedViewProperties.setParentLocation(apiSubSample.getParentLocation());
+    subSampleWithJustLimitedViewProperties.setStoredInContainer(
+        apiSubSample.getStoredInContainer());
     // ApiSubSampleInfoWithSampleInfo-level properties: limited view of parent sample
     SampleEntity parentSample =
         sampleApiMgr.getSampleById(apiSubSample.getSampleInfo().getId(), user);
@@ -183,6 +186,8 @@ public class ApiSubSampleTest extends SpringTransactionalTest {
     apiParentSamplePublicView.clearPropertiesForPublicView();
     subSampleWithJustGlobalViewProperties.setSampleInfo(apiParentSamplePublicView);
     // lists explicitly nullified
+    // a view that leaves the tags out shows none
+    subSampleWithJustGlobalViewProperties.setTags(new ArrayList<>());
     subSampleWithJustGlobalViewProperties.setAttachments(null);
     subSampleWithJustGlobalViewProperties.setParentContainers(null);
     subSampleWithJustGlobalViewProperties.setBarcodes(null);

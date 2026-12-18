@@ -361,7 +361,7 @@ public class SubSamplesApiControllerTest extends SpringTransactionalTest {
     // delete subsample
     subSamplesApi.deleteSubSample(complexSubSample.getId(), userWithContent);
     complexSubSample = subSamplesApi.getSubSampleById(complexSubSample.getId(), userWithContent);
-    assertTrue(complexSubSample.isDeleted());
+    assertTrue(complexSubSample.getDeleted());
 
     // deleted subsample shouldn't be displayed in api sample listing
     complexSample = samplesApi.getSampleById(complexSampleInfo.getId(), userWithContent);
