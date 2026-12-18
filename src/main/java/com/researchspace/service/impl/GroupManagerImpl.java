@@ -180,18 +180,29 @@ public class GroupManagerImpl implements GroupManager {
     return saveGroup(group, true, subject);
   }
 
+  @Override
   public Group addUserToGroup(String usernameToAdd, Long groupId, RoleInGroup role)
       throws IllegalAddChildOperation {
-
     Group group = groupDao.get(groupId);
+    addIfNotMember(usernameToAdd, group, role);
+    return group;
+  }
+
+  @Override
+  public boolean addUserToGroupIfNotMember(String usernameToAdd, Long groupId, RoleInGroup role)
+      throws IllegalAddChildOperation {
+    return addIfNotMember(usernameToAdd, groupDao.get(groupId), role);
+  }
+
+  private boolean addIfNotMember(String usernameToAdd, Group group, RoleInGroup role)
+      throws IllegalAddChildOperation {
     User userToAdd = userDao.getUserByUsername(usernameToAdd);
     // Legacy users that have never logged in and dont belong to any group will not have the correct
     // snippet folders - this will create them
     userContentUpdater.doUserContentUpdates(userToAdd);
     Set<ConstraintBasedPermission> grpRolePerms = getPermissionsForRole(role, group);
-    // if group already has user, just return
     if (group.hasMember(userToAdd)) {
-      return group;
+      return false;
     }
     group.addMember(userToAdd, role, grpRolePerms);
     permissnUtils.notifyUserOrGroupToRefreshCache(userToAdd);
@@ -224,7 +235,7 @@ public class GroupManagerImpl implements GroupManager {
     }
 
     notifyUserAddedToGroup(group, userToAdd);
-    return group;
+    return true;
   }
 
   private void notifyUserAddedToGroup(Group group, User userToAdd) {

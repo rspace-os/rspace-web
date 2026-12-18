@@ -17,7 +17,7 @@ public class UserGroupDaoHibernate extends GenericDaoHibernate<UserGroup, Long>
   @Override
   public List<UserGroup> findByUserId(Long userId) {
     return getSession()
-        .createQuery("from UserGroup ug where ug.user.id=:id", UserGroup.class)
+        .createQuery("from UserGroup ug join fetch ug.group where ug.user.id=:id", UserGroup.class)
         .setParameter("id", userId)
         .list();
   }
