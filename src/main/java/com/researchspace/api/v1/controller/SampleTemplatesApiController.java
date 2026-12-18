@@ -16,6 +16,7 @@ import com.researchspace.api.v1.model.ApiSampleTemplate;
 import com.researchspace.api.v1.model.ApiSampleTemplatePost;
 import com.researchspace.api.v1.model.ApiSampleTemplateSearchResult;
 import com.researchspace.api.v1.service.impl.SpringMultipartFileAdapter;
+import com.researchspace.core.util.ResponseUtil;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.SampleEntity;
@@ -238,6 +239,11 @@ public class SampleTemplatesApiController extends BaseApiInventoryController
       @RequestAttribute(name = "user") User user,
       HttpServletResponse response)
       throws IOException {
+    // set before streaming, which commits the response; one day because the default icon for an
+    // unknown id comes from the WAR and can change between releases
+    response.setHeader("Cache-Control", "private, max-age=" + ResponseUtil.DAY);
+    // a cached copy must not be reused for a request with other credentials
+    response.addHeader("Vary", "Authorization, apiKey");
     iconImageManager.getIconEntity(
         iconId, response.getOutputStream(), this::getDefaultSampleTemplateIcon);
   }

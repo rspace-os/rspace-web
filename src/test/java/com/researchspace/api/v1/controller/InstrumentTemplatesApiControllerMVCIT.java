@@ -235,6 +235,11 @@ public class InstrumentTemplatesApiControllerMVCIT extends API_MVC_InventoryTest
                     withIcon.getId(),
                     withIcon.getIconId()))
             .andExpect(status().isOk())
+            .andExpect(headerContains("Cache-Control", "max-age="))
+            .andExpect(
+                iconResult ->
+                    assertThat(String.join(", ", iconResult.getResponse().getHeaders("Vary")))
+                        .contains("Authorization", "apiKey"))
             .andReturn();
     assertThat(iconResp.getResponse().getContentAsByteArray().length).isGreaterThan(0);
   }
