@@ -1,5 +1,6 @@
 package com.researchspace.netfiles.irods;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
@@ -10,6 +11,7 @@ import org.irods.jargon.core.pub.io.IRODSFile;
 import org.irods.jargon.core.pub.io.IRODSFileFactory;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -36,5 +38,21 @@ class JargonFacadeTest {
     when(file.isDirectory()).thenReturn(true);
 
     assertTrue(facade.isCollection(path, account));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    // a path without a leading slash is read from the home, after a separator
+    "playwright-test/hello.txt, /tempZone/home/alice/playwright-test/hello.txt",
+    "tempZone/home/alice/playwright-test, /tempZone/home/alice/playwright-test",
+    "//playwright-test, /tempZone/home/alice/playwright-test",
+    "/, /tempZone/home/alice",
+    "'', /tempZone/home/alice",
+    "/tempZone/home/alice, /tempZone/home/alice",
+    // a name that only starts like the home is not within it
+    "/tempZone/home/alice2/x, /tempZone/home/alice/tempZone/home/alice2/x"
+  })
+  void absoluteIrodsPathReadsEverySpellingFromTheHome(String path, String expected) {
+    assertEquals(expected, JargonFacade.absoluteIrodsPath(path, HOME));
   }
 }
