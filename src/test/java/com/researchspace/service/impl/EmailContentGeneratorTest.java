@@ -228,8 +228,8 @@ class EmailContentGeneratorTest {
     data.setStartTime("2026-01-02T03:04:05Z");
     data.setEndTime("2026-01-02T04:04:05Z");
     notification.setNotificationMessage(
-        new BookingNotificationMessageFormatter(new JsonMessageSource())
-            .format(type, data, ZoneId.of("Asia/Tokyo"), Locale.US));
+        new BookingNotificationMessageFormatter(new JsonMessageSource(), "https://rspace.example/")
+            .formatForEmail(type, data, ZoneId.of("Asia/Tokyo"), Locale.US));
     notification.setNotificationDataObject(data);
     var fixedNow = Instant.parse("2026-01-15T21:17:00Z");
     EmailContent content;
@@ -237,7 +237,8 @@ class EmailContentGeneratorTest {
       instants.when(Instant::now).thenReturn(fixedNow);
       content = communicationContent().generate(notification);
     }
-    String header = content.htmlContent().split("Booking 42", 2)[0];
+    String header =
+        content.htmlContent().split("https://rspace.example/booking/calendar/bookings/42", 2)[0];
     assertThat(header)
         .contains(
             "href=\"https://rspace.example/userform?userId=7\"",
@@ -248,8 +249,16 @@ class EmailContentGeneratorTest {
     assertEquals(subject, content.subject());
     assertThat(content.htmlContent())
         .contains("Asia/Tokyo", "Actor &lt;script&gt;", "Microscope &lt;script&gt;")
-        .doesNotContain("Actor <script>");
-    assertThat(content.plainTextContent()).contains("Asia/Tokyo", "Microscope <script>");
+        .doesNotContain("Actor <script>", "href=\"/booking/")
+        .contains(
+            "href=\"https://rspace.example/booking/calendar/bookings/42\"",
+            "href=\"https://rspace.example/booking/bookable-items/IN12\"");
+    assertThat(content.plainTextContent())
+        .contains(
+            "Asia/Tokyo",
+            "Microscope <script>",
+            "https://rspace.example/booking/calendar/bookings/42",
+            "https://rspace.example/booking/bookable-items/IN12");
   }
 
   private CommunicationEmailContentGenerator communicationContent() {
@@ -258,7 +267,8 @@ class EmailContentGeneratorTest {
         "https://rspace.example",
         List.of(
             new BookingNotificationContentCustomizer(
-                new BookingNotificationMessageFormatter(new JsonMessageSource()),
+                new BookingNotificationMessageFormatter(
+                    new JsonMessageSource(), "https://rspace.example/"),
                 mock(BookingDisplayPreferencesManager.class),
                 Clock.systemUTC())));
   }

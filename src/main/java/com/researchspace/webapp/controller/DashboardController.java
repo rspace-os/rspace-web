@@ -38,10 +38,12 @@ import java.util.Set;
 import java.util.TimeZone;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.i18n.LocaleContextHolder;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -58,11 +60,15 @@ public class DashboardController extends BaseController {
   private @Autowired List<NotificationContentCustomizer> notificationContentCustomizers;
 
   @GetMapping
-  public String dashboard(Model model, Principal principal, HttpSession session) {
+  public String dashboard(
+      Model model,
+      Principal principal,
+      HttpSession session,
+      @RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
     PaginationCriteria<CommunicationTarget> pgCrit =
         PaginationCriteria.createDefaultForClass(CommunicationTarget.class);
     doMessageListingAndPrepareView(model, principal, pgCrit);
-    doNotificationListingAndPrepareView(model, principal, pgCrit, session);
+    doNotificationListingAndPrepareView(model, principal, pgCrit, session, acceptLanguage);
     User user = getUserByUsername(principal.getName());
     setPublicationAllowed(model, user);
     return "dashboard/dashboard";
@@ -267,8 +273,9 @@ public class DashboardController extends BaseController {
       Model model,
       Principal principal,
       PaginationCriteria<CommunicationTarget> pgCrit,
-      HttpSession session) {
-    doNotificationListingAndPrepareView(model, principal, pgCrit, session);
+      HttpSession session,
+      @RequestHeader(name = HttpHeaders.ACCEPT_LANGUAGE, required = false) String acceptLanguage) {
+    doNotificationListingAndPrepareView(model, principal, pgCrit, session, acceptLanguage);
     return "dashboard/notifications_ajax";
   }
 
@@ -276,7 +283,8 @@ public class DashboardController extends BaseController {
       Model model,
       Principal principal,
       PaginationCriteria<CommunicationTarget> pgCrit,
-      HttpSession session) {
+      HttpSession session,
+      String acceptLanguage) {
     configurePagination(pgCrit);
     Date timeOfListing = new Date();
     ISearchResults<Notification> notificns =
@@ -292,7 +300,8 @@ public class DashboardController extends BaseController {
     model.addAttribute("notificationList", notificns.getResults());
     model.addAttribute(
         "customNotificationMessages",
-        customNotificationMessages(notificns.getResults(), principal.getName(), session));
+        customNotificationMessages(
+            notificns.getResults(), principal.getName(), session, acceptLanguage));
     // this is a timestamp on the search; any subsequent request from the
     // client to delete all notifications will only delete those earlier
     // than this date,
@@ -301,10 +310,14 @@ public class DashboardController extends BaseController {
 
   /**
    * Dashboard messages from the customizers of the listed notification types, keyed by notification
-   * ID; other notifications show their stored message.
+   * ID; other notifications show their stored message. {@code acceptLanguage} is the request's
+   * {@code Accept-Language} header, which names the browser region.
    */
   Map<Long, String> customNotificationMessages(
-      List<Notification> notifications, String username, HttpSession session) {
+      List<Notification> notifications,
+      String username,
+      HttpSession session,
+      String acceptLanguage) {
     Map<Long, String> messages = new HashMap<>();
     User viewer = null;
     for (NotificationContentCustomizer customizer : notificationContentCustomizers) {
@@ -320,7 +333,11 @@ public class DashboardController extends BaseController {
       }
       messages.putAll(
           customizer.dashboardMessages(
-              supported, viewer, LocaleContextHolder.getLocale(), browserZone(session)));
+              supported,
+              viewer,
+              LocaleContextHolder.getLocale(),
+              browserZone(session),
+              acceptLanguage));
     }
     return messages;
   }
