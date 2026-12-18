@@ -2,6 +2,7 @@ package com.researchspace.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.model.User;
 import com.researchspace.model.record.Notebook;
@@ -10,7 +11,9 @@ import com.researchspace.model.views.JournalEntry;
 import com.researchspace.testutils.SpringTransactionalTest;
 import com.researchspace.testutils.TestGroup;
 import com.researchspace.webapp.controller.JournalController;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -141,6 +144,138 @@ public class NotebookEntryNavigationTest extends SpringTransactionalTest {
     assertEmpty(byPosition(reader, notebook.getId(), 0, 0));
     assertEmpty(byPosition(reader, notebook.getId(), 2, 0));
     assertEmpty(byId(reader, notebook.getId(), ids.get(0)));
+  }
+
+  @Test
+  public void firstEntryOpenStopsAfterFirstBatch() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook single = createNotebookWithNEntries(rootId(owner), "single", 1, owner);
+    Notebook large = createNotebookWithNEntries(rootId(owner), "large", 120, owner);
+
+    long singleEntryLoads = positionCost(owner, single, 0, 0).loads();
+    PositionCost largeCost = positionCost(owner, large, 0, 0);
+
+    // one window of 50 ids instead of all 120
+    assertEquals(49, largeCost.loads() - singleEntryLoads);
+    assertEquals(entryIds(large).get(0), largeCost.response().getId());
+  }
+
+  @Test
+  public void middlePositionStopsAtItsBatch() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook single = createNotebookWithNEntries(rootId(owner), "single", 1, owner);
+    Notebook large = createNotebookWithNEntries(rootId(owner), "large", 120, owner);
+
+    long singleEntryLoads = positionCost(owner, single, 0, 0).loads();
+    PositionCost largeCost = positionCost(owner, large, 60, 0);
+
+    // windows [0,50) and [50,100)
+    assertEquals(99, largeCost.loads() - singleEntryLoads);
+    assertEquals(entryIds(large).get(60), largeCost.response().getId());
+    assertEquals(60, largeCost.response().getPosition());
+  }
+
+  @Test
+  public void previousOfFirstEntryStopsAtFirstReadableEntry() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook single = createNotebookWithNEntries(rootId(owner), "single", 1, owner);
+    Notebook large = createNotebookWithNEntries(rootId(owner), "large", 120, owner);
+
+    long singleEntryLoads = positionCost(owner, single, 0, -1).loads();
+    PositionCost largeCost = positionCost(owner, large, 0, -1);
+
+    // modifier -1 needs no readable count: at most the first window, not all 120
+    long extraLoads = largeCost.loads() - singleEntryLoads;
+    assertTrue(extraLoads <= 49, "extra loads " + extraLoads);
+    assertNoResult(largeCost.response(), -1);
+  }
+
+  @Test
+  public void lastEntryOpenUsesBatchedSelects() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook single = createNotebookWithNEntries(rootId(owner), "single", 1, owner);
+    Notebook large = createNotebookWithNEntries(rootId(owner), "large", 120, owner);
+
+    PositionCost singleCost = positionCost(owner, single, 0, 0);
+    PositionCost largeCost = positionCost(owner, large, 119, 0);
+
+    assertEquals(119, largeCost.loads() - singleCost.loads());
+    // 3 primary selects plus association batches; one select per entry would be at least 119
+    long extraStatements = largeCost.statements() - singleCost.statements();
+    assertTrue(extraStatements <= 20, "extra statements " + extraStatements);
+    assertEquals(entryIds(large).get(119), largeCost.response().getId());
+    assertEquals(119, largeCost.response().getPosition());
+  }
+
+  @Test
+  public void partialAccessPositionsMatchStage1() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook firstThree = createNotebookWithNEntries(rootId(owner), "firstThree", 120, owner);
+    List<Long> firstThreeIds = entryIds(firstThree);
+    for (Long readableId : firstThreeIds.subList(0, 3)) {
+      shareRecordWithUser(owner, doc(readableId), reader);
+    }
+    Notebook gap = createNotebookWithNEntries(rootId(owner), "gap", 60, owner);
+    List<Long> gapIds = entryIds(gap);
+    List<Integer> gapReadable = new ArrayList<>();
+    for (int i = 0; i < gapIds.size(); i++) {
+      // entries 48-52 span the boundary between the first and second window
+      if (i < 48 || i > 52) {
+        shareRecordWithUser(owner, doc(gapIds.get(i)), reader);
+        gapReadable.add(i);
+      }
+    }
+    Notebook unreadable = createNotebookWithNEntries(rootId(owner), "unreadable", 3, owner);
+
+    List<Integer> firstThreePositions = List.of(0, 1, 2, 3, 4, 5);
+    List<Integer> gapPositions = List.of(0, 1, 2, 3, 4, 5, 46, 47, 48, 49, 53, 54, 55, 56);
+    for (int modifier : List.of(-1, 0, 1)) {
+      for (int position : firstThreePositions) {
+        assertMatchesStage1(firstThree, firstThreeIds, List.of(0, 1, 2), position, modifier);
+      }
+      for (int position : gapPositions) {
+        assertMatchesStage1(gap, gapIds, gapReadable, position, modifier);
+      }
+    }
+
+    assertNoResult(byPosition(reader, firstThree.getId(), 0, -1), -1);
+    assertEmpty(byPosition(reader, unreadable.getId(), 0, -1));
+    assertNoResult(byPosition(reader, firstThree.getId(), -1, 0), 3);
+    assertNoResult(byPosition(reader, firstThree.getId(), -2, 1), 3);
+  }
+
+  /** Stage 1 response for a position request: the readable index maps to its all-id index. */
+  private void assertMatchesStage1(
+      Notebook notebook, List<Long> ids, List<Integer> readable, int position, int modifier) {
+    JournalEntry entry = byPosition(reader, notebook.getId(), position, modifier);
+    String context = notebook.getName() + " " + position + "/" + modifier;
+    int requested = position + modifier;
+    if (requested >= 0 && requested < readable.size()) {
+      int allIdIndex = readable.get(requested);
+      assertEquals(ids.get(allIdIndex), entry.getId(), context);
+      assertEquals(allIdIndex, entry.getPosition(), context);
+    } else {
+      assertEquals("NO_RESULT", entry.getName(), context);
+      assertNull(entry.getId(), context);
+      assertEquals(modifier == -1 ? -1 : readable.size(), entry.getPosition(), context);
+    }
+  }
+
+  private record PositionCost(long loads, long statements, JournalEntry response) {}
+
+  private PositionCost positionCost(User viewer, Notebook notebook, int position, int modifier) {
+    AtomicReference<JournalEntry> response = new AtomicReference<>();
+    AtomicLong statements = new AtomicLong();
+    long loads =
+        entityStatisticsFor(
+                StructuredDocument.class,
+                () -> {
+                  response.set(byPosition(viewer, notebook.getId(), position, modifier));
+                  // before the flush that ends the measurement: it updates every loaded entry
+                  statements.set(sessionFactory.getStatistics().getPrepareStatementCount());
+                })
+            .getLoadCount();
+    return new PositionCost(loads, statements.get(), response.get());
   }
 
   private long byIdLoads(User viewer, Notebook notebook, Long entryId) {
