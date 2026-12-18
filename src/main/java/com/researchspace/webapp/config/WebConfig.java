@@ -112,6 +112,11 @@ public class WebConfig extends WebMvcConfigurationSupport {
         .addInterceptor(defaultConfig.apiAuthenticationInterceptor())
         .addPathPatterns("/api/**")
         .excludePathPatterns("/api/inventory/v1/public/**");
+    // stock deduction from a document's stoichiometry table changes Inventory quantities
+    registry
+        .addInterceptor(defaultConfig.inventoryLicenseInterceptor())
+        .addPathPatterns("/api/inventory/**", "/api/v1/stoichiometry/link/deductStock")
+        .excludePathPatterns("/api/inventory/v1/public/**");
     registry.addInterceptor(wopiAuthorisation).addPathPatterns("/wopi/files/**");
     registry.addInterceptor(wopiProofKeyValidation).addPathPatterns("/wopi/files/**");
   }

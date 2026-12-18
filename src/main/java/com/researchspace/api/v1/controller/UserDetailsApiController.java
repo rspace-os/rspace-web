@@ -7,6 +7,7 @@ import com.researchspace.api.v1.model.ApiUiNavigationData.ApiUiNavigationSchedul
 import com.researchspace.api.v1.model.ApiUiNavigationData.ApiUiNavigationUserDetails;
 import com.researchspace.api.v1.model.ApiUiNavigationData.ApiUiNavigationVisibleTabs;
 import com.researchspace.api.v1.model.ApiUser;
+import com.researchspace.licensews.LicenseServerUnavailableException;
 import com.researchspace.maintenance.model.ScheduledMaintenance;
 import com.researchspace.maintenance.service.MaintenanceManager;
 import com.researchspace.model.ImageBlob;
@@ -15,6 +16,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.UserProfile;
 import com.researchspace.repository.spi.ExternalId;
 import com.researchspace.repository.spi.IdentifierScheme;
+import com.researchspace.service.LicenseService;
 import com.researchspace.service.SystemPropertyName;
 import com.researchspace.service.SystemPropertyPermissionManager;
 import com.researchspace.service.UserExternalIdResolver;
@@ -41,10 +43,18 @@ public class UserDetailsApiController extends BaseApiController implements UserD
 
   private @Autowired UserManager userMgr;
   private @Autowired ContainerApiManager containerMgr;
+  private @Autowired LicenseService licenseService;
 
   @Override
   public ApiUser getCurrentUserDetails(@RequestAttribute(name = "user") User user) {
-    return getPopulatedApiUser(user);
+    ApiUser apiUser = getPopulatedApiUser(user);
+    try {
+      apiUser.setLicenseActive(licenseService.isLicenseActive());
+    } catch (LicenseServerUnavailableException e) {
+      // leave the status unknown; the server still rejects Inventory writes it can't check
+      log.warn("Couldn't get the license status for whoami: {}", e.getMessage());
+    }
+    return apiUser;
   }
 
   private ApiUser getPopulatedApiUser(User user) {
