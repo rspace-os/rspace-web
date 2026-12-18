@@ -117,7 +117,8 @@ export default function AccountMenu({
         </MenuItem>
         {bannerImageUrl && (
           <div className="flex justify-end px-2 pt-2">
-            <img className="max-h-10 max-w-32" src={bannerImageUrl} alt={t("appBar.brandingAlt")} />
+            {/* Decorative: the app bar shows the same banner with its name, and a menu may hold only menu items. */}
+            <img className="max-h-10 max-w-32" src={bannerImageUrl} alt="" />
           </div>
         )}
       </MenuContent>
