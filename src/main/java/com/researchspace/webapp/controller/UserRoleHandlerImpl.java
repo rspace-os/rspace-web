@@ -143,7 +143,7 @@ public class UserRoleHandlerImpl implements UserRoleHandler {
   private void sentHtmlEmailLogAnyException(
       String subjectKey, User user, Map<String, Object> velocityModel) {
     EmailContent content =
-        emailContentGenerator.render(subjectKey, "promoteToPIComplete.vm", velocityModel);
+        emailContentGenerator.renderFor(user, subjectKey, "promoteToPIComplete.vm", velocityModel);
     emailer.sendEmail(content, List.of(user.getEmail()), null);
   }
 

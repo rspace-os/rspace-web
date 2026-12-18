@@ -15,6 +15,7 @@ import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.export.ExportFailureException;
 import com.researchspace.testutils.TestFactory;
+import java.util.Locale;
 import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +26,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindException;
@@ -44,10 +46,13 @@ public class ExportApiControllerTest {
   @BeforeEach
   public void setUp() throws Exception {
     response = new MockHttpServletResponse();
+    LocaleContextHolder.setLocale(Locale.FRANCE);
   }
 
   @AfterEach
-  public void tearDown() throws Exception {}
+  public void tearDown() throws Exception {
+    LocaleContextHolder.resetLocaleContext();
+  }
 
   @Test
   public void testOKSubmission() throws BindException {
@@ -55,7 +60,7 @@ public class ExportApiControllerTest {
     cfg.setIncludeRevisionHistory(true);
     ApiJob expected = createApiJob();
     String url = "http://com.r.c";
-    Mockito.when(handler.export(cfg, exporter)).thenReturn(Optional.of(expected));
+    Mockito.when(handler.export(cfg, exporter, Locale.FRANCE)).thenReturn(Optional.of(expected));
     Mockito.when(props.getServerUrl()).thenReturn(url);
     ApiJob job = controller.export(cfg, new BeanPropertyBindingResult(cfg, "bean"), exporter);
 
@@ -67,7 +72,7 @@ public class ExportApiControllerTest {
   @Test
   public void testExportFailureExecptionTrhownIfJobNotlaunched() throws BindException {
     ExportApiConfig cfg = new ExportApiConfig("html", "user");
-    Mockito.when(handler.export(cfg, exporter)).thenReturn(Optional.empty());
+    Mockito.when(handler.export(cfg, exporter, Locale.FRANCE)).thenReturn(Optional.empty());
     BeanPropertyBindingResult errors = new BeanPropertyBindingResult(cfg, "bean");
 
     assertThrows(ExportFailureException.class, () -> controller.export(cfg, errors, exporter));

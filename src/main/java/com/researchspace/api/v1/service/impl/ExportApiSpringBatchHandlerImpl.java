@@ -25,6 +25,7 @@ import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.export.ArchiveExportPlanner;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -71,7 +72,7 @@ public class ExportApiSpringBatchHandlerImpl implements ExportApiHandler {
   private @Autowired DiskSpaceChecker diskSpaceChecker;
 
   @Override
-  public Optional<ApiJob> export(ExportApiConfig apiCfg, User apiClient) {
+  public Optional<ApiJob> export(ExportApiConfig apiCfg, User apiClient, Locale locale) {
     ArchiveExportConfig config = new ArchiveExportConfig();
     config.setExportScope(ExportScope.valueOf(apiCfg.getScope().toUpperCase()));
     config.setArchiveType(apiCfg.getFormat().toLowerCase());
@@ -81,7 +82,8 @@ public class ExportApiSpringBatchHandlerImpl implements ExportApiHandler {
     }
     config.setHasAllVersion(apiCfg.isIncludeRevisionHistory());
     String exportId = preLaunch(config, apiCfg, apiClient);
-    JobParameters params = ExportJobParamFactory.createJobParams(apiCfg, apiClient, exportId);
+    JobParameters params =
+        ExportJobParamFactory.createJobParams(apiCfg, apiClient, exportId, locale);
 
     try {
       JobExecution exe = launcher.run(job, params);

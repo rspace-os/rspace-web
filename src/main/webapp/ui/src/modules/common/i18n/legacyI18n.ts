@@ -11,7 +11,7 @@ declare global {
 const legacyWindow = window as Window & {
   RS?: {
     i18n?: Record<string, string>;
-    formatIcuMessage?: (pattern: string, args: PrimitiveType[]) => string;
+    formatIcuMessage?: (pattern: string, args: PrimitiveType[], patternLocale?: string) => string;
     formatList?: (items: Array<string | number>) => string;
   };
 };
@@ -21,11 +21,15 @@ legacyWindow.RS = legacyWindow.RS || {};
 const locale = document.documentElement.lang || "en-US";
 const formatterCache = new Map<string, IntlMessageFormatType>();
 
-function formatIcuMessage(pattern: string, args: PrimitiveType[]): string {
-  const cacheKey = `${locale}\0${pattern}`;
+/**
+ * @param patternLocale the language the pattern is written in, which picks its plural rules; the
+ *   page's language unless the phrase was borrowed from another catalogue
+ */
+function formatIcuMessage(pattern: string, args: PrimitiveType[], patternLocale: string = locale): string {
+  const cacheKey = `${patternLocale}\0${pattern}`;
   let formatter = formatterCache.get(cacheKey);
   if (!formatter) {
-    formatter = new globalThis.RSpaceIntlMessageFormat(pattern, locale, undefined, { ignoreTag: true });
+    formatter = new globalThis.RSpaceIntlMessageFormat(pattern, patternLocale, undefined, { ignoreTag: true });
     formatterCache.set(cacheKey, formatter);
   }
   const values = Object.fromEntries(args.map((value, index) => [index, value]));

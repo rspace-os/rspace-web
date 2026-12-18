@@ -71,9 +71,9 @@ public class UsernameReminderByEmailHandler {
               velocityModel.put("loginLink", properties.getServerUrl() + "/login");
 
               EmailContent emailContent =
-                  emailContentGenerator.render(
+                  emailContentGenerator.renderFor(
+                      user,
                       "email.account.usernameReminderMessage.subject",
-                      null,
                       "usernameReminderMessage.vm",
                       velocityModel);
               emailer.sendEmail(emailContent, List.of(email), null);

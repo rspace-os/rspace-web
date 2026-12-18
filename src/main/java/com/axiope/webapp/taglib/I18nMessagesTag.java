@@ -1,6 +1,7 @@
 package com.axiope.webapp.taglib;
 
 import com.researchspace.service.UserLocaleService;
+import com.researchspace.webapp.filter.RequestAttributeLocaleResolver;
 import jakarta.servlet.jsp.JspException;
 import java.util.Locale;
 import org.apache.commons.lang3.StringUtils;
@@ -9,7 +10,7 @@ import org.springframework.web.context.support.WebApplicationContextUtils;
 
 /**
  * Loads the legacy JavaScript message catalogue as two blocking scripts: the messages for the
- * deployment's locale, and the Vite-built code that gives {@code RS.msg} its ICU formatting.
+ * request's language, and the Vite-built code that gives {@code RS.msg} its ICU formatting.
  *
  * <p>Both must precede the first {@code RS.msg} call, so this tag belongs in {@code <head>} and
  * neither script may be deferred. Their relative order does not matter.
@@ -43,10 +44,17 @@ public class I18nMessagesTag extends BundleTag {
     return StringUtils.isBlank(version) ? url : url + "?v=" + version;
   }
 
+  /** The language {@code LocaleFilter} resolved for this request, else the default language. */
   Locale resolveLocale() {
+    return RequestAttributeLocaleResolver.resolvedLocale(getRequest(), this::defaultLocale);
+  }
+
+  private Locale defaultLocale() {
     WebApplicationContext context =
         WebApplicationContextUtils.getWebApplicationContext(pageContext.getServletContext());
-    return context == null ? FALLBACK_LOCALE : context.getBean(UserLocaleService.class).getLocale();
+    return context == null
+        ? FALLBACK_LOCALE
+        : context.getBean(UserLocaleService.class).getDefaultLocale();
   }
 
   @Override

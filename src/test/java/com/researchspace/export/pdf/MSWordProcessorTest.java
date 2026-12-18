@@ -22,8 +22,8 @@ import com.researchspace.model.User;
 import com.researchspace.model.core.IRSpaceDoc;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.UserLocaleService;
 import com.researchspace.testutils.TestFactory;
+import com.researchspace.testutils.TestUserLocales;
 import java.io.File;
 import java.io.IOException;
 import java.io.Writer;
@@ -80,7 +80,8 @@ public class MSWordProcessorTest {
     ReflectionTestUtils.setField(
         pdfHtmlGenerator, "messages", new MessageSourceUtils(new JsonMessageSource()));
     ReflectionTestUtils.setField(mswordExporter, "pdfHtmlGenerator", pdfHtmlGenerator);
-    ReflectionTestUtils.setField(mswordExporter, "userLocaleService", new UserLocaleService());
+    ReflectionTestUtils.setField(
+        mswordExporter, "userLocaleService", TestUserLocales.englishOnly());
     rtupdater = new RichTextUpdater();
     rtupdater.setVelocity(setupVelocityWithTextFieldTemplates());
     htmlProcessed = Jsoup.parse(STOICHIOMETRY_HTML).html();

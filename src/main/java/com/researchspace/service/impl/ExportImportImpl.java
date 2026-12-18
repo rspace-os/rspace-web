@@ -73,6 +73,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -619,6 +620,13 @@ public class ExportImportImpl extends AbstractExporter implements ExportImport {
       // RSPAC-1
       response.setHeader("Content-Length", String.valueOf(file.length()));
       responseUtil.setContentDisposition(response, file.getName());
+      // the archive's own language, not the one negotiated for this download request; an archive
+      // made before languages were recorded is left unlabelled rather than given the request's
+      getArchiveManager()
+          .getArchiveLanguage(file.getName())
+          .ifPresentOrElse(
+              tag -> response.setHeader(HttpHeaders.CONTENT_LANGUAGE, tag),
+              () -> response.setHeader(HttpHeaders.CONTENT_LANGUAGE, null));
 
       OutputStream outStream = response.getOutputStream();
       byte[] buffer = new byte[BUFFER_SIZE];

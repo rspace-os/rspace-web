@@ -176,7 +176,7 @@ public class ProdContentInitializerManager extends AbstractContentInitializer
   private void createBuiltIns() {
     if (builtins == null) {
       BuiltInPersistorFacade persistor = new BuiltInPersistorFacade(this);
-      Locale locale = userLocaleService.getLocale();
+      Locale locale = userLocaleService.getDefaultLocale();
       builtins =
           new IBuiltinContent[] {
             new LabProtocol(persistor, locale),
