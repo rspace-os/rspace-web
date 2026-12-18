@@ -117,7 +117,8 @@ public class DocConverterConfigTest {
    */
   @ContextConfiguration(classes = {DocConverterProdConfigTSS.class, DocConverterBaseConfig.class})
   @ActiveProfiles(profiles = {"prod", "docconverter"})
-  @TestPropertySource(properties = {"aspose.app="})
+  @TestPropertySource(
+      properties = {"aspose.app=", "aspose.enabled=true", "aspose.license=", "aspose.web.url="})
   @WithSpringContext
   public static class TestBase {
     @Autowired DocConverterProdConfig cfg;

@@ -36,28 +36,28 @@ public class ProdAPIConfig extends BaseAPIConfig {
   static final String API_USER_MIN_INTERVAL = "api.user.minInterval";
   static final String API_BETA_ENABLED = "api.beta.enabled";
 
-  @Value("${api.beta.enabled:false}")
+  @Value("${api.beta.enabled}")
   private Boolean betaApiEnabled = Boolean.FALSE;
 
-  @Value("${" + API_GLOBAL_LIMIT_DAY + ":100000}")
+  @Value("${" + API_GLOBAL_LIMIT_DAY + "}")
   private Integer apiGlobalLimitDay = 100_000;
 
-  @Value("${" + API_GLOBAL_LIMIT_HOUR + ":10000}")
+  @Value("${" + API_GLOBAL_LIMIT_HOUR + "}")
   private Integer apiGlobalLimitHour = 10_000;
 
-  @Value("${" + API_GLOBAL_LIMIT_15S + ":75}")
+  @Value("${" + API_GLOBAL_LIMIT_15S + "}")
   private Integer apiGlobalLimit15s = 75;
 
-  @Value("${" + API_GLOBAL_MIN_INTERVAL + ":1}")
+  @Value("${" + API_GLOBAL_MIN_INTERVAL + "}")
   private Integer apiGlobalMinInterval = 1;
 
-  @Value("${" + API_USER_LIMIT_DAY + ":5000}")
+  @Value("${" + API_USER_LIMIT_DAY + "}")
   private Integer apiUserLimitDay = 5000;
 
-  @Value("${" + API_USER_LIMIT_HOUR + ":1000}")
+  @Value("${" + API_USER_LIMIT_HOUR + "}")
   private Integer apiUserLimitHour = 1000;
 
-  @Value("${" + API_USER_LIMIT_15S + ":15}")
+  @Value("${" + API_USER_LIMIT_15S + "}")
   private Integer apiUserLimit15s = 15;
 
   //	@Value("${" + API_USER_MIN_INTERVAL + ":50}")
@@ -79,7 +79,7 @@ public class ProdAPIConfig extends BaseAPIConfig {
   /**
    * Whether or not any throttling is enabled. If <code>false</code> all throttling is switched off
    */
-  @Value("${api.throttling.enabled:false}")
+  @Value("${api.throttling.enabled}")
   private Boolean apiThrottlingEnabled = Boolean.FALSE;
 
   /** Name of property enabling/disabling file upload restriction */

@@ -63,7 +63,7 @@ public class ProductionConfig extends BaseConfig {
   @Value("${deployment.sso.type}")
   private String deploymentSsoType;
 
-  @Value("${license.server.active:true}")
+  @Value("${license.server.active}")
   private boolean licenseServerActive;
 
   @Value("${figshare.categories.path:}")

@@ -10,8 +10,10 @@ import org.ehcache.config.ResourceType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.TestPropertySource;
 
 @ContextConfiguration(classes = {CacheConfig.class})
+@TestPropertySource(properties = "cache.apply=true")
 @WithSpringContext
 public class EhCacheConfigurerConfigTest {
 
