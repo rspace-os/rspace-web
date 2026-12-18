@@ -678,9 +678,11 @@ class IrodsHttpApiTest {
       expectStoredSize("é漢.bin", stored);
     }
 
-    api.write(source, "/tempZone/home/alice/é漢.bin");
+    IrodsHttpApi.DataObject stored = api.write(source, "/tempZone/home/alice/é漢.bin");
 
     server.verify();
+    assertEquals(7L, stored.id());
+    assertEquals(chunk + 5, stored.size());
 
     assertEquals(
         List.of(
@@ -776,10 +778,12 @@ class IrodsHttpApiTest {
     expectWrite();
     expectStoredSize("a.bin", 1000L);
 
-    assertThrows(
-        IrodsHttpApi.IncompleteWriteException.class,
-        () -> api.write(source, "/tempZone/home/alice/a.bin"));
+    IrodsHttpApi.IncompleteWriteException failed =
+        assertThrows(
+            IrodsHttpApi.IncompleteWriteException.class,
+            () -> api.write(source, "/tempZone/home/alice/a.bin"));
     server.verify();
+    assertEquals(7L, failed.id());
   }
 
   @Test
@@ -805,7 +809,52 @@ class IrodsHttpApiTest {
             withSuccess(
                 "{\"irods_response\":{\"status_code\":-175000}}", MediaType.APPLICATION_JSON));
 
-    assertThrows(IOException.class, () -> api.write(source, "/tempZone/home/alice/missing/a.txt"));
+    IOException failed =
+        assertThrows(
+            IOException.class, () -> api.write(source, "/tempZone/home/alice/missing/a.txt"));
+
+    // iRODS refused the request, so nothing at the name can be the write's own
+    assertFalse(failed instanceof IrodsHttpApi.UnconfirmedWriteException);
+  }
+
+  // iRODS accepted the first chunk, but whether it is stored is unknown
+  @Test
+  void aFirstChunkWhoseLookupFailsIsAnUnconfirmedWriteWithoutAnId(@TempDir Path dir)
+      throws IOException {
+    File source = Files.writeString(dir.resolve("a.txt"), "abc").toFile();
+    expectLogin();
+    expectWrite();
+    server
+        .expect(requestToPathWithQuery(BASE + "/query", Map.of("op", "execute_genquery")))
+        .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
+
+    IOException failed =
+        assertThrows(IOException.class, () -> api.write(source, "/tempZone/home/alice/a.txt"));
+
+    server.verify();
+    assertTrue(failed instanceof IrodsHttpApi.UnconfirmedWriteException);
+    assertFalse(failed instanceof IrodsHttpApi.PartlyWrittenException);
+  }
+
+  @Test
+  void aChunkThatFailsAfterAConfirmedOneCarriesTheIdOfWhatWasWritten(@TempDir Path dir)
+      throws IOException {
+    File source = twoChunkSource(dir);
+    expectWrite();
+    expectStoredSize("a.bin", (long) (1024 * 1024 - IrodsHttpApi.MULTIPART_OVERHEAD_BYTES));
+    server
+        .expect(requestTo(BASE + "/data-objects"))
+        .andRespond(
+            withSuccess(
+                "{\"irods_response\":{\"status_code\":-818000}}", MediaType.APPLICATION_JSON));
+
+    IrodsHttpApi.PartlyWrittenException failed =
+        assertThrows(
+            IrodsHttpApi.PartlyWrittenException.class,
+            () -> api.write(source, "/tempZone/home/alice/a.bin"));
+    server.verify();
+    assertEquals(7L, failed.id());
+    assertThat(failed.getCause()).hasMessageContaining("-818000");
   }
 
   @Test
@@ -831,5 +880,198 @@ class IrodsHttpApiTest {
 
     api.remove("/tempZone/home/alice/a.txt");
     server.verify();
+  }
+
+  private static final String PARTIAL =
+      "/tempZone/home/alice/rspace-move-0123456789abcdef0123456789abcdef.part";
+  private static final String FINAL_NAME = "/tempZone/home/alice/é漢 it's.bin";
+
+  private void expectRename(int httpStatus, int statusCode) {
+    server
+        .expect(requestTo(BASE + "/data-objects"))
+        .andExpect(method(HttpMethod.POST))
+        .andExpect(header(HttpHeaders.AUTHORIZATION, "Bearer t1"))
+        .andExpect(
+            content()
+                .formDataContains(
+                    Map.of("op", "rename", "old-lpath", PARTIAL, "new-lpath", FINAL_NAME)))
+        .andRespond(
+            withStatus(HttpStatus.valueOf(httpStatus))
+                .contentType(MediaType.APPLICATION_JSON)
+                .body("{\"irods_response\":{\"status_code\":" + statusCode + "}}"));
+  }
+
+  @Test
+  void renameSendsBothPathsAndTakesStatusZeroAsDone() throws IOException {
+    expectLogin();
+    expectRename(200, 0);
+
+    api.rename(PARTIAL, FINAL_NAME);
+
+    server.verify();
+  }
+
+  // -834000: a data object has the name; -809000: another rename or create took it at that instant
+  @ParameterizedTest
+  @ValueSource(ints = {-834000, -809000})
+  void aRenameOntoANameThatExistsIsItsOwnFailure(int statusCode) {
+    expectLogin();
+    expectRename(200, statusCode);
+
+    assertThrows(IrodsHttpApi.NameTakenException.class, () -> api.rename(PARTIAL, FINAL_NAME));
+  }
+
+  // a folder of that name, another refusal, and a source that is gone (HTTP 400, refused before the
+  // status is read)
+  @ParameterizedTest
+  @CsvSource({"200, -1105000", "200, -818000", "400, -171000"})
+  void aRenameRefusedForAnotherReasonIsAPlainFailure(int httpStatus, int statusCode) {
+    expectLogin();
+    expectRename(httpStatus, statusCode);
+
+    IOException failed = assertThrows(IOException.class, () -> api.rename(PARTIAL, FINAL_NAME));
+
+    assertFalse(failed instanceof IrodsHttpApi.NameTakenException);
+  }
+
+  private static final String SHARED = "/tempZone/home/bob/shared";
+  private static final String BOB_OWNS =
+      "{\"name\":\"bob\",\"perm\":\"own\",\"type\":\"rodsuser\",\"zone\":\"tempZone\"}";
+  private static final String GROUP_OWNS =
+      "{\"name\":\"rsdev2131grp\",\"perm\":\"own\",\"type\":\"rodsgroup\","
+          + "\"zone\":\"tempZone\"}";
+
+  private static String collectionStat(String inheritance, String permissions) {
+    return "{\"irods_response\":{\"status_code\":0},\"type\":\"collection\","
+        + "\"inheritance_enabled\":"
+        + inheritance
+        + ",\"permissions\":"
+        + permissions
+        + ",\"registered\":true,\"modified_at\":1796997000}";
+  }
+
+  private static String alice(String perm, String type, String zone) {
+    return "{\"name\":\"alice\",\"perm\":\""
+        + perm
+        + "\",\"type\":\""
+        + type
+        + "\",\"zone\":\""
+        + zone
+        + "\"}";
+  }
+
+  private void expectCollectionStat(String answer) {
+    expectCollectionStat(SHARED, answer);
+  }
+
+  private void expectCollectionStat(String path, String answer) {
+    server
+        .expect(requestToPathWithQuery(BASE + "/collections", Map.of("op", "stat", "lpath", path)))
+        .andExpect(method(HttpMethod.GET))
+        .andRespond(withSuccess(answer, MediaType.APPLICATION_JSON));
+  }
+
+  private void expectMembership(String answer) {
+    server
+        .expect(
+            requestToPathWithQuery(
+                BASE + "/users-groups",
+                Map.of(
+                    "op",
+                    "is_member_of_group",
+                    "group",
+                    "rsdev2131grp",
+                    "user",
+                    "alice",
+                    "zone",
+                    "tempZone")))
+        .andExpect(method(HttpMethod.GET))
+        .andRespond(withSuccess(answer, MediaType.APPLICATION_JSON));
+  }
+
+  static Stream<Arguments> collectionStatsThatNeedNoMembershipRequest() {
+    return Stream.of(
+        Arguments.of(SHARED, collectionStat("false", "[" + BOB_OWNS + "]"), true),
+        Arguments.of(
+            SHARED,
+            collectionStat(
+                "true", "[" + BOB_OWNS + "," + alice("own", "rodsuser", "tempZone") + "]"),
+            true),
+        Arguments.of(
+            SHARED,
+            collectionStat("true", "[" + alice("own", "rodsadmin", "tempZone") + "]"),
+            true),
+        Arguments.of(
+            SHARED,
+            collectionStat(
+                "true",
+                "[" + BOB_OWNS + "," + alice("modify_object", "rodsuser", "tempZone") + "]"),
+            false),
+        Arguments.of(
+            SHARED,
+            collectionStat("true", "[" + alice("own", "rodsuser", "otherZone") + "]"),
+            false),
+        Arguments.of(SHARED, collectionStat("\"no\"", "[" + BOB_OWNS + "]"), false),
+        Arguments.of(SHARED, collectionStat("true", "{}"), false),
+        Arguments.of(SHARED, "{\"irods_response\":{\"status_code\":0},\"permissions\":[]}", false),
+        Arguments.of(SHARED, "{\"irods_response\":{\"status_code\":-170000}}", false),
+        // no zone segment to compare an entry with
+        Arguments.of(
+            "/", collectionStat("true", "[" + alice("own", "rodsuser", "tempZone") + "]"), false));
+  }
+
+  // false means "not shown", which the move answers with a direct write
+  @ParameterizedTest
+  @MethodSource("collectionStatsThatNeedNoMembershipRequest")
+  void theCollectionStatSaysWhetherTheUserOwnsWhatTheyCreate(
+      String path, String answer, boolean owns) throws IOException {
+    expectLogin();
+    expectCollectionStat(path, answer);
+
+    assertEquals(owns, api.ownsWhatItCreatesIn(path));
+    server.verify();
+  }
+
+  @Test
+  void ownThroughAGroupTheUserIsInCounts() throws IOException {
+    expectLogin();
+    expectCollectionStat(
+        collectionStat(
+            "true",
+            "["
+                + BOB_OWNS
+                + ","
+                + GROUP_OWNS
+                + ","
+                + alice("modify_object", "rodsuser", "tempZone")
+                + "]"));
+    expectMembership("{\"irods_response\":{\"status_code\":0},\"is_member\":true}");
+
+    assertTrue(api.ownsWhatItCreatesIn(SHARED));
+    server.verify();
+  }
+
+  // a non-zero status of the membership request does not count either
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "{\"irods_response\":{\"status_code\":0},\"is_member\":false}",
+        "{\"irods_response\":{\"status_code\":-818000}}"
+      })
+  void ownThroughAGroupTheUserIsNotInDoesNotCount(String membership) throws IOException {
+    expectLogin();
+    expectCollectionStat(collectionStat("true", "[" + BOB_OWNS + "," + GROUP_OWNS + "]"));
+    expectMembership(membership);
+
+    assertFalse(api.ownsWhatItCreatesIn(SHARED));
+    server.verify();
+  }
+
+  @Test
+  void aCollectionStatWithoutAStatusCodeIsAFailure() {
+    expectLogin();
+    expectCollectionStat("{}");
+
+    assertThrows(IOException.class, () -> api.ownsWhatItCreatesIn(SHARED));
   }
 }

@@ -210,6 +210,8 @@ public class IrodsHttpApi {
 
   private static final int NOT_A_DATA_OBJECT = -171000;
   private static final int NO_GOOD_REPLICA = -166000;
+  private static final int CAT_NAME_EXISTS_AS_DATAOBJ = -834000;
+  private static final int CATALOG_ALREADY_HAS_ITEM_BY_THAT_NAME = -809000;
 
   // Every path argument below is absolute, without a trailing slash or a doubled slash.
 
@@ -224,6 +226,63 @@ public class IrodsHttpApi {
       return false;
     }
     throw new IOException("iRODS refused a collection stat: status " + status);
+  }
+
+  /**
+   * Whether the user will own a data object they create in the collection, which a rename needs.
+   * With inheritance on, iRODS gives a new data object the collection's permissions and no own of
+   * its own to its creator, so the user owns it only through an own entry for them or for a group
+   * they are in. False when that is not shown; an exception only when iRODS gives no answer.
+   */
+  public boolean ownsWhatItCreatesIn(String collectionPath) throws IOException {
+    JsonNode answer = getJson("stat", uri("/collections", "op", "stat", "lpath", collectionPath));
+    if (statusCode(answer) != 0) {
+      return false;
+    }
+    JsonNode inheritance = answer.path("inheritance_enabled");
+    JsonNode permissions = answer.path("permissions");
+    if (!inheritance.isBoolean() || !permissions.isArray()) {
+      return false;
+    }
+    if (!inheritance.booleanValue()) {
+      return true;
+    }
+    String[] segments = collectionPath.split("/");
+    if (segments.length < 2) {
+      return false;
+    }
+    String zone = segments[1];
+    List<String> ownGroups = new ArrayList<>();
+    for (JsonNode entry : permissions) {
+      if (!"own".equals(entry.path("perm").asText())) {
+        continue;
+      }
+      if ("rodsgroup".equals(entry.path("type").asText())) {
+        ownGroups.add(entry.path("name").asText());
+      } else if (username.equals(entry.path("name").asText())
+          && zone.equals(entry.path("zone").asText())) {
+        return true;
+      }
+    }
+    for (String group : ownGroups) {
+      JsonNode membership =
+          getJson(
+              "group membership",
+              uri(
+                  "/users-groups",
+                  "op",
+                  "is_member_of_group",
+                  "group",
+                  group,
+                  "user",
+                  username,
+                  "zone",
+                  zone));
+      if (statusCode(membership) == 0 && membership.path("is_member").booleanValue()) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /**
@@ -377,10 +436,11 @@ public class IrodsHttpApi {
 
   /**
    * Stores the file at the path in chunks under the server's body limit (over it, the server closes
-   * the connection without an answer). The first chunk truncates, the rest append, so the caller
-   * must have checked that the path is free.
+   * the connection without an answer). The first chunk truncates, the rest append, so the path must
+   * be a name nothing else uses: the caller passes a partial file's name. Returns the object as
+   * found after the last chunk.
    */
-  public void write(File source, String path) throws IOException {
+  public DataObject write(File source, String path) throws IOException {
     long room = info().maxRequestBodyBytes() - MULTIPART_OVERHEAD_BYTES;
     if (room <= 0) {
       throw new IOException("iRODS HTTP API body limit leaves no room for file bytes");
@@ -392,6 +452,7 @@ public class IrodsHttpApi {
     try (InputStream in = new FileInputStream(source)) {
       long offset = 0;
       byte[] chunk;
+      DataObject confirmed = null;
       do {
         chunk = in.readNBytes(chunkSize);
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
@@ -400,26 +461,75 @@ public class IrodsHttpApi {
         form.add("offset", String.valueOf(offset));
         form.add("truncate", offset == 0 ? "1" : "0");
         form.add("bytes", chunk);
-        expectSuccess("write", post("write", headers, form));
-        offset += chunk.length;
-        // the server answers success without testing its last block or the close, and the next
-        // chunk at its own offset would hide a lost tail behind the right final size
-        long stored =
-            dataObjectByPath(path)
-                .orElseThrow(() -> new IOException("No iRODS object after a write"))
-                .size();
-        if (stored != offset) {
-          throw new IncompleteWriteException(offset, stored);
+        DataObject stored;
+        boolean accepted = false;
+        try {
+          expectSuccess("write", post("write", headers, form));
+          accepted = true;
+          // the server answers success without testing its last block or the close, and the next
+          // chunk at its own offset would hide a lost tail behind the right final size
+          stored =
+              dataObjectByPath(path)
+                  .orElseThrow(() -> new IOException("No iRODS object after a write"));
+        } catch (IOException e) {
+          if (confirmed != null) {
+            throw new PartlyWrittenException(confirmed.id(), e);
+          }
+          if (accepted) {
+            throw new UnconfirmedWriteException(e);
+          }
+          throw e;
         }
+        offset += chunk.length;
+        if (stored.size() != offset) {
+          throw new IncompleteWriteException(offset, stored.size(), stored.id());
+        }
+        confirmed = stored;
         // an empty file is one request with no bytes
       } while (offset < length && chunk.length > 0);
+      return confirmed;
+    }
+  }
+
+  /** A write iRODS accepted at least part of: some or all of the bytes may be at the path. */
+  public static class UnconfirmedWriteException extends IOException {
+    public UnconfirmedWriteException(IOException cause) {
+      this("iRODS accepted a write whose result could not be confirmed", cause);
+    }
+
+    UnconfirmedWriteException(String message, Throwable cause) {
+      super(message, cause);
+    }
+
+    UnconfirmedWriteException(String message) {
+      super(message);
+    }
+  }
+
+  /** A write stopped after iRODS had confirmed part of it, as the object with this id. */
+  public static class PartlyWrittenException extends UnconfirmedWriteException {
+    private final long id;
+
+    public PartlyWrittenException(long id, IOException cause) {
+      super("iRODS stopped a write after part of it was stored", cause);
+      this.id = id;
+    }
+
+    PartlyWrittenException(String message, long id) {
+      super(message);
+      this.id = id;
+    }
+
+    /** The iRODS id of the object written so far. */
+    public long id() {
+      return id;
     }
   }
 
   /** After a write, iRODS holds another number of bytes than were sent so far. */
-  public static final class IncompleteWriteException extends IOException {
-    public IncompleteWriteException(long sent, long stored) {
-      super("iRODS holds " + stored + " bytes of the " + sent + " sent");
+  public static final class IncompleteWriteException extends PartlyWrittenException {
+    public IncompleteWriteException(long sent, long stored, long id) {
+      super("iRODS holds " + stored + " bytes of the " + sent + " sent", id);
     }
   }
 
@@ -433,6 +543,35 @@ public class IrodsHttpApi {
     form.add("catalog-only", "0");
     form.add("no-trash", "1");
     expectSuccess("remove", post("remove", headers, form));
+  }
+
+  /**
+   * Gives the data object a new path; its id stays. iRODS refuses a new path that a data object
+   * already has, whatever the user's permissions on it, and replaces nothing.
+   *
+   * @throws NameTakenException when a data object already has the new path
+   */
+  public void rename(String oldPath, String newPath) throws IOException {
+    HttpHeaders headers = new HttpHeaders();
+    headers.setContentType(MediaType.APPLICATION_FORM_URLENCODED);
+    MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+    form.add("op", "rename");
+    form.add("old-lpath", oldPath);
+    form.add("new-lpath", newPath);
+    int status = statusCode(post("rename", headers, form));
+    if (status == CAT_NAME_EXISTS_AS_DATAOBJ || status == CATALOG_ALREADY_HAS_ITEM_BY_THAT_NAME) {
+      throw new NameTakenException();
+    }
+    if (status != 0) {
+      throw new IOException("iRODS refused a rename: status " + status);
+    }
+  }
+
+  /** A rename was refused because a data object already has the new path. */
+  public static final class NameTakenException extends IOException {
+    public NameTakenException() {
+      super("iRODS already has a data object of that name");
+    }
   }
 
   private JsonNode post(String operation, HttpHeaders headers, Object form) throws IOException {

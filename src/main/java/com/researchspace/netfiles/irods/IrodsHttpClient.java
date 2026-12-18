@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -254,8 +255,12 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
   }
 
   /**
-   * Stores each file in turn, never over an existing one, and checks the stored size: the HTTP API
-   * can cut a slow upload and leave a partial object marked good, which is removed again.
+   * Stores each file in turn as a partial file in the destination folder, checks its size (the HTTP
+   * API can cut a slow upload and still mark it good), then renames it into place. iRODS refuses
+   * the rename when the name exists, so a move never replaces a file, and a failed move removes
+   * only its own partial file. Where the user would not own what they create (inheritance on and no
+   * own), they could neither rename nor remove a partial file: there each file is written straight
+   * to its name, as before, and nothing is ever removed.
    */
   @Override
   public ApiExternalStorageOperationResult uploadFilesToNfs(
@@ -270,36 +275,66 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
       throw new LocalizedUnsupportedOperationException(NOT_FOUND);
     }
     ApiExternalStorageOperationResult result = new ApiExternalStorageOperationResult();
+    DestinationCheck check =
+        new DestinationCheck(absolutePath(absoluteDestinationPath, homeDirectory));
     for (Map.Entry<Long, File> recordFile : mapRecordIdToFile.entrySet()) {
-      result.add(upload(recordFile.getKey(), recordFile.getValue(), absoluteDestinationPath));
+      result.add(
+          upload(recordFile.getKey(), recordFile.getValue(), absoluteDestinationPath, check));
     }
     return result;
   }
 
-  private ApiExternalStorageOperationInfo upload(Long recordId, File file, String destination) {
+  /** Whether the user owns what they create in the destination, asked once per request. */
+  private final class DestinationCheck {
+    private final String collection;
+    private Boolean owns;
+    private IOException failure;
+
+    private DestinationCheck(String collection) {
+      this.collection = collection;
+    }
+
+    boolean ownsWhatItCreates() throws IOException {
+      if (owns == null && failure == null) {
+        try {
+          owns = api.ownsWhatItCreatesIn(collection);
+        } catch (IOException e) {
+          failure = e;
+        }
+      }
+      if (failure != null) {
+        throw failure;
+      }
+      return owns;
+    }
+  }
+
+  private ApiExternalStorageOperationInfo upload(
+      Long recordId, File file, String destination, DestinationCheck check) {
     String target = absolutePath(destination + "/" + file.getName(), homeDirectory);
     if (target.contains("+")) {
       return failed(recordId, file, "plusInUploadPath");
     }
-    // clients are built per request, so two moves of one file (two tabs, two users) only meet here;
-    // both would pass the destination check, and one's clean-up would remove the other's file
+    // clients are built per request, so two moves of one file (two tabs, two users) only meet here.
+    // With a partial file the second would upload everything only to have its rename refused; where
+    // files are written straight to their name, this is all that keeps two moves apart
     String move = api.serverKey() + "\n" + target;
     if (!MOVES_IN_FLIGHT.add(move)) {
       return failed(recordId, file, "moveInProgress");
     }
     try {
-      return uploadToFreeTarget(recordId, file, target);
+      return uploadToFreeTarget(recordId, file, target, check);
     } finally {
       MOVES_IN_FLIGHT.remove(move);
     }
   }
 
   private ApiExternalStorageOperationInfo uploadToFreeTarget(
-      Long recordId, File file, String target) {
+      Long recordId, File file, String target, DestinationCheck check) {
     try {
-      // the HTTP API would silently truncate an existing object. The stat honours groups but also
-      // answers "free" when it failed; the catalog misses objects reached only through a group
-      // before iRODS 4.3.5. A move starts only when both say the name is free.
+      // an early refusal before any byte is sent; the rename is what keeps an existing file safe.
+      // The stat honours groups but also answers "free" when it failed; the catalog misses objects
+      // reached only through a group before iRODS 4.3.5. A move starts only when both say free.
       if (!api.isFreeForNewDataObject(target) || api.dataObjectByPath(target).isPresent()) {
         return failed(recordId, file, "alreadyExists");
       }
@@ -307,62 +342,140 @@ public class IrodsHttpClient extends NfsAbstractClient implements WritableNfsCli
       log.warn("Could not check whether iRODS already has {}", target, e);
       return failed(recordId, file, "writeFailed");
     }
+    boolean ownsWhatItCreates;
     try {
-      api.write(file, target);
+      ownsWhatItCreates = check.ownsWhatItCreates();
+    } catch (IOException e) {
+      log.warn("Could not check the permissions of the folder of {}", target, e);
+      return failed(recordId, file, "writeFailed");
+    }
+    return ownsWhatItCreates
+        ? writeThroughPartialFile(recordId, file, target)
+        : writeDirectly(recordId, file, target);
+  }
+
+  // the user could neither rename nor remove a partial file here: the file goes straight to its
+  // name, and nothing is removed, since without a confirmed id it could be another client's file
+  private ApiExternalStorageOperationInfo writeDirectly(Long recordId, File file, String target) {
+    IrodsHttpApi.DataObject stored;
+    try {
+      stored = api.write(file, target);
     } catch (IrodsHttpApi.IncompleteWriteException e) {
       log.warn("iRODS stored {} incompletely", target, e);
-      return failed(
-          recordId, file, removeQuietly(target) ? "incompleteUpload" : "incompleteCopyLeft");
+      return failed(recordId, file, "incompleteAtDestination", nameOf(target));
+    } catch (IrodsHttpApi.UnconfirmedWriteException e) {
+      // iRODS accepted at least one chunk but what it holds is unknown: the file may even be
+      // complete
+      log.warn("Could not confirm what iRODS stored at {}", target, e);
+      return failed(recordId, file, "moveUnconfirmed", nameOf(target));
     } catch (IOException e) {
       log.warn("iRODS did not store {}", target, e);
-      removePartialObject(target);
       return failed(recordId, file, "writeFailed");
     }
-    Optional<IrodsHttpApi.DataObject> stored;
-    try {
-      stored = api.dataObjectByPath(target);
-    } catch (IOException e) {
-      // the file may be there; a retry then says it already exists
-      log.warn("Could not check the size iRODS stored for {}", target, e);
-      return failed(recordId, file, "writeFailed");
+    if (stored.size() != file.length()) {
+      return failed(recordId, file, "incompleteAtDestination", nameOf(target));
     }
-    if (stored.isEmpty()) {
-      return failed(recordId, file, "writeFailed");
-    }
-    if (stored.get().size() != file.length()) {
-      return failed(
-          recordId, file, removeQuietly(target) ? "incompleteUpload" : "incompleteCopyLeft");
-    }
-    return new ApiExternalStorageOperationInfo(recordId, stored.get().id(), file.getName(), true);
+    return new ApiExternalStorageOperationInfo(recordId, stored.id(), file.getName(), true);
   }
 
-  // remove deletes for good, so it is sent only for a data object a lookup has just found there:
-  // never for a folder of the same name, and never when the lookup fails
-  private void removePartialObject(String path) {
+  private ApiExternalStorageOperationInfo writeThroughPartialFile(
+      Long recordId, File file, String target) {
+    String partial = partialPath(target);
+    IrodsHttpApi.DataObject stored;
     try {
-      if (api.dataObjectByPath(path).isPresent()) {
-        api.remove(path);
+      stored = api.write(file, partial);
+    } catch (IrodsHttpApi.IncompleteWriteException e) {
+      log.warn("iRODS stored {} incompletely", partial, e);
+      return failed(recordId, file, "incompleteUpload", partial, e.id());
+    } catch (IrodsHttpApi.PartlyWrittenException e) {
+      log.warn("iRODS did not store all of {}", partial, e);
+      return failed(recordId, file, "writeFailed", partial, e.id());
+    } catch (IOException e) {
+      log.warn("iRODS did not store {}", partial, e);
+      return failed(recordId, file, "writeFailed", partial, null);
+    }
+    // write checks every chunk; this catches a local file that changed size during the upload
+    if (stored.size() != file.length()) {
+      return failed(recordId, file, "incompleteUpload", partial, stored.id());
+    }
+    try {
+      api.rename(partial, target);
+    } catch (IrodsHttpApi.NameTakenException e) {
+      log.warn("iRODS refused to rename {} to {}, a name that is now taken", partial, target);
+      return failed(recordId, file, "alreadyExists", partial, stored.id());
+    } catch (IOException e) {
+      // the answer can be lost although iRODS renamed: the lookup by id decides
+      log.warn("iRODS did not confirm the rename of {} to {}", partial, target, e);
+    }
+    try {
+      // the rename keeps the id; an answer of status 0 alone is no proof the file is at its name
+      Optional<IrodsHttpApi.DataObject> moved = api.dataObjectById(stored.id());
+      if (moved.isPresent() && moved.get().path().equals(target)) {
+        if (moved.get().size() == file.length()) {
+          return new ApiExternalStorageOperationInfo(recordId, stored.id(), file.getName(), true);
+        }
+        // cut after the size check; the destination name is never removed, so it is named instead
+        log.warn("iRODS holds {} of {} bytes at {}", moved.get().size(), file.length(), target);
+        return failed(recordId, file, "incompleteAtDestination", nameOf(target));
       }
     } catch (IOException e) {
-      log.warn("Could not remove a partial iRODS object at {}", path, e);
+      log.warn("Could not find {} again after renaming it to {}", partial, target, e);
+      return failed(recordId, file, "moveUnconfirmed", partial, stored.id(), nameOf(target));
     }
+    return failed(recordId, file, "writeFailed", partial, stored.id());
   }
 
-  private boolean removeQuietly(String path) {
+  // nothing of the file's own name: the partial file must never be mistaken for a moved file
+  private static String partialPath(String target) {
+    return target.substring(0, target.lastIndexOf('/') + 1)
+        + "rspace-move-"
+        + UUID.randomUUID().toString().replace("-", "")
+        + ".part";
+  }
+
+  // remove deletes for good, so it is sent only for this move's partial file, and only when a
+  // lookup has just found it with the move's own id (unknown when the write failed before any
+  // chunk was confirmed). True when
+  // nothing of the move is left.
+  private boolean removePartialFile(String partial, Long id) {
     try {
-      api.remove(path);
+      Optional<IrodsHttpApi.DataObject> left = api.dataObjectByPath(partial);
+      if (left.isPresent() && (id == null || left.get().id() == id)) {
+        api.remove(partial);
+      }
       return true;
     } catch (IOException e) {
-      log.warn("Could not remove the partial iRODS object {}", path, e);
+      log.warn("Could not remove the partial file {}", partial, e);
       return false;
     }
   }
 
   private ApiExternalStorageOperationInfo failed(Long recordId, File file, String reason) {
+    return new ApiExternalStorageOperationInfo(recordId, file.getName(), false, message(reason));
+  }
+
+  private ApiExternalStorageOperationInfo failed(
+      Long recordId, File file, String reason, String name) {
     return new ApiExternalStorageOperationInfo(
-        recordId,
-        file.getName(),
-        false,
-        messages.getMessage("netFileStores.irods.httpApi." + reason));
+        recordId, file.getName(), false, message(reason, name));
+  }
+
+  // removes the move's partial file first, and names it when it may still be there
+  private ApiExternalStorageOperationInfo failed(
+      Long recordId, File file, String reason, String partial, Long id, String... name) {
+    String message = message(reason, (Object[]) name);
+    if (!removePartialFile(partial, id)) {
+      message += " " + message("partialFileLeft", nameOf(partial));
+    }
+    return new ApiExternalStorageOperationInfo(recordId, file.getName(), false, message);
+  }
+
+  private String message(String reason, Object... args) {
+    String key = "netFileStores.irods.httpApi." + reason;
+    return args.length == 0 ? messages.getMessage(key) : messages.getMessage(key, args);
+  }
+
+  private static String nameOf(String path) {
+    return path.substring(path.lastIndexOf('/') + 1);
   }
 }
