@@ -3,6 +3,7 @@ package com.researchspace.model.permissions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.Constants;
@@ -277,5 +278,49 @@ public class ConstraintBasedPermissionTest {
     Set<PermissionType> rc = new HashSet<>();
     rc.addAll(Arrays.asList(pts));
     return rc;
+  }
+
+  @Test
+  public void parsedPermissionsWithDifferentIdsHaveDifferentHashCodes() {
+    ConstraintPermissionResolver resolver = new ConstraintPermissionResolver();
+    Permission first = resolver.resolvePermission("RECORD:WRITE:id=1");
+    Permission second = resolver.resolvePermission("RECORD:WRITE:id=2");
+    assertNotEquals(first.hashCode(), second.hashCode());
+  }
+
+  @Test
+  public void equalPermissionsHaveEqualHashCodes() {
+    ConstraintPermissionResolver resolver = new ConstraintPermissionResolver();
+    Permission parsed = resolver.resolvePermission("RECORD:READ,WRITE:id=3,4");
+    Permission parsedAgain = resolver.resolvePermission("RECORD:WRITE,READ:id=4,3");
+    ConstraintBasedPermission built =
+        new ConstraintBasedPermission(
+            PermissionDomain.RECORD, PermissionType.WRITE, PermissionType.READ);
+    built.setIdConstraint(new IdConstraint(new HashSet<>(List.of(4L, 3L))));
+    for (Permission other : List.of(parsedAgain, built)) {
+      assertEquals(parsed, other);
+      assertEquals(parsed.hashCode(), other.hashCode());
+    }
+
+    ConstraintBasedPermission noIds =
+        new ConstraintBasedPermission(PermissionDomain.RECORD, PermissionType.READ);
+    ConstraintBasedPermission emptyIds =
+        new ConstraintBasedPermission(PermissionDomain.RECORD, PermissionType.READ);
+    emptyIds.setIdConstraint(new IdConstraint(Collections.emptySet()));
+    assertEquals(noIds, emptyIds);
+    assertEquals(noIds.hashCode(), emptyIds.hashCode());
+  }
+
+  @Test
+  public void hashSetOfManyIdPermissionsFindsEachMember() {
+    ConstraintPermissionResolver resolver = new ConstraintPermissionResolver();
+    Set<Permission> permissions = new HashSet<>();
+    for (long id = 1; id <= 2000; id++) {
+      permissions.add(resolver.resolvePermission("RECORD:WRITE:id=" + id));
+    }
+    assertEquals(2000, permissions.size());
+    for (long id = 1; id <= 2000; id++) {
+      assertTrue(permissions.contains(resolver.resolvePermission("RECORD:WRITE:id=" + id)));
+    }
   }
 }
