@@ -519,7 +519,6 @@ function autoCheckEditableStatus() {
         } else if (resultData && resultData.username !== currentUser) {
           editable = 'CANNOT_EDIT_OTHER_EDITING';
           editor = resultData.username;
-          isEditable = false;
         }
         displayStatus(editable);
       }
@@ -824,8 +823,10 @@ $(document).ready(function () {
       e.preventDefault();
       collapseTagForm("#notebookTags");
     });
-    // set up Name
-    initInlineRenameRecordForm("#inlineRenameRecordForm");
+  }
+  // rename has its own permission check: an explicit RENAME grant allows it without edit access
+  if (canRename) {
+    initInlineRenameRecordForm("#inlineRenameRecordForm", function () { return canRename; });
   }
 
   recordName = mdata.name;

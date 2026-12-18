@@ -268,6 +268,11 @@ public class RecordManagerStub implements RecordManager {
   }
 
   @Override
+  public boolean canRename(BaseRecord record, User user) {
+    return false;
+  }
+
+  @Override
   public BaseRecord cancelStructuredDocumentAutosavedEdits(
       long structuredDocumentId, String uname) {
     return null;
