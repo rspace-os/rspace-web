@@ -14,8 +14,8 @@ options, deployment-level URLs, backend Java services/controllers/DAOs, or any
 domain logic. Those layers are added on top once an empty integration exists.
 
 The plan is derived from a detailed analysis of the seven Galaxy commits
-(`e0b2ab0e`, `33b42970`, `8a4c9719`, `3916c38b`, `e6c82abd`, `60021385`,
-`d8cb0495`), separating generic-integration scaffolding from Galaxy-specific
+(`795c2a2f`, `4cad67cc`, `89551493`, `3bf4f38d`, `9642e0d8`, `295fa125`,
+`87432b4c`), separating generic-integration scaffolding from Galaxy-specific
 work.
 
 It is intended to be implemented as an agent skill (see
