@@ -1,5 +1,6 @@
 package com.researchspace.i18n;
 
+import com.researchspace.model.preference.LanguageTagPreferenceValidator;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageCatalogs;
 import java.util.ArrayList;
@@ -27,6 +28,15 @@ public class ShippedLanguages {
 
   public static final String FALLBACK_TAG = "en-US";
 
+  /**
+   * The order languages are listed and stored in, for canonical tags: English (United States)
+   * first, then by English name, then by tag.
+   */
+  public static final Comparator<String> LIST_ORDER =
+      Comparator.comparing((String tag) -> !FALLBACK_TAG.equals(tag))
+          .thenComparing(tag -> englishName(Locale.forLanguageTag(tag)))
+          .thenComparing(Comparator.naturalOrder());
+
   private final Map<String, ShippedLanguage> byTag;
 
   @Autowired
@@ -48,15 +58,17 @@ public class ShippedLanguages {
     if (languages.stream().noneMatch(l -> FALLBACK_TAG.equals(l.tag()))) {
       languages.add(describe(Locale.forLanguageTag(FALLBACK_TAG)));
     }
-    languages.sort(
-        Comparator.comparing((ShippedLanguage l) -> !FALLBACK_TAG.equals(l.tag()))
-            .thenComparing(ShippedLanguage::englishName)
-            .thenComparing(ShippedLanguage::tag));
+    languages.sort(Comparator.comparing(ShippedLanguage::tag, LIST_ORDER));
     this.byTag =
         languages.stream()
             .collect(
                 Collectors.toMap(
                     ShippedLanguage::tag, l -> l, (first, second) -> first, LinkedHashMap::new));
+  }
+
+  /** Every shipped language, English (United States) first, then by English name. */
+  public List<ShippedLanguage> all() {
+    return List.copyOf(byTag.values());
   }
 
   /** The shipped language whose tag is {@code tag} once canonicalised, if any. */
@@ -86,11 +98,23 @@ public class ShippedLanguages {
     return locale.getLanguage().isEmpty() ? Optional.empty() : Optional.of(locale.toLanguageTag());
   }
 
+  /**
+   * Like {@link #canonicalTag(String)} for a tag someone submits, but empty unless {@link
+   * LanguageTagPreferenceValidator#isWellFormed(String)} accepts the whole tag.
+   */
+  public static Optional<String> wellFormedTag(String tag) {
+    return LanguageTagPreferenceValidator.isWellFormed(tag) ? canonicalTag(tag) : Optional.empty();
+  }
+
   private static ShippedLanguage describe(Locale locale) {
     return new ShippedLanguage(
         locale.toLanguageTag(),
-        capitalise(locale.getDisplayName(Locale.ENGLISH), Locale.ENGLISH),
+        englishName(locale),
         capitalise(locale.getDisplayName(locale), locale));
+  }
+
+  private static String englishName(Locale locale) {
+    return capitalise(locale.getDisplayName(Locale.ENGLISH), Locale.ENGLISH);
   }
 
   private static String capitalise(String name, Locale locale) {

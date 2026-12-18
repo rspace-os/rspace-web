@@ -5,15 +5,22 @@ import { mutatorOverrides as deriveMutatorOverrides } from "./scripts/api-v2-val
 import { readApiV2OpenApi } from "./scripts/api-v2-valibot/openapi";
 import { bookingInvalidationRules } from "./src/modules/booking/api/invalidationRules";
 import { crossResourceInvalidation } from "./src/modules/common/api/v2/crossResourceInvalidation";
+import { languageInvalidationRules } from "./src/modules/common/language/invalidationRules";
 
 const spec = readApiV2OpenApi();
-export const invalidationRules = [...crossResourceInvalidation, ...bookingInvalidationRules];
+export const invalidationRules = [
+  ...crossResourceInvalidation,
+  ...bookingInvalidationRules,
+  ...languageInvalidationRules,
+];
 // Binary successes select apiV2BlobFetch from the spec; operations whose response headers (ETag, Location) callers
 // read are listed here. Every operation declaring an ETag is either listed or excluded explicitly.
 const mutatorOverrides = deriveMutatorOverrides(spec, {
   headers: [
     "getAdminBookingSettings",
     "patchAdminBookingSettings",
+    "getAdminLanguageSettings",
+    "patchAdminLanguageSettings",
     "getBookingCalendarSubscription",
     "createBookingCalendarSubscription",
     "rotateBookingCalendarSubscription",

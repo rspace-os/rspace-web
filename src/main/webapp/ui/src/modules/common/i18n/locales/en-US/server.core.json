@@ -370,6 +370,15 @@
     "username": "An invalid username was specified",
     "valueCount": {
       "tooMany": "Only {0} values can be handled at once, please choose fewer items."
+    },
+    "languages": {
+      "defaultNotEnabled": "The default language must be enabled.",
+      "fallbackRequired": "English (United States) must stay enabled.",
+      "ifMatchRequired": "The current language settings version is required.",
+      "notEnabled": "That language is not available.",
+      "notShipped": "That language is not available in this version of RSpace.",
+      "stale": "Another system administrator changed these settings.",
+      "userChoiceDisabled": "Your institution sets the language for everyone."
     }
   },
   "label": {

@@ -33,6 +33,11 @@ class UserLocaleServiceTest {
         userManager);
   }
 
+  private static LanguageSettings settings(boolean userChoice, boolean browserDetection) {
+    return new LanguageSettings(
+        List.of("en-US", "fr-FR", "de-DE"), "en-US", userChoice, browserDetection);
+  }
+
   private void storePreference(String username, String tag) {
     when(userManager.getPreferenceForUsername(username, Preference.UI_LANGUAGE))
         .thenReturn(new UserPreference(Preference.UI_LANGUAGE, null, tag));
@@ -115,6 +120,17 @@ class UserLocaleServiceTest {
   }
 
   @Test
+  void aRegionalFallbackDoesNotDependOnTheOrderTheLanguagesWereStoredIn() {
+    for (List<String> enabled :
+        List.of(List.of("en-GB", "en-US", "fr-FR"), List.of("fr-FR", "en-US", "en-GB"))) {
+      UserLocaleService service =
+          TestUserLocales.with(new LanguageSettings(enabled, "fr-FR", true, true), userManager);
+
+      assertEquals(EN_US, service.resolve(null, browser("en-AU")), enabled.toString());
+    }
+  }
+
+  @Test
   void aMoreSpecificAcceptedRangeOverridesABroaderRejection() {
     UserLocaleService service =
         TestUserLocales.with(
@@ -167,5 +183,52 @@ class UserLocaleServiceTest {
 
     assertEquals(FR_FR, service.getDefaultLocale());
     assertEquals(EN_US, TestUserLocales.englishOnly().getDefaultLocale());
+  }
+
+  @Test
+  void automaticReportsWhetherItsLanguageComesFromTheBrowser() {
+    assertEquals(
+        new UserLocaleService.AutomaticLanguage("fr-FR", true),
+        UserLocaleService.automatic(settings(true, true), browser("fr-CA,de;q=0.5")));
+    assertEquals(
+        new UserLocaleService.AutomaticLanguage("en-US", false),
+        UserLocaleService.automatic(settings(true, true), browser("it-IT")));
+    assertEquals(
+        new UserLocaleService.AutomaticLanguage("en-US", false),
+        UserLocaleService.automatic(settings(true, false), browser("fr-FR")));
+  }
+
+  @Test
+  void suggestionsListTheBrowsersEnabledLanguagesThenTheDefaultWhateverTheDetection() {
+    LanguageSettings settings = settings(true, false);
+
+    assertEquals(
+        List.of("de-DE", "fr-FR", "en-US"),
+        UserLocaleService.suggestions(
+            settings, browser("de-AT,it;q=0.9,fr;q=0.8,de;q=0.7,en;q=0.6"), 4));
+    assertEquals(List.of("de-DE"), UserLocaleService.suggestions(settings, browser("de-AT,fr"), 1));
+    assertEquals(List.of("en-US"), UserLocaleService.suggestions(settings, List.of(), 4));
+  }
+
+  @Test
+  void aLanguageTheBrowserRejectsIsNotSuggestedAsARegionalFallback() {
+    LanguageSettings settings = settings(true, false);
+
+    assertEquals(
+        List.of("de-DE", "en-US"),
+        UserLocaleService.suggestions(settings, browser("fr-CA, de-DE;q=0.8, fr-FR;q=0"), 4));
+    assertEquals(
+        List.of("de-DE", "en-US"),
+        UserLocaleService.suggestions(settings, browser("fr-CA, de-DE;q=0.8, fr;q=0"), 4));
+  }
+
+  @Test
+  void resolvingFromReadSettingsFollowsTheSameSteps() {
+    assertEquals(FR_FR, UserLocaleService.resolve(settings(true, true), "fr-FR", browser("de-DE")));
+    assertEquals(DE_DE, UserLocaleService.resolve(settings(true, true), "", browser("de-DE")));
+    assertEquals(
+        EN_US, UserLocaleService.resolve(settings(true, false), "it-IT", browser("de-DE")));
+    assertEquals(
+        EN_US, UserLocaleService.resolve(settings(false, true), "fr-FR", browser("de-DE")));
   }
 }
