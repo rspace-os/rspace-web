@@ -62,12 +62,35 @@ public class IndexRebuildProgress implements MassIndexingMonitor {
         failed + " failed" + (notAttempted > 0 ? ", " + notAttempted + " not attempted" : ""));
   }
 
+  /**
+   * Summary for a caller whose rebuild was aborted by {@code cause}. Items it added but could not
+   * commit are not searchable, so the summary counts committed items separately.
+   */
+  public void indexingAborted(long failed, long committed, Throwable cause) {
+    long added = indexed.get();
+    long notAttempted = total - added - failed;
+    log.warn(
+        "{}: rebuild aborted after {}, {} of {} added, {} committed, {} failed{}: {}",
+        indexName,
+        elapsed(),
+        added,
+        total,
+        committed,
+        failed,
+        notAttempted > 0 ? ", " + notAttempted + " not attempted" : "",
+        cause.toString());
+  }
+
+  private String elapsed() {
+    return DurationFormatUtils.formatDurationHMS(
+        TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos));
+  }
+
   private void logSummary(long indexedCount, String outcome) {
     log.info(
         "{}: rebuild ended after {}, {} of {} {}, {}",
         indexName,
-        DurationFormatUtils.formatDurationHMS(
-            TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos)),
+        elapsed(),
         indexedCount,
         total,
         doneLabel,
