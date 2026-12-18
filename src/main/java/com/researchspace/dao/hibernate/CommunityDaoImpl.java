@@ -18,9 +18,11 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Set;
 import org.hibernate.Session;
 import org.hibernate.graph.GraphParser;
 import org.hibernate.graph.RootGraph;
@@ -153,6 +155,22 @@ public class CommunityDaoImpl extends GenericDaoHibernate<Community, Long> imple
     Query<Community> query = getSession().createQuery(criteriaQuery);
     query.applyFetchGraph(communityRootGraph);
     return query.list();
+  }
+
+  @Override
+  public Set<Long> getNonDefaultCommunityIdsForUser(Long userId) {
+    return new HashSet<>(
+        getSession()
+            .createQuery(
+                "select c.id from Community c join c.labGroups g join g.userGroups ug"
+                    + " where ug.user.id = :userId and c.id <> :defaultId"
+                    + " union"
+                    + " select c.id from Community c join c.admins a"
+                    + " where a.id = :userId and c.id <> :defaultId",
+                Long.class)
+            .setParameter("userId", userId)
+            .setParameter("defaultId", Community.DEFAULT_COMMUNITY_ID)
+            .list());
   }
 
   @Override
