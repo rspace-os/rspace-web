@@ -1,10 +1,10 @@
 package com.researchspace.service.impl;
 
 import com.researchspace.auth.GlobalInitSysadminAuthenticationToken;
-import com.researchspace.model.Group;
 import com.researchspace.model.User;
 import com.researchspace.service.GroupManager;
 import com.researchspace.service.UserManager;
+import java.util.List;
 import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.subject.Subject;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,14 +30,16 @@ public class GroupSharedSnippetsFolderAppInitialiser extends AbstractAppInitiali
       final User sysAdmin = userManager.getUserByUsername(sysAdminToken.getPrincipal().toString());
 
       subject.login(sysAdminToken);
-      for (Group group : groupManager.list()) {
+      List<Long> groupIds = groupManager.listIdsOfGroupsMissingSharedFolders();
+      log.info("Creating shared folders for {} groups", groupIds.size());
+      for (Long groupId : groupIds) {
         Boolean rc =
             performAuthenticatedAction(
                 subject,
                 new UserAction(
                     admin ->
                         groupManager.createSharedCommunalGroupFolders(
-                            group.getId(), sysAdmin.getUsername()),
+                            groupId, sysAdmin.getUsername()),
                     sysAdmin,
                     log));
         if (rc.equals(Boolean.FALSE)) {

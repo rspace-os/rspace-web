@@ -6079,7 +6079,7 @@ export default interface Resources {
           "wrong": "Invalid username or password, please try again."
         },
         "lockout": {
-          "policyDescription": "After four unsuccessful login attempts the account is temporarily locked - try again in 10 minutes."
+          "policyDescription": "After four unsuccessful login attempts the account is temporarily locked - try again in 7 minutes."
         }
       },
       "maxLength": "{0} cannot be greater than {1} characters.",
@@ -9859,6 +9859,7 @@ export default interface Resources {
       "removeGroupLinkLabel": "Remove group",
       "settings": {
         "errors": {
+          "invalidValue": "This value is not valid for this setting.",
           "systemDenied": "System setting was set to DENIED by system admin and cannot be overridden."
         }
       }

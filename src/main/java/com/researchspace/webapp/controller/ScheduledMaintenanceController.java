@@ -137,7 +137,7 @@ public class ScheduledMaintenanceController extends BaseController {
   @ResponseBody
   public String stopUserLogin() {
     ScheduledMaintenance scheduledMaintenance = maintenanceManager.getNextScheduledMaintenance();
-    if (scheduledMaintenance == null) {
+    if (isNoMaintenance(scheduledMaintenance)) {
       return NO_ACTION_RESPONSE;
     }
 
@@ -151,7 +151,7 @@ public class ScheduledMaintenanceController extends BaseController {
   @ResponseBody
   public String finishMaintenance() {
     ScheduledMaintenance scheduledMaintenance = maintenanceManager.getNextScheduledMaintenance();
-    if (scheduledMaintenance == null || !scheduledMaintenance.isActiveNow()) {
+    if (isNoMaintenance(scheduledMaintenance) || !scheduledMaintenance.isActiveNow()) {
       return NO_ACTION_RESPONSE;
     }
 
@@ -159,5 +159,9 @@ public class ScheduledMaintenanceController extends BaseController {
     scheduledMaintenance.setEndDate(new Date());
     maintenanceManager.saveScheduledMaintenance(scheduledMaintenance, user);
     return OK_RESPONSE;
+  }
+
+  private boolean isNoMaintenance(ScheduledMaintenance maintenance) {
+    return maintenance == null || ScheduledMaintenance.NULL.equals(maintenance);
   }
 }
