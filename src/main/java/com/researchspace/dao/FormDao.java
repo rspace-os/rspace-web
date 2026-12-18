@@ -82,6 +82,12 @@ public interface FormDao extends AbstractFormDao<RSForm, Long> {
   Long countDocsCreatedFromForm(RSForm form);
 
   /**
+   * Whether a newer version of this form has been made current, whatever this form's publishing
+   * state now is.
+   */
+  boolean hasNewerVersion(Long formId);
+
+  /**
    * Transfer a list of forms from one user to another
    *
    * @param originalOwner - user who previously owned the forms
