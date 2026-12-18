@@ -52,6 +52,15 @@ public class DateFieldFormTest {
   }
 
   @Test
+  public void validateRejectsImpossibleDates() {
+    assertTrue(dft.validate("2026-10-33").hasErrorMessages());
+    assertTrue(dft.validate("2026-02-30").hasErrorMessages());
+    assertTrue(dft.validate("2026-13-01").hasErrorMessages());
+    assertTrue(dft.validate("2025-02-29").hasErrorMessages());
+    assertFalse(dft.validate("2024-02-29").hasErrorMessages());
+  }
+
+  @Test
   public void testShallowCopy() throws IllegalArgumentException, IllegalAccessException {
     DateFieldForm copy = dft.shallowCopy();
 

@@ -82,6 +82,12 @@
                  InventoryOperationTransactionRuleTest pins this to the interface. -->
             <tx:method name="performOperation"
                 rollback-for="org.springframework.validation.BindException"/>
+            <!-- ArchiveImporterManager.importArchive (RSDEV-2011) opens no transaction of its own,
+                 so each imported document and Gallery item gets its own and one failing item does
+                 not roll back the rest. Inside a caller's transaction (example content) it joins
+                 it. The rule binds by name; ArchiveImportTransactionRuleTest pins it to that one
+                 interface. -->
+            <tx:method name="importArchive" propagation="SUPPORTS"/>
             <tx:method name="*"/>
         </tx:attributes>
     </tx:advice>

@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import org.hibernate.envers.Audited;
 
 @Entity()
@@ -16,7 +17,8 @@ public class InventoryDateField extends InventoryEntityField {
 
   private static final long serialVersionUID = 2350588560175243555L;
 
-  private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+  private static final DateTimeFormatter DATE_FORMATTER =
+      DateTimeFormatter.ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT);
 
   public InventoryDateField() {
     this("");
