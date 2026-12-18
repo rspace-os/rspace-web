@@ -1,0 +1,150 @@
+import { Temporal } from "@js-temporal/polyfill";
+import { useSuspenseQuery } from "@tanstack/react-query";
+import { uniq } from "es-toolkit";
+import type { BookingDisplayPreferences } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferences";
+import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
+import type { BookingTimezoneMode } from "@/modules/common/api/v2/generated/models/bookingTimezoneMode";
+import { getGetMyBookingPreferencesSuspenseQueryOptions } from "@/modules/common/api/v2/generated/users/users";
+import { validOpeningHours } from "./bookingOpeningHours";
+
+export type BookingDisplayPreferencesDocument = BookingDisplayPreferences;
+/** The fields a display-preference replacement saves. */
+export const displayPreferenceReplacementFieldNames = [
+  "availabilityWindowStart",
+  "availabilityWindowEnd",
+  "timezoneMode",
+  "customTimezone",
+] as const;
+export type ResolvedBookingDisplayPreferences = {
+  availabilityWindow: { start: string; end: string; startMinute: number; endMinute: number };
+  timeZone: string;
+  timezoneMode: BookingTimezoneMode;
+  institutionTimezone: string;
+  overridden: boolean;
+};
+
+export function hasValidAvailabilityWindow({
+  availabilityWindowStart,
+  availabilityWindowEnd,
+}: Pick<BookingDisplayPreferencesReplacement, "availabilityWindowStart" | "availabilityWindowEnd">): boolean {
+  return minuteOfDay(availabilityWindowStart) < minuteOfDay(availabilityWindowEnd);
+}
+
+export function hasValidCustomTimezone({
+  timezoneMode,
+  customTimezone,
+}: Pick<BookingDisplayPreferencesReplacement, "timezoneMode" | "customTimezone">): boolean {
+  return timezoneMode === "CUSTOM"
+    ? typeof customTimezone === "string" && isValidTimeZone(customTimezone)
+    : customTimezone === null;
+}
+
+export function checkBookingDisplayPreferences(
+  input: Pick<
+    BookingDisplayPreferencesReplacement,
+    "availabilityWindowStart" | "availabilityWindowEnd" | "timezoneMode" | "customTimezone"
+  >,
+): void {
+  if (
+    !hasValidAvailabilityWindow(input) ||
+    !validOpeningHours(input.availabilityWindowStart, input.availabilityWindowEnd)
+  )
+    throw new Error("Invalid availability window");
+  if (!hasValidCustomTimezone({ ...input, customTimezone: input.customTimezone ?? null }))
+    throw new Error("Invalid custom timezone");
+}
+
+export function mapBookingDisplayPreferences({
+  availabilityWindowStart,
+  availabilityWindowEnd,
+  timezoneMode,
+  customTimezone,
+  institutionTimezone,
+  overridden,
+}: BookingDisplayPreferences): BookingDisplayPreferencesDocument {
+  const document = {
+    availabilityWindowStart,
+    availabilityWindowEnd,
+    timezoneMode,
+    customTimezone,
+    institutionTimezone,
+    overridden,
+  };
+  checkBookingDisplayPreferences(document);
+  if (!isValidTimeZone(document.institutionTimezone)) throw new Error("Invalid institution timezone");
+  return document;
+}
+
+export function bookingDisplayPreferencesQueryOptions() {
+  return getGetMyBookingPreferencesSuspenseQueryOptions<BookingDisplayPreferencesDocument>({
+    query: { select: mapBookingDisplayPreferences, staleTime: Infinity },
+  });
+}
+
+export function minuteOfDay(value: string): number {
+  if (value === "24:00") return 24 * 60;
+  const [hour, minute] = value.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+export function isValidTimeZone(value: string): boolean {
+  if (!value) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value }).format();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function browserTimeZone(): string | null {
+  const value = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return value && isValidTimeZone(value) ? value : null;
+}
+
+function displayTimeZone(document: BookingDisplayPreferencesDocument, detectedBrowserTimeZone: string | null): string {
+  switch (document.timezoneMode) {
+    case "CUSTOM":
+      return document.customTimezone ?? document.institutionTimezone;
+    case "INSTITUTION":
+      return document.institutionTimezone;
+    case "BROWSER":
+      return detectedBrowserTimeZone && isValidTimeZone(detectedBrowserTimeZone)
+        ? detectedBrowserTimeZone
+        : document.institutionTimezone;
+  }
+}
+
+export function resolveBookingDisplayPreferences(
+  document: BookingDisplayPreferencesDocument,
+  detectedBrowserTimeZone: string | null = browserTimeZone(),
+): ResolvedBookingDisplayPreferences {
+  const timeZone = displayTimeZone(document, detectedBrowserTimeZone);
+  return {
+    availabilityWindow: {
+      start: document.availabilityWindowStart,
+      end: document.availabilityWindowEnd,
+      startMinute: minuteOfDay(document.availabilityWindowStart),
+      endMinute: minuteOfDay(document.availabilityWindowEnd),
+    },
+    timeZone,
+    timezoneMode: document.timezoneMode,
+    institutionTimezone: document.institutionTimezone,
+    overridden: document.overridden,
+  };
+}
+
+export function useBookingDisplayPreferences(): ResolvedBookingDisplayPreferences {
+  return resolveBookingDisplayPreferences(useSuspenseQuery(bookingDisplayPreferencesQueryOptions()).data);
+}
+
+export function todayInTimeZone(timeZone: string, now = Temporal.Now.instant()): string {
+  return now.toZonedDateTimeISO(timeZone).toPlainDate().toString();
+}
+
+export function bookingTimeZoneOptions(...required: Array<string | null | undefined>): string[] {
+  const supported = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+  return uniq([...supported, ...required.filter((value): value is string => Boolean(value)), "UTC"]).sort(
+    (left, right) => left.localeCompare(right),
+  );
+}
