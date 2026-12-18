@@ -38,7 +38,10 @@ import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiSubSampleInfo;
 import com.researchspace.api.v1.model.ApiSubSampleNote;
 import com.researchspace.api.v1.model.ApiTargetLocation;
+import com.researchspace.core.util.CryptoUtils;
+import com.researchspace.core.util.imageutils.ImageUtils;
 import com.researchspace.dao.SampleTemplateDao;
+import com.researchspace.model.FileProperty;
 import com.researchspace.model.Group;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.SampleTemplate;
@@ -49,8 +52,11 @@ import com.researchspace.service.impl.DocumentTagManagerImpl;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.SpringTransactionalTest;
 import jakarta.ws.rs.NotFoundException;
+import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -810,6 +816,27 @@ public class SamplesApiControllerTest extends SpringTransactionalTest {
     assertEquals(
         updatedSample1.getThumbnailFileProperty().getId(),
         updatedSample2.getThumbnailFileProperty().getId());
+  }
+
+  @Test
+  public void sameImageReusesThumbnailFilePropertyStoredWithLegacyHash() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    String base64Image =
+        Files.readString(
+            RSpaceTestUtils.getResource("Picture1.base64").toPath(), StandardCharsets.US_ASCII);
+    byte[] decodedImage = ImageUtils.getImageBytesFromBase64DataImage(base64Image);
+    // thumbnail FileProperty as earlier releases stored it: hash of Arrays.toString(bytes)
+    String legacyHash = CryptoUtils.hashWithSha256inHex(Arrays.toString(decodedImage));
+    FileProperty storedThumbnail =
+        inventoryFileApiMgr.saveFileAndCreateFileProperty(
+            user, legacyHash + ".png", legacyHash, new ByteArrayInputStream(new byte[] {1}));
+
+    ApiSampleWithFullSubSamples sample = createBasicSampleForUser(user, "Sample");
+    sample.setNewBase64Image(base64Image);
+    ApiSample updatedSample =
+        samplesApi.updateSample(sample.getId(), sample, mockBindingResult, user);
+
+    assertEquals(storedThumbnail.getId(), updatedSample.getThumbnailFileProperty().getId());
   }
 
   @Test
