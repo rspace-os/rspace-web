@@ -307,18 +307,19 @@ public class BoxControllerMVCIT extends MVCTestBase {
     when(testBoxFileInfo.getOwnedBy()).thenReturn(testBoxOwner);
     when(testBoxFileInfo.getVersion()).thenReturn(testBoxVersion);
     when(testBoxVersion.getID()).thenReturn(mockBoxFileVersionId);
+    when(testBoxFileInfo.getSize()).thenReturn((long) "testMockFileContent".length());
 
     doAnswer(
             new Answer<Void>() {
               @Override
               public Void answer(InvocationOnMock invocation) throws Throwable {
-                OutputStream stream = (OutputStream) invocation.getArguments()[0];
+                OutputStream stream = (OutputStream) invocation.getArguments()[1];
                 stream.write("testMockFileContent".getBytes());
                 return null;
               }
             })
-        .when(testBoxFile)
-        .download(any(OutputStream.class));
+        .when(mockBoxConnector)
+        .downloadFileVersion(eq(testBoxVersion), any(OutputStream.class));
 
     when(mockBoxConnector.getBoxFileInfo(any(BoxAPIConnection.class), eq(mockBoxFileId)))
         .thenReturn(testBoxFileInfo);
