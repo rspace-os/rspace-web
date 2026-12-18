@@ -38,13 +38,7 @@ export default function ElnRecordPicker(props: ElnRecordPickerProps): React.Reac
   }, [props.open]);
 
   return (
-    <Dialog
-      open={props.open}
-      onClose={props.onCancel}
-      fullWidth
-      maxWidth="sm"
-      aria-label={t("fields.link.elnPicker.label")}
-    >
+    <Dialog open={props.open} onClose={props.onCancel} fullWidth maxWidth="sm">
       <DialogTitle>{t("fields.link.elnPicker.title")}</DialogTitle>
       <DialogContent dividers sx={{ minHeight: "40vh" }}>
         <React.Suspense fallback={<CircularProgress aria-label={t("common:loading")} />}>
