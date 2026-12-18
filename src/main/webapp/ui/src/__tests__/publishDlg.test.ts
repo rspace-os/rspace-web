@@ -9,6 +9,10 @@ type Handler = () => void;
 type DialogOptions = { open: (this: object) => void; buttons: Array<{ click: (this: object) => void }> };
 type AccordionOptions = { activate: (event: object, ui: { oldHeader: object; newPanel: object }) => void };
 type AjaxRequest = { url: string; data: string };
+type PublishResult = {
+  data: { sharedIds: number[]; publicLinks: string[] };
+  errorMsg: { errorMessages: string[] };
+};
 
 const SECTIONS = {
   internet: {
@@ -67,6 +71,8 @@ function loadPublishDialog() {
   const document = {};
   const dialog = {};
   const ajaxRequests: Array<AjaxRequest> = [];
+  const doneCallbacks: Array<(result: PublishResult) => void> = [];
+  const alerts: Array<string> = [];
   let dialogOptions: DialogOptions | undefined;
   let accordionOptions: AccordionOptions | undefined;
   let dialogClosed = false;
@@ -123,16 +129,34 @@ function loadPublishDialog() {
     throw new Error(`Unexpected jQuery target: ${String(target)}`);
   };
 
-  // The submit handler only attaches callbacks to the request, so none of them run.
+  // Only the success callback runs, and only when a test responds to the request.
   jquery.ajax = (request: AjaxRequest) => {
     ajaxRequests.push(request);
-    return { always: () => {}, done: () => {}, fail: () => {} };
+    return {
+      always: () => {},
+      done: (callback: (result: PublishResult) => void) => doneCallbacks.push(callback),
+      fail: () => {},
+    };
   };
 
   const sandbox = {
     $: jquery,
-    RS: { msg: legacyMsg, blockPage: () => {}, unblockPage: () => {} },
+    RS: {
+      msg: legacyMsg,
+      blockPage: () => {},
+      unblockPage: () => {},
+      confirm: () => {},
+      trackEvent: () => {},
+      escapeHtml: (text: string) =>
+        text.replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
+        ),
+    },
+    apprise: (html: string) => alerts.push(html),
     createURL: (url: string) => url,
+    navigator: { clipboard: { writeText: () => Promise.resolve() } },
+    window: { location: { origin: "" } },
     document,
   };
   runInNewContext(readFileSync(resolve(__dirname, "../../../scripts/tags/publishDlg.js"), "utf8"), sandbox);
@@ -142,6 +166,13 @@ function loadPublishDialog() {
   return {
     publishButton: element("#publish-dialog-submit-btn"),
     ajaxRequests,
+    alerts,
+    /** Delivers the server's response to the last publish request and waits for the clipboard copy. */
+    async respondToPublish(result: PublishResult) {
+      doneCallbacks.at(-1)?.(result);
+      await Promise.resolve();
+      await Promise.resolve();
+    },
     isDialogClosed: () => dialogClosed,
     typeConfirmation(section: Section, text: string) {
       const { confirmation } = SECTIONS[section];
@@ -233,6 +264,21 @@ describe("publish dialog", () => {
     expect(JSON.parse(ajaxRequests[0].data).values).toEqual([
       { publicationSummary: "internet summary", displayContactDetails: false, publishOnInternet: true },
     ]);
+  });
+
+  it("shows server error messages as text", async () => {
+    const { typeConfirmation, clickPublish, respondToPublish, alerts } = loadPublishDialog();
+    typeConfirmation("link", "confirm");
+    clickPublish();
+
+    await respondToPublish({
+      data: { sharedIds: [], publicLinks: [] },
+      errorMsg: { errorMessages: ["Cannot share folder: <img src=x onerror=alert(1)>."] },
+    });
+
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toContain("Cannot share folder: &lt;img src=x onerror=alert(1)&gt;.");
+    expect(alerts[0]).not.toContain("<img");
   });
 
   it("sends nothing when no section is confirmed", () => {
