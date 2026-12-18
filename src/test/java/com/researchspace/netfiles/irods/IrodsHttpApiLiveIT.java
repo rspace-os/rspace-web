@@ -21,7 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
  * Talks to a real iRODS HTTP API server. Runs only when given its URL, so never in CI:
  *
  * <pre>
- * mvn test -Dtest=IrodsHttpApiLiveIT -Djava-version=17 -Dirods.httpapi.url=... \
+ * ./gradlew integrationTest -Dtest=IrodsHttpApiLiveIT -Djava-version=17 -Dirods.httpapi.url=... \
  *   -Dirods.httpapi.user=... -Dirods.httpapi.password=... -Dirods.httpapi.home=...
  * </pre>
  *
