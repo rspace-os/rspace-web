@@ -180,6 +180,14 @@ export type CalendarAvailabilityRow = OpeningSchedule & {
   allowDoubleBooking: boolean;
 };
 
+/** Whether every key holds a value, narrowing those keys to required. */
+export function hasKeys<T extends object, K extends keyof T>(
+  source: T,
+  keys: readonly K[],
+): source is T & Required<Pick<T, K>> {
+  return keys.every((key) => source[key] !== undefined);
+}
+
 export function calendarAvailabilityRow(row: {
   globalId: string;
   timezone?: string;
