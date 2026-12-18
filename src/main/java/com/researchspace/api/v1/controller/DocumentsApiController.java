@@ -1,6 +1,5 @@
 package com.researchspace.api.v1.controller;
 
-import static com.researchspace.service.FolderManager.API_INBOX_LOCK;
 import static java.lang.String.format;
 
 import com.axiope.search.SearchManager;
@@ -274,10 +273,7 @@ public class DocumentsApiController extends BaseApiController implements Documen
     apiFieldsHelper.checkApiFieldsMatchingFormFields(
         apiDocument.getFields(), docForm.getFieldForms(), user);
 
-    Long createdDocId = null;
-    synchronized (API_INBOX_LOCK) {
-      createdDocId = recordApiMgr.createNewDocument(apiDocument, docForm, user);
-    }
+    Long createdDocId = recordApiMgr.createNewDocument(apiDocument, docForm, user);
     return getDocumentById(createdDocId, user);
   }
 
