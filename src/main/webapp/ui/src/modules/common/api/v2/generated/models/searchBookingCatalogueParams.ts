@@ -6,7 +6,10 @@
  * Generated contract for RSpace REST API v2. Resource operations and schemas are derived from the same definitions used at runtime. A requested field may be omitted when the caller is not allowed to read it. Clients must ignore response fields they do not recognise. A field that becomes newly restricted is recorded in the API changelog.
  * OpenAPI spec version: 2.0.0
  */
+
+import type { Temporal } from "@js-temporal/polyfill";
 import type { BookingCatalogueCapability } from "./bookingCatalogueCapability.ts";
+import type { SearchBookingCatalogueAvailability } from "./searchBookingCatalogueAvailability.ts";
 
 export type SearchBookingCatalogueParams = {
   q?: string;
@@ -16,6 +19,12 @@ export type SearchBookingCatalogueParams = {
   type?: string[];
   location?: string[];
   capability?: BookingCatalogueCapability;
+  availability?: SearchBookingCatalogueAvailability;
+  /** Inclusive interval start. */
+  start?: Temporal.Instant;
+  /** Exclusive interval end. */
+  end?: Temporal.Instant;
+  now?: Temporal.Instant;
   page: number;
   limit: number;
 };
