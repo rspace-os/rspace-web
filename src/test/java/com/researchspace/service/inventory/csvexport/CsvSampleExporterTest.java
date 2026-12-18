@@ -69,7 +69,8 @@ public class CsvSampleExporterTest extends SpringTransactionalTest {
     assertEquals(expectedSampleLine, csvLineForSample);
 
     String csvFragmentForSubSamples =
-        sampleExporter.getCsvFragmentForSamples(List.of(testSample), exportMode).toString();
+        CsvTestOutput.write(
+            out -> sampleExporter.writeCsvFragmentForSamples(List.of(testSample), exportMode, out));
     assertEquals(expectedColumnNamesLine + expectedSampleLine, csvFragmentForSubSamples);
   }
 
@@ -99,7 +100,10 @@ public class CsvSampleExporterTest extends SpringTransactionalTest {
         .startsWith(expectedHeaderLineStart);
 
     String csvFragmentForSamples =
-        sampleExporter.getCsvFragmentForSamples(exampleSamples.getResults(), exportMode).toString();
+        CsvTestOutput.write(
+            out ->
+                sampleExporter.writeCsvFragmentForSamples(
+                    exampleSamples.getResults(), exportMode, out));
     assertThat(csvFragmentForSamples).as(csvFragmentForSamples).startsWith(expectedHeaderLineStart);
     assertThat(csvFragmentForSamples).as(csvFragmentForSamples).contains(",Basic Sample,");
     assertThat(csvFragmentForSamples).as(csvFragmentForSamples).contains(",Complex Sample #1,");
@@ -109,9 +113,10 @@ public class CsvSampleExporterTest extends SpringTransactionalTest {
   public void checkSampleExportComment() throws IOException {
     User user = TestFactory.createAnyUser("testExportUser");
     String csvComment =
-        sampleExporter
-            .getCsvCommentFragmentForSamples(ExportScope.USER, CsvExportMode.COMPACT, user)
-            .toString();
+        CsvTestOutput.write(
+            out ->
+                sampleExporter.writeCsvCommentFragmentForSamples(
+                    ExportScope.USER, CsvExportMode.COMPACT, user, out));
     assertThat(csvComment).as(csvComment).startsWith("# " + sampleExporter.getCsvCommentHeader());
     assertThat(csvComment).as(csvComment).contains("# Exported content: SAMPLES");
     assertThat(csvComment).as(csvComment).contains("# Export scope: USER");
