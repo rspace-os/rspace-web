@@ -869,9 +869,10 @@ export default class SampleModel
             label: i18n.t("inventory:sample.createOptions.newSubsamples.countLabel"),
             explanation: i18n.t("inventory:sample.createOptions.newSubsamples.countExplanation"),
             state: this.createOptionsParametersState.newSubsamplesCount,
-            validState: () =>
-              this.createOptionsParametersState.split.copies >= 2 &&
-              this.createOptionsParametersState.split.copies <= 100,
+            validState: () => {
+              const { count } = this.createOptionsParametersState.newSubsamplesCount;
+              return Number.isInteger(count) && count >= 1 && count <= 100;
+            },
           },
           {
             label: i18n.t("inventory:sample.createOptions.newSubsamples.quantityLabel"),

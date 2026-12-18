@@ -1,5 +1,6 @@
 package com.researchspace.service.inventory.impl;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -20,10 +21,11 @@ public class SubSampleDuplicateConfig {
   private Long subSampleId;
 
   /**
-   * The total number of subsamples desired, including the original. E.g. to duplicate, this value
-   * should be 2.
+   * The total number of subsamples desired, including the original, from 2 to 100. E.g. to
+   * duplicate, this value should be 2.
    */
   @Min(2)
+  @Max(100)
   private int numSubSamples;
 
   /** Whether to split (true) or merely duplicate the subsample (false) */
