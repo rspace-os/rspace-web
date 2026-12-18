@@ -21,10 +21,12 @@ import lombok.NoArgsConstructor;
  *
  * <p>
  *
- * @implementation ApiFile is cached. It is almost immutable apart from the <em>name</em> property.
- *     Renaming triggers eviction from the Spring cache using an event/listener mechanism. <br>
- *     If new mutable properties are added in future, a similar mechanism will need to be used to
- *     indicate that the cached ApiFile should be evicted.
+ * @implementation An unlinked ApiFile is cached. Callers receive a copy so that adding response
+ *     links does not mutate the cached object. It is almost immutable apart from the <em>name</em>
+ *     property. Renaming triggers eviction from the Spring cache using an event/listener mechanism.
+ *     <br>
+ *     If new mutable properties are added in future, they must be copied and a similar mechanism
+ *     will need to be used to indicate that the cached ApiFile should be evicted.
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
@@ -76,5 +78,18 @@ public class ApiFile extends IdentifiableNameableApiObject {
     setVersion(Long.valueOf(emf.getVersion()).intValue());
     Optional<Folder> ownerParent = emf.getOwnerParent();
     ownerParent.ifPresent(folder -> setParentFolderId(folder.getId()));
+  }
+
+  /** Creates an unlinked copy suitable for a single API response. */
+  public ApiFile(ApiFile source) {
+    setId(source.getId());
+    setGlobalId(source.getGlobalId());
+    setName(source.getName());
+    setContentType(source.getContentType());
+    setCaption(source.getCaption());
+    setSize(source.getSize());
+    setVersion(source.getVersion());
+    setCreatedMillis(source.getCreatedMillis());
+    setParentFolderId(source.getParentFolderId());
   }
 }
