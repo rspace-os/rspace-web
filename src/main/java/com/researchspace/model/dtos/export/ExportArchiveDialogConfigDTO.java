@@ -42,10 +42,11 @@ public class ExportArchiveDialogConfigDTO extends AbstractExportDialog {
   public ArchiveExportConfig toArchiveExportConfig() {
     ArchiveExportConfig archiveExportCfg = new ArchiveExportConfig();
     archiveExportCfg.setMaxLinkLevel(exportConfig.getMaxLinkLevel());
-    archiveExportCfg.setArchiveType(exportConfig.getArchiveType());
     if (exportConfig.getArchiveType().equals("eln")) {
-      archiveExportCfg.setArchiveType("xml");
+      archiveExportCfg.setArchiveType(ArchiveExportConfig.XML);
       archiveExportCfg.setELNArchive(true);
+    } else {
+      archiveExportCfg.setArchiveType(exportConfig.getArchiveType());
     }
     archiveExportCfg.setDescription(exportConfig.getDescription());
     archiveExportCfg.setHasAllVersion(exportConfig.getAllVersions());
