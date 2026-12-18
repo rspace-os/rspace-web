@@ -7,8 +7,11 @@ import { useTranslation } from "react-i18next";
 import ImageField from "../../../components/Inputs/ImageField";
 import SearchContext from "../../../stores/contexts/Search";
 import type { HasEditableFields } from "../../../stores/definitions/Editable";
+import InventoryBaseRecord from "../../../stores/models/InventoryBaseRecord";
+import InventoryBaseRecordCollection from "../../../stores/models/InventoryBaseRecordCollection";
 import { capImageAt1MB } from "../../../util/images";
 import type { BlobUrl } from "../../../util/types";
+import { useRetainedImages } from "../../useRetainedImage";
 import BatchFormField from "../Inputs/BatchFormField";
 
 const MAX = 25;
@@ -26,6 +29,15 @@ function Image<
 >({ fieldOwner, alt }: { fieldOwner: FieldOwner; alt: string }): React.ReactNode {
   const { t } = useTranslation("inventory");
   const { search } = useContext(SearchContext);
+  // A batch form pins every selected record's image for as long as it is open.
+  useRetainedImages(
+    fieldOwner instanceof InventoryBaseRecordCollection
+      ? fieldOwner.records
+      : fieldOwner instanceof InventoryBaseRecord
+        ? fieldOwner
+        : null,
+    "image",
+  );
   const isFieldEditable = fieldOwner.isFieldEditable("image");
   let tooManytoBatchThis = false;
   if (search?.batchEditingRecords) {
