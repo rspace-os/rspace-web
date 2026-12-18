@@ -7,6 +7,22 @@ export interface ApiInventorySample extends ApiInventoryRecordInfo {
   sharedWith: ApiInventorySharedWith[] | null;
   subSamples: ApiInventorySubSample[];
   requestable?: boolean;
+  storageTempMin?: ApiInventoryQuantity | null;
+  storageTempMax?: ApiInventoryQuantity | null;
+  fields?: ApiInventorySampleField[];
+}
+
+/** A template-defined field on a sample; choice and radio fields carry their value in `selectedOptions`. */
+export interface ApiInventorySampleField {
+  name: string;
+  type: string;
+  content: string | null;
+  selectedOptions?: string[] | null;
+}
+
+export interface ApiInventorySampleTemplateCreateRequest {
+  name: string;
+  fields: Array<{ name: string; type: "string" | "choice"; definition?: { options: string[] } }>;
 }
 
 export interface ApiInventoryGridLocation {

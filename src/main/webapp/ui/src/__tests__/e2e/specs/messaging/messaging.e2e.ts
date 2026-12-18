@@ -102,4 +102,31 @@ test.describe("Messaging", () => {
     await expect(announcement.getByRole("strong").filter({ hasText: "strongtext" })).toBeVisible();
     await expect(announcement).not.toContainText("alert(1)");
   });
+
+  for (const { answer, status, confirmation } of [
+    { answer: "accept", status: "COMPLETED", confirmation: "Request accepted" },
+    { answer: "decline", status: "REJECTED", confirmation: "Request declined" },
+  ] as const) {
+    test(`As an invited user, I am told my answer was recorded when I ${answer} a group invitation in Messages`, async ({
+      clientSysadmin,
+      flowUserSession,
+    }) => {
+      const pi = await createDynamicUser(clientSysadmin, "ROLE_PI", "e2eMsgInvitePi");
+      const invitee = await createDynamicUser(clientSysadmin, "ROLE_USER", "e2eMsgInvitee");
+      const group = await clientSysadmin.createGroup({
+        displayName: uniqueName("e2eMsgInviteGroup"),
+        type: "LAB_GROUP",
+        users: [{ username: pi.username, roleInGroup: "PI" }],
+      });
+
+      const piSession = await flowUserSession(pi.username, DYNAMIC_USER_PASSWORD);
+      await piSession.groupDetails.openGroup(group.id);
+      await piSession.groupDetails.inviteMember(invitee.username);
+
+      const inviteeSession = await flowUserSession(invitee.username, DYNAMIC_USER_PASSWORD);
+      const inbox = await inviteeSession.workspace.openReceivedMessages();
+      await inbox.answerFirstRequest(status);
+      await expect(inbox.answerConfirmation(confirmation)).toBeVisible();
+    });
+  }
 });

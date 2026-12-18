@@ -115,6 +115,23 @@ export class InventoryPage extends BasePage {
   }
 
   async openIdentifierSettings(): Promise<IdentifierSettingsDialog> {
-    return openDialog(() => this.sidebar.navigateTo("Settings"), new IdentifierSettingsDialog(this.page));
+    return (await this.openIdentifierSettingsWithPayload()).dialog;
+  }
+
+  /**
+   * The dialog refetches settings on every open and shows default toggles until they arrive, so this
+   * waits for that fetch. Also returns its payload, for checking what the server disclosed.
+   */
+  async openIdentifierSettingsWithPayload(): Promise<{ dialog: IdentifierSettingsDialog; payload: string }> {
+    const [response, dialog] = await Promise.all([
+      this.page.waitForResponse(
+        (res) => res.url().includes("/api/inventory/v1/system/settings") && res.request().method() === "GET",
+      ),
+      openDialog(() => this.sidebar.navigateTo("Settings"), new IdentifierSettingsDialog(this.page)),
+    ]);
+    if (!response.ok()) {
+      throw new Error(`Loading identifier settings failed: ${response.status()} ${response.statusText()}`);
+    }
+    return { dialog, payload: await response.text() };
   }
 }

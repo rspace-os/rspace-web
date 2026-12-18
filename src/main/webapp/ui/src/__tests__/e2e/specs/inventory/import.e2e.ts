@@ -3,12 +3,13 @@ import { expect } from "@playwright/test";
 import { dynamicUserTest as test } from "@/__tests__/e2e/fixtures/dynamicUser";
 import type { InventoryPage } from "@/__tests__/e2e/pageObjects/inventory/InventoryPage";
 import { tags } from "@/__tests__/e2e/tags";
-import { fixturePath } from "@/__tests__/e2e/testData";
+import { fixturePath, uniqueName } from "@/__tests__/e2e/testData";
 
 const CONTAINERS_CSV = fixturePath(import.meta.url, "fixtures/containers_import_all_columns.csv");
 const SAMPLES_CSV = fixturePath(import.meta.url, "fixtures/samples_import_with_id.csv");
 const SUBSAMPLES_CSV = fixturePath(import.meta.url, "fixtures/subsamples_import_all_columns.csv");
 const INSTRUMENTS_CSV = fixturePath(import.meta.url, "fixtures/instruments_import_all_columns.csv");
+const MULTISELECT_SAMPLES_CSV = fixturePath(import.meta.url, "fixtures/samples_import_multiselect.csv");
 
 async function expectContainerImportedToBench(page: Page, pageInventory: InventoryPage): Promise<void> {
   await page.goto("/inventory/search?resultType=CONTAINER");
@@ -137,5 +138,42 @@ test.describe(`Inventory CSV Import`, { tag: [tags.INVENTORY, tags.MOBILE] }, ()
     await pageInventory.isLoaded();
     await pageInventory.searchPanel.search("Instrument01");
     await expect(pageInventory.searchPanel.row("Instrument01")).toBeVisible();
+  });
+
+  test(`As a user, I can import multi-select cells into an existing template's choice field`, async ({
+    clientInventory,
+    pageInventory,
+  }) => {
+    const templateName = uniqueName("e2e-import-template");
+    await clientInventory.createSampleTemplate({
+      name: templateName,
+      fields: [
+        { name: "Colour", type: "string" },
+        { name: "Disciplines", type: "choice", definition: { options: ["Bio", "Chem", "Phys"] } },
+        { name: "Batch", type: "string" },
+      ],
+    });
+    await pageInventory.open();
+    await pageInventory.isLoaded();
+
+    const importPage = await pageInventory.openCsvImport("SAMPLES");
+    await importPage.uploadCsv(MULTISELECT_SAMPLES_CSV);
+    await importPage.selectExistingTemplate(templateName);
+    await importPage.clickImport();
+
+    for (const { name, colour, disciplines, batch } of [
+      { name: "Multiselect Export Format", colour: "Red", disciplines: ["Bio", "Chem"], batch: "B-001" },
+      { name: "Multiselect Comma List", colour: "Blue", disciplines: ["Chem", "Phys"], batch: "B-002" },
+    ]) {
+      const { records } = await clientInventory.searchByName(name, "SAMPLE");
+      const imported = records.find((record) => record.name === name);
+      if (!imported) throw new Error(`Sample "${name}" was not imported.`);
+      const { fields } = await clientInventory.getSample(imported.id);
+      expect(fields?.map((f) => [f.name, f.type === "choice" ? f.selectedOptions : f.content])).toEqual([
+        ["Colour", colour],
+        ["Disciplines", disciplines],
+        ["Batch", batch],
+      ]);
+    }
   });
 });

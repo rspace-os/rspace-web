@@ -351,6 +351,25 @@ test.describe("Chemistry service", { tag: tags.APPS }, () => {
     await expect(field.chemistry.chemElement).toBeVisible();
   });
 
+  test("As a user, I can drop a structure file onto Ketcher's Open dialog in the document editor and insert it", async ({
+    browserName,
+    pageWorkspace,
+  }) => {
+    test.skip(
+      browserName !== "chromium",
+      "only Chromium's CDP can drag a real file through the browser's drop pipeline",
+    );
+    await pageWorkspace.open();
+    const docEditor = await pageWorkspace.createBasicDocument();
+    const ketcherDialog = await docEditor.openKetcherDialog();
+
+    await ketcherDialog.dropStructureFile(MRV_STRUCTURE_A);
+    await ketcherDialog.insert();
+
+    const field = await docEditor.getField("New List of Materials");
+    await expect(field.chemistry.chemElement).toBeVisible();
+  });
+
   test("As a user, editing an inserted chemical structure in Ketcher and adding an atom changes its formula", async ({
     pageWorkspace,
   }) => {

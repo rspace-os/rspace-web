@@ -38,10 +38,6 @@ export class IdentifierSettingsDialog {
     await this.igsnTab.click();
   }
 
-  async pidinstTabStatusText(): Promise<string> {
-    return (await this.pidinstTab.innerText()).replace(/\s+/g, " ").trim();
-  }
-
   async selectPidinstProvider(provider: PidinstProvider): Promise<void> {
     await this.root.getByRole("radio", { name: provider, exact: true }).click();
   }
@@ -69,8 +65,20 @@ export class IdentifierSettingsDialog {
       await this.root.getByRole("textbox", { name: "Community ID" }).fill(fields.communityId);
     }
     if (fields.token !== undefined) {
-      await this.root.getByRole("textbox", { name: "Token" }).fill(fields.token);
+      await this.b2instTokenField().fill(fields.token);
     }
+  }
+
+  b2instTokenField(): Locator {
+    return this.root.getByRole("textbox", { name: "Token" });
+  }
+
+  /** Tests the saved (not the edited) provider settings and waits for the outcome. */
+  async testSavedConnection(): Promise<Locator> {
+    await this.root.getByRole("button", { name: "Test Connection", exact: true }).click();
+    const outcome = this.root.getByRole("status");
+    await outcome.waitFor({ state: "visible" });
+    return outcome;
   }
 
   pidinstEnableToggle(provider: PidinstProvider): Locator {
