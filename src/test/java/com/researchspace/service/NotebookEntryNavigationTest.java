@@ -1,16 +1,26 @@
 package com.researchspace.service;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.model.User;
+import com.researchspace.model.dtos.ShareConfigElement;
 import com.researchspace.model.record.Notebook;
+import com.researchspace.model.record.Record;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.JournalEntry;
 import com.researchspace.testutils.SpringTransactionalTest;
 import com.researchspace.testutils.TestGroup;
 import com.researchspace.webapp.controller.JournalController;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.lang.reflect.Method;
+import java.lang.reflect.RecordComponent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
@@ -18,9 +28,15 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpSession;
 
 /** Entity loads and responses of notebook entry navigation with real permissions. */
 public class NotebookEntryNavigationTest extends SpringTransactionalTest {
+
+  private static final String HISTORY_IDS_KEY = "EcatJournalControllerHistoryIds";
+  private static final String LEGACY_HISTORY_KEY = "EcatJournalControllerHistory";
 
   private @Autowired JournalController journalController;
 
@@ -242,6 +258,280 @@ public class NotebookEntryNavigationTest extends SpringTransactionalTest {
     assertEmpty(byPosition(reader, unreadable.getId(), 0, -1));
     assertNoResult(byPosition(reader, firstThree.getId(), -1, 0), 3);
     assertNoResult(byPosition(reader, firstThree.getId(), -2, 1), 3);
+  }
+
+  @Test
+  public void historySessionHoldsOnlyIds() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook notebook = createNotebookWithNEntries(rootId(owner), "ids", 20, owner);
+    List<Long> ids = entryIds(notebook);
+    MockHttpSession session = new MockHttpSession();
+
+    history(owner, notebook, 1, true, session);
+
+    Object stored = session.getAttribute(HISTORY_IDS_KEY);
+    assertStoredHistory(stored, owner, notebook, ids);
+    RecordComponent[] components = stored.getClass().getRecordComponents();
+    assertEquals(
+        List.of(long.class, long.class, long[].class),
+        List.of(components[0].getType(), components[1].getType(), components[2].getType()));
+    assertNull(session.getAttribute(LEGACY_HISTORY_KEY));
+    // a persisted or replicated session must restore the history
+    ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+    try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+      out.writeObject(stored);
+    }
+    try (ObjectInputStream in =
+        new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+      assertStoredHistory(in.readObject(), owner, notebook, ids);
+    }
+  }
+
+  @Test
+  public void historyPageWithoutRefreshDropsEntryNoLongerReadable() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook notebook = createNotebookWithNEntries(rootId(owner), "revoked", 10, owner);
+    List<Long> ids = entryIds(notebook);
+    for (Long id : ids) {
+      shareRecordWithUser(owner, doc(id), reader);
+    }
+    MockHttpSession session = new MockHttpSession();
+    history(reader, notebook, 1, true, session);
+    newRequest();
+
+    logoutAndLoginAs(owner);
+    ShareConfigElement unshare = new ShareConfigElement(reader.getId(), "read");
+    unshare.setUserId(reader.getId());
+    sharingMgr.unshareRecord(owner, ids.get(3), new ShareConfigElement[] {unshare});
+    newRequest();
+
+    List<Long> expected = new ArrayList<>(ids.subList(0, 7));
+    expected.remove(ids.get(3));
+    assertEquals(expected, historyIds(history(reader, notebook, 1, false, session)));
+  }
+
+  @Test
+  public void historyPageWithoutRefreshDropsDeletedEntry() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook notebook = createNotebookWithNEntries(rootId(owner), "deleted", 10, owner);
+    List<Long> ids = entryIds(notebook);
+    MockHttpSession session = new MockHttpSession();
+    history(owner, notebook, 1, true, session);
+    newRequest();
+
+    recordDeletionMgr.deleteRecord(notebook.getId(), ids.get(2), owner);
+    newRequest();
+
+    List<Long> expected = new ArrayList<>(ids.subList(0, 7));
+    expected.remove(ids.get(2));
+    assertEquals(expected, historyIds(history(owner, notebook, 1, false, session)));
+  }
+
+  @Test
+  public void historyPageWithoutRefreshDropsMovedReadableEntry() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook notebookX = createNotebookWithNEntries(rootId(owner), "x", 10, owner);
+    Notebook notebookY = createNotebookWithNEntries(rootId(owner), "y", 2, owner);
+    List<Long> ids = entryIds(notebookX);
+    MockHttpSession session = new MockHttpSession();
+    history(owner, notebookX, 1, true, session);
+    newRequest();
+
+    assertTrue(
+        recordMgr.move(ids.get(4), notebookY.getId(), notebookX.getId(), owner).isSucceeded());
+    newRequest();
+
+    List<Long> expected = new ArrayList<>(ids.subList(0, 7));
+    expected.remove(ids.get(4));
+    assertEquals(expected, historyIds(history(owner, notebookX, 1, false, session)));
+  }
+
+  @Test
+  public void historyWithoutRefreshForAnotherNotebookUsesThatNotebook() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook notebookX = createNotebookWithNEntries(rootId(owner), "x", 3, owner);
+    Notebook notebookY = createNotebookWithNEntries(rootId(owner), "y", 4, owner);
+    MockHttpSession session = new MockHttpSession();
+    history(owner, notebookX, 1, true, session);
+    newRequest();
+
+    ResponseEntity<List<JournalEntry>> response = history(owner, notebookY, 1, false, session);
+
+    assertEquals(entryIds(notebookY), historyIds(response));
+    assertStoredHistory(
+        session.getAttribute(HISTORY_IDS_KEY), owner, notebookY, entryIds(notebookY));
+  }
+
+  @Test
+  public void historyWithoutRefreshForAnotherUserRebuilds() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook notebook = createNotebookWithNEntries(rootId(owner), "users", 20, owner);
+    List<Long> ids = entryIds(notebook);
+    List<Long> readerIds = new ArrayList<>();
+    for (int i = 1; i < 20; i += 2) {
+      shareRecordWithUser(owner, doc(ids.get(i)), reader);
+      readerIds.add(ids.get(i));
+    }
+    MockHttpSession session = new MockHttpSession();
+    history(owner, notebook, 1, true, session);
+    newRequest();
+
+    ResponseEntity<List<JournalEntry>> response = history(reader, notebook, 1, false, session);
+
+    assertEquals(readerIds.subList(0, 7), historyIds(response));
+    assertEquals("true", moreItems(response));
+    assertEquals("false", moreItems(history(reader, notebook, 2, false, session)));
+    assertStoredHistory(session.getAttribute(HISTORY_IDS_KEY), reader, notebook, readerIds);
+  }
+
+  @Test
+  public void historyWithoutRefreshAndNoSessionHistoryWalks() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook notebook = createNotebookWithNEntries(rootId(owner), "fresh", 9, owner);
+
+    ResponseEntity<List<JournalEntry>> response =
+        history(owner, notebook, 1, false, new MockHttpSession());
+
+    assertEquals(HttpStatus.OK, response.getStatusCode());
+    assertEquals(entryIds(notebook).subList(0, 7), historyIds(response));
+    assertEquals("true", moreItems(response));
+  }
+
+  @Test
+  public void historyPageZeroReturnsEmpty() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook notebook = createNotebookWithNEntries(rootId(owner), "zero", 3, owner);
+    MockHttpSession session = new MockHttpSession();
+
+    for (boolean refresh : List.of(true, false)) {
+      ResponseEntity<List<JournalEntry>> response = history(owner, notebook, 0, refresh, session);
+
+      assertEquals(HttpStatus.OK, response.getStatusCode(), "refresh " + refresh);
+      assertTrue(response.getBody().isEmpty(), "refresh " + refresh);
+      assertEquals("true", moreItems(response), "refresh " + refresh);
+    }
+  }
+
+  @Test
+  public void historyPagePastEndReturnsEmpty() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook notebook = createNotebookWithNEntries(rootId(owner), "ten", 10, owner);
+    Notebook empty = createNotebookWithNEntries(rootId(owner), "empty", 0, owner);
+    MockHttpSession session = new MockHttpSession();
+
+    ResponseEntity<List<JournalEntry>> refreshed = history(owner, notebook, 3, true, session);
+    assertTrue(refreshed.getBody().isEmpty());
+    assertEquals("false", moreItems(refreshed));
+    AtomicReference<ResponseEntity<List<JournalEntry>>> cached = new AtomicReference<>();
+    long loads =
+        entityStatisticsFor(
+                StructuredDocument.class,
+                () -> cached.set(history(owner, notebook, 3, false, session)))
+            .getLoadCount();
+    assertTrue(cached.get().getBody().isEmpty());
+    assertEquals("false", moreItems(cached.get()));
+    assertEquals(0, loads);
+
+    for (boolean refresh : List.of(true, false)) {
+      ResponseEntity<List<JournalEntry>> response = history(owner, empty, 1, refresh, session);
+      assertTrue(response.getBody().isEmpty(), "refresh " + refresh);
+      assertEquals("false", moreItems(response), "refresh " + refresh);
+    }
+  }
+
+  @Test
+  public void legacySessionAttributeIsIgnoredAndRemoved() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook notebook = createNotebookWithNEntries(rootId(owner), "current", 3, owner);
+    Notebook other = createNotebookWithNEntries(rootId(owner), "legacy", 2, owner);
+    List<Record> legacy = entryIds(other).stream().map(recordMgr::get).toList();
+    MockHttpSession session = new MockHttpSession();
+    session.setAttribute(LEGACY_HISTORY_KEY, new ArrayList<>(legacy));
+
+    assertEquals(entryIds(notebook), historyIds(history(owner, notebook, 1, false, session)));
+    assertNull(session.getAttribute(LEGACY_HISTORY_KEY));
+
+    session.setAttribute(LEGACY_HISTORY_KEY, new ArrayList<>(legacy));
+    history(owner, notebook, 1, true, session);
+    assertNull(session.getAttribute(LEGACY_HISTORY_KEY));
+  }
+
+  @Test
+  public void historyPageWithoutRefreshLoadsOnlyItsEntries() throws Exception {
+    logoutAndLoginAs(owner);
+    Notebook small = createNotebookWithNEntries(rootId(owner), "small", 7, owner);
+    Notebook large = createNotebookWithNEntries(rootId(owner), "large", 120, owner);
+    MockHttpSession smallSession = new MockHttpSession();
+    MockHttpSession largeSession = new MockHttpSession();
+    history(owner, small, 1, true, smallSession);
+    ResponseEntity<List<JournalEntry>> refreshed = history(owner, large, 17, true, largeSession);
+
+    HistoryCost smallCost = historyCost(owner, small, 1, smallSession);
+    HistoryCost largeCost = historyCost(owner, large, 17, largeSession);
+
+    assertTrue(largeCost.loads() <= 7, "loads " + largeCost.loads());
+    assertEquals(smallCost.statements(), largeCost.statements());
+    assertEquals(entryIds(large).subList(112, 119), historyIds(largeCost.response()));
+    assertEquals(historyIds(refreshed), historyIds(largeCost.response()));
+    assertEquals(
+        refreshed.getBody().stream().map(JournalEntry::getName).toList(),
+        largeCost.response().getBody().stream().map(JournalEntry::getName).toList());
+  }
+
+  private record HistoryCost(
+      long loads, long statements, ResponseEntity<List<JournalEntry>> response) {}
+
+  private HistoryCost historyCost(
+      User viewer, Notebook notebook, int page, MockHttpSession session) {
+    AtomicReference<ResponseEntity<List<JournalEntry>>> response = new AtomicReference<>();
+    AtomicLong statements = new AtomicLong();
+    long loads =
+        entityStatisticsFor(
+                StructuredDocument.class,
+                () -> {
+                  response.set(history(viewer, notebook, page, false, session));
+                  statements.set(sessionFactory.getStatistics().getPrepareStatementCount());
+                })
+            .getLoadCount();
+    return new HistoryCost(loads, statements.get(), response.get());
+  }
+
+  private void assertStoredHistory(
+      Object stored, User user, Notebook notebook, List<Long> expectedIds) throws Exception {
+    assertTrue(stored != null && stored.getClass().isRecord(), String.valueOf(stored));
+    RecordComponent[] components = stored.getClass().getRecordComponents();
+    assertEquals(3, components.length);
+    assertEquals(user.getId(), componentValue(stored, components[0]));
+    assertEquals(notebook.getId(), componentValue(stored, components[1]));
+    long[] storedIds = assertInstanceOf(long[].class, componentValue(stored, components[2]));
+    assertArrayEquals(expectedIds.stream().mapToLong(Long::longValue).toArray(), storedIds);
+  }
+
+  private static Object componentValue(Object stored, RecordComponent component) throws Exception {
+    Method accessor = component.getAccessor();
+    accessor.setAccessible(true);
+    return accessor.invoke(stored);
+  }
+
+  /** Ends a request: later reads start from an empty persistence context. */
+  private void newRequest() {
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+  }
+
+  private ResponseEntity<List<JournalEntry>> history(
+      User viewer, Notebook notebook, int page, boolean refresh, MockHttpSession session) {
+    logoutAndLoginAs(viewer);
+    return journalController.retrieveHistory(
+        notebook.getId(), page, refresh, session, new MockPrincipal(viewer));
+  }
+
+  private static List<Long> historyIds(ResponseEntity<List<JournalEntry>> response) {
+    return response.getBody().stream().map(JournalEntry::getId).toList();
+  }
+
+  private static String moreItems(ResponseEntity<List<JournalEntry>> response) {
+    return response.getHeaders().getFirst("MoreItemsAvailable");
   }
 
   /** Stage 1 response for a position request: the readable index maps to its all-id index. */
