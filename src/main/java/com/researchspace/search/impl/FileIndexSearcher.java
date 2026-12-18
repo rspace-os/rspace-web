@@ -48,19 +48,29 @@ public class FileIndexSearcher implements IFileSearcher {
   @Override
   public ISearchResults<BaseRecord> searchContents(
       String searchStr, PaginationCriteria<BaseRecord> pgCrit, User subject) throws IOException {
-    List<FileSearchResult> files = fileSearchStrategy.searchFiles(searchStr, subject);
-    if (!files.isEmpty()) {
-      ISearchResults<BaseRecord> records =
-          docDao.getEcatDocumentFileByURI(
-              pgCrit,
-              subject.getUsername(),
-              files.stream()
-                  .map(FileSearchResult::getRspaceRelativePath)
-                  .map(FileIndexSearcher::removeFileSeparators)
-                  .collect(Collectors.toList()));
-      return records;
+    return toRecords(fileSearchStrategy.searchFiles(searchStr, subject), pgCrit, subject);
+  }
+
+  @Override
+  public ISearchResults<BaseRecord> searchContentsMatchingAll(
+      List<String> searchStrs, PaginationCriteria<BaseRecord> pgCrit, User subject)
+      throws IOException {
+    return toRecords(
+        fileSearchStrategy.searchFilesMatchingAll(searchStrs, subject), pgCrit, subject);
+  }
+
+  private ISearchResults<BaseRecord> toRecords(
+      List<FileSearchResult> files, PaginationCriteria<BaseRecord> pgCrit, User subject) {
+    if (files.isEmpty()) {
+      return SearchResultsImpl.emptyResult(pgCrit);
     }
-    return SearchResultsImpl.emptyResult(pgCrit);
+    return docDao.getEcatDocumentFileByURI(
+        pgCrit,
+        subject.getUsername(),
+        files.stream()
+            .map(FileSearchResult::getRspaceRelativePath)
+            .map(FileIndexSearcher::removeFileSeparators)
+            .collect(Collectors.toList()));
   }
 
   public static String removeFileSeparators(String pathWithSeparators) {

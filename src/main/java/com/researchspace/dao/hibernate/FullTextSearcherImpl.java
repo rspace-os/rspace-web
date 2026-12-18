@@ -1,5 +1,6 @@
 package com.researchspace.dao.hibernate;
 
+import com.axiope.search.FieldNames;
 import com.axiope.search.IFileSearcher;
 import com.axiope.search.IFullTextSearcher;
 import com.axiope.search.InventorySearchConfig;
@@ -25,6 +26,7 @@ import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdPrefix;
 import com.researchspace.model.core.GlobalIdentifier;
+import com.researchspace.model.dtos.SearchOperator;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.inventory.InstrumentTemplate;
@@ -59,6 +61,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.collections.CollectionUtils;
 import org.apache.commons.lang3.ArrayUtils;
+import org.apache.lucene.index.Term;
 import org.hibernate.SessionFactory;
 import org.hibernate.search.engine.search.predicate.SearchPredicate;
 import org.hibernate.search.mapper.orm.Search;
@@ -199,7 +202,12 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
     if (fullTextOption.isPresent()
         && !srchConfig.isNotebookFilter()
         && !srchConfig.getFilters().isSomeFilterActive()) {
-      List<BaseRecord> attachmentList = getAttachmentList(srchConfig, fullTextOption.get());
+      List<BaseRecord> attachmentList =
+          srchConfig.getSearchStrategy() == ADVANCED_LUCENE_SEARCH_STRATEGY
+                  && srchConfig.getOperator() == SearchOperator.AND
+              ? getAttachmentsMatchingAllTerms(srchConfig)
+              : getAttachmentList(
+                  srchConfig, fullTextOption.get(), srchConfig.getPaginationCriteria());
       if (!attachmentList.isEmpty()) {
         attachmentBaseRecordList =
             new PostTextSearchResultFilterer(
@@ -295,6 +303,31 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
     return results;
   }
 
+  private List<BaseRecord> filterAttachmentMetadata(
+      List<BaseRecord> attachments, LuceneSrchCfg config, List<Term> metadataTerms) {
+    SearchSession session = getSearchSession();
+    SearchScope<IFieldLinkableElement> scope = session.scope(ELN_SEARCH_CLASSES);
+    SearchPredicate predicate = queryBuilder.getSearchPredicate(scope, config, metadataTerms);
+    if (predicate == null) {
+      return List.of();
+    }
+    // An ID predicate uses a set query, avoiding one Boolean clause per candidate.
+    Set<Long> candidateIds =
+        attachments.stream().map(BaseRecord::getId).collect(Collectors.toSet());
+    Set<Long> matchingIds =
+        session
+            .search(scope)
+            .where(f -> f.bool().must(predicate).filter(f.id().matchingAny(candidateIds)))
+            .fetchHits(config.getMaxResults())
+            .stream()
+            .flatMap(hit -> baseRecordAdapter.getAsBaseRecord(hit).stream())
+            .map(BaseRecord::getId)
+            .collect(Collectors.toSet());
+    return attachments.stream()
+        .filter(file -> matchingIds.contains(file.getId()))
+        .collect(Collectors.toList());
+  }
+
   /** Returns Search Session */
   private SearchSession getSearchSession() {
     return Search.session(sessionFactory.getCurrentSession());
@@ -304,20 +337,50 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
    * Searching content in Ecat Documents File (pdf, docs,...). The result is included in the full
    * text search.
    */
-  private List<BaseRecord> getAttachmentList(LuceneSrchCfg config, String term) throws IOException {
-    return getAttachmentList(config, term, false);
-  }
-
-  private List<BaseRecord> getAttachmentList(LuceneSrchCfg config, String term, boolean getAbsolute)
-      throws IOException {
-    if (term.startsWith(SearchConstants.NATIVE_LUCENE_PREFIX)) {
-      term = term.substring(2);
-    }
-
+  private List<BaseRecord> getAttachmentList(
+      LuceneSrchCfg config, String term, PaginationCriteria<?> criteria) throws IOException {
     return fileSearcher
         .searchContents(
-            term, baseRecordCriteria(config.getPaginationCriteria()), config.getAuthenticatedUser())
+            withoutNativeLucenePrefix(term),
+            baseRecordCriteria(criteria),
+            config.getAuthenticatedUser())
         .getResults();
+  }
+
+  private static String withoutNativeLucenePrefix(String term) {
+    return term.startsWith(SearchConstants.NATIVE_LUCENE_PREFIX)
+        ? term.substring(SearchConstants.NATIVE_LUCENE_PREFIX.length())
+        : term;
+  }
+
+  /**
+   * Files matching every Text row and every other condition of an advanced AND search. The Text
+   * rows are searched together across the first {@code maxResults} files, not one page, so the
+   * merged workspace results are paginated only after filtering.
+   */
+  private List<BaseRecord> getAttachmentsMatchingAllTerms(LuceneSrchCfg config) throws IOException {
+    PaginationCriteria<?> page = config.getPaginationCriteria();
+    PaginationCriteria<BaseRecord> candidates = new PaginationCriteria<>(BaseRecord.class);
+    candidates.setOrderBy(page.getOrderBy());
+    candidates.setSortOrder(page.getSortOrder());
+    candidates.setPageNumber(0L);
+    candidates.setResultsPerPage(config.getMaxResults());
+    List<String> textTerms =
+        config.getTermList().get(FieldNames.FIELD_DATA).stream()
+            .map(term -> withoutNativeLucenePrefix(term.text()))
+            .collect(Collectors.toList());
+    List<BaseRecord> attachments =
+        fileSearcher
+            .searchContentsMatchingAll(textTerms, candidates, config.getAuthenticatedUser())
+            .getResults();
+    List<Term> metadataTerms =
+        config.getAllTerms().stream()
+            .filter(term -> !FieldNames.FIELD_DATA.equals(term.field()))
+            .collect(Collectors.toList());
+    if (attachments.isEmpty() || metadataTerms.isEmpty()) {
+      return attachments;
+    }
+    return filterAttachmentMetadata(attachments, config, metadataTerms);
   }
 
   List<InventoryRecord> getLuceneInventoryQueryList(LuceneSrchCfg srchConfig) {
