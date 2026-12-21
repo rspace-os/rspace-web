@@ -26,6 +26,8 @@ env:
   E2E_MOCK_PORT: "9099"
   RSPACE_BASE_URL: http://localhost:8080
   MAILPIT_HTTP_URL: http://localhost:8025
+  # Built by irods5-image and read by start-filestore-servers.sh.
+  IRODS5_IMAGE: rspace-e2e-irods5:5.1.0
 
 jobs:
   build:
@@ -80,8 +82,9 @@ jobs:
       - name: Build the iRODS 5.1 image
         if: inputs.mode == 'mock'
         run: |
-          docker build -t rspace-e2e-irods5:5.1.0 src/main/webapp/ui/src/__tests__/e2e/scripts/irods5
-          docker save rspace-e2e-irods5:5.1.0 | gzip > "$RUNNER_TEMP/irods5-image.tar.gz"
+          set -o pipefail
+          docker build -t "$IRODS5_IMAGE" src/main/webapp/ui/src/__tests__/e2e/scripts/irods5
+          docker save "$IRODS5_IMAGE" | gzip > "$RUNNER_TEMP/irods5-image.tar.gz"
       - name: Upload the iRODS 5.1 image
         if: inputs.mode == 'mock'
         uses: actions/upload-artifact@v7.0.2
@@ -351,6 +354,9 @@ jobs:
           FILESTORE_IRODS5: "1"
         run: |
           src/main/webapp/ui/src/__tests__/e2e/scripts/start-filestore-servers.sh >> "$GITHUB_ENV"
+          # Without the 5.1 URL the irods-5 specs skip and the run still looks green.
+          grep -q '^E2E_IRODS5_FILESTORE_URL=.' "$GITHUB_ENV" ||
+            { echo "::error::No E2E_IRODS5_FILESTORE_URL: the irods-5 filestore specs would be skipped"; exit 1; }
 
       - run: pnpm install --frozen-lockfile
 
