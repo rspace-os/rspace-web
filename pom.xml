@@ -1769,7 +1769,7 @@
       <groupId>org.irods.jargon</groupId>
       <artifactId>jargon-core</artifactId>
       <!--<version>4.3.2.5-RELEASE</version>-->
-      <version>4.3.4.0-RELEASE</version>
+      <version>4.3.7.0-RELEASE</version>
       <exclusions>
         <exclusion>
           <groupId>log4j</groupId>
