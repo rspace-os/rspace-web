@@ -4,6 +4,7 @@ package com.researchspace.netfiles.irods;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -25,6 +26,8 @@ import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import org.apache.commons.io.IOUtils;
+import org.irods.jargon.core.exception.AuthenticationException;
+import org.irods.jargon.core.exception.InvalidUserException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.api.io.TempDir;
@@ -86,14 +89,22 @@ class JargonLiveIT {
   void aWrongPasswordIsRefused() {
     IRODSClient client = client(USER, PASSWORD + "-wrong");
 
-    assertThrows(NfsException.class, () -> client.tryConnectAndReadTarget(""));
+    NfsException refused =
+        assertThrows(NfsException.class, () -> client.tryConnectAndReadTarget(""));
+    assertInstanceOf(AuthenticationException.class, refused.getCause());
   }
 
   @Test
   void anUnknownUserIsRefused() {
     IRODSClient client = client(USER + "-nobody", PASSWORD);
 
-    assertThrows(NfsException.class, () -> client.tryConnectAndReadTarget(""));
+    NfsException refused =
+        assertThrows(NfsException.class, () -> client.tryConnectAndReadTarget(""));
+    // iRODS 5.1 answers an unknown user as it answers a wrong password; 4.3.x says invalid user
+    Throwable cause = refused.getCause();
+    assertTrue(
+        cause instanceof AuthenticationException || cause instanceof InvalidUserException,
+        () -> "unexpected cause: " + cause);
   }
 
   private static IRODSClient client(String user, String password) {
@@ -108,7 +119,7 @@ class JargonLiveIT {
             + HOME
             + "\nIRODS_PORT="
             + System.getProperty("irods.jargon.port")
-            + "\nIRODS_CSNEG=\nIRODS_AUTH=NATIVE\n");
+            + "\nIRODS_AUTH=NATIVE\n");
     return (IRODSClient) new NfsFactory().getNfsClient(user, password, fileSystem);
   }
 }
