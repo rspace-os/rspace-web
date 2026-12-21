@@ -67,9 +67,32 @@ jobs:
           path: target/*.war
           retention-days: 1
 
+  # The mock-mode filestore specs also run Jargon against iRODS 5.1. No public 5.x server image
+  # exists, so one is built per run and handed to the browser jobs.
+  irods5-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        if: inputs.mode == 'mock'
+        with:
+          persist-credentials: false
+      - name: Build the iRODS 5.1 image
+        if: inputs.mode == 'mock'
+        run: |
+          docker build -t rspace-e2e-irods5:5.1.0 src/main/webapp/ui/src/__tests__/e2e/scripts/irods5
+          docker save rspace-e2e-irods5:5.1.0 | gzip > "$RUNNER_TEMP/irods5-image.tar.gz"
+      - name: Upload the iRODS 5.1 image
+        if: inputs.mode == 'mock'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: irods5-image
+          path: ${{ runner.temp }}/irods5-image.tar.gz
+          retention-days: 1
+
   e2e:
     name: e2e (${{ matrix.java-version }}, ${{ matrix.suite.project }}, ${{ matrix.suite.shard }}${{ matrix.suite.cloud && ', cloud' || '' }})
-    needs: build
+    needs: [build, irods5-image]
     runs-on: ubuntu-latest
     env:
       E2E_CLOUD: ${{ matrix.suite.cloud && 'true' || 'false' }}
@@ -310,10 +333,22 @@ jobs:
             "-Ddeployment.cloud=$E2E_CLOUD" \
             > /tmp/jetty.log 2>&1 &
 
-      # Mock-mode MinIO, SFTP, Samba and iRODS for specs/system/config/filestores.
+      - name: Download the iRODS 5.1 image
+        if: inputs.mode == 'mock' && contains(fromJSON('["chromium", "firefox", "webkit"]'), matrix.suite.project)
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: irods5-image
+          path: ${{ runner.temp }}
+      - name: Load the iRODS 5.1 image
+        if: inputs.mode == 'mock' && contains(fromJSON('["chromium", "firefox", "webkit"]'), matrix.suite.project)
+        run: gunzip -c "$RUNNER_TEMP/irods5-image.tar.gz" | docker load
+
+      # Mock-mode MinIO, SFTP, Samba, iRODS 4.3 and iRODS 5.1 for specs/system/config/filestores.
       # The cloud desktop suite has no filestore specs, so it skips them.
       - name: Start filestore servers
         if: inputs.mode == 'mock' && contains(fromJSON('["chromium", "firefox", "webkit"]'), matrix.suite.project)
+        env:
+          FILESTORE_IRODS5: "1"
         run: |
           src/main/webapp/ui/src/__tests__/e2e/scripts/start-filestore-servers.sh >> "$GITHUB_ENV"
 
