@@ -70,7 +70,7 @@ jobs:
           retention-days: 1
 
   # The mock-mode filestore specs also run Jargon against iRODS 5.1. No public 5.x server image
-  # exists, so one is built per run and handed to the browser jobs.
+  # exists, so one is built when its recipe changes, cached otherwise, and handed to the browser jobs.
   irods5-image:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -79,8 +79,16 @@ jobs:
         if: inputs.mode == 'mock'
         with:
           persist-credentials: false
-      - name: Build the iRODS 5.1 image
+      # Saved only when the job succeeds, so a failed build never reaches the cache.
+      - name: Restore the cached iRODS 5.1 image
+        id: irods5-cache
         if: inputs.mode == 'mock'
+        uses: actions/cache@v6.1.0
+        with:
+          path: ${{ runner.temp }}/irods5-image.tar.gz
+          key: irods5-image-v1-${{ env.IRODS5_IMAGE }}-${{ hashFiles('src/main/webapp/ui/src/__tests__/e2e/scripts/irods5/**') }}
+      - name: Build the iRODS 5.1 image
+        if: inputs.mode == 'mock' && steps.irods5-cache.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           docker build -t "$IRODS5_IMAGE" src/main/webapp/ui/src/__tests__/e2e/scripts/irods5

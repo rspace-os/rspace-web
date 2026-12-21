@@ -183,9 +183,10 @@ Use the app URL and mock port from `rspace-dev ps` as `RSPACE_BASE_URL` and `E2E
   amd64 only; in host mode it is published on 127.0.0.1:9010.
 - `FILESTORE_IRODS5=1` also starts an iRODS 5.1 zone for the `irods-5` backend; CI sets it. No public 5.x
   server image exists, so the script builds `rspace-e2e-irods5:5.1.0` from `scripts/irods5/` on first use
-  (amd64 only; several minutes on Apple Silicon), and CI builds it once per run. In host mode port 1248 on
-  127.0.0.1 must also be free. The files under `scripts/irods5/` are adapted from
-  [irods/irods_demo](https://github.com/irods/irods_demo) (BSD-3-Clause, see `LICENSE.irods_demo`).
+  (amd64 only; several minutes on Apple Silicon), and CI builds it only when those files change, restoring
+  it from a cache otherwise. In host mode port 1248 on 127.0.0.1 must also be free. The files under
+  `scripts/irods5/` are adapted from [irods/irods_demo](https://github.com/irods/irods_demo) (BSD-3-Clause,
+  see `LICENSE.irods_demo`).
 - Host RSpace must be started with `-Dnetfilestores.s3.global.credentials.accessKey=rspacetest`,
   `-Dnetfilestores.s3.global.credentials.secretKey=rspacetestsecret` and
   `-Dnetfilestores.irods.httpApi.allowHttp=true` (the HTTP API container has no TLS). CI and

@@ -51,8 +51,9 @@ ARG irods_version=5.1.0
 ARG irods_package_version_suffix=-0~noble
 ARG irods_package_version=${irods_version}${irods_package_version_suffix}
 
-RUN apt-get update && \
-    apt-get install -y \
+# Differs from upstream: 10 download retries (backoff up to about 3 minutes), so a brief packages.irods.org outage does not fail CI.
+RUN apt-get -o Acquire::Retries=10 update && \
+    apt-get -o Acquire::Retries=10 install -y \
         ed \
         irods-database-plugin-postgres=${irods_package_version} \
         irods-runtime=${irods_package_version} \
