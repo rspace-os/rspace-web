@@ -1525,7 +1525,7 @@
     <dependency>
       <groupId>com.github.rspace-os</groupId>
       <artifactId>dataverse-client-java</artifactId>
-      <version>3.0.0</version>
+      <version>30f8c2c505</version>
     </dependency>
     <dependency>
       <!-- Pinned for the Dataverse adapter jar's conflicting transitive versions. Nothing depends
