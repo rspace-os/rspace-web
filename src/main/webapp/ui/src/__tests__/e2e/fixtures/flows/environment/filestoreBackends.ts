@@ -5,10 +5,12 @@ import type { FilestoreLinkDetail } from "@/__tests__/e2e/components/document/Fi
 import type { FilestoreCredentials } from "@/__tests__/e2e/components/gallery/FilestoreLoginDialog";
 import { env } from "@/__tests__/e2e/env";
 import { apiTest } from "@/__tests__/e2e/fixtures/api";
+import { withIrodsHttpFlag } from "@/__tests__/e2e/fixtures/flows/environment/fileSystems";
 import { withSysadminPage } from "@/__tests__/e2e/fixtures/flows/sessions/sysadminSessions";
+import { SystemConfigPage } from "@/__tests__/e2e/pageObjects/system/SystemConfigPage";
 import { trackedUniqueNames } from "@/__tests__/e2e/testData";
 
-export type FilestoreBackend = "s3" | "sftp" | "samba" | "irods";
+export type FilestoreBackend = "s3" | "sftp" | "samba" | "irods" | "irods-http";
 
 /** Relative to the filestore folders end in "/". */
 type FilestoreLinkPath = `/${string}`;
@@ -202,6 +204,20 @@ function backendConfig(backend: FilestoreBackend): BackendConfig {
             ),
             remoteHost: { host: env.realIrodsUrl, port: 1247, hint: "check the network connection to it" },
           };
+    case "irods-http":
+      return isMock
+        ? irodsConfig(
+            "e2e-local-irods-http",
+            env.irodsHttpFilestoreUrl,
+            CONTAINER_LOGIN,
+            CONTAINER_FOLDER,
+            SEEDED,
+            (homeFolder) => `IRODS_HOME_DIR=${homeFolder}\nIRODS_CONNECTOR=HTTP\n`,
+          )
+        : {
+            ...irodsConfig("e2e-real-irods-http", "", CONTAINER_LOGIN, CONTAINER_FOLDER, SEEDED),
+            skipReason: "iRODS over the HTTP API has no shared test server; mock mode only.",
+          };
   }
 }
 
@@ -266,12 +282,17 @@ function sambaConfig(
   };
 }
 
+// The Jargon connector's options, as the sysadmin form saves them.
+const jargonOptions = (homeFolder: string) =>
+  `IRODS_ZONE=tempZone\nIRODS_HOME_DIR=${homeFolder}\nIRODS_PORT=1247\nIRODS_CSNEG=\nIRODS_AUTH=NATIVE\n`;
+
 function irodsConfig(
   name: string,
   url: string,
   credentials: FilestoreCredentials,
   folder: string,
   dataset: FilestoreDataset,
+  clientOptions: (homeFolder: string) => string = jargonOptions,
 ): BackendConfig {
   const homeFolder = `/tempZone/home/${credentials.username}`;
   return {
@@ -281,7 +302,7 @@ function irodsConfig(
       url,
       clientType: "IRODS",
       authType: "PASSWORD",
-      clientOptions: `IRODS_ZONE=tempZone\nIRODS_HOME_DIR=${homeFolder}\nIRODS_PORT=1247\nIRODS_CSNEG=\nIRODS_AUTH=NATIVE\n`,
+      clientOptions: clientOptions(homeFolder),
       disabled: false,
     },
     wizardFolder: folder,
@@ -404,9 +425,13 @@ export const test = apiTest.extend<FilestoreBackendFixtures>({
     await withSysadminPage(
       browser,
       browserContextOptions,
-      async (page) => new NetFileSystemsClient(page.request),
-      async (client) => {
-        fileSystemId = await ensureFileSystem(client, fileSystem);
+      async (page) => ({ client: new NetFileSystemsClient(page.request), config: new SystemConfigPage(page) }),
+      async ({ client, config }) => {
+        // The flag gates only adding an HTTP file system, so the test itself runs with it as it was.
+        fileSystemId =
+          filestoreBackend === "irods-http"
+            ? await withIrodsHttpFlag(config, "ALLOWED", () => ensureFileSystem(client, fileSystem))
+            : await ensureFileSystem(client, fileSystem);
       },
     );
 

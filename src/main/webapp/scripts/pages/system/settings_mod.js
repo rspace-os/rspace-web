@@ -50,6 +50,7 @@ function printSettingsList() {
             'dropbox.available',
             'dropbox.linking.enabled',
             'googledrive.available',
+            'irods.http.available',
             'onedrive.available',
             'onedrive.linking.enabled',
             'nextcloud.available',

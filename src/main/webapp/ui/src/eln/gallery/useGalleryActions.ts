@@ -36,6 +36,29 @@ export type Destination =
   | { key: "folder"; folder: GalleryFile };
 
 /**
+ * The message the server gave for a failed request whose response type was a blob: the JSON error
+ * body arrives as a Blob. Rejects when there is no such message.
+ */
+async function messageOfFailedBlobRequest(error: unknown): Promise<string> {
+  const data = Parsers.objectPath(["response", "data"], error).elseThrow();
+  if (!(data instanceof Blob)) throw new Error("Response is not a blob");
+  const json = JSON.parse(await data.text()) as unknown;
+  return Parsers.objectPath(["message"], json).flatMap(Parsers.isString).elseThrow();
+}
+
+/** Alerts the reason a preview's download was refused, as the server words it. */
+export function useAlertPreviewFailed(): (error: unknown) => Promise<void> {
+  const { addAlert } = React.useContext(AlertContext);
+  const { t } = useTranslation("gallery");
+  return async (error) => {
+    const message = await messageOfFailedBlobRequest(error).catch(() =>
+      getErrorMessage(error, t("errors.unknownError")),
+    );
+    addAlert(mkAlert({ variant: "error", message }));
+  };
+}
+
+/**
  * Constructor function for specifying that the destination of a move operation
  * should be the root of the gallery section based on the type of the file
  * being moved.
@@ -864,10 +887,7 @@ export function useGalleryActions(): {
         const rejectedResponses = await Promise.all(
           rejected.map(async (response) => {
             try {
-              const data = Parsers.objectPath(["response", "data"], response).elseThrow();
-              if (!(data instanceof Blob)) throw new Error("Response is not a blob");
-              const json = JSON.parse(await data.text()) as unknown;
-              return Parsers.objectPath(["message"], json).flatMap(Parsers.isString).elseThrow();
+              return await messageOfFailedBlobRequest(response);
             } catch (e) {
               if (e instanceof Error) {
                 return Promise.resolve(e.message);

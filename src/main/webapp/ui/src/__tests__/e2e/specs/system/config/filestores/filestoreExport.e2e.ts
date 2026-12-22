@@ -5,7 +5,7 @@ import { tags } from "@/__tests__/e2e/tags";
 import { alphaNumericUnique } from "@/__tests__/e2e/testData";
 import { listZipEntries, readZipEntryText } from "@/__tests__/e2e/zipArchive";
 
-const BACKENDS: FilestoreBackend[] = ["s3", "sftp", "samba", "irods"];
+const BACKENDS: FilestoreBackend[] = ["s3", "sftp", "samba", "irods", "irods-http"];
 
 for (const backend of BACKENDS) {
   test.describe(`${backend} filestore export`, { tag: tags.SYSTEM }, () => {

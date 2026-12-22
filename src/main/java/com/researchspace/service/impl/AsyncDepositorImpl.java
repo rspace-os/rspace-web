@@ -131,7 +131,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
     File file = archiveResult.getExportFile();
     try {
       SubmissionMetadata metadata =
-          generateArchiveSubmissionMetaData(subject, archiveResult, repoDepositCfg);
+          generateArchiveSubmissionMetaData(archiveResult, repoDepositCfg);
       result = repository.submitDeposit(new UserDepositorAdapter(subject), file, metadata, repoCfg);
     } catch (Exception e) {
       result = submitFailed(e);
@@ -148,8 +148,7 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
       throws IOException {
     RepositoryOperationResult result = null;
     try {
-      SubmissionMetadata metadata =
-          generateSubmissionMetaData(subject, exportFileResult, repoDepositCfg);
+      SubmissionMetadata metadata = generateSubmissionMetaData(exportFileResult, repoDepositCfg);
       result =
           repository.submitDeposit(
               new UserDepositorAdapter(subject), exportFileResult.getFile(), metadata, repoCfg);
@@ -620,19 +619,19 @@ public class AsyncDepositorImpl implements IAsyncArchiveDepositor {
   }
 
   private SubmissionMetadata generateSubmissionMetaData(
-      User subject, ExportFileResult exportFileResult, RepoDepositConfig archiveConfig) {
+      ExportFileResult exportFileResult, RepoDepositConfig archiveConfig) {
     return generateArchiveSubmissionMetaData(
-        subject, exportFileResult.getIgsnInventoryLinkedItems(), archiveConfig);
+        exportFileResult.getIgsnInventoryLinkedItems(), archiveConfig);
   }
 
   private SubmissionMetadata generateArchiveSubmissionMetaData(
-      User subject, ArchiveResult archiveResult, RepoDepositConfig archiveConfig) {
+      ArchiveResult archiveResult, RepoDepositConfig archiveConfig) {
     return generateArchiveSubmissionMetaData(
-        subject, archiveResult.getIgsnInventoryLinkedItems(), archiveConfig);
+        archiveResult.getIgsnInventoryLinkedItems(), archiveConfig);
   }
 
   private SubmissionMetadata generateArchiveSubmissionMetaData(
-      User subject, Set<String> igsnInventoryLinkedItems, RepoDepositConfig archiveConfig) {
+      Set<String> igsnInventoryLinkedItems, RepoDepositConfig archiveConfig) {
     SubmissionMetadata metadata = new SubmissionMetadata();
     addOrcidIdsForAuthorsIfAvailable(archiveConfig);
     List<IDepositor> authors = new ArrayList<>(archiveConfig.getMeta().getAuthors());

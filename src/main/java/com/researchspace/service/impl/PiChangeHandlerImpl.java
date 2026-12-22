@@ -30,12 +30,12 @@ public class PiChangeHandlerImpl implements PiChangeHandler {
   @Override
   public void afterPiChanged(
       User oldPi, Group labGroup, User newPi, PiChangeContext piChangeContext) {
-    transferOutstandingWitnessRequests(oldPi, labGroup, newPi);
-    transferGroupDocumentEditReadPErmissions(oldPi, labGroup, newPi, piChangeContext);
+    transferOutstandingWitnessRequests(oldPi, newPi);
+    transferGroupDocumentEditReadPErmissions(labGroup, newPi, piChangeContext);
   }
 
   private void transferGroupDocumentEditReadPErmissions(
-      User oldPi, Group labGroup, User newPi, PiChangeContext cntext) {
+      Group labGroup, User newPi, PiChangeContext cntext) {
     permUtils.setReadOrEditAllPermissionsForPi(
         labGroup, newPi, cntext.isInitialPiReadEditPermission());
   }
@@ -43,7 +43,7 @@ public class PiChangeHandlerImpl implements PiChangeHandler {
   // there may be alternative strategies e.g. cancellation in which case we should use strategy
   // pattern
   // to delegte to correct strategy
-  private void transferOutstandingWitnessRequests(User oldPi, Group labGroup, User newPi) {
+  private void transferOutstandingWitnessRequests(User oldPi, User newPi) {
     PaginationCriteria<CommunicationTarget> pgcrit =
         PaginationCriteria.createDefaultForClass(CommunicationTarget.class);
     pgcrit.setResultsPerPage(Integer.MAX_VALUE);

@@ -1,0 +1,22 @@
+name: No removed history
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  no-removed-history:
+    # Forks and mirrors may keep the old history.
+    if: github.repository == 'rspace-os/rspace-web'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          filter: blob:none
+      # --full-history: also finds a folder added on a side branch and dropped in the merge.
+      - run: |
+          if git rev-list -1 --full-history HEAD -- src/main/webapp/scripts/zwibbler2/ | grep -q .; then
+            echo "::error::This branch contains the removed Zwibbler folder in its files or history."
+            exit 1
+          fi

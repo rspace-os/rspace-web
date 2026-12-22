@@ -7118,6 +7118,27 @@ export default interface Resources {
           "urlLabel": "URL:"
         }
       },
+      "irods": {
+        "connectorLocked": "The connector of an iRODS file system cannot be changed after the file system is added. Add a new file system to use the other connector.",
+        "httpApi": {
+          "alreadyExists": "A file with this name already exists in the destination folder.",
+          "authFailed": "iRODS did not accept the username or password.",
+          "fileNotFound": "This file is not in iRODS, or your account cannot read it.",
+          "folderNotFound": "This folder is not in iRODS, or your account cannot read it.",
+          "incompleteCopyLeft": "The file was not stored completely, and RSpace could not remove the incomplete copy from iRODS. Remove it there before you try again.",
+          "incompleteUpload": "The file was not stored completely and was removed from iRODS. Please try again.",
+          "moveInProgress": "A file with this name is being moved to this folder right now. Try again when that move has finished.",
+          "notFound": "No iRODS HTTP API server answered at the URL of this file system. Please contact your System Admin.",
+          "plusInPath": "This item cannot be opened: version 0.7.0 of the iRODS HTTP API cannot reach a file or folder with a + in its name or path.",
+          "plusInUploadPath": "Not stored: version 0.7.0 of the iRODS HTTP API cannot store a file with a + in its name or in the path of its folder.",
+          "quoteInPath": "This file could not be read from iRODS. Its name or path contains a single quote, which some iRODS HTTP API servers cannot read.",
+          "targetNotReadable": "iRODS accepted your username and password, but your account cannot read the folder this file system opens. Please contact your System Admin.",
+          "unsupportedVersion": "The iRODS HTTP API server of this file system is not version 0.7.0, the only version RSpace supports. Please contact your System Admin.",
+          "urlNotHttps": "The iRODS HTTP API URL must be a full https:// URL with no user name or password, no % escapes, and nothing after the version (no ? or #), for example https://irods.example.org/irods-http-api/0.7.0",
+          "writeFailed": "iRODS did not accept the file. The destination folder may be missing, or you may not be allowed to write to it."
+        },
+        "httpConnectorOff": "Adding an iRODS file system with the HTTP connector is switched off. To add one, set irods.http.available to ALLOWED in System > Configuration > System Settings."
+      },
       "login": {
         "dialog": {
           "intro": "Please authenticate to File System:",
@@ -8318,6 +8339,8 @@ export default interface Resources {
           "fileSystemSaved": "File System saved",
           "gettingFileSystemsPageAction": "Getting File Systems page",
           "irodsHostLabel": "iRODS Host",
+          "irodsHttpApiUrlLabel": "iRODS HTTP API URL",
+          "irodsHttpApiUrlTitle": "Full URL of the iRODS HTTP API server, version included, for example https://irods.example.org/irods-http-api/0.7.0",
           "irodsUrlTitle": "iRODS hostname or IP without protocol",
           "retrievingFileSystemsAction": "Couldn't retrieve list of File Systems",
           "sambaUrlTitle": "Samba URL",
@@ -9545,6 +9568,9 @@ export default interface Resources {
           "clientIrodsAuthLabel": "Password Type",
           "clientIrodsAuthNative": "Native",
           "clientIrodsAuthPam": "PAM",
+          "clientIrodsConnectorHttp": "HTTP",
+          "clientIrodsConnectorJargon": "Jargon",
+          "clientIrodsConnectorLabel": "Connector",
           "clientIrodsCsNeg": "iRODS CS_NEG",
           "clientIrodsHomeDir": "iRODS Search Path",
           "clientIrodsLabel": "iRODS",
@@ -9633,6 +9659,7 @@ export default interface Resources {
           "groupAutosharingAvailable": "Enables the management of group-wide autosharing.Enables PIs and lab admins with the 'View All' permission to manage the autoshare status for non-PI lab members.",
           "inventoryAvailable": "Enables Inventory module.",
           "inventoryOperationsAvailable": "Makes the Inventory operations wizard and its API available.",
+          "irodsHttpAvailable": "Lets a sysadmin choose the HTTP connector (iRODS HTTP API) when adding an iRODS file system in Institutional File Systems. Only Allowed switches it on: Denied By Default means off too. Switching it off stops new HTTP file systems only: existing ones keep working.",
           "msTeamsAvailable": "Makes MS Teams integration available to the users. After enabling the integration, user can connect to their MS Teams channels to send messages or forward notifications",
           "nextcloudAvailable": "Makes Nextcloud integration available to the users. After enabling the integration, users can link to Nextcloud in text field editor",
           "omeroAvailable": "Makes Omero integration available. After enabling the integration, users can link to Omero image data.",

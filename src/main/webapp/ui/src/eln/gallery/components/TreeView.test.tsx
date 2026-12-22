@@ -6,7 +6,12 @@ import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import { expectAccessible } from "@/__tests__/accessibility";
 import axios from "@/common/axios";
-import { TreeViewFoldersOnly, TreeViewLoading, TreeViewWithFiles } from "./TreeView.story";
+import {
+  TreeViewFoldersOnly,
+  TreeViewLoading,
+  TreeViewWithFiles,
+  TreeViewWithImageThatCannotBeOpened,
+} from "./TreeView.story";
 
 const mockAxios = new MockAdapter(axios);
 
@@ -122,6 +127,18 @@ describe("TreeView", () => {
       await user.dblClick(treeItemContentByType("pdf"));
       // Just verify it doesn't crash - preview behavior may vary
       expect(treeItemByType("pdf")).toBeInTheDocument();
+    });
+
+    test("an image that cannot be opened says why", async () => {
+      const reason =
+        "This item cannot be opened: version 0.7.0 of the iRODS HTTP API cannot reach a file or folder with a + in its name or path.";
+      const user = userEvent.setup();
+      render(<TreeViewWithImageThatCannotBeOpened reason={reason} />);
+      await screen.findByRole("tree");
+
+      await user.dblClick(treeItemContentByType("image"));
+
+      expect(await screen.findByText(reason)).toBeInTheDocument();
     });
   });
 

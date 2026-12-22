@@ -38,16 +38,6 @@ export class UserCancelledAction extends Error {
 }
 
 /**
- * For when the data in local storage is not in the required format.
- */
-export class InvalidLocalStorageState extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "InvalidLocalStorageState";
-  }
-}
-
-/**
  * Read the message from an Axios response or from the error itself, including
  * errors created in another JavaScript realm. Use the fallback when neither
  * supplies a string message.

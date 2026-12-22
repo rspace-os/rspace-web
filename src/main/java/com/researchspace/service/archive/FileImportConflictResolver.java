@@ -34,7 +34,7 @@ class FileImportConflictResolver {
     }
     // we might have a png filename, but actually want to import a tiff from which
     // a png was generated.
-    if (isConflictingFileNameWithImageType(galleryRef, fileExt)) {
+    if (isConflictingFileNameWithImageType(galleryRef)) {
       log.info(
           "Conflict between  extension {} and actual filename extension {} ",
           galleryRef.getGalleryXML().getExtension(),
@@ -58,8 +58,7 @@ class FileImportConflictResolver {
     }
   }
 
-  private boolean isConflictingFileNameWithImageType(
-      ArchivalGalleryMetaDataParserRef galleryRef, String fileExt) {
+  private boolean isConflictingFileNameWithImageType(ArchivalGalleryMetaDataParserRef galleryRef) {
     return isTiff(galleryRef.getGalleryXML().getExtension())
         && isTiff(getExtension(galleryRef.getGalleryXML().getName()))
         && !isTiff(getExtension(galleryRef.getGalleryXML().getFileName()));

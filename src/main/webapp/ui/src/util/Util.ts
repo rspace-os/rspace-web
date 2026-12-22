@@ -121,13 +121,6 @@ export const partitionAllSettled = <A>(
 };
 
 /**
- * Checks if a date is valid. Note that `parseDate` in ./parsers is probably
- * what you want instead as the type checker will refine the type of the passed
- * string.
- */
-export const isValidDate = (str: string): boolean => new Date(str).toString() !== "Invalid Date";
-
-/**
  * Checks if a string is a valid Inventory URL to a container, sample,
  * template, or subsample. The value can come from an untrusted source such as
  * a scanned barcode, so it must be a same-origin http(s) URL: matching the

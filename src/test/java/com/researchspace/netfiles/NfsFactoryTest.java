@@ -2,6 +2,7 @@ package com.researchspace.netfiles;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,11 +10,14 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 import com.researchspace.model.User;
 import com.researchspace.model.UserKeyPair;
+import com.researchspace.model.field.LocalizedIllegalStateException;
 import com.researchspace.model.netfiles.LeadingSlashes;
 import com.researchspace.model.netfiles.NfsAuthenticationType;
 import com.researchspace.model.netfiles.NfsClientType;
 import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.model.netfiles.NfsFileSystemOption;
+import com.researchspace.netfiles.irods.IRODSClient;
+import com.researchspace.netfiles.irods.IrodsHttpClient;
 import com.researchspace.netfiles.s3.S3NfsClient;
 import com.researchspace.netfiles.samba.JcifsClient;
 import com.researchspace.netfiles.samba.SmbjClient;
@@ -244,5 +248,64 @@ public class NfsFactoryTest {
     assertEquals(spellings("NONE"), factory.spellingsOfTheSameFile(testFileSystem, "report.txt"));
     assertEquals(
         spellings("ONE MORE"), factory.spellingsOfTheSameFile(testFileSystem, "//report.txt"));
+  }
+
+  private void irodsOverHttp(String url) {
+    testFileSystem.setClientType(NfsClientType.IRODS);
+    testFileSystem.setAuthType(NfsAuthenticationType.PASSWORD);
+    testFileSystem.setUrl(url);
+    testFileSystem.setClientOptions("IRODS_HOME_DIR=/tempZone/home/alice\nIRODS_CONNECTOR=HTTP\n");
+  }
+
+  @Test
+  void anIrodsFileSystemWithTheHttpConnectorGetsTheHttpClient() {
+    irodsOverHttp("https://irods.example.org/irods-http-api/0.7.0");
+
+    NfsClient client = factory.getNfsClient(testUsername, testPassword, testFileSystem);
+
+    assertInstanceOf(IrodsHttpClient.class, client);
+    assertEquals(testUsername, client.getUsername());
+    assertTrue(client.isUserLoggedIn());
+  }
+
+  @Test
+  void anIrodsFileSystemWithoutTheOptionStillGetsTheJargonClient() {
+    testFileSystem.setClientType(NfsClientType.IRODS);
+    testFileSystem.setAuthType(NfsAuthenticationType.PASSWORD);
+    testFileSystem.setUrl("irods.example.org");
+    testFileSystem.setClientOptions(
+        "IRODS_ZONE=tempZone\nIRODS_HOME_DIR=/tempZone/home/alice\nIRODS_PORT=1247\nIRODS_CSNEG=\n"
+            + "IRODS_AUTH=NATIVE\n");
+
+    assertInstanceOf(
+        IRODSClient.class, factory.getNfsClient(testUsername, testPassword, testFileSystem));
+  }
+
+  @Test
+  void anHttpUrlIsNeverConnectedToUnlessTheDeploymentAllowsIt() {
+    irodsOverHttp("http://localhost:9000/irods-http-api/0.7.0");
+
+    assertThrows(
+        LocalizedIllegalStateException.class,
+        () -> factory.getNfsClient(testUsername, testPassword, testFileSystem));
+
+    ReflectionTestUtils.setField(factory, "irodsHttpApiAllowHttp", true);
+    assertInstanceOf(
+        IrodsHttpClient.class, factory.getNfsClient(testUsername, testPassword, testFileSystem));
+  }
+
+  // the HTTP connector reads a path as the Jargon one does, so the lookup rule is the same for both
+  @ParameterizedTest
+  @CsvSource({
+    "report.txt, NONE",
+    "/report.txt, ONE MORE",
+    "/tempZone/home/alice/report.txt, ONE",
+    "//tempZone/home/alice/report.txt, MORE"
+  })
+  void theHttpConnectorMatchesTheSameSpellingsAsJargon(String path, String expectedSpellings) {
+    irodsOverHttp("https://irods.example.org/irods-http-api/0.7.0");
+
+    assertEquals(
+        spellings(expectedSpellings), factory.spellingsOfTheSameFile(testFileSystem, path));
   }
 }

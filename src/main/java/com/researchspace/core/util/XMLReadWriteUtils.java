@@ -15,8 +15,6 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.io.StringReader;
-import java.io.StringWriter;
 import javax.xml.XMLConstants;
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -33,13 +31,9 @@ import javax.xml.transform.TransformerFactoryConfigurationError;
 import javax.xml.transform.dom.DOMSource;
 import javax.xml.transform.sax.SAXSource;
 import javax.xml.transform.stream.StreamResult;
-import javax.xml.transform.stream.StreamSource;
 import javax.xml.validation.Schema;
 import javax.xml.validation.SchemaFactory;
-import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.Validate;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.w3c.dom.Document;
 import org.xml.sax.InputSource;
 import org.xml.sax.SAXException;
@@ -47,7 +41,6 @@ import org.xml.sax.XMLReader;
 
 /** Useful utility methods for writing XML files */
 public class XMLReadWriteUtils {
-  private static final Logger logger = LoggerFactory.getLogger(XMLReadWriteUtils.class);
 
   /**
    * Marshalls the specified class to XML
@@ -63,26 +56,6 @@ public class XMLReadWriteUtils {
 
     try (FileOutputStream fos = new FileOutputStream(outFile)) {
       m.marshal(toMarshall, fos);
-    }
-  }
-
-  // transformder writer doesn't encode surrogate-pair characters into valid UTF-8
-  // this seems to be a bug in xalan 2.7.2 which has not been fixed.
-  private static void writeFormattedXML(File ouF, StringWriter sw)
-      throws FileNotFoundException,
-          TransformerFactoryConfigurationError,
-          TransformerConfigurationException,
-          TransformerException,
-          IOException {
-    logger.debug("StringWriter content: {}", sw.toString());
-    logger.debug("sw to string is: {}", ArrayUtils.toString(sw.toString().getBytes()));
-    try (FileOutputStream fos = new FileOutputStream(ouF)) {
-      Transformer transformer = configureTransformer();
-
-      StreamResult result = new StreamResult(fos);
-
-      transformer.transform(new StreamSource(new StringReader(sw.toString())), result);
-      fos.flush();
     }
   }
 

@@ -36,6 +36,7 @@ public enum SystemPropertyName {
   INVENTORY_AVAILABLE("inventory.available"),
   INVENTORY_OPERATIONS_AVAILABLE("inventory.operations.available"),
   SAMPLE_REQUESTS_AVAILABLE("inventory.sampleRequests.available"),
+  IRODS_HTTP_AVAILABLE("irods.http.available"),
   ORCID_AVAILABLE("orcid.available"),
   PUBLIC_LAST_LOGIN_AVAILABLE("publicLastLogin.available"),
   PUBLIC_SHARING("public_sharing"),

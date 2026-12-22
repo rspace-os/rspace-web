@@ -5,8 +5,7 @@ import java.io.Serializable;
 
 /**
  * Filter interface to define policy for what should / should not be audited. To add a new Audit
- * Filter, implement this interface and add it to the list of Filter in {@link
- * ECatEnversListener}#init.
+ * Filter, implement this interface and add it to {@link RSEnversUtils#initFilters}.
  */
 public abstract class ObjectAuditFilter implements CollectionFilter<Object>, Serializable {
 
