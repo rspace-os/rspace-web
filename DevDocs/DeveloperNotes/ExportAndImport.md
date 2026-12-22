@@ -20,7 +20,7 @@ does not exist, we create a new ExternalWorkFlow instance in the DB.
 
 Examples of the code required to export import new data to xml:
 
-Galaxy export: 87432b4c3ffbe826b70b3270f13a2bd270815cb2 RSDEV-910
+Galaxy export: RSDEV-910 https://github.com/rspace-os/rspace-web/pull/588
 
 Stoichiometries: RSDEV-948 https://github.com/rspace-os/rspace-web/pull/642
 

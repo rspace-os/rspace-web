@@ -49,8 +49,8 @@ public class DmpSourceDetector {
     }
   }
 
-  // DMPTool saves its API response; DMPonline saves its plan list (perPage, totalItems), or the
-  // inner dmp object before 877a543bc8; Argos saves its own plan details
+  // DMPTool saves its API response; DMPonline saves its plan list (perPage, totalItems), or in
+  // older files the inner dmp object; Argos saves its own plan details
   private static DMPSource fromJsonLayout(JsonNode root) {
     if (root.has("perPage") || root.has("totalItems")) {
       return DMPSource.DMP_ONLINE;
