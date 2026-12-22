@@ -26,7 +26,6 @@ import com.researchspace.netfiles.NfsResourceDetails;
 import com.researchspace.netfiles.NfsTarget;
 import com.researchspace.netfiles.WritableNfsClient;
 import com.researchspace.netfiles.WriteAttribution;
-import com.researchspace.service.archive.export.ExportFailureException;
 import com.researchspace.service.aws.S3Utilities;
 import com.researchspace.service.aws.impl.S3UtilitiesImpl.S3FolderContentItem;
 import java.io.File;
@@ -136,16 +135,6 @@ public class S3NfsClientTest {
     IOException ex =
         assertThrows(IOException.class, () -> client.uploadFile(new File("big.bin"), "dest"));
     assertThat(ex.getMessage()).contains("status 500");
-  }
-
-  @Test
-  public void uploadFile_putUploaderFails_throwsIOException() {
-    when(s3Utilities.uploadToS3(any(), any(), any()))
-        .thenThrow(new ExportFailureException("Checksum Mismatch for S3 Export: small.bin"));
-
-    IOException ex =
-        assertThrows(IOException.class, () -> client.uploadFile(new File("small.bin"), "dest"));
-    assertThat(ex.getMessage()).contains("Checksum Mismatch");
   }
 
   @Test

@@ -14,7 +14,6 @@ import com.researchspace.netfiles.NfsResourceDetails;
 import com.researchspace.netfiles.NfsTarget;
 import com.researchspace.netfiles.WritableNfsClient;
 import com.researchspace.netfiles.WriteAttribution;
-import com.researchspace.service.archive.export.ExportFailureException;
 import com.researchspace.service.aws.S3Utilities;
 import com.researchspace.service.aws.impl.S3UtilitiesImpl.S3FolderContentItem;
 import java.io.File;
@@ -231,13 +230,7 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
                   : "File already exists at destination: ")
               + key);
     }
-    SdkHttpResponse response;
-    try {
-      response = s3Utilities.uploadToS3(normalizedDir, source, metadata);
-    } catch (ExportFailureException e) {
-      // the single-PUT uploader throws its export exception for checksum and local I/O failures
-      throw new IOException(e.getMessage(), e);
-    }
+    SdkHttpResponse response = s3Utilities.uploadToS3(normalizedDir, source, metadata);
     // the multipart uploader reports a failed or aborted upload in its response, not by throwing
     if (!response.isSuccessful()) {
       throw new IOException("S3 upload of " + key + " failed with status " + response.statusCode());

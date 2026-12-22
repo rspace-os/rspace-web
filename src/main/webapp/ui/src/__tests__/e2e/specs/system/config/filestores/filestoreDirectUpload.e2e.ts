@@ -17,7 +17,7 @@ test.describe("s3 filestore direct upload", { tag: tags.SYSTEM }, () => {
 
     await pageGallery.openFilestoresSection();
     await pageGallery.openFilestore(filestore.name);
-    await pageGallery.openFilestore(folder);
+    await pageGallery.openFilestoreFolder(folder);
     let passed = false;
     try {
       await pageGallery.uploadFile({ name, mimeType: "text/plain", buffer: Buffer.from("uploaded") });

@@ -227,6 +227,49 @@ describe("an empty Filestores section", () => {
   });
 });
 
+function RefreshableFilestores() {
+  const listingOf = React.useMemo(() => ({ tag: "section" as const, section: "NetworkFiles" as const, path: [] }), []);
+  const { galleryListing, refreshListing } = useGalleryListing({
+    listingOf,
+    searchTerm: "",
+    sortOrder: "DESC",
+    orderBy: "modificationDate",
+  });
+  return FetchingData.match(galleryListing, {
+    loading: () => <>{"loading"}</>,
+    error: () => <>{"error"}</>,
+    success: (listing) => (
+      <button type="button" onClick={() => void refreshListing()}>
+        {listing.refreshing ? "refreshing" : listing.tag}
+      </button>
+    ),
+  });
+}
+
+describe("refreshing the Filestores section", () => {
+  test("keeps the listing shown, so the tree view keeps its expanded folders", async () => {
+    const user = userEvent.setup();
+    let respond = () => {};
+    mockAxios
+      .onGet(/gallery\/filestores$/)
+      .replyOnce(200, [{ id: 1, name: "a", fileSystem: { id: 10, name: "s3", clientType: "S3" } }])
+      .onGet(/gallery\/filestores$/)
+      .replyOnce(
+        () =>
+          new Promise((resolve) => {
+            respond = () => resolve([200, []]);
+          }),
+      );
+    render(<RefreshableFilestores />);
+
+    await user.click(await screen.findByRole("button", { name: "list" }));
+
+    expect(await screen.findByRole("button", { name: "refreshing" })).toBeInTheDocument();
+    respond();
+    expect(await screen.findByRole("button", { name: "empty" })).toBeInTheDocument();
+  });
+});
+
 function makeFilestore(filesystemType: string, canWrite = true): Filestore {
   return new Filestore({
     id: 42,

@@ -1424,10 +1424,15 @@ export function useGalleryListing({
       });
   }
 
-  async function getFilestores(): Promise<void> {
+  async function getFilestores({ isRefresh = false }: { isRefresh?: boolean } = {}): Promise<void> {
     selection.clear();
-    clearAndSetGalleryListing([]);
-    setLoading(true);
+    // as in getRemoteFiles: a refresh keeps the listing, so the tree view keeps its expanded folders
+    if (isRefresh) {
+      setRefreshing(true);
+    } else {
+      clearAndSetGalleryListing([]);
+      setLoading(true);
+    }
     try {
       const client = await api;
       const { data } = await client.get<unknown>("gallery/filestores");
@@ -1512,7 +1517,11 @@ export function useGalleryListing({
       );
       console.error(e);
     } finally {
-      setLoading(false);
+      if (isRefresh) {
+        setRefreshing(false);
+      } else {
+        setLoading(false);
+      }
     }
   }
 
@@ -1792,7 +1801,7 @@ export function useGalleryListing({
       let newTotalHits: null | number = null;
       if (s === GALLERY_SECTION.NETWORKFILES) {
         if (pa.length === 0) {
-          return getFilestores();
+          return getFilestores({ isRefresh: true });
         }
         // Browsing inside a filestore: re-fetch the current folder's contents so newly created
         // (or moved/deleted) items appear without the user navigating away and back.

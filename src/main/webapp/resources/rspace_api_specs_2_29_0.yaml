@@ -2145,8 +2145,8 @@ paths:
         "400":
           description: >
             Invalid file name, `.` or `..` in the folder path, a filestore that
-            does not exist, was deleted or is not the user's, or the upload to the filestore
-            failed.
+            does not exist, was deleted or is not the user's, or an upload that S3
+            reported as failed. Other S3 errors, such as access denied, give 500.
         "401":
           description: The user is not on the file system's write allowlist.
         "403":

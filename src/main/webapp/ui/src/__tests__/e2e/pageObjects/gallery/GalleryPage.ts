@@ -147,13 +147,22 @@ export class GalleryPage extends BasePage {
     await this.isLoaded();
   }
 
-  /**
-   * Opens a filestore, or a folder inside one. Forced: items without an id, such as a filestore's
-   * files and folders, can't be dragged, so dnd-kit marks them aria-disabled.
-   */
   async openFilestore(name: string): Promise<void> {
+    await this.fileCell(name).dblclick();
+    await this.waitForBreadcrumb(name);
+  }
+
+  /**
+   * Forced: a filestore's folders have no id, so they can't be dragged and dnd-kit marks them
+   * aria-disabled. Don't force on filestores: a closing menu can still cover them.
+   */
+  async openFilestoreFolder(name: string): Promise<void> {
     await this.waitForFile(name);
     await this.fileCell(name).dblclick({ force: true });
+    await this.waitForBreadcrumb(name);
+  }
+
+  private async waitForBreadcrumb(name: string): Promise<void> {
     await this.page
       .getByRole("navigation", { name: "Breadcrumbs" })
       .getByRole("button", { name, exact: true })

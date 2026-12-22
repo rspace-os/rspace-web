@@ -13,12 +13,14 @@ import static org.mockito.Mockito.when;
 import com.researchspace.service.aws.impl.S3UtilitiesImpl.S3FolderContentItem;
 import com.researchspace.testutils.RSpaceTestUtils;
 import java.io.File;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.core.sync.RequestBody;
+import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CommonPrefix;
 import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
@@ -29,6 +31,7 @@ import software.amazon.awssdk.services.s3.model.ListObjectsV2Request;
 import software.amazon.awssdk.services.s3.model.ListObjectsV2Response;
 import software.amazon.awssdk.services.s3.model.MetadataDirective;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Object;
 
 @Slf4j
@@ -54,6 +57,22 @@ public class S3UtilitiesTest {
     File file = new File("my_audio.wav");
     S3PutUploader uploader = new S3PutUploader(null, "bucket", "uploads/2024");
     assertEquals("uploads/2024/my_audio.wav", uploader.buildKeyFromFilePath(file));
+  }
+
+  @Test
+  public void putUploader_etagIsNotTheFileMd5_succeeds() {
+    // as on SSE-KMS buckets
+    S3Client mockS3Client = mock(S3Client.class);
+    when(mockS3Client.putObject(any(PutObjectRequest.class), any(Path.class)))
+        .thenReturn(
+            (PutObjectResponse)
+                PutObjectResponse.builder()
+                    .eTag("\"0123456789abcdef0123456789abcdef\"")
+                    .sdkHttpResponse(SdkHttpResponse.builder().statusCode(200).build())
+                    .build());
+    S3PutUploader uploader = new S3PutUploader(mockS3Client, "bucket", "");
+
+    assertTrue(uploader.apply(RSpaceTestUtils.getResource("adrenaline.smiles")).isSuccessful());
   }
 
   @Test
