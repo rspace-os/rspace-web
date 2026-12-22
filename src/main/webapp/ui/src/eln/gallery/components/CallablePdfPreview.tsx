@@ -54,8 +54,34 @@ export function usePdfPreview(): {
  *    const { openPdfPreview } = usePdfPreview();
  *    openPdfPreview("http://example.com/document.pdf");
  */
-export function CallablePdfPreview({ children }: { children: React.ReactNode }): React.ReactNode {
+export function CallablePdfPreview({
+  children,
+  scope,
+}: {
+  children: React.ReactNode;
+
+  /*
+   * When this changes, an open preview closes, and calls through a function
+   * that `usePdfPreview` returned under an earlier scope do nothing, as with
+   * `CallableImagePreview`'s scope.
+   */
+  scope?: unknown;
+}): React.ReactNode {
   const [pdfPreviewOpen, setPdfPreviewOpen] = React.useState<null | string>(null);
+  const currentScope = React.useRef(scope);
+
+  React.useEffect(() => {
+    currentScope.current = scope;
+    setPdfPreviewOpen(null);
+  }, [scope]);
+
+  const openPdfPreview = React.useCallback(
+    (url: string) => {
+      if (currentScope.current !== scope) return;
+      setPdfPreviewOpen(url);
+    },
+    [scope],
+  );
   const [numPages, setNumPages] = React.useState<number>(0);
   const [scale, setScale] = React.useState(1);
   const { t } = useTranslation(["gallery", "common"]);
@@ -76,7 +102,7 @@ export function CallablePdfPreview({ children }: { children: React.ReactNode }):
 
   return (
     <>
-      <PdfPreviewContext.Provider value={setPdfPreviewOpen}>{children}</PdfPreviewContext.Provider>
+      <PdfPreviewContext.Provider value={openPdfPreview}>{children}</PdfPreviewContext.Provider>
       {pdfPreviewOpen && (
         <Dialog
           open={true}
