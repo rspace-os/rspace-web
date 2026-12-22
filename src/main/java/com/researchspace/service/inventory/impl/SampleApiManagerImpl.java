@@ -260,7 +260,18 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
     SampleTemplate template = getSampleTemplateIfExists(apiSample, user);
 
     String sampleName = getNameForIncomingApiSample(apiSample);
-    return createSample(sampleName, apiSample, template, user);
+    // Look the workbench up before any subsample joins a managed container: the query
+    // auto-flushes, and ORM 7 rejects a cascaded subsample whose sample is still transient.
+    Container workbench = containerDao.getWorkbenchForUser(user);
+    return createSample(sampleName, apiSample, template, user, workbench);
+  }
+
+  @Override
+  public ApiSampleWithFullSubSamples createNewApiSample(
+      ApiSampleWithFullSubSamples apiSample, User user, Container workbench) {
+    SampleTemplate template = getSampleTemplateIfExists(apiSample, user);
+    String sampleName = getNameForIncomingApiSample(apiSample);
+    return createSample(sampleName, apiSample, template, user, workbench);
   }
 
   private SampleTemplate getSampleTemplateIfExists(
@@ -293,10 +304,8 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
       String sampleName,
       ApiSampleWithFullSubSamples apiSample,
       SampleTemplate sampleTemplate,
-      User user) {
-    // Look the workbench up before any subsample joins a managed container: the query
-    // auto-flushes, and ORM 7 rejects a cascaded subsample whose sample is still transient.
-    Container workbench = containerDao.getWorkbenchForUser(user);
+      User user,
+      Container workbench) {
     Sample sample =
         sampleTemplate != null
             ? recordFactory.createSample(sampleName, user, sampleTemplate)
