@@ -4,6 +4,7 @@
 // failure: DevDocs/DeveloperNotes/ThirdPartyLicenses.md.
 //
 //   pnpm run licenses
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -18,13 +19,15 @@ export type Component = {
   note?: string;
   /** Why the licence text may be a template: upstream names no copyright holder anywhere. */
   noCopyrightHolder?: string;
+  /** The package's own licence data, before any override; see upstreamLicence. */
+  upstream?: string;
 };
 
 /** A fix for a component's licence data, from scripts/third-party/vendored.json. */
 export type Override<Text = string> = {
   license: string;
-  /** The version the texts were checked against; required when they were copied from upstream. */
-  version?: string;
+  /** The package's own licence data when the texts were checked; required when they were copied from upstream. */
+  checked?: string;
   source?: string;
   texts?: Text[];
   noCopyrightHolder?: string;
@@ -65,10 +68,27 @@ function withOverride(
   const license = override?.license ?? own.license;
   const files = own.texts.filter(isUsable);
   const fileWords = files.map(words);
-  const usableDeclared = declared.filter(isUsable);
+  const overrideStandard = override && !override.texts ? standardText(override.license, standardTexts) : [];
+  const usableDeclared = [...declared, ...overrideStandard].filter(isUsable);
   const missing = usableDeclared.filter((t) => !isTemplate(t) && !fileWords.some((w) => w.includes(opening(t))));
   const texts = [[...files, ...missing], usableDeclared, standardText(license, standardTexts)].find((t) => t.length);
-  return { ...own, kind, license, texts: override?.texts ?? texts ?? [], noCopyrightHolder: override?.noCopyrightHolder };
+  return {
+    ...own,
+    kind,
+    license,
+    texts: override?.texts ?? texts ?? [],
+    noCopyrightHolder: override?.noCopyrightHolder,
+    upstream: upstreamLicence(own.license, own.texts),
+  };
+}
+
+/** What a package itself says about its licence: its licence id and a fingerprint of its own licence files. */
+export function upstreamLicence(license: string, texts: string[]): string {
+  const files = texts.filter(isUsable);
+  const id = license || "no licence";
+  if (files.length === 0) return `${id}; no licence files`;
+  const hash = createHash("sha256").update(files.map(words).sort().join("\n")).digest("hex").slice(0, 8);
+  return `${id}; ${files.length} licence file${files.length === 1 ? "" : "s"} ${hash}`;
 }
 
 /**
@@ -175,21 +195,26 @@ export function problems(components: Component[], holderlessTexts: string[] = []
 }
 
 /**
- * Override texts copied from upstream are checked against one version, and replace the package's own texts, so a
- * version bump must re-check them.
+ * Override texts copied from upstream replace the package's own, so they are re-checked when the package's own
+ * licence data changes. A version bump that leaves it unchanged passes.
  */
 export function staleOverrides(overrides: Record<string, Override<TextSource>>, components: Component[]): string[] {
   return Object.entries(overrides).flatMap(([key, o]) => {
-    const copied = o.texts?.some(
-      (t) => "file" in t && t.file.startsWith(UPSTREAM_TEXTS) && !t.file.startsWith(SPDX_TEXTS),
-    );
-    if (!o.version) {
-      return copied ? [`override ${key}: texts copied from upstream need the version they were checked against`] : [];
+    const matching = components.filter((c) => c.name === key && c.upstream !== undefined);
+    if (!o.checked) {
+      const copied = o.texts?.some(
+        (t) => "file" in t && t.file.startsWith(UPSTREAM_TEXTS) && !t.file.startsWith(SPDX_TEXTS),
+      );
+      if (!copied) return [];
+      const current = matching.map((c) => `"${c.upstream}"`).join(" or ");
+      return [`override ${key}: texts copied from upstream need "checked"${current ? `; it is now ${current}` : ""}`];
     }
-    return components
-      .filter((c) => c.name === key && c.version !== o.version)
+    return matching
+      .filter((c) => c.upstream !== o.checked)
       .map(
-        (c) => `override ${key}: texts checked against ${o.version}, but ${c.version} ships; re-check them and update version`,
+        (c) =>
+          `override ${key}: ${c.version}'s own licence data changed from "${o.checked}" to "${c.upstream}"; ` +
+          "re-check the override's texts, then update checked",
       );
   });
 }

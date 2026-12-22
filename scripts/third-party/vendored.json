@@ -386,19 +386,6 @@
       ]
     },
     {
-      "name": "TinyMCE line height plugin",
-      "version": "commit a1ccd431d5",
-      "license": "LGPL-2.1-only",
-      "path": "src/main/webapp/scripts/externalTinymcePlugins/lineheight",
-      "modified": "RSpace removed the plugin's line-height icon registration.",
-      "source": "https://raw.githubusercontent.com/castler/tinymce-line-height-plugin/a1ccd431d56f736d550511aa96bae55de2299c20/LICENSE",
-      "texts": [
-        {
-          "file": "scripts/third-party/licenses/tinymce-line-height-plugin.txt"
-        }
-      ]
-    },
-    {
       "name": "Handsontable",
       "version": "0.19.0",
       "license": "MIT",
@@ -409,6 +396,54 @@
         },
         {
           "file": "scripts/third-party/licenses/spdx/MIT.txt"
+        }
+      ]
+    },
+    {
+      "name": "Moment.js (in Handsontable)",
+      "version": "2.10.6",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontableCE/handsontable.full.js",
+      "source": "https://raw.githubusercontent.com/moment/moment/2.10.6/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/moment-2.10.txt"
+        }
+      ]
+    },
+    {
+      "name": "Numeral.js (in Handsontable)",
+      "version": "1.5.3",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontableCE/handsontable.full.js",
+      "source": "https://raw.githubusercontent.com/adamwdraper/Numeral-js/1.5.3/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/numeral-1.5.txt"
+        }
+      ]
+    },
+    {
+      "name": "Pikaday (in Handsontable)",
+      "version": "1.3 (patch not stated)",
+      "license": "MIT OR BSD-2-Clause",
+      "path": "src/main/webapp/scripts/handsontableCE/handsontable.full.js",
+      "source": "https://raw.githubusercontent.com/Pikaday/Pikaday/1.3.2/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/pikaday.txt"
+        }
+      ]
+    },
+    {
+      "name": "ZeroClipboard (in Handsontable)",
+      "version": "2.2.0",
+      "license": "MIT",
+      "path": "src/main/webapp/scripts/handsontableCE/handsontable.full.js",
+      "source": "https://raw.githubusercontent.com/zeroclipboard/zeroclipboard/v2.2.0/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/zeroclipboard.txt"
         }
       ]
     },
@@ -572,6 +607,21 @@
       ]
     },
     {
+      "name": "Silk icon set (jQuery File Tree icons)",
+      "version": "1.3",
+      "license": "CC-BY-2.5",
+      "path": "src/main/webapp/scripts/jqueryFileTree/images",
+      "source": "https://raw.githubusercontent.com/markjames/famfamfam-silk-icons/ae40eb194a6e4e86ad64d677611868c3d22d3c2a/readme.txt",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/silk-icons.txt"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/CC-BY-2.5.txt"
+        }
+      ]
+    },
+    {
       "name": "jQuery Toast Message",
       "version": "commit 6f5d7bf781",
       "license": "Apache-2.0",
@@ -690,7 +740,7 @@
     },
     "org.mnode.ical4j:ical4j": {
       "license": "BSD-3-Clause",
-      "version": "3.0.11",
+      "checked": "iCal4j - License; no licence files",
       "texts": [
         {
           "file": "scripts/third-party/licenses/ical4j.txt"
@@ -699,7 +749,7 @@
     },
     "com.github.junrar:junrar": {
       "license": "UnRAR",
-      "version": "7.6.1",
+      "checked": "UnRar License; no licence files",
       "texts": [
         {
           "file": "scripts/third-party/licenses/junrar.txt"
@@ -708,7 +758,7 @@
     },
     "jaxen:jaxen": {
       "license": "BSD-3-Clause",
-      "version": "1.1.4",
+      "checked": "no licence; no licence files",
       "texts": [
         {
           "file": "scripts/third-party/licenses/jaxen.txt"
@@ -717,7 +767,7 @@
     },
     "org.irods.jargon:jargon-core": {
       "license": "BSD-3-Clause",
-      "version": "4.3.4.0-RELEASE",
+      "checked": "no licence; no licence files",
       "texts": [
         {
           "file": "scripts/third-party/licenses/jargon.txt"
@@ -726,7 +776,7 @@
     },
     "xmlpull:xmlpull": {
       "license": "Public Domain",
-      "version": "1.1.3.1",
+      "checked": "Public Domain; no licence files",
       "texts": [
         {
           "file": "scripts/third-party/licenses/xmlpull.txt"
@@ -914,7 +964,7 @@
     },
     "com.github.librepdf.openpdf:openpdf": {
       "license": "MPL-2.0 OR LGPL-2.1-or-later",
-      "version": "2.0.5",
+      "checked": "Other; 3 licence files 8ecfbb2e",
       "texts": [
         {
           "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
@@ -927,7 +977,7 @@
     },
     "com.github.librepdf.openpdf:openpdf-fonts-extra": {
       "license": "(MPL-2.0 OR LGPL-2.1-or-later) AND OFL-1.1",
-      "version": "2.0.5",
+      "checked": "Other; 1 licence file b62ab3bd",
       "texts": [
         {
           "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
@@ -955,7 +1005,7 @@
     },
     "com.google.protobuf:protobuf-java": {
       "license": "BSD-3-Clause",
-      "version": "3.25.8",
+      "checked": "BSD-3-Clause; no licence files",
       "source": "https://raw.githubusercontent.com/protocolbuffers/protobuf/v3.25.8/LICENSE",
       "texts": [
         {
@@ -965,7 +1015,7 @@
     },
     "org.reactivestreams:reactive-streams": {
       "license": "MIT-0",
-      "version": "1.0.4",
+      "checked": "MIT-0; no licence files",
       "source": "https://raw.githubusercontent.com/reactive-streams/reactive-streams-jvm/v1.0.4/LICENSE",
       "texts": [
         {
@@ -975,7 +1025,7 @@
     },
     "eu.neilalexander:jnacl": {
       "license": "BSD-2-Clause",
-      "version": "1.0.0",
+      "checked": "BSD-2-Clause; no licence files",
       "source": "https://raw.githubusercontent.com/neilalexander/jnacl/3f61ee48cfb0b0cd569c4596023cd108b4f0403a/LICENSE",
       "texts": [
         {
@@ -985,7 +1035,7 @@
     },
     "com.mattbertolini:liquibase-slf4j": {
       "license": "MIT",
-      "version": "5.0.0",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/mattbertolini/liquibase-slf4j/v5.0.0/LICENSE",
       "texts": [
         {
@@ -995,7 +1045,7 @@
     },
     "com.googlecode.plist:dd-plist": {
       "license": "MIT",
-      "version": "1.28",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/3breadt/dd-plist/v1.28.0/LICENSE.txt",
       "texts": [
         {
@@ -1005,7 +1055,7 @@
     },
     "org.ow2.asm:asm": {
       "license": "BSD-3-Clause",
-      "version": "9.8",
+      "checked": "BSD-3-Clause; no licence files",
       "source": "https://gitlab.ow2.org/asm/asm/-/raw/ASM_9_8/LICENSE.txt",
       "texts": [
         {
@@ -1015,7 +1065,7 @@
     },
     "org.tallison:jmatio": {
       "license": "BSD-3-Clause",
-      "version": "1.5",
+      "checked": "BSD-4-Clause; no licence files",
       "source": "https://raw.githubusercontent.com/tballison/jmatio/29b55a097e43311d24a3e0523cbd986c13aa3fff/LICENSE.txt",
       "texts": [
         {
@@ -1025,7 +1075,7 @@
     },
     "com.github.virtuald:curvesapi": {
       "license": "BSD-3-Clause",
-      "version": "1.08",
+      "checked": "BSD-3-Clause; no licence files",
       "source": "https://raw.githubusercontent.com/virtuald/curvesapi/1.08/license.txt",
       "texts": [
         {
@@ -1035,7 +1085,7 @@
     },
     "org.brotli:dec": {
       "license": "MIT",
-      "version": "0.1.2",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/google/brotli/a015b426832a5d7a0bec500b7a8b1ae9fcd0c6d0/LICENSE",
       "texts": [
         {
@@ -1045,7 +1095,7 @@
     },
     "org.jsoup:jsoup": {
       "license": "MIT",
-      "version": "1.23.2",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/jhy/jsoup/jsoup-1.23.2/LICENSE",
       "texts": [
         {
@@ -1055,7 +1105,7 @@
     },
     "org.semver4j:semver4j": {
       "license": "MIT",
-      "version": "6.0.0",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/semver4j/semver4j/v6.0.0/LICENSE",
       "texts": [
         {
@@ -1065,7 +1115,7 @@
     },
     "org.antlr:antlr4-runtime": {
       "license": "BSD-3-Clause",
-      "version": "4.13.0",
+      "checked": "BSD-3-Clause; no licence files",
       "source": "https://raw.githubusercontent.com/antlr/antlr4/4.13.0/LICENSE.txt",
       "texts": [
         {
@@ -1075,7 +1125,7 @@
     },
     "net.engio:mbassador": {
       "license": "MIT",
-      "version": "1.3.0",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/bennidi/mbassador/1.3.0/LICENSE",
       "texts": [
         {
@@ -1085,7 +1135,7 @@
     },
     "javax.measure:unit-api": {
       "license": "BSD-3-Clause",
-      "version": "2.2",
+      "checked": "BSD-3-Clause; no licence files",
       "source": "https://raw.githubusercontent.com/unitsofmeasurement/unit-api/2.2/LICENSE",
       "texts": [
         {
@@ -1095,7 +1145,7 @@
     },
     "tech.uom.lib:uom-lib-common": {
       "license": "BSD-3-Clause",
-      "version": "2.0",
+      "checked": "BSD-4-Clause; no licence files",
       "source": "https://raw.githubusercontent.com/unitsofmeasurement/uom-lib/2.0/LICENSE",
       "texts": [
         {
@@ -1105,7 +1155,7 @@
     },
     "io.tus.java.client:tus-java-client": {
       "license": "MIT",
-      "version": "0.5.1",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/tus/tus-java-client/0.5.1/LICENSE",
       "texts": [
         {
@@ -1115,7 +1165,7 @@
     },
     "com.sun.istack:istack-commons-runtime": {
       "license": "BSD-3-Clause",
-      "version": "4.1.2",
+      "checked": "BSD-3-Clause; no licence files",
       "source": "https://raw.githubusercontent.com/eclipse-ee4j/jaxb-istack-commons/4.1.2/LICENSE.md",
       "texts": [
         {
@@ -1125,7 +1175,7 @@
     },
     "com.beetstra.jutf7:jutf7": {
       "license": "MIT",
-      "version": "1.0.0",
+      "checked": "MIT; no licence files",
       "source": "https://svn.code.sf.net/p/jutf7/code/tags/jutf7-1.0.0/LICENSE.txt",
       "texts": [
         {
@@ -1135,7 +1185,7 @@
     },
     "com.thoughtworks.xstream:xstream": {
       "license": "BSD-3-Clause",
-      "version": "1.4.21",
+      "checked": "BSD-3-Clause; no licence files",
       "source": "https://raw.githubusercontent.com/x-stream/xstream/XSTREAM_1_4_21/LICENSE.txt",
       "texts": [
         {
@@ -1145,7 +1195,7 @@
     },
     "org.slf4j:slf4j-api": {
       "license": "MIT",
-      "version": "2.0.2",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/qos-ch/slf4j/v_2.0.2/LICENSE.txt",
       "texts": [
         {
@@ -1155,7 +1205,7 @@
     },
     "@headlessui/vue": {
       "license": "MIT",
-      "version": "1.7.23",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/tailwindlabs/headlessui/@headlessui/vue@v1.7.23/LICENSE",
       "texts": [
         {
@@ -1165,7 +1215,7 @@
     },
     "@scalar/api-reference": {
       "license": "MIT",
-      "version": "1.85.0",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/scalar/scalar/b4a8e1708587eea8c557ed83e29f7d7fede5a130/LICENSE",
       "texts": [
         {
@@ -1175,7 +1225,7 @@
     },
     "rehype-katex": {
       "license": "MIT",
-      "version": "7.0.1",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/remarkjs/remark-math/rehype-katex@7.0.1/license",
       "texts": [
         {
@@ -1185,7 +1235,7 @@
     },
     "remark-math": {
       "license": "MIT",
-      "version": "6.0.0",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/remarkjs/remark-math/6.0.0/license",
       "texts": [
         {
@@ -1195,7 +1245,7 @@
     },
     "com.segment.analytics.java:analytics": {
       "license": "MIT",
-      "version": "3.5.5",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/segmentio/analytics-java/analytics-parent-3.5.5/README.md",
       "texts": [
         {
@@ -1205,7 +1255,7 @@
     },
     "com.segment.analytics.java:analytics-core": {
       "license": "MIT",
-      "version": "3.5.5",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/segmentio/analytics-java/analytics-parent-3.5.5/README.md",
       "texts": [
         {
@@ -1215,7 +1265,7 @@
     },
     "org.codehaus.mojo:animal-sniffer-annotations": {
       "license": "MIT",
-      "version": "1.14",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/mojohaus/animal-sniffer/animal-sniffer-parent-1.14/animal-sniffer-annotations/src/main/java/org/codehaus/mojo/animal_sniffer/IgnoreJRERequirement.java",
       "texts": [
         {
@@ -1225,7 +1275,7 @@
     },
     "@scalar/schemas": {
       "license": "MIT",
-      "version": "0.21.0",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/scalar/scalar/b4a8e1708587eea8c557ed83e29f7d7fede5a130/LICENSE",
       "texts": [
         {
@@ -1235,7 +1285,7 @@
     },
     "@scalar/workspace-store": {
       "license": "MIT",
-      "version": "0.78.0",
+      "checked": "MIT; no licence files",
       "source": "https://raw.githubusercontent.com/scalar/scalar/b4a8e1708587eea8c557ed83e29f7d7fede5a130/LICENSE",
       "texts": [
         {
@@ -1245,23 +1295,47 @@
     },
     "com.adobe.xmp:xmpcore": {
       "license": "BSD-3-Clause",
-      "noCopyrightHolder": "The published jar and POM include no licence file, and the POM's source repository is not public."
+      "checked": "BSD-3-Clause; no licence files",
+      "source": "Bundle-Vendor and Bundle-License in the jar's META-INF/MANIFEST.MF; no licence file is published",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/xmpcore.txt"
+        }
+      ]
     },
     "@mui/x-chat": {
       "license": "MIT",
-      "noCopyrightHolder": "The npm package and its source folder at the release commit include no licence file."
+      "checked": "MIT; no licence files",
+      "source": "https://raw.githubusercontent.com/mui/mui-x/v9.0.0/packages/x-data-grid/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/mui-x.txt"
+        }
+      ]
     },
     "@mui/x-chat-headless": {
       "license": "MIT",
-      "noCopyrightHolder": "The npm package and its source folder at the release commit include no licence file."
+      "checked": "MIT; no licence files",
+      "source": "https://raw.githubusercontent.com/mui/mui-x/v9.0.0/packages/x-data-grid/LICENSE",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/mui-x.txt"
+        }
+      ]
     },
     "fast-bmp": {
       "license": "MIT",
-      "noCopyrightHolder": "The npm package and its repository include no licence file."
+      "checked": "MIT; no licence files",
+      "source": "The author field of the package's package.json; no licence file is published",
+      "texts": [
+        {
+          "file": "scripts/third-party/licenses/fast-bmp.txt"
+        }
+      ]
     },
     "org.tukaani:xz": {
       "license": "0BSD",
-      "version": "1.10",
+      "checked": "0BSD; no licence files",
       "source": "https://github.com/tukaani-project/xz-java/blob/v1.10/COPYING",
       "texts": [
         {
@@ -1271,13 +1345,16 @@
     },
     "tech.units:indriya": {
       "license": "BSD-3-Clause",
-      "version": "2.0.2",
+      "checked": "BSD-4-Clause; 1 licence file 95f35d79",
       "source": "https://github.com/unitsofmeasurement/indriya/blob/2.0.2/LICENSE",
       "texts": [
         {
           "file": "scripts/third-party/licenses/indriya.txt"
         }
       ]
+    },
+    "tinymce": {
+      "license": "GPL-2.0-or-later"
     }
   }
 }

@@ -13,6 +13,7 @@ import {
   problems,
   render,
   staleOverrides,
+  upstreamLicence,
   unmatchedJarFolders,
   unusedOverrides,
   withNotices,
@@ -104,6 +105,16 @@ describe("npmComponents", () => {
     assert.equal(components[1]?.license, "Unlicense");
     assert.deepEqual(components[1]?.texts, ["Public domain text"]);
   });
+
+  it("adds the standard text for an override's licence id to the package's own text", () => {
+    const GPL = "GNU GENERAL PUBLIC LICENSE\nVersion 2";
+    const [tinymce] = npmComponents(
+      [{ name: "editor", version: "1.0.0", identifier: "SEE LICENSE IN license.md", text: "GPL or commercial terms" }],
+      { editor: { license: "GPL-2.0-or-later" } },
+      new Map([["GPL-2.0-or-later", GPL]]),
+    );
+    assert.deepEqual(tinymce?.texts, ["GPL or commercial terms", GPL]);
+  });
 });
 
 describe("problems", () => {
@@ -160,23 +171,37 @@ describe("problems", () => {
 
 describe("staleOverrides", () => {
   const upstream = [{ file: "scripts/third-party/licenses/lib.txt" }];
+  const checked = upstreamLicence("MIT", []);
 
-  it("names an override whose upstream texts were checked against another version", () => {
-    const overrides = { lib: { license: "MIT", version: "1.0", texts: upstream } };
-    assert.deepEqual(staleOverrides(overrides, [component({ name: "lib", version: "1.0" })]), []);
-    assert.deepEqual(staleOverrides(overrides, [component({ name: "lib", version: "2.0" })]), [
-      "override lib: texts checked against 1.0, but 2.0 ships; re-check them and update version",
+  it("passes a version bump that leaves the package's own licence data unchanged", () => {
+    const overrides = { lib: { license: "MIT", checked, texts: upstream } };
+    assert.deepEqual(staleOverrides(overrides, [component({ name: "lib", version: "2.0", upstream: checked })]), []);
+  });
+
+  it("names an override whose package's own licence data changed", () => {
+    const overrides = { lib: { license: "MIT", checked, texts: upstream } };
+    const now = upstreamLicence("MIT", [MIT]);
+    assert.deepEqual(staleOverrides(overrides, [component({ name: "lib", version: "2.0", upstream: now })]), [
+      `override lib: 2.0's own licence data changed from "${checked}" to "${now}"; re-check the override's texts, then update checked`,
     ]);
   });
 
-  it("requires a version only for texts copied from upstream", () => {
+  it("requires checked only for texts copied from upstream, and says what to set", () => {
     const overrides = {
       copied: { license: "MIT", texts: upstream },
       standard: { license: "MIT", texts: [{ file: "scripts/third-party/licenses/spdx/MIT.txt" }] },
     };
-    assert.deepEqual(staleOverrides(overrides, []), [
-      "override copied: texts copied from upstream need the version they were checked against",
+    assert.deepEqual(staleOverrides(overrides, [component({ name: "copied", upstream: checked })]), [
+      `override copied: texts copied from upstream need "checked"; it is now "${checked}"`,
     ]);
+  });
+});
+
+describe("upstreamLicence", () => {
+  it("ignores layout but not wording in the package's own licence files", () => {
+    assert.equal(upstreamLicence("MIT", []), "MIT; no licence files");
+    assert.equal(upstreamLicence("", [MIT]), upstreamLicence("", [MIT.replaceAll("\n", " ")]));
+    assert.notEqual(upstreamLicence("MIT", [MIT]), upstreamLicence("MIT", [`${MIT} and others`]));
   });
 });
 
