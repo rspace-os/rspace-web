@@ -745,9 +745,14 @@ $(document).ready(function () {
     var data = { recordId: recordId };
     $.get(createURL('/workspace/editor/structuredDocument/getAutoSavedFields'),
       data, function (result) {
-        runAfterTinymceActiveEditorInitialized(function () {
+        // without TinyMCE (a user who cannot edit) there is no editor to wait for
+        if (typeof runAfterTinymceActiveEditorInitialized === 'function') {
+          runAfterTinymceActiveEditorInitialized(function () {
+            _updateAutosavedFields(result);
+          });
+        } else {
           _updateAutosavedFields(result);
-        });
+        }
       });
   }
 

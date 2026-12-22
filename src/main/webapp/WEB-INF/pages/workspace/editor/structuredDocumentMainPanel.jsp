@@ -24,13 +24,14 @@
 <link rel="stylesheet" href="<rst:assetUrl value='/styles/plugins/autocomplete.css'/>" />
 <link rel="stylesheet" href="<rst:assetUrl value='/scripts/bower_components/font-awesome/css/font-awesome.min.css'/>" />
 <rst:bundle bundle="tinymceGalleryUtils" />
-<script src="<rst:assetUrl value='/scripts/bower_components/file-saverjs/FileSaver.js'/>"></script>
-<script src="<rst:assetUrl value='/scripts/bower_components/tableexport.js/dist/js/tableexport.js'/>"></script>
-<script src="<rst:assetUrl value='/scripts/tinymce/tinymce5109/plugins/codesample/js/prism.js'/>"></script>
+<%-- Loaded on first use by coreEditor.js (code highlighting, table CSV export). --%>
+<div id="onDemandScripts" hidden
+     data-prism="<rst:assetUrl value='/scripts/tinymce/tinymce5109/plugins/codesample/js/prism.js'/>"
+     data-file-saver="<rst:assetUrl value='/scripts/bower_components/file-saverjs/FileSaver.js'/>"
+     data-table-export="<rst:assetUrl value='/scripts/bower_components/tableexport.js/dist/js/tableexport.js'/>"></div>
 <script src="<rst:assetUrl value='/scripts/bower_components/jquery-tagit/js/tag-it.min.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/bower_components/jqueryui-timepicker-addon/dist/jquery-ui-timepicker-addon.min.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/bower_components/jquery.scrollTo/jquery.scrollTo.min.js'/>"></script>
-<script src="<rst:assetUrl value='/scripts/jwplayer.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/jqueryFileTree/jqueryFileTree.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/pages/utils/autocomplete_mod.js'/>"></script>
 <script src="<rst:assetUrl value='/scripts/pages/workspace/clientUISettings.js'/>"></script>
