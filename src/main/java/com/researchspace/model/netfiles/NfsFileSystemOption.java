@@ -45,5 +45,8 @@ public enum NfsFileSystemOption {
   S3_PATH_STYLE_ACCESS_ENABLED,
 
   /** Whether users may upload files from their computer straight into the S3 filestore */
-  S3_DIRECT_UPLOAD_ENABLED
+  S3_DIRECT_UPLOAD_ENABLED,
+
+  /** Whether a generic S3 store honours conditional writes (If-None-Match); on unless "false" */
+  S3_CONDITIONAL_WRITES_ENABLED
 }

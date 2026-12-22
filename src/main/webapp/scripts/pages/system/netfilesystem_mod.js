@@ -161,6 +161,7 @@ function displayFileSystemDetailsDiv(fileSystem) {
     $('#fileSystemS3Region').val("");
     $('#fileSystemS3BucketName').val("");
     $('#fileSystemS3DirectUploadDisabled').prop('checked', true);
+    $('#fileSystemS3ConditionalWritesEnabled').prop('checked', true);
 
     if (isSambaClient) {
         $('#fileSystemSambaDomain').val(clientOptions.SAMBA_DOMAIN);
@@ -183,6 +184,9 @@ function displayFileSystemDetailsDiv(fileSystem) {
         var s3DirectUploadEnabled = clientOptions.S3_DIRECT_UPLOAD_ENABLED === 'true';
         $('#fileSystemS3DirectUploadEnabled').prop('checked', s3DirectUploadEnabled);
         $('#fileSystemS3DirectUploadDisabled').prop('checked', !s3DirectUploadEnabled);
+        var s3ConditionalWritesEnabled = clientOptions.S3_CONDITIONAL_WRITES_ENABLED !== 'false';
+        $('#fileSystemS3ConditionalWritesEnabled').prop('checked', s3ConditionalWritesEnabled);
+        $('#fileSystemS3ConditionalWritesDisabled').prop('checked', !s3ConditionalWritesEnabled);
     }
     
     var isPasswordAuth = isExistingFileSystem && fileSystem.authType === 'PASSWORD';
@@ -291,7 +295,8 @@ function saveFileSystem() {
         clientOptions = "S3_REGION=" + s3Region
             + "\nS3_BUCKET_NAME=" + s3BucketName
             + "\nS3_PATH_STYLE_ACCESS_ENABLED=" + s3PathStyleEnabled
-            + "\nS3_DIRECT_UPLOAD_ENABLED=" + $('#fileSystemS3DirectUploadEnabled').prop('checked');
+            + "\nS3_DIRECT_UPLOAD_ENABLED=" + $('#fileSystemS3DirectUploadEnabled').prop('checked')
+            + "\nS3_CONDITIONAL_WRITES_ENABLED=" + $('#fileSystemS3ConditionalWritesEnabled').prop('checked');
     }
 
     var readAllowlist = collectAllowlistValue('Read');
@@ -393,7 +398,7 @@ function refreshClientTypeRows() {
     $('.fileSystemDetailsS3Row').toggle(isS3Client);
     $('#fileSystemS3BucketName').prop('required', isS3Client);
     $('#fileSystemS3Region').prop('required', isS3Client);
-    $('.fileSystemDetailsS3PathStyleRow').toggle(isS3Client && !isS3AWSClient);
+    $('.fileSystemDetailsS3GenericRow').toggle(isS3Client && !isS3AWSClient);
 
     if (isS3Client) {
         $('#fileSystemAuthTypeNone').click();

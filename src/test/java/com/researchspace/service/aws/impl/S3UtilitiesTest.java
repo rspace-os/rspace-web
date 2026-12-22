@@ -3,6 +3,7 @@ package com.researchspace.service.aws.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -73,6 +75,44 @@ public class S3UtilitiesTest {
     S3PutUploader uploader = new S3PutUploader(mockS3Client, "bucket", "");
 
     assertTrue(uploader.apply(RSpaceTestUtils.getResource("adrenaline.smiles")).isSuccessful());
+  }
+
+  @Test
+  public void uploadNewToS3_conditionalWritesOn_asksS3ToRefuseATakenKey() {
+    assertEquals("*", putRequestSentBy(true, true).ifNoneMatch());
+  }
+
+  @Test
+  public void uploadNewToS3_conditionalWritesOff_sendsAPlainPut() {
+    assertNull(putRequestSentBy(false, true).ifNoneMatch());
+  }
+
+  @Test
+  public void uploadToS3_conditionalWritesOn_stillOverwrites() {
+    assertNull(putRequestSentBy(true, false).ifNoneMatch());
+  }
+
+  private static PutObjectRequest putRequestSentBy(boolean conditionalWrites, boolean newOnly) {
+    S3Client mockS3Client = mock(S3Client.class);
+    when(mockS3Client.putObject(any(PutObjectRequest.class), any(Path.class)))
+        .thenReturn(
+            (PutObjectResponse)
+                PutObjectResponse.builder()
+                    .sdkHttpResponse(SdkHttpResponse.builder().statusCode(200).build())
+                    .build());
+    S3UtilitiesImpl impl = s3UtilitiesWithMockClient(mockS3Client, "bucket");
+    impl.setChunkedUploadMbThreshold(1);
+    impl.setConditionalWritesEnabled(conditionalWrites);
+    File file = RSpaceTestUtils.getResource("adrenaline.smiles");
+
+    if (newOnly) {
+      impl.uploadNewToS3("", file, Map.of());
+    } else {
+      impl.uploadToS3("", file, Map.of());
+    }
+    ArgumentCaptor<PutObjectRequest> request = ArgumentCaptor.forClass(PutObjectRequest.class);
+    verify(mockS3Client).putObject(request.capture(), any(Path.class));
+    return request.getValue();
   }
 
   @Test

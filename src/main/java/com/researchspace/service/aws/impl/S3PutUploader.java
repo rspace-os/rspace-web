@@ -17,15 +17,16 @@ public class S3PutUploader extends AbstractS3Uploader implements Function<File, 
   @Getter private final Map<String, String> objectMetadata;
 
   S3PutUploader(S3Client s3Client, String s3BucketName, String s3ArchivePath) {
-    this(s3Client, s3BucketName, s3ArchivePath, Collections.emptyMap());
+    this(s3Client, s3BucketName, s3ArchivePath, Collections.emptyMap(), false);
   }
 
   S3PutUploader(
       S3Client s3Client,
       String s3BucketName,
       String s3ArchivePath,
-      Map<String, String> objectMetadata) {
-    super(s3Client, s3BucketName, s3ArchivePath);
+      Map<String, String> objectMetadata,
+      boolean newOnly) {
+    super(s3Client, s3BucketName, s3ArchivePath, newOnly);
     this.objectMetadata = ObjectUtils.defaultIfNull(objectMetadata, Collections.emptyMap());
   }
 
@@ -37,13 +38,18 @@ public class S3PutUploader extends AbstractS3Uploader implements Function<File, 
       if (!objectMetadata.isEmpty()) {
         putObjectRequestBuilder.metadata(objectMetadata);
       }
+      if (newOnly) {
+        putObjectRequestBuilder.ifNoneMatch("*");
+      }
       // integrity is checked by S3 against the CRC32 checksum the SDK sends; comparing the ETag
       // with the file's MD5 afterwards fails on SSE-KMS buckets, where the ETag is not the MD5
       return s3Client
           .putObject(putObjectRequestBuilder.build(), file.getAbsoluteFile().toPath())
           .sdkHttpResponse();
     } catch (RuntimeException e) {
-      log.error("Failed to export file to S3: {}", file.getName(), e);
+      if (!refusedAsTaken(e)) {
+        log.error("Failed to export file to S3: {}", file.getName(), e);
+      }
       throw e;
     }
   }

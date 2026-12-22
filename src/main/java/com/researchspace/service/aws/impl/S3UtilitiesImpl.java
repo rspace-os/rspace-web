@@ -70,6 +70,9 @@ public class S3UtilitiesImpl implements S3Utilities {
   @Setter(AccessLevel.PACKAGE)
   private S3Client s3Client;
 
+  @Setter(AccessLevel.PACKAGE)
+  private boolean conditionalWritesEnabled;
+
   protected void initializeS3ClientWithAwsDefaults(String s3Region, String bucketName) {
     initializeS3Client(null, s3Region, bucketName, false, null, null);
   }
@@ -146,18 +149,28 @@ public class S3UtilitiesImpl implements S3Utilities {
     return getS3Uploader(folderPath, file, metadata).apply(file);
   }
 
+  @Override
+  public SdkHttpResponse uploadNewToS3(String folderPath, File file, Map<String, String> metadata) {
+    return getS3Uploader(folderPath, file, metadata, conditionalWritesEnabled).apply(file);
+  }
+
   protected Function<File, SdkHttpResponse> getS3Uploader(String folderPath, File file) {
     return getS3Uploader(folderPath, file, Collections.emptyMap());
   }
 
   protected Function<File, SdkHttpResponse> getS3Uploader(
       String folderPath, File file, Map<String, String> metadata) {
+    return getS3Uploader(folderPath, file, metadata, false);
+  }
+
+  private Function<File, SdkHttpResponse> getS3Uploader(
+      String folderPath, File file, Map<String, String> metadata, boolean newOnly) {
     if ((file.length() <= AWS_PUT_FILE_LIMIT)
         && (chunkedUploadMbThreshold * FileUtils.ONE_MB > file.length())) {
-      return new S3PutUploader(s3Client, bucketName, folderPath, metadata);
+      return new S3PutUploader(s3Client, bucketName, folderPath, metadata, newOnly);
     }
     return new S3MultipartChunkedUploader(
-        s3Client, bucketName, folderPath, chunkedUploadMbSize, metadata);
+        s3Client, bucketName, folderPath, chunkedUploadMbSize, metadata, newOnly);
   }
 
   @Override

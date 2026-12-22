@@ -9594,6 +9594,7 @@ export default interface Resources {
           "clientIrodsZone": "iRODS Zone",
           "clientLabel": "Client Type",
           "clientS3BucketName": "Bucket Name",
+          "clientS3ConditionalWritesLabel": "Conditional Writes (If-None-Match)",
           "clientS3DirectUploadLabel": "Direct Upload",
           "clientS3Label": "S3",
           "clientS3PathStyleLabel": "Path-Style Access",

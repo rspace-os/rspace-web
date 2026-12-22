@@ -26,6 +26,7 @@ import software.amazon.awssdk.services.s3.model.CompletedMultipartUpload;
 import software.amazon.awssdk.services.s3.model.CompletedPart;
 import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
 import software.amazon.awssdk.services.s3.model.CreateMultipartUploadResponse;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.UploadPartRequest;
 import software.amazon.awssdk.services.s3.model.UploadPartResponse;
 
@@ -38,7 +39,7 @@ public class S3MultipartChunkedUploader extends AbstractS3Uploader
 
   S3MultipartChunkedUploader(
       S3Client s3Client, String s3BucketName, String s3ArchivePath, int chunkSizeMb) {
-    this(s3Client, s3BucketName, s3ArchivePath, chunkSizeMb, Collections.emptyMap());
+    this(s3Client, s3BucketName, s3ArchivePath, chunkSizeMb, Collections.emptyMap(), false);
   }
 
   S3MultipartChunkedUploader(
@@ -46,8 +47,9 @@ public class S3MultipartChunkedUploader extends AbstractS3Uploader
       String s3BucketName,
       String s3ArchivePath,
       int chunkSizeMb,
-      Map<String, String> objectMetadata) {
-    super(s3Client, s3BucketName, s3ArchivePath);
+      Map<String, String> objectMetadata,
+      boolean newOnly) {
+    super(s3Client, s3BucketName, s3ArchivePath, newOnly);
     Validate.isTrue(
         chunkSizeMb * FileUtils.ONE_MB >= AWS_MIN_CHUNK_SIZE_BYTES,
         "Chunking threshold must be >= 5Mb");
@@ -162,6 +164,7 @@ public class S3MultipartChunkedUploader extends AbstractS3Uploader
             .key(key)
             .uploadId(uploadId)
             .multipartUpload(completedMultipartUpload)
+            .ifNoneMatch(newOnly ? "*" : null)
             .build();
 
     try {
@@ -171,6 +174,10 @@ public class S3MultipartChunkedUploader extends AbstractS3Uploader
       return resp.sdkHttpResponse();
 
     } catch (Exception e) {
+      if (refusedAsTaken(e)) {
+        abort(abortRequest);
+        throw (S3Exception) e;
+      }
       log.error("Aborting:  {}", e.getMessage());
       return abort(abortRequest);
     }
