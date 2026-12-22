@@ -133,6 +133,8 @@
   "appBar": {
     "aboutRSpace": "À propos de RSpace",
     "accountMenu": "Menu du compte",
+    "accountMenuAccessible": "",
+    "accountMenuNamed": "",
     "apps": "Applications",
     "brandingAlt": "logo",
     "closeSidebar": "fermer la barre latérale",

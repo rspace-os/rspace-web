@@ -2562,6 +2562,11 @@
       "title": "Vide ({recordType})"
     },
     "errors": {
+      "invalidResultType": {
+        "body": "",
+        "recoveryLink": "",
+        "title": ""
+      },
       "performSearchFailed": "Impossible d'effectuer la recherche.",
       "searchFailed": "Échec de la recherche."
     },
