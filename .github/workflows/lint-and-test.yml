@@ -689,7 +689,10 @@ jobs:
         with:
           check_name: Spring Tests (MariaDB ${{ matrix.mariadb-version }}, shard ${{ matrix.shard }})
           comment_mode: off
-          files: build/test-results/test-shard${{ matrix.shard }}/*.xml
+          # testProduction (ProdConfigWiringTest) writes its own shard directory.
+          files: |
+            build/test-results/test-shard${{ matrix.shard }}/*.xml
+            build/test-results/testProduction-shard${{ matrix.shard }}/*.xml
 
   integration-tests:
     runs-on: ubuntu-latest
