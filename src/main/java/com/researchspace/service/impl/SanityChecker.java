@@ -71,7 +71,7 @@ public class SanityChecker extends AbstractAppInitializor {
       logEnvironmentAndProperties(); // should be first, in case something goes wrong later...
       ALL_OK =
           assertSysadmin1UserPresent()
-              && assertIsValidDeployment(context)
+              && assertIsValidDeployment()
               && assertLuceneFullTextSearchIndexFolderIsUsable();
     } catch (Throwable ex) {
       fatalStartUpLog("Exception at startup: " + ex.getMessage());
@@ -116,7 +116,7 @@ public class SanityChecker extends AbstractAppInitializor {
     log.info(sb.toString());
   }
 
-  private boolean assertIsValidDeployment(ApplicationContext context) {
+  private boolean assertIsValidDeployment() {
     // throws exception if not found
     if (properties.isCloud() && properties.isSSO()) {
       fatalStartUpLog(

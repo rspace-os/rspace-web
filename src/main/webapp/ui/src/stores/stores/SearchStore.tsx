@@ -56,14 +56,6 @@ const normaliseSavedSearches = (searches: Array<SavedSearch>): Array<SavedSearch
   }));
 };
 
-export const getContainer = async (id: Id): Promise<ContainerModel> => {
-  if (id) {
-    const { data } = await ApiService.get<ContainerAttrs>("containers", id);
-    return new ContainerModel(new MemoisedFactory(), data);
-  }
-  throw new Error("Cannot get container without id");
-};
-
 /**
  * This class models the state of the main Inventory search, as well as som
  * global state for all searches. It does NOT manage the state of the searches

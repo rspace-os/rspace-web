@@ -305,11 +305,6 @@ public class FullTextSearcherImpl implements IFullTextSearcher {
    * text search.
    */
   private List<BaseRecord> getAttachmentList(LuceneSrchCfg config, String term) throws IOException {
-    return getAttachmentList(config, term, false);
-  }
-
-  private List<BaseRecord> getAttachmentList(LuceneSrchCfg config, String term, boolean getAbsolute)
-      throws IOException {
     if (term.startsWith(SearchConstants.NATIVE_LUCENE_PREFIX)) {
       term = term.substring(2);
     }

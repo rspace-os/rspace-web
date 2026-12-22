@@ -4,7 +4,6 @@ import com.researchspace.dcd.client.DigitalCommonsDataClient;
 import com.researchspace.dcd.client.DigitalCommonsDataClientImpl;
 import com.researchspace.dcd.model.DigitalCommonDataSubmission;
 import com.researchspace.dcd.model.DigitalCommonsDataDataset;
-import com.researchspace.dcd.model.DigitalCommonsDataFile;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.IRepository;
 import com.researchspace.repository.spi.License;
@@ -65,8 +64,7 @@ public class DigitalCommonsDataRepository implements IRepository, RepositoryConf
 
       DigitalCommonsDataDataset deposition =
           digitalCommonsDataClient.createDataset(datasetReequest);
-      DigitalCommonsDataFile depositedFile =
-          digitalCommonsDataClient.depositFile(deposition, file.getName(), file);
+      digitalCommonsDataClient.depositFile(deposition, file.getName(), file);
       int planLinksNotAdded =
           addPlanLinks(deposition.getId(), submissionMetadata.getDmpIdentifiers());
       String message =
