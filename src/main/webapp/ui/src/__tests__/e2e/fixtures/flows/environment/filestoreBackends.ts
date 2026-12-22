@@ -453,9 +453,8 @@ export const test = apiTest.extend<FilestoreBackendFixtures>({
         browserContextOptions,
         async (page) => ({ client: new NetFileSystemsClient(page.request), config: new SystemConfigPage(page) }),
         async ({ client, config }) => {
-          await withIrodsHttpFlag(config, "ALLOWED", () =>
-            client.save({ ...backendConfig(to).fileSystem, name: fileSystem.name, id: fileSystemId }),
-          );
+          const save = () => client.save({ ...backendConfig(to).fileSystem, name: fileSystem.name, id: fileSystemId });
+          await (to === "irods-http" ? withIrodsHttpFlag(config, "ALLOWED", save) : save());
         },
       );
       connector = to;
@@ -471,16 +470,19 @@ export const test = apiTest.extend<FilestoreBackendFixtures>({
         fileSystemUrl: (of) => backendConfig(of).url,
       });
     } finally {
-      if (connector !== filestoreBackend) {
-        await switchIrodsConnector(filestoreBackend as IrodsBackend);
-      }
-      for (const filestore of await filestores.list()) {
-        if (names.created.has(filestore.name)) {
-          await filestores.delete(filestore.id);
+      try {
+        if (connector !== filestoreBackend) {
+          await switchIrodsConnector(filestoreBackend as IrodsBackend);
         }
-      }
-      if (rest.credentials) {
-        await filestores.logoutFromFileSystem(fileSystemId);
+      } finally {
+        for (const filestore of await filestores.list()) {
+          if (names.created.has(filestore.name)) {
+            await filestores.delete(filestore.id);
+          }
+        }
+        if (rest.credentials) {
+          await filestores.logoutFromFileSystem(fileSystemId);
+        }
       }
     }
   },

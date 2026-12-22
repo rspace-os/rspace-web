@@ -238,6 +238,7 @@ public class NfsManagerImplTest {
     return fileSystem;
   }
 
+  private static final String HTTPS = "https://irods.example.org/irods-http-api/0.7.0";
   private static final String HTTP_OPTIONS = "IRODS_HOME_DIR=/z/home/a\nIRODS_CONNECTOR=HTTP\n";
   private static final String JARGON_OPTIONS =
       "IRODS_ZONE=z\nIRODS_HOME_DIR=/z/home/a\nIRODS_AUTH=NATIVE\n";
@@ -303,17 +304,14 @@ public class NfsManagerImplTest {
 
   @Test
   void anExistingFileSystemKeepsSavingWhenItsConnectorIsUnchanged() {
-    String https = "https://irods.example.org/irods-http-api/0.7.0";
-    when(nfsDao.getNfsFileSystem(7L)).thenReturn(irodsFileSystem(7L, https, HTTP_OPTIONS));
+    when(nfsDao.getNfsFileSystem(7L)).thenReturn(irodsFileSystem(7L, HTTPS, HTTP_OPTIONS));
 
-    nfsManager.saveNfsFileSystem(irodsFileSystem(7L, https, HTTP_OPTIONS));
+    nfsManager.saveNfsFileSystem(irodsFileSystem(7L, HTTPS, HTTP_OPTIONS));
 
     verify(nfsDao).saveNfsFileSystem(any());
     verifyNoInteractions(systemPropertyPermissionManager);
     verifyNoInteractions(credentialsStore);
   }
-
-  private static final String HTTPS = "https://irods.example.org/irods-http-api/0.7.0";
 
   private void stored(NfsFileSystem fileSystem) {
     when(nfsDao.getNfsFileSystem(7L)).thenReturn(fileSystem);
@@ -381,6 +379,15 @@ public class NfsManagerImplTest {
         irodsFileSystem(7L, HTTPS, "IRODS_HOME_DIR=" + searchPath + "\nIRODS_CONNECTOR=HTTP\n");
 
     assertThat(refusedSave(incoming).getMessage()).contains("iRODS Search Path");
+  }
+
+  @Test
+  void aChangeToHttpIsRefusedForAFileSystemWithNoSearchPath() {
+    irodsHttpAvailable(true);
+    stored(irodsFileSystem(7L, "irods.example.org", JARGON_OPTIONS));
+
+    assertThat(refusedSave(irodsFileSystem(7L, HTTPS, "IRODS_CONNECTOR=HTTP\n")).getMessage())
+        .contains("iRODS Search Path");
   }
 
   @Test
@@ -466,6 +473,28 @@ public class NfsManagerImplTest {
     verify(jargonClientOfAnHttpFileSystem).closeSession();
     verify(httpClientOfAJargonFileSystem).closeSession();
     verify(jargonClientOfAJargonFileSystem, never()).closeSession();
+  }
+
+  @Test
+  void aClientThatAnotherRequestPutInPlaceOfAStaleOneIsKept() {
+    when(nfsDao.getNfsFileSystem(7L)).thenReturn(irodsFileSystem(7L, HTTPS, HTTP_OPTIONS));
+    IRODSClient stale = mock(IRODSClient.class);
+    IrodsHttpClient fresh = mock(IrodsHttpClient.class);
+    Map<Long, NfsClient> nfsClients =
+        new HashMap<>() {
+          @Override
+          public NfsClient get(Object key) {
+            // another tab logs in again right after this request has read the stale client
+            return super.put(7L, fresh);
+          }
+        };
+    nfsClients.put(7L, stale);
+
+    nfsManager.logoutClientsOfAnotherConnector(nfsClients);
+
+    assertThat(nfsClients).containsEntry(7L, fresh);
+    verify(fresh, never()).closeSession();
+    verify(stale).closeSession();
   }
 
   @Test

@@ -17,6 +17,8 @@ test.describe("iRODS connector change", { tag: tags.SYSTEM }, () => {
     pageGallery,
     pageWorkspace,
   }) => {
+    // two connector changes, each through the sysadmin config page, plus legacy logins and downloads
+    test.slow();
     const { seededFolderPath, dataset, linkedFolderPath, credentials, createFilestore } = flowFilestore;
     const { sampleFile, sampleFolders, entries } = dataset;
     if (!credentials) {

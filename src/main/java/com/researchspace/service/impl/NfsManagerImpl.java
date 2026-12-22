@@ -367,7 +367,9 @@ public class NfsManagerImpl implements NfsManager {
           (client instanceof IrodsHttpClient && !fileSystem.usesIrodsHttpApi())
               || (client instanceof IRODSClient && fileSystem.usesIrodsHttpApi());
       if (stale) {
-        logoutFromNfs(id, nfsClients);
+        // removes only the client checked above: another tab may have logged in again since
+        nfsClients.remove(id, client);
+        client.closeSession();
       }
     }
   }

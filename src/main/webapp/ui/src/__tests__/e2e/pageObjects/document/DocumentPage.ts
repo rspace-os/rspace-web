@@ -71,8 +71,10 @@ export class DocumentPage extends BasePage {
   async downloadFilestoreLink(name: string, { loginWith }: { loginWith: FilestoreCredentials }): Promise<Download> {
     const details = await this.openFilestoreLink(name);
     await details.root.getByRole("button", { name: "Download" }).click();
-    const download = this.page.waitForEvent("download");
-    await this.legacyFilestoreLogin.login(loginWith);
+    const [download] = await Promise.all([
+      this.page.waitForEvent("download"),
+      this.legacyFilestoreLogin.login(loginWith),
+    ]);
     return download;
   }
 
