@@ -20,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  PENTEST_REF: "fea78d84bf8b619624cdcc247b7c7ec5dfc10935"
+  PENTEST_REF: "8bb167839406dd32ec1ae4403188df85d6fc566a"
   PLAN: quick-release
   REPORT_DIR: reports
   # Internal Docker network shared by RSpace, MariaDB, and ZAP only.
