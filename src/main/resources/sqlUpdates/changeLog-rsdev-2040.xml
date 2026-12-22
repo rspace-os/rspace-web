@@ -1,0 +1,372 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.0.xsd">
+
+  <!-- RSDEV-2040. Envers reads each historical Inventory collection with
+       "where <parent>_id = ? and REV = (select max(REV) ... where id = e.id and REV <= ?)".
+       The _AUD tables were indexed only on (id, REV) and REV, so every such read scanned the
+       whole table. One changeset per index: the precondition skips a column that already has
+       an index on exactly that column (whatever its name), and a missing table or column makes
+       the ALTER fail instead of being marked as run. ALGORITHM=INPLACE, LOCK=NONE keeps the
+       tables writable during the build and fails rather than copying the table at startup.
+       Liquibase also rolls back changesets marked as run and checks no preconditions on rollback,
+       so each rollback drops its index only when DATABASECHANGELOG records the changeset as
+       EXECUTED, never an equivalent index that existed before the upgrade. -->
+
+  <changeSet id="2026-12-10-rsdev2040-Barcode_AUD-sample_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="Barcode_AUD" columnNames="sample_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index Barcode_AUD.sample_id for Envers collection reads</comment>
+    <sql>ALTER TABLE Barcode_AUD ADD INDEX idx_Barcode_AUD_sample_id (sample_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-Barcode_AUD-sample_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE Barcode_AUD DROP INDEX idx_Barcode_AUD_sample_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-Barcode_AUD-subSample_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="Barcode_AUD" columnNames="subSample_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index Barcode_AUD.subSample_id for Envers collection reads</comment>
+    <sql>ALTER TABLE Barcode_AUD ADD INDEX idx_Barcode_AUD_subSample_id (subSample_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-Barcode_AUD-subSample_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE Barcode_AUD DROP INDEX idx_Barcode_AUD_subSample_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-Barcode_AUD-container_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="Barcode_AUD" columnNames="container_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index Barcode_AUD.container_id for Envers collection reads</comment>
+    <sql>ALTER TABLE Barcode_AUD ADD INDEX idx_Barcode_AUD_container_id (container_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-Barcode_AUD-container_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE Barcode_AUD DROP INDEX idx_Barcode_AUD_container_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-Barcode_AUD-instrumentEntity_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="Barcode_AUD" columnNames="instrumentEntity_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index Barcode_AUD.instrumentEntity_id for Envers collection reads</comment>
+    <sql>ALTER TABLE Barcode_AUD ADD INDEX idx_Barcode_AUD_instrumentEntity_id (instrumentEntity_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-Barcode_AUD-instrumentEntity_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE Barcode_AUD DROP INDEX idx_Barcode_AUD_instrumentEntity_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-DigitalObjectIdentifier_AUD-sample_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="DigitalObjectIdentifier_AUD" columnNames="sample_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index DigitalObjectIdentifier_AUD.sample_id for Envers collection reads</comment>
+    <sql>ALTER TABLE DigitalObjectIdentifier_AUD ADD INDEX idx_DigitalObjectIdentifier_AUD_sample_id (sample_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-DigitalObjectIdentifier_AUD-sample_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE DigitalObjectIdentifier_AUD DROP INDEX idx_DigitalObjectIdentifier_AUD_sample_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-DigitalObjectIdentifier_AUD-subSample_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="DigitalObjectIdentifier_AUD" columnNames="subSample_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index DigitalObjectIdentifier_AUD.subSample_id for Envers collection reads</comment>
+    <sql>ALTER TABLE DigitalObjectIdentifier_AUD ADD INDEX idx_DigitalObjectIdentifier_AUD_subSample_id (subSample_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-DigitalObjectIdentifier_AUD-subSample_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE DigitalObjectIdentifier_AUD DROP INDEX idx_DigitalObjectIdentifier_AUD_subSample_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-DigitalObjectIdentifier_AUD-container_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="DigitalObjectIdentifier_AUD" columnNames="container_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index DigitalObjectIdentifier_AUD.container_id for Envers collection reads</comment>
+    <sql>ALTER TABLE DigitalObjectIdentifier_AUD ADD INDEX idx_DigitalObjectIdentifier_AUD_container_id (container_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-DigitalObjectIdentifier_AUD-container_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE DigitalObjectIdentifier_AUD DROP INDEX idx_DigitalObjectIdentifier_AUD_container_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-DigitalObjectIdentifier_AUD-instrumentEntity_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="DigitalObjectIdentifier_AUD" columnNames="instrumentEntity_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index DigitalObjectIdentifier_AUD.instrumentEntity_id for Envers collection reads</comment>
+    <sql>ALTER TABLE DigitalObjectIdentifier_AUD ADD INDEX idx_DigitalObjectIdentifier_AUD_instrumentEntity_id (instrumentEntity_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-DigitalObjectIdentifier_AUD-instrumentEntity_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE DigitalObjectIdentifier_AUD DROP INDEX idx_DigitalObjectIdentifier_AUD_instrumentEntity_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-ExtraField_AUD-sample_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="ExtraField_AUD" columnNames="sample_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index ExtraField_AUD.sample_id for Envers collection reads</comment>
+    <sql>ALTER TABLE ExtraField_AUD ADD INDEX idx_ExtraField_AUD_sample_id (sample_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-ExtraField_AUD-sample_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE ExtraField_AUD DROP INDEX idx_ExtraField_AUD_sample_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-ExtraField_AUD-subSample_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="ExtraField_AUD" columnNames="subSample_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index ExtraField_AUD.subSample_id for Envers collection reads</comment>
+    <sql>ALTER TABLE ExtraField_AUD ADD INDEX idx_ExtraField_AUD_subSample_id (subSample_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-ExtraField_AUD-subSample_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE ExtraField_AUD DROP INDEX idx_ExtraField_AUD_subSample_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-ExtraField_AUD-container_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="ExtraField_AUD" columnNames="container_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index ExtraField_AUD.container_id for Envers collection reads</comment>
+    <sql>ALTER TABLE ExtraField_AUD ADD INDEX idx_ExtraField_AUD_container_id (container_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-ExtraField_AUD-container_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE ExtraField_AUD DROP INDEX idx_ExtraField_AUD_container_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-ExtraField_AUD-instrumentEntity_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="ExtraField_AUD" columnNames="instrumentEntity_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index ExtraField_AUD.instrumentEntity_id for Envers collection reads</comment>
+    <sql>ALTER TABLE ExtraField_AUD ADD INDEX idx_ExtraField_AUD_instrumentEntity_id (instrumentEntity_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-ExtraField_AUD-instrumentEntity_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE ExtraField_AUD DROP INDEX idx_ExtraField_AUD_instrumentEntity_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-InventoryFile_AUD-sample_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="InventoryFile_AUD" columnNames="sample_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index InventoryFile_AUD.sample_id for Envers collection reads</comment>
+    <sql>ALTER TABLE InventoryFile_AUD ADD INDEX idx_InventoryFile_AUD_sample_id (sample_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-InventoryFile_AUD-sample_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE InventoryFile_AUD DROP INDEX idx_InventoryFile_AUD_sample_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-InventoryFile_AUD-subSample_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="InventoryFile_AUD" columnNames="subSample_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index InventoryFile_AUD.subSample_id for Envers collection reads</comment>
+    <sql>ALTER TABLE InventoryFile_AUD ADD INDEX idx_InventoryFile_AUD_subSample_id (subSample_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-InventoryFile_AUD-subSample_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE InventoryFile_AUD DROP INDEX idx_InventoryFile_AUD_subSample_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-InventoryFile_AUD-container_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="InventoryFile_AUD" columnNames="container_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index InventoryFile_AUD.container_id for Envers collection reads</comment>
+    <sql>ALTER TABLE InventoryFile_AUD ADD INDEX idx_InventoryFile_AUD_container_id (container_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-InventoryFile_AUD-container_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE InventoryFile_AUD DROP INDEX idx_InventoryFile_AUD_container_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-InventoryFile_AUD-instrumentEntity_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="InventoryFile_AUD" columnNames="instrumentEntity_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index InventoryFile_AUD.instrumentEntity_id for Envers collection reads</comment>
+    <sql>ALTER TABLE InventoryFile_AUD ADD INDEX idx_InventoryFile_AUD_instrumentEntity_id (instrumentEntity_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-InventoryFile_AUD-instrumentEntity_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE InventoryFile_AUD DROP INDEX idx_InventoryFile_AUD_instrumentEntity_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-InventoryFile_AUD-inventoryEntityField_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="InventoryFile_AUD" columnNames="inventoryEntityField_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index InventoryFile_AUD.inventoryEntityField_id for Envers collection reads</comment>
+    <sql>ALTER TABLE InventoryFile_AUD ADD INDEX idx_InventoryFile_AUD_inventoryEntityField_id (inventoryEntityField_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-InventoryFile_AUD-inventoryEntityField_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE InventoryFile_AUD DROP INDEX idx_InventoryFile_AUD_inventoryEntityField_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-InventoryEntityField_AUD-sample_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="InventoryEntityField_AUD" columnNames="sample_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index InventoryEntityField_AUD.sample_id for Envers collection reads</comment>
+    <sql>ALTER TABLE InventoryEntityField_AUD ADD INDEX idx_InventoryEntityField_AUD_sample_id (sample_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-InventoryEntityField_AUD-sample_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE InventoryEntityField_AUD DROP INDEX idx_InventoryEntityField_AUD_sample_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-InventoryEntityField_AUD-instrumentEntity_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="InventoryEntityField_AUD" columnNames="instrumentEntity_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index InventoryEntityField_AUD.instrumentEntity_id for Envers collection reads</comment>
+    <sql>ALTER TABLE InventoryEntityField_AUD ADD INDEX idx_InventoryEntityField_AUD_instrumentEntity_id (instrumentEntity_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-InventoryEntityField_AUD-instrumentEntity_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE InventoryEntityField_AUD DROP INDEX idx_InventoryEntityField_AUD_instrumentEntity_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-SubSample_AUD-sample_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="SubSample_AUD" columnNames="sample_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index SubSample_AUD.sample_id for Envers collection reads</comment>
+    <sql>ALTER TABLE SubSample_AUD ADD INDEX idx_SubSample_AUD_sample_id (sample_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-SubSample_AUD-sample_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE SubSample_AUD DROP INDEX idx_SubSample_AUD_sample_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-SubSampleNote_AUD-subSample_id" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="SubSampleNote_AUD" columnNames="subSample_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index SubSampleNote_AUD.subSample_id for Envers collection reads</comment>
+    <sql>ALTER TABLE SubSampleNote_AUD ADD INDEX idx_SubSampleNote_AUD_subSample_id (subSample_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-SubSampleNote_AUD-subSample_id' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE SubSampleNote_AUD DROP INDEX idx_SubSampleNote_AUD_subSample_id', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+  <changeSet id="2026-12-10-rsdev2040-RecordGroupSharing-sharee-shared" context="run" author="tchoi">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="RecordGroupSharing" columnNames="sharee_id, shared_id"/>
+      </not>
+    </preConditions>
+    <comment>RSDEV-2040: index RecordGroupSharing on (sharee_id, shared_id). sharee points at the
+      TABLE_PER_CLASS root of User and Group, so it has no foreign key and so no automatic index,
+      and every "shared with me" and group-share lookup filters on it.</comment>
+    <sql>ALTER TABLE RecordGroupSharing ADD INDEX idx_RecordGroupSharing_sharee_shared (sharee_id, shared_id), ALGORITHM=INPLACE, LOCK=NONE;</sql>
+    <rollback>
+      <sql>
+        SET @rsdev2040_rollback = IF(EXISTS(SELECT 1 FROM DATABASECHANGELOG WHERE ID = '2026-12-10-rsdev2040-RecordGroupSharing-sharee-shared' AND AUTHOR = 'tchoi' AND EXECTYPE = 'EXECUTED'), 'ALTER TABLE RecordGroupSharing DROP INDEX idx_RecordGroupSharing_sharee_shared', 'DO 0');
+        EXECUTE IMMEDIATE @rsdev2040_rollback;
+      </sql>
+    </rollback>
+  </changeSet>
+
+</databaseChangeLog>
