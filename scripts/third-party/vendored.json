@@ -874,30 +874,6 @@
         }
       ]
     },
-    "org.swinglabs:pdf-renderer": {
-      "license": "LGPL-2.1-or-later",
-      "texts": [
-        {
-          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
-        }
-      ]
-    },
-    "org.jfree:jfreechart": {
-      "license": "LGPL-2.1-or-later",
-      "texts": [
-        {
-          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
-        }
-      ]
-    },
-    "org.jfree:jcommon": {
-      "license": "LGPL-2.1-or-later",
-      "texts": [
-        {
-          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
-        }
-      ]
-    },
     "com.github.rspace-os:snapgene-java-client": {
       "license": "AGPL-3.0",
       "texts": [
@@ -955,51 +931,21 @@
       ]
     },
     "com.github.librepdf:openpdf": {
-      "license": "MPL-2.0 OR LGPL-2.1-or-later",
+      "license": "(MPL-2.0 OR LGPL-2.1-or-later) AND Apache-2.0",
+      "checked": "GNU Lesser General Public License (LGPL), Version 2.1, Mozilla Public License Version 2.0; 3 licence files 8ecfbb2e",
+      "source": "https://raw.githubusercontent.com/LibrePDF/OpenPDF/2.0.5/openpdf/src/main/resources/META-INF/misc_licenses.txt",
       "texts": [
         {
           "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
-        }
-      ]
-    },
-    "com.github.librepdf.openpdf:openpdf": {
-      "license": "MPL-2.0 OR LGPL-2.1-or-later",
-      "checked": "Other; 3 licence files 8ecfbb2e",
-      "texts": [
+        },
         {
-          "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
+          "file": "scripts/third-party/licenses/spdx/LGPL-2.1-or-later.txt"
+        },
+        {
+          "file": "scripts/third-party/licenses/spdx/Apache-2.0.txt"
         },
         {
           "file": "scripts/third-party/licenses/openpdf-misc-licenses.txt"
-        }
-      ],
-      "source": "https://raw.githubusercontent.com/LibrePDF/OpenPDF/2.0.5/openpdf/src/main/resources/META-INF/misc_licenses.txt"
-    },
-    "com.github.librepdf.openpdf:openpdf-fonts-extra": {
-      "license": "(MPL-2.0 OR LGPL-2.1-or-later) AND OFL-1.1",
-      "checked": "Other; 1 licence file b62ab3bd",
-      "texts": [
-        {
-          "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
-        },
-        {
-          "file": "scripts/third-party/licenses/openpdf-liberation-fonts.txt"
-        }
-      ]
-    },
-    "com.github.librepdf.openpdf:pdf-swing": {
-      "license": "MPL-2.0 OR LGPL-2.1-or-later",
-      "texts": [
-        {
-          "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
-        }
-      ]
-    },
-    "com.github.librepdf.openpdf:pdf-toolbox": {
-      "license": "MPL-2.0 OR LGPL-2.1-or-later",
-      "texts": [
-        {
-          "file": "scripts/third-party/licenses/spdx/MPL-2.0.txt"
         }
       ]
     },
