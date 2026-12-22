@@ -6138,6 +6138,7 @@ components:
         values:
           type: array
           nullable: true
+          maxItems: 1000
           description: |
             For `IS_ANY_OF` and `IS_NONE_OF`, options of the source field, each listed once and as
             the raw option text; required and non-empty. For `HAS_VALUE` and `HAS_NO_VALUE`, omit it
