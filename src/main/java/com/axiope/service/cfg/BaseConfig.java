@@ -395,12 +395,10 @@ public abstract class BaseConfig {
   }
 
   /**
-   * Create a new repository adapter per request. <br>
-   * The name is created from appName+'Repository' as IRepository beans are created on-demand at
-   * export time.
+   * The name is created from appName+'Repository', as {@link RepositoryFactory} looks up
+   * IRepository beans by name at export time.
    */
   @Bean(name = "dataverseRepository")
-  @Scope(value = WebApplicationContext.SCOPE_REQUEST)
   public IRepository dataverseRepository() {
     DataverseRSpaceRepository repo = new DataverseRSpaceRepository();
     repo.setConfigurer(dataverseRepoConfigurer());
