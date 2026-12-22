@@ -375,7 +375,7 @@ dependencies {
   implementation 'io.jsonwebtoken:jjwt-api:0.11.2'
   implementation 'io.jsonwebtoken:jjwt-impl:0.11.2'
   implementation 'io.jsonwebtoken:jjwt-jackson:0.11.2'
-  implementation 'com.github.rspace-os:dataverse-client-java:3.0.0'
+  implementation 'com.github.rspace-os:dataverse-client-java:3.0.1'
   // Pinned for the Dataverse adapter jar's conflicting transitive versions. Nothing depends on it
   // since that adapter's code moved into this repository; removing it changes the WAR's contents.
   implementation 'org.codehaus.woodstox:wstx-asl:3.2.6'
