@@ -100,4 +100,37 @@ public class FieldDaoHibernate extends GenericDaoHibernate<Field, Long> implemen
         .setParameter("fieldId", permanent.getId())
         .executeUpdate();
   }
+
+  @Override
+  public Long getLowestAutosaveLogId() {
+    return getAutosaveLogIdBound("min");
+  }
+
+  @Override
+  public Long getHighestAutosaveLogId() {
+    return getAutosaveLogIdBound("max");
+  }
+
+  private Long getAutosaveLogIdBound(String function) {
+    Number id =
+        (Number)
+            getSession()
+                .createNativeQuery("select " + function + "(id) from FieldAutosaveLog")
+                .addSynchronizedQuerySpace("FieldAutosaveLog")
+                .uniqueResult();
+    return id == null ? null : id.longValue();
+  }
+
+  @Override
+  public int deleteAutosaveLogsCreatedBefore(long fromId, long toIdExclusive, Instant cutoff) {
+    return getSession()
+        .createNativeQuery(
+            "delete from FieldAutosaveLog where id >= :fromId and id < :toId"
+                + " and creationDate < :cutoff")
+        .addSynchronizedQuerySpace("FieldAutosaveLog")
+        .setParameter("fromId", fromId)
+        .setParameter("toId", toIdExclusive)
+        .setParameter("cutoff", cutoff)
+        .executeUpdate();
+  }
 }
