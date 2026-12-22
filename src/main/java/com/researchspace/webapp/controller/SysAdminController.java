@@ -77,7 +77,6 @@ import java.util.Set;
 import java.util.concurrent.Future;
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.RandomStringUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
 import org.apache.shiro.authz.AuthorizationException;
 import org.jetbrains.annotations.NotNull;
@@ -114,6 +113,10 @@ public class SysAdminController extends BaseController {
   static final String UNKNOWN = "Unknown";
   protected static final String REDIRECT_SYSTEM_COMMUNITY_LIST = "redirect:/community/admin/list";
   protected static final String SYSTEM_CREATE_COMMUNITY_VIEW = "system/createCommunity";
+
+  /** The autocomplete shows 10 users; 11 keeps the response size it has had since RSPAC-1252. */
+  private static final int AUTOCOMPLETE_LIMIT = 11;
+
   @Autowired private SystemPropertyPermissionManager systemPropertyPermissionManager;
   private @Autowired PermissionFactory permFac;
   private @Autowired UserDeletionManager userDeletionMgr;
@@ -861,27 +864,10 @@ public class SysAdminController extends BaseController {
   @ResponseBody
   public AjaxReturnObject<List<UserBasicInfo>> getAllUsers(
       Principal principal, @RequestParam(value = "term") String term) {
-
     User subject = userManager.getAuthenticatedUserInSession();
-    List<User> users = new ArrayList<>();
-    if (subject.hasRole(Role.SYSTEM_ROLE)) {
-      users = userManager.getAll();
-    } else if (subject.hasRole(Role.ADMIN_ROLE)) {
-      users = userManager.getAllUsersInAdminsCommunity(principal.getName());
-    }
-    if (StringUtils.isNotEmpty(term)) {
-      List<User> matchingUsers = userManager.searchUsers(term);
-      users.retainAll(matchingUsers);
-    }
-
-    List<UserBasicInfo> userInfos = new ArrayList<>();
-    for (User user : users) {
-      userInfos.add(user.toBasicInfo());
-      if (userInfos.size() > 10) {
-        break; // autocomplete displays only 10 users, so no need for more (RSPAC-1252)
-      }
-    }
-    return new AjaxReturnObject<List<UserBasicInfo>>(userInfos, null);
+    return new AjaxReturnObject<>(
+        userManager.searchRunAsCandidates(subject, principal.getName(), term, AUTOCOMPLETE_LIMIT),
+        null);
   }
 
   /**

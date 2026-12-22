@@ -45,6 +45,7 @@ import java.util.Date;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import org.apache.commons.lang3.StringUtils;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
@@ -891,14 +892,14 @@ public class UserManagerTest extends SpringTransactionalTest {
   private record Work(
       List<UserBasicInfo> result, long statements, long userLoads, long userGroupLoads) {}
 
-  private Work measure(User subject, String term) {
+  private Work measure(User subject, Function<User, List<UserBasicInfo>> call) {
     User fresh = reload(subject);
     Statistics stats = sessionFactory.getStatistics();
     boolean wasEnabled = stats.isStatisticsEnabled();
     stats.setStatisticsEnabled(true);
     stats.clear();
     try {
-      List<UserBasicInfo> result = userMgr.searchViewableUsers(fresh, term, AUTOCOMPLETE_LIMIT);
+      List<UserBasicInfo> result = call.apply(fresh);
       return new Work(
           result,
           stats.getPrepareStatementCount(),
@@ -918,9 +919,11 @@ public class UserManagerTest extends SpringTransactionalTest {
   }
 
   private void assertBoundedWork(User subject, String key, int statements, Runnable growScope) {
-    Work small = measure(subject, key);
+    Function<User, List<UserBasicInfo>> call =
+        fresh -> userMgr.searchViewableUsers(fresh, key, AUTOCOMPLETE_LIMIT);
+    Work small = measure(subject, call);
     growScope.run();
-    Work large = measure(subject, key);
+    Work large = measure(subject, call);
     for (Work work : List.of(small, large)) {
       assertEquals(0, work.userLoads());
       assertEquals(0, work.userGroupLoads());
@@ -979,5 +982,191 @@ public class UserManagerTest extends SpringTransactionalTest {
           }
           grpdao.save(reloaded);
         });
+  }
+
+  // searchRunAsCandidates (RSDEV-2087): run-as user autocomplete
+
+  /** The run-as autocomplete algorithm before RSDEV-2087, used as the oracle. */
+  private List<UserBasicInfo> oldRunAsCandidates(User subject, String term) {
+    List<User> users = new ArrayList<>();
+    if (subject.hasRole(Role.SYSTEM_ROLE)) {
+      users = new ArrayList<>(userMgr.getAll());
+    } else if (subject.hasRole(Role.ADMIN_ROLE)) {
+      users = userMgr.getAllUsersInAdminsCommunity(subject.getUsername());
+    }
+    if (StringUtils.isNotEmpty(term)) {
+      users.retainAll(userMgr.searchUsers(term));
+    }
+    return users.stream().limit(AUTOCOMPLETE_LIMIT).map(User::toBasicInfo).collect(toList());
+  }
+
+  private List<UserBasicInfo> runAsCandidates(User subject, String term) {
+    return userMgr.searchRunAsCandidates(
+        reload(subject), subject.getUsername(), term, AUTOCOMPLETE_LIMIT);
+  }
+
+  /** Same users and fields as before; the order changed, so terms match at most 11 users. */
+  private void assertRunAsMatchesOldAlgorithm(User subject, String term) {
+    List<String> expected = rows(oldRunAsCandidates(reload(subject), term));
+    assertThat(expected).as("term: " + term).hasSizeLessThan(AUTOCOMPLETE_LIMIT);
+    assertThat(rows(runAsCandidates(subject, term)))
+        .as("term: " + term)
+        .containsExactlyInAnyOrderElementsOf(expected);
+  }
+
+  @Test
+  public void runAsCandidatesMatchOldAlgorithm() {
+    ScopeFixture fx = new ScopeFixture();
+    List<String> terms = fx.terms.stream().filter(StringUtils::isNotEmpty).collect(toList());
+    for (String term : terms) {
+      assertRunAsMatchesOldAlgorithm(fx.sysadmin, term);
+      assertRunAsMatchesOldAlgorithm(fx.admin, term);
+    }
+    assertThat(runAsCandidates(fx.sysadmin, fx.key))
+        .extracting(UserBasicInfo::getUsername)
+        .contains(fx.disabled.getUsername(), fx.outOfScope.getUsername(), fx.tagOnly.getUsername());
+    assertThat(runAsCandidates(fx.sysadmin, "rspace anonymous"))
+        .extracting(UserBasicInfo::getUsername)
+        .contains(RecordGroupSharing.ANONYMOUS_USER);
+    assertThat(runAsCandidates(fx.admin, fx.key))
+        .extracting(UserBasicInfo::getUsername)
+        .contains(fx.disabled.getUsername(), fx.pi.getUsername())
+        .doesNotContain(fx.outOfScope.getUsername());
+    // a multi-role user, so the field comparison covers comma-joined role names
+    assertThat(runAsCandidates(fx.admin, fx.pi.getLastName()))
+        .extracting(UserBasicInfo::getRole)
+        .containsExactly("ROLE_PI,ROLE_USER");
+  }
+
+  @Test
+  public void runAsCandidatesRejectShortOrBlankTerm() {
+    ScopeFixture fx = new ScopeFixture();
+    String expected =
+        assertThrows(IllegalArgumentException.class, () -> userMgr.searchUsers("ab")).getMessage();
+    for (User subject : List.of(fx.sysadmin, fx.admin, fx.mixedCase)) {
+      for (String term : List.of("ab", "   ")) {
+        User fresh = reload(subject);
+        IllegalArgumentException thrown =
+            assertThrows(
+                IllegalArgumentException.class,
+                () ->
+                    userMgr.searchRunAsCandidates(
+                        fresh, fresh.getUsername(), term, AUTOCOMPLETE_LIMIT));
+        assertEquals(expected, thrown.getMessage());
+      }
+    }
+  }
+
+  @Test
+  public void runAsCandidatesForAdminWithoutAdminRoleInDatabase() {
+    ScopeFixture fx = new ScopeFixture();
+    User sessionAdmin = reload(fx.admin);
+    clearSessionAndEvictAll();
+    User dbAdmin = userDao.get(fx.admin.getId());
+    dbAdmin.addRole(roleManager.getRole(Constants.USER_ROLE));
+    assertTrue(dbAdmin.removeRole(roleManager.getRole(Constants.ADMIN_ROLE)));
+    userDao.save(dbAdmin);
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+    assertTrue(sessionAdmin.hasRole(Role.ADMIN_ROLE));
+
+    for (String term : Arrays.asList(null, fx.key)) {
+      IllegalArgumentException before =
+          assertThrows(
+              IllegalArgumentException.class, () -> oldRunAsCandidates(sessionAdmin, term));
+      IllegalArgumentException after =
+          assertThrows(
+              IllegalArgumentException.class,
+              () ->
+                  userMgr.searchRunAsCandidates(
+                      sessionAdmin, sessionAdmin.getUsername(), term, AUTOCOMPLETE_LIMIT));
+      assertEquals("User must be an admin", after.getMessage());
+      assertEquals(before.getMessage(), after.getMessage());
+    }
+  }
+
+  @Test
+  public void runAsCandidatesCommunityComesFromPrincipalNotSessionUser() {
+    ScopeFixture fx = new ScopeFixture();
+    User otherAdmin = createAndSaveAdminUser();
+    User otherPi = fixtureUser("pi", "otherpi" + fx.key, Constants.PI_ROLE);
+    User otherMember = fixtureUser("othermember" + fx.key);
+    Group otherGroup = labGroup(otherPi, otherMember);
+    Community otherCommunity =
+        createAndSaveCommunity(otherAdmin, getRandomAlphabeticString("mfxo"));
+    logoutAndLoginAs(otherAdmin);
+    communityMgr.addGroupToCommunity(otherGroup.getId(), otherCommunity.getId(), otherAdmin);
+    flushDatabaseState();
+
+    // session user fx.admin, request principal otherAdmin, as after a run-as switch
+    List<UserBasicInfo> found =
+        userMgr.searchRunAsCandidates(
+            reload(fx.admin), otherAdmin.getUsername(), fx.key, AUTOCOMPLETE_LIMIT);
+    assertThat(found)
+        .extracting(UserBasicInfo::getUsername)
+        .containsExactlyInAnyOrder(otherPi.getUsername(), otherMember.getUsername());
+  }
+
+  @Test
+  public void runAsCandidatesForAdminWithoutCommunityIsEmpty() {
+    User admin = createAndSaveAdminUser();
+    fixtureUser("nocomm" + newKey());
+    for (String term : Arrays.asList(null, "nocomm")) {
+      assertThat(oldRunAsCandidates(reload(admin), term)).isEmpty();
+      assertThat(runAsCandidates(admin, term)).isEmpty();
+    }
+  }
+
+  @Test
+  public void runAsCandidatesForPlainUserIsEmpty() {
+    String key = newKey();
+    User user = fixtureUser("plain" + key);
+    User pi = fixtureUser("pi", "pi" + key, Constants.PI_ROLE);
+    for (User subject : List.of(user, pi)) {
+      for (String term : Arrays.asList(null, key)) {
+        assertThat(oldRunAsCandidates(reload(subject), term)).isEmpty();
+        assertThat(runAsCandidates(subject, term)).isEmpty();
+      }
+    }
+  }
+
+  private Work measureRunAs(User subject, String term) {
+    return measure(
+        subject,
+        fresh ->
+            userMgr.searchRunAsCandidates(fresh, fresh.getUsername(), term, AUTOCOMPLETE_LIMIT));
+  }
+
+  private void assertRunAsWork(Work work, int statements, int results) {
+    assertEquals(0, work.userLoads());
+    assertEquals(0, work.userGroupLoads());
+    assertEquals(statements, work.statements());
+    assertThat(work.result()).hasSize(results);
+  }
+
+  @Test
+  public void runAsCandidatesLoadNoUserEntities() {
+    String key = newKey();
+    User sysadmin = createAndSaveSysadminUser();
+    User admin = createAndSaveAdminUser();
+    User pi = fixtureUser("pi", "pi" + key, Constants.PI_ROLE);
+    List<User> matching = matchingUsers(key, 30);
+    matching.get(0).setEnabled(false);
+    userDao.save(matching.get(0));
+    Group group = labGroup(pi, matching.toArray(new User[0]));
+    Community community = createAndSaveCommunity(admin, getRandomAlphabeticString("mfxc"));
+    logoutAndLoginAs(admin);
+    communityMgr.addGroupToCommunity(group.getId(), community.getId(), admin);
+    String noMatch = "nomatch" + key;
+
+    // page and roles; no roles query for an empty page
+    assertRunAsWork(measureRunAs(sysadmin, key), 2, AUTOCOMPLETE_LIMIT);
+    assertRunAsWork(measureRunAs(sysadmin, noMatch), 1, 0);
+    // role check and community lookup, then page and roles
+    assertRunAsWork(measureRunAs(admin, key), 4, AUTOCOMPLETE_LIMIT);
+    assertRunAsWork(measureRunAs(admin, noMatch), 3, 0);
+    // role check and community lookup only
+    assertRunAsWork(measureRunAs(createAndSaveAdminUser(), key), 2, 0);
+    assertRunAsWork(measureRunAs(pi, key), 0, 0);
   }
 }
