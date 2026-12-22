@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.api.v1.controller.GalleryFilestoresCredentialsStore;
 import com.researchspace.dao.NfsDao;
 import com.researchspace.model.User;
 import com.researchspace.model.field.LocalizedIOException;
@@ -29,6 +30,8 @@ import com.researchspace.netfiles.NfsClient;
 import com.researchspace.netfiles.NfsException;
 import com.researchspace.netfiles.NfsFactory;
 import com.researchspace.netfiles.NfsRSpaceProvidedAuthentication;
+import com.researchspace.netfiles.irods.IRODSClient;
+import com.researchspace.netfiles.irods.IrodsHttpClient;
 import com.researchspace.netfiles.s3.S3NfsClient;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
@@ -61,6 +64,7 @@ public class NfsManagerImplTest {
   @Mock private NfsDao nfsDao;
   @Mock private NfsFactory nfsFactory;
   @Mock private SystemPropertyPermissionManager systemPropertyPermissionManager;
+  @Mock private GalleryFilestoresCredentialsStore credentialsStore;
 
   @InjectMocks private NfsManagerImpl nfsManager;
 
@@ -297,34 +301,6 @@ public class NfsManagerImplTest {
     verifyNoInteractions(systemPropertyPermissionManager);
   }
 
-  @ParameterizedTest
-  @CsvSource({"true, false", "false, true"})
-  void theConnectorOfAnExistingFileSystemCannotChange(
-      boolean storedIsHttp, boolean incomingIsHttp) {
-    String https = "https://irods.example.org/irods-http-api/0.7.0";
-    when(nfsDao.getNfsFileSystem(7L))
-        .thenReturn(irodsFileSystem(7L, https, storedIsHttp ? HTTP_OPTIONS : JARGON_OPTIONS));
-    NfsFileSystem incoming =
-        irodsFileSystem(7L, https, incomingIsHttp ? HTTP_OPTIONS : JARGON_OPTIONS);
-
-    IllegalArgumentException refused =
-        assertThrows(IllegalArgumentException.class, () -> nfsManager.saveNfsFileSystem(incoming));
-
-    assertThat(refused.getMessage()).contains("cannot be changed after the file system is added");
-    verify(nfsDao, never()).saveNfsFileSystem(any());
-  }
-
-  @Test
-  void aFileSystemOfAnotherClientTypeCannotBecomeAnHttpApiOneOnEdit() {
-    NfsFileSystem stored = irodsFileSystem(7L, "sftp://host", "SFTP_SERVER_PUBLIC_KEY=k");
-    stored.setClientType(NfsClientType.SFTP);
-    when(nfsDao.getNfsFileSystem(7L)).thenReturn(stored);
-    NfsFileSystem incoming =
-        irodsFileSystem(7L, "https://irods.example.org/irods-http-api/0.7.0", HTTP_OPTIONS);
-
-    assertThrows(IllegalArgumentException.class, () -> nfsManager.saveNfsFileSystem(incoming));
-  }
-
   @Test
   void anExistingFileSystemKeepsSavingWhenItsConnectorIsUnchanged() {
     String https = "https://irods.example.org/irods-http-api/0.7.0";
@@ -334,6 +310,162 @@ public class NfsManagerImplTest {
 
     verify(nfsDao).saveNfsFileSystem(any());
     verifyNoInteractions(systemPropertyPermissionManager);
+    verifyNoInteractions(credentialsStore);
+  }
+
+  private static final String HTTPS = "https://irods.example.org/irods-http-api/0.7.0";
+
+  private void stored(NfsFileSystem fileSystem) {
+    when(nfsDao.getNfsFileSystem(7L)).thenReturn(fileSystem);
+  }
+
+  private IllegalArgumentException refusedSave(NfsFileSystem incoming) {
+    IllegalArgumentException refused =
+        assertThrows(IllegalArgumentException.class, () -> nfsManager.saveNfsFileSystem(incoming));
+    verify(nfsDao, never()).saveNfsFileSystem(any());
+    verifyNoInteractions(credentialsStore);
+    return refused;
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {JARGON_OPTIONS, "IRODS_ZONE=z\nIRODS_HOME_DIR=/z/home/a\n"})
+  void anIrodsFileSystemChangesFromJargonToHttpAndItsLoginsAreForgotten(String storedOptions) {
+    irodsHttpAvailable(true);
+    stored(irodsFileSystem(7L, "irods.example.org", storedOptions));
+    NfsFileSystem incoming = irodsFileSystem(7L, HTTPS, HTTP_OPTIONS);
+
+    nfsManager.saveNfsFileSystem(incoming);
+
+    verify(nfsDao).saveNfsFileSystem(incoming);
+    verify(credentialsStore).removeCredentialsForFilesystem(7L);
+  }
+
+  @Test
+  void anIrodsFileSystemChangesFromHttpToJargonEvenWhileTheHttpConnectorIsSwitchedOff() {
+    stored(irodsFileSystem(7L, HTTPS, HTTP_OPTIONS));
+    NfsFileSystem incoming = irodsFileSystem(7L, "irods.example.org", JARGON_OPTIONS);
+
+    nfsManager.saveNfsFileSystem(incoming);
+
+    verify(nfsDao).saveNfsFileSystem(incoming);
+    verify(credentialsStore).removeCredentialsForFilesystem(7L);
+    verifyNoInteractions(systemPropertyPermissionManager);
+  }
+
+  @Test
+  void aChangeToHttpIsRefusedWhileTheHttpConnectorIsSwitchedOff() {
+    irodsHttpAvailable(false);
+    stored(irodsFileSystem(7L, "irods.example.org", JARGON_OPTIONS));
+
+    assertThat(refusedSave(irodsFileSystem(7L, HTTPS, HTTP_OPTIONS)).getMessage())
+        .contains("irods.http.available");
+  }
+
+  @Test
+  void aChangeToHttpIsRefusedForAFileSystemWithPamPasswords() {
+    irodsHttpAvailable(true);
+    stored(
+        irodsFileSystem(
+            7L, "irods.example.org", "IRODS_ZONE=z\nIRODS_HOME_DIR=/z/home/a\nIRODS_AUTH=PAM\n"));
+
+    assertThat(refusedSave(irodsFileSystem(7L, HTTPS, HTTP_OPTIONS)).getMessage())
+        .contains("PAM passwords");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"/", "/z", "//z/", ""})
+  void aChangeToHttpIsRefusedForASearchPathAboveTheZonesHome(String searchPath) {
+    irodsHttpAvailable(true);
+    stored(irodsFileSystem(7L, "irods.example.org", JARGON_OPTIONS));
+    NfsFileSystem incoming =
+        irodsFileSystem(7L, HTTPS, "IRODS_HOME_DIR=" + searchPath + "\nIRODS_CONNECTOR=HTTP\n");
+
+    assertThat(refusedSave(incoming).getMessage()).contains("iRODS Search Path");
+  }
+
+  @Test
+  void aChangeToHttpIsSavedForASearchPathOfTheZonesHome() {
+    irodsHttpAvailable(true);
+    stored(irodsFileSystem(7L, "irods.example.org", JARGON_OPTIONS));
+    NfsFileSystem incoming =
+        irodsFileSystem(7L, HTTPS, "IRODS_HOME_DIR=/z/home\nIRODS_CONNECTOR=HTTP\n");
+
+    nfsManager.saveNfsFileSystem(incoming);
+
+    verify(nfsDao).saveNfsFileSystem(incoming);
+  }
+
+  @Test
+  void aChangeToJargonIsRefusedWhileTheHostIsStillAnAddress() {
+    stored(irodsFileSystem(7L, HTTPS, HTTP_OPTIONS));
+
+    assertThat(refusedSave(irodsFileSystem(7L, HTTPS, JARGON_OPTIONS)).getMessage())
+        .contains("without http:// or https://");
+  }
+
+  private static NfsFileSystem fileSystemOfType(Long id, NfsClientType type, boolean http) {
+    NfsFileSystem fileSystem =
+        NfsClientType.IRODS.equals(type)
+            ? irodsFileSystem(
+                id, http ? HTTPS : "irods.example.org", http ? HTTP_OPTIONS : JARGON_OPTIONS)
+            : irodsFileSystem(id, "sftp://host", "SFTP_SERVER_PUBLIC_KEY=k");
+    fileSystem.setClientType(type);
+    return fileSystem;
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "SFTP, false, IRODS, false",
+    "SFTP, false, IRODS, true",
+    "IRODS, false, SFTP, false",
+    "IRODS, true, SFTP, false"
+  })
+  void aFileSystemCannotChangeIntoOrOutOfIrodsOnEdit(
+      NfsClientType storedType,
+      boolean storedIsHttp,
+      NfsClientType incomingType,
+      boolean incomingIsHttp) {
+    irodsHttpAvailable(true);
+    stored(fileSystemOfType(7L, storedType, storedIsHttp));
+
+    assertThat(refusedSave(fileSystemOfType(7L, incomingType, incomingIsHttp)).getMessage())
+        .contains("to or from iRODS");
+  }
+
+  @Test
+  void aFileSystemThatIsNotIrodsStillChangesClientTypeOnEdit() {
+    stored(fileSystemOfType(7L, NfsClientType.SFTP, false));
+    NfsFileSystem incoming = fileSystemOfType(7L, NfsClientType.SMBJ, false);
+
+    nfsManager.saveNfsFileSystem(incoming);
+
+    verify(nfsDao).saveNfsFileSystem(incoming);
+    verifyNoInteractions(credentialsStore, systemPropertyPermissionManager);
+  }
+
+  @Test
+  void sessionClientsBuiltForAnotherConnectorAreLoggedOut() {
+    when(nfsDao.getNfsFileSystem(7L)).thenReturn(irodsFileSystem(7L, HTTPS, HTTP_OPTIONS));
+    when(nfsDao.getNfsFileSystem(8L))
+        .thenReturn(irodsFileSystem(8L, "irods.example.org", JARGON_OPTIONS));
+    when(nfsDao.getNfsFileSystem(9L))
+        .thenReturn(irodsFileSystem(9L, "irods.example.org", JARGON_OPTIONS));
+    IRODSClient jargonClientOfAnHttpFileSystem = mock(IRODSClient.class);
+    IrodsHttpClient httpClientOfAJargonFileSystem = mock(IrodsHttpClient.class);
+    IRODSClient jargonClientOfAJargonFileSystem = mock(IRODSClient.class);
+    Map<Long, NfsClient> nfsClients = new HashMap<>();
+    nfsClients.put(7L, jargonClientOfAnHttpFileSystem);
+    nfsClients.put(8L, httpClientOfAJargonFileSystem);
+    nfsClients.put(9L, jargonClientOfAJargonFileSystem);
+    nfsClients.put(FILE_SYSTEM_ID, mock(NfsClient.class)); // the S3 file system of setUp
+    nfsClients.put(99L, mock(IRODSClient.class)); // its file system was deleted
+
+    nfsManager.logoutClientsOfAnotherConnector(nfsClients);
+
+    assertThat(nfsClients).containsOnlyKeys(9L, FILE_SYSTEM_ID, 99L);
+    verify(jargonClientOfAnHttpFileSystem).closeSession();
+    verify(httpClientOfAJargonFileSystem).closeSession();
+    verify(jargonClientOfAJargonFileSystem, never()).closeSession();
   }
 
   @Test

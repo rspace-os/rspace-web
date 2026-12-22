@@ -392,8 +392,13 @@ type FilestoreBackendFixtures = {
     uniqueFilestoreName: () => string;
     createFilestore: (path: string) => Promise<GalleryFilestore>;
     filestoreLinksHtml: (filestore: GalleryFilestore, paths: FilestoreLinkPath[]) => string;
+    /** Saves the file system with the other iRODS backend's address and options; teardown switches it back. */
+    switchIrodsConnector: (to: IrodsBackend) => Promise<void>;
+    fileSystemUrl: (of: IrodsBackend) => string;
   };
 };
+
+type IrodsBackend = Extract<FilestoreBackend, "irods" | "irods-http">;
 
 function filestoreLinksHtml(nfsType: string, filestore: GalleryFilestore, paths: FilestoreLinkPath[]): string {
   const links = paths.map((path) => {
@@ -427,7 +432,7 @@ export const test = apiTest.extend<FilestoreBackendFixtures>({
       browserContextOptions,
       async (page) => ({ client: new NetFileSystemsClient(page.request), config: new SystemConfigPage(page) }),
       async ({ client, config }) => {
-        // The flag gates only adding an HTTP file system, so the test itself runs with it as it was.
+        // The flag gates only making a file system HTTP, so the test itself runs with it as it was.
         fileSystemId =
           filestoreBackend === "irods-http"
             ? await withIrodsHttpFlag(config, "ALLOWED", () => ensureFileSystem(client, fileSystem))
@@ -441,6 +446,20 @@ export const test = apiTest.extend<FilestoreBackendFixtures>({
       await filestores.logoutFromFileSystem(fileSystemId);
     }
     const names = trackedUniqueNames(`e2e-${filestoreBackend}-filestore`);
+    let connector = filestoreBackend;
+    const switchIrodsConnector = async (to: IrodsBackend) => {
+      await withSysadminPage(
+        browser,
+        browserContextOptions,
+        async (page) => ({ client: new NetFileSystemsClient(page.request), config: new SystemConfigPage(page) }),
+        async ({ client, config }) => {
+          await withIrodsHttpFlag(config, "ALLOWED", () =>
+            client.save({ ...backendConfig(to).fileSystem, name: fileSystem.name, id: fileSystemId }),
+          );
+        },
+      );
+      connector = to;
+    };
     try {
       await use({
         ...rest,
@@ -448,8 +467,13 @@ export const test = apiTest.extend<FilestoreBackendFixtures>({
         uniqueFilestoreName: names.next,
         createFilestore: (path) => filestores.create({ fileSystemId, name: names.next(), path }),
         filestoreLinksHtml: (filestore, paths) => filestoreLinksHtml(fileSystem.clientType, filestore, paths),
+        switchIrodsConnector,
+        fileSystemUrl: (of) => backendConfig(of).url,
       });
     } finally {
+      if (connector !== filestoreBackend) {
+        await switchIrodsConnector(filestoreBackend as IrodsBackend);
+      }
       for (const filestore of await filestores.list()) {
         if (names.created.has(filestore.name)) {
           await filestores.delete(filestore.id);

@@ -1,15 +1,18 @@
 package com.researchspace.service.impl;
 
+import com.researchspace.api.v1.controller.GalleryFilestoresCredentialsStore;
 import com.researchspace.api.v1.model.ApiExternalStorageOperationResult;
 import com.researchspace.dao.NfsDao;
 import com.researchspace.files.service.FileStore;
 import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.User;
 import com.researchspace.model.field.LocalizedException;
+import com.researchspace.model.netfiles.NfsClientType;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileStoreInfo;
 import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.model.netfiles.NfsFileSystemInfo;
+import com.researchspace.model.netfiles.NfsFileSystemOption;
 import com.researchspace.model.netfiles.NfsUserPermissions;
 import com.researchspace.netfiles.NfsAuthException;
 import com.researchspace.netfiles.NfsAuthentication;
@@ -18,7 +21,9 @@ import com.researchspace.netfiles.NfsException;
 import com.researchspace.netfiles.NfsFactory;
 import com.researchspace.netfiles.WritableNfsClient;
 import com.researchspace.netfiles.WriteAttribution;
+import com.researchspace.netfiles.irods.IRODSClient;
 import com.researchspace.netfiles.irods.IrodsHttpApi;
+import com.researchspace.netfiles.irods.IrodsHttpClient;
 import com.researchspace.service.FilestoreAclChecker;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsManager;
@@ -33,6 +38,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.Setter;
+import org.apache.commons.lang3.StringUtils;
 import org.jsoup.Jsoup;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,6 +58,7 @@ public class NfsManagerImpl implements NfsManager {
   private @Autowired @Setter FilestoreAclChecker aclChecker;
   private @Autowired MessageSourceUtils messages;
   private @Autowired SystemPropertyPermissionManager systemPropertyPermissionManager;
+  private @Autowired GalleryFilestoresCredentialsStore credentialsStore;
 
   @Value("${netfilestores.irods.httpApi.allowHttp}")
   private boolean irodsHttpApiAllowHttp;
@@ -172,24 +179,50 @@ public class NfsManagerImpl implements NfsManager {
           messages.getMessage("netFileStores.errors.fileSystemNotFound", new Object[] {id}));
     }
     // read before the save: the DAO merges the incoming state onto the stored instance
-    if (stored != null && stored.usesIrodsHttpApi() != fileSystem.usesIrodsHttpApi()) {
-      throw new IllegalArgumentException(
-          messages.getMessage("netFileStores.irods.connectorLocked"));
+    if (stored != null && isIrods(stored) != isIrods(fileSystem)) {
+      throw refused("netFileStores.irods.clientTypeLocked");
     }
-    // gates adding only: file systems that already use the HTTP connector keep working
-    if (stored == null
-        && fileSystem.usesIrodsHttpApi()
+    // past the guard above, a connector that differs means iRODS on both sides
+    boolean connectorChanges =
+        stored != null && stored.usesIrodsHttpApi() != fileSystem.usesIrodsHttpApi();
+    boolean toHttp =
+        fileSystem.usesIrodsHttpApi() && (stored == null || !stored.usesIrodsHttpApi());
+    // gates every save that makes a file system HTTP: one that already uses it keeps working
+    if (toHttp
         && !systemPropertyPermissionManager.isPropertyAllowed(
             (User) null, SystemPropertyName.IRODS_HTTP_AVAILABLE)) {
-      throw new IllegalArgumentException(
-          messages.getMessage("netFileStores.irods.httpConnectorOff"));
+      throw refused("netFileStores.irods.httpConnectorOff");
+    }
+    if (connectorChanges && toHttp) {
+      if ("PAM".equals(stored.getClientOption(NfsFileSystemOption.IRODS_AUTH))) {
+        throw refused("netFileStores.irods.connectorChange.pam");
+      }
+      // "/" and "/<zone>": ordinary iRODS users see nothing there through the HTTP API
+      String searchPath = fileSystem.getClientOption(NfsFileSystemOption.IRODS_HOME_DIR);
+      if (searchPath == null || StringUtils.split(searchPath, '/').length < 2) {
+        throw refused("netFileStores.irods.connectorChange.searchPath");
+      }
+    }
+    if (connectorChanges && !toHttp && StringUtils.contains(fileSystem.getUrl(), "://")) {
+      throw refused("netFileStores.irods.connectorChange.jargonHost");
     }
     if (fileSystem.usesIrodsHttpApi()
         && !IrodsHttpApi.isAcceptableUrl(fileSystem.getUrl(), irodsHttpApiAllowHttp)) {
-      throw new IllegalArgumentException(
-          messages.getMessage("netFileStores.irods.httpApi.urlNotHttps"));
+      throw refused("netFileStores.irods.httpApi.urlNotHttps");
     }
     nfsDao.saveNfsFileSystem(fileSystem);
+    if (connectorChanges) {
+      credentialsStore.removeCredentialsForFilesystem(id);
+      log.info("iRODS file system {} now uses the {} connector", id, toHttp ? "HTTP" : "Jargon");
+    }
+  }
+
+  private static boolean isIrods(NfsFileSystem fileSystem) {
+    return NfsClientType.IRODS.equals(fileSystem.getClientType());
+  }
+
+  private IllegalArgumentException refused(String code) {
+    return new IllegalArgumentException(messages.getMessage(code));
   }
 
   @Override
@@ -319,6 +352,23 @@ public class NfsManagerImpl implements NfsManager {
     if (client != null) {
       client.closeSession();
       nfsClients.remove(fileSystemId);
+    }
+  }
+
+  @Override
+  public void logoutClientsOfAnotherConnector(Map<Long, NfsClient> nfsClients) {
+    for (Long id : new ArrayList<>(nfsClients.keySet())) {
+      NfsFileSystem fileSystem = nfsDao.getNfsFileSystem(id);
+      if (fileSystem == null) {
+        continue;
+      }
+      NfsClient client = nfsClients.get(id);
+      boolean stale =
+          (client instanceof IrodsHttpClient && !fileSystem.usesIrodsHttpApi())
+              || (client instanceof IRODSClient && fileSystem.usesIrodsHttpApi());
+      if (stale) {
+        logoutFromNfs(id, nfsClients);
+      }
     }
   }
 

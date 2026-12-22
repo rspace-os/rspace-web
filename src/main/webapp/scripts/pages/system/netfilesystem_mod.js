@@ -142,13 +142,17 @@ function displayFileSystemDetailsDiv(fileSystem) {
     $('#fileSystemClientTypeSambaJcifs').prop('checked', isSambaClient);
     $('#fileSystemDetailsSftpDirChoiceYes').prop('checked', isSftpClient && fileSystemRequiresUserDirs(fileSystem));
     $('#fileSystemDetailsSftpDirChoiceNo').prop('checked', isSftpClient && !fileSystemRequiresUserDirs(fileSystem));
+    // an iRODS file system changes its connector only, and no other file system becomes iRODS
+    $('#fileSystemClientTypeIrods').prop('disabled', isExistingFileSystem && !isIrodsClient);
+    $('input[name="fileSystemClientType"]').not('#fileSystemClientTypeIrods').prop('disabled', isIrodsClient);
 
     var clientOptions = parseClientOptions(fileSystem.clientOptions);
-    // the connector is chosen when the file system is added and cannot be changed afterwards
     var isIrodsHttp = isIrodsClient && clientOptions.IRODS_CONNECTOR === 'HTTP';
     $('#fileSystemIrodsConnectorHttp').prop('checked', isIrodsHttp);
     $('#fileSystemIrodsConnectorJargon').prop('checked', !isIrodsHttp);
-    $('input[name="fileSystemIrodsConnector"]').prop('disabled', isExistingFileSystem);
+    $('#fileSystemDetails')
+        .data('storedIrodsConnector', isIrodsClient ? (isIrodsHttp ? 'HTTP' : 'JARGON') : null)
+        .data('storedUrl', fileSystem.url || '');
 
     refreshClientTypeRows();
 	
@@ -192,6 +196,8 @@ function displayFileSystemDetailsDiv(fileSystem) {
 
     $('#fileSystemPubKeyRegistrationUrl').val("");
 
+    // unchecked unless saved, so a change to Jargon asks for the Password Type
+    $('input[name="iRODSfileSystemAuthType"]').prop('checked', false);
     if (fileSystem.clientType === 'IRODS'){
       var rows =  fileSystem.clientOptions.split('\n');
       for (var i = 0; i < rows.length; i++) {
@@ -366,9 +372,10 @@ function refreshClientTypeRows() {
     $('#fileSystemSambaDomain').prop('required', isSambaClient);
     $('.fileSystemDetailsSftpRow').toggle(isSftpClient);
     $('#fileSystemSftpServerPublicKey').prop('required', isSftpClient);
-    // HTTP is offered for a new file system only while irods.http.available is ALLOWED
+    // HTTP is offered only while irods.http.available is ALLOWED; an HTTP file system can always go back to Jargon
     const isIrodsHttpAvailable = $('#fileSystemDetails').attr('data-irods-http-available') === 'true';
-    $('.fileSystemDetailsIrodsConnectorRow').toggle(isIrodsClient && (isIrodsHttpAvailable || isIrodsHttp));
+    const isStoredIrodsHttp = $('#fileSystemDetails').data('storedIrodsConnector') === 'HTTP';
+    $('.fileSystemDetailsIrodsConnectorRow').toggle(isIrodsClient && (isIrodsHttpAvailable || isStoredIrodsHttp));
     $('.fileSystemDetailsIrodsZoneRow').toggle(isIrodsJargon);
     $('.fileSystemDetailsIrodsHomeDirRow').toggle(isIrodsClient);
     $('.fileSystemDetailsIrodsPortRow').toggle(isIrodsJargon);
@@ -496,6 +503,16 @@ function showAllowlistWarnings(result) {
     }
 }
 
+function changeIrodsConnector() {
+    var $details = $('#fileSystemDetails');
+    var storedConnector = $details.data('storedIrodsConnector');
+    if (storedConnector) {
+        var picked = $('#fileSystemIrodsConnectorHttp').prop('checked') ? 'HTTP' : 'JARGON';
+        $('#fileSystemUrl').val(picked === storedConnector ? $details.data('storedUrl') : '');
+    }
+    refreshClientTypeRows();
+}
+
 function showStickyWarning(text) {
     $().toastmessage('showToast', { text: text, type: 'warning', sticky: true });
 }
@@ -512,7 +529,7 @@ $(document).ready(function() {
     $(document).on('change', 'input[name="fileSystemClientType"]', refreshClientTypeRows);
     $(document).on('change', 'input[name="fileSystemClientTypeSamba"]', refreshClientTypeRows);
     $(document).on('change', 'input[name="fileSystemClientTypeS3"]', refreshClientTypeRows);
-    $(document).on('change', 'input[name="fileSystemIrodsConnector"]', refreshClientTypeRows);
+    $(document).on('change', 'input[name="fileSystemIrodsConnector"]', changeIrodsConnector);
     $(document).on('change', 'input[name="fileSystemAuthType"]', refreshAuthTypeRows);
     $(document).on('change', 'input[name="fileSystemLimitRead"]', refreshAllowlistRows);
     $(document).on('change', 'input[name="fileSystemLimitWrite"]', refreshAllowlistRows);

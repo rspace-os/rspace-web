@@ -1,9 +1,10 @@
-import { type Dialog, expect, type Locator, type Page } from "@playwright/test";
+import { type Dialog, type Download, expect, type Locator, type Page } from "@playwright/test";
 import { AttachmentsSection } from "@/__tests__/e2e/components/document/AttachmentsSection";
 import { resolveFieldId } from "@/__tests__/e2e/components/document/DocumentFieldHelpers";
 import { DocumentHeader } from "@/__tests__/e2e/components/document/DocumentHeader";
 import { DocumentViewToolbar } from "@/__tests__/e2e/components/document/DocumentViewToolbar";
 import { FilestoreLinkDetailsDialog } from "@/__tests__/e2e/components/document/FilestoreLinkDetailsDialog";
+import { LegacyFilestoreLoginDialog } from "@/__tests__/e2e/components/document/LegacyFilestoreLoginDialog";
 import { MaterialsDialogComponent } from "@/__tests__/e2e/components/document/MaterialsDialogComponent";
 import { SignDocumentDialogComponent } from "@/__tests__/e2e/components/document/SignDocumentDialogComponent";
 import { signedStatusLocator } from "@/__tests__/e2e/components/document/SignedStatus";
@@ -11,6 +12,7 @@ import { SigningDialogComponent } from "@/__tests__/e2e/components/document/Sign
 import { StoichiometryTableComponent } from "@/__tests__/e2e/components/document/StoichiometryTableComponent";
 import { TinyMceEditor } from "@/__tests__/e2e/components/document/TinyMceEditor";
 import { WitnessDocumentDialogComponent } from "@/__tests__/e2e/components/document/WitnessDocumentDialogComponent";
+import type { FilestoreCredentials } from "@/__tests__/e2e/components/gallery/FilestoreLoginDialog";
 import { ExportWizardComponent } from "@/__tests__/e2e/components/shared/ExportWizardComponent";
 import type { RecordInfoDialog } from "@/__tests__/e2e/components/shared/RecordInfoDialog";
 import { AppriseAlertComponent } from "@/__tests__/e2e/components/system/AppriseAlertComponent";
@@ -26,6 +28,7 @@ export class DocumentPage extends BasePage {
   readonly attachments: AttachmentsSection;
   readonly signingDialog: SigningDialogComponent;
   readonly filestoreLinkDetails: FilestoreLinkDetailsDialog;
+  private readonly legacyFilestoreLogin: LegacyFilestoreLoginDialog;
   readonly exportWizard: ExportWizardComponent;
   readonly editingStatus: Locator;
   readonly lastModifiedDates: Locator;
@@ -40,6 +43,7 @@ export class DocumentPage extends BasePage {
     this.attachments = new AttachmentsSection(page);
     this.signingDialog = new SigningDialogComponent(page);
     this.filestoreLinkDetails = new FilestoreLinkDetailsDialog(page);
+    this.legacyFilestoreLogin = new LegacyFilestoreLoginDialog(page);
     this.exportWizard = new ExportWizardComponent(page);
     // Legacy JSP status banner; the same indicator covers document and entry editing.
     this.editingStatus = page.locator("#editingStatus");
@@ -58,6 +62,18 @@ export class DocumentPage extends BasePage {
     await this.page.getByRole("link", { name, exact: true }).click();
     await this.filestoreLinkDetails.waitForOpen();
     return this.filestoreLinkDetails;
+  }
+
+  /**
+   * Downloads a linked file through the link details. Requires the login dialog of the older pages: it appears only
+   * when this web session holds no client for the file system.
+   */
+  async downloadFilestoreLink(name: string, { loginWith }: { loginWith: FilestoreCredentials }): Promise<Download> {
+    const details = await this.openFilestoreLink(name);
+    await details.root.getByRole("button", { name: "Download" }).click();
+    const download = this.page.waitForEvent("download");
+    await this.legacyFilestoreLogin.login(loginWith);
+    return download;
   }
 
   getId(): number {
