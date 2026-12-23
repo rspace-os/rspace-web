@@ -3956,12 +3956,15 @@ components:
             option as it is, commas included. A document request whose Choice or Radio
             content names a value that is not an option of the field is rejected with
             422, as is Choice content with an empty value, such as `Yes,`; empty content
-            clears the selection. On a document update, Choice content equal to the
+            clears the selection. Values are not trimmed, so `Yes, No` names the value
+            ` No`. On a document update, Choice content equal to the
             field's current content is accepted unchecked.
         fieldKey:
           type: string
           description: The key of this field's form field, in the form version the document
-            was created from. Display rules name their source field by this key.
+            was created from. Display rules name their source field by this key. Newly
+            generated keys are UUID version 7, but this can be any lower-case UUID, as
+            existing keys may be other versions.
         displayRule:
           description: Read-only, from the field's form field. A document request that
             sends a malformed rule here is rejected with 400; echoing a rule read from
@@ -3975,11 +3978,12 @@ components:
     FieldDisplayRule:
       description: >
         Shows a field only when another field of the same form, named by its key, meets
-        a condition; null when the field is always shown. The source can be a Radio or
-        Choice field (rules read its selected options), a String field (its text) or a
-        Number field (its value). A field whose source is hidden is hidden too.
-        Hiding is a presentation choice only: a hidden field keeps its value, which the
-        API still returns, and a mandatory field is only required while it is shown. The API reports each
+        a condition; null when the field is always shown. The source must be a Radio,
+        Choice, Number or String field; Text (rich text) and other field types cannot
+        be sources. A
+        field whose source is hidden is hidden too. Hiding is a presentation choice
+        only: a hidden field keeps its value, which the API still returns, and a
+        mandatory field is only required while it is shown. The API reports each
         field's rule but does not compute visibility. A rule with any other
         property, or with values that are not strings, is rejected.
       nullable: true
@@ -3990,22 +3994,38 @@ components:
       properties:
         sourceFieldKey:
           type: string
-          description: The fieldKey of the Radio, Choice, String or Number field the
-            condition reads.
+          description: The fieldKey of the Radio, Choice, Number or one-line String
+            field the condition reads.
         operator:
           type: string
-          description: >
-            How the source field's value is compared. Radio and Choice sources take
-            IS_ANY_OF (at least one selected option is listed in values), IS_NONE_OF
-            (none is, including when nothing is selected), HAS_VALUE (an option is
-            selected) and HAS_NO_VALUE (none is). String sources take HAS_VALUE and
-            HAS_NO_VALUE (the text is, or is not, blank), EQUALS, NOT_EQUALS and
-            CONTAINS. Number sources take HAS_VALUE, HAS_NO_VALUE, EQUALS, NOT_EQUALS,
-            LESS_THAN, AT_MOST (less than or equal), GREATER_THAN and AT_LEAST (greater
-            than or equal). Text is compared ignoring case and leading and trailing
-            spaces, and numbers by value, so 2.50 equals 2.5. A source with no value, or
-            a Number source whose value is not a number, meets only NOT_EQUALS among
-            the comparisons. Any other operator for a source type is rejected.
+          description: |
+            How the source field's value is compared. Each operator suits only some
+            kinds of source; any other combination is rejected with 422
+            (`validation.fieldDisplayRule.operatorNotForSource`).
+
+            Radio and Choice sources: IS_ANY_OF is true when at least one selected
+            option is listed in values; IS_NONE_OF when none is (including when
+            nothing is selected); HAS_VALUE when any option is selected; HAS_NO_VALUE
+            when none is.
+
+            String sources: EQUALS, NOT_EQUALS, CONTAINS, HAS_VALUE, HAS_NO_VALUE.
+            Text is compared after trimming leading and trailing white space (the
+            characters JavaScript's `String.prototype.trim()` removes), Unicode NFC
+            normalisation and lowercasing (not case folding, so `STRASSE` does not
+            equal `straße`). After that, Greek final sigma (ς) is treated as sigma (σ).
+
+            Number sources: EQUALS, NOT_EQUALS, LESS_THAN, AT_MOST (less than or
+            equal), GREATER_THAN, AT_LEAST (greater than or equal), HAS_VALUE,
+            HAS_NO_VALUE. Numbers are compared as exact decimals, so `1.0` equals `1`.
+
+            For String and Number sources, HAS_VALUE is true when the trimmed value is
+            not empty. When the source has no value, or a Number source holds a value
+            that is not a number, every comparison is false except NOT_EQUALS, which
+            is true.
+
+            Clients that validate this property against a fixed list must accept the
+            members added in this release: EQUALS, NOT_EQUALS, CONTAINS, LESS_THAN,
+            AT_MOST, GREATER_THAN and AT_LEAST.
           enum:
             - IS_ANY_OF
             - IS_NONE_OF
@@ -4020,14 +4040,31 @@ components:
             - AT_LEAST
         values:
           type: array
-          description: >
-            What the condition compares with. For IS_ANY_OF and IS_NONE_OF, required
-            and non-empty, options of the source field, each listed once and as the raw
-            option text, so a comma in an option is written as a comma, not as the
-            `&#44;` escape of Choice field content. Empty for HAS_VALUE and
-            HAS_NO_VALUE. For EQUALS, NOT_EQUALS, CONTAINS, LESS_THAN, AT_MOST,
-            GREATER_THAN and AT_LEAST, exactly one value that is not blank, which for a
-            Number source must be a number such as 5, -2 or 2.5.
+          nullable: true
+          description: |
+            For IS_ANY_OF and IS_NONE_OF, options of the source field, each listed once
+            and as the raw option text, so a comma in an option is written as a comma,
+            not as the `&#44;` escape of Choice field content; required and non-empty.
+            For HAS_VALUE and HAS_NO_VALUE, a request may omit it or send an empty array
+            or null; responses return an empty array.
+
+            For EQUALS, NOT_EQUALS, CONTAINS, LESS_THAN, AT_MOST, GREATER_THAN and
+            AT_LEAST, exactly one value (otherwise 422,
+            `validation.fieldDisplayRule.valueCount`). It is stored as sent, not
+            trimmed, and must not be blank after trimming (422,
+            `validation.fieldDisplayRule.valueBlank`). Against a Number source it must
+            be a number as written, with no surrounding spaces (422,
+            `validation.fieldDisplayRule.valueNotANumber`): ASCII digits with an
+            optional sign, decimal point and exponent, such as `5`, `-2.5`, `+5`, `.5`,
+            `5.`, `05` or `1e3`, at most 1000 characters, with at most nine written
+            exponent digits. For a nonzero value, the exponent in normalised scientific
+            notation must be between -2000 and 2000 inclusive, so `9e2000` is accepted
+            and `1e2001` is not; zero is exempt. Commas, `0x` and other prefixes,
+            `Infinity` and `NaN` are not numbers.
+
+            At most 1000 values, and the stored rule at most 32768 characters; a form
+            request with a rule over either limit, or with an option listed twice, is
+            rejected with 422.
           items:
             type: string
       example:
@@ -4473,18 +4510,24 @@ components:
           type: string
           description: Optional, and only for a new field. A lower-case UUID, unique among
             the form's fields, that display rules can use to name this field as their
-            source in the same request; generated when omitted. A saved field's key
+            source in the same request; generated when omitted. Newly generated keys are
+            UUID version 7, but any lower-case UUID is accepted, and responses can contain
+            keys of any version, as existing keys may be other versions. A saved field's key
             cannot change, so on PUT a saved field's fieldKey must be omitted or equal
             its current key.
         displayRule:
           description: Show this field only when the rule holds. On PUT, omitting
             displayRule keeps a saved field's current rule, and null removes it. The
             rules of the whole form are validated together after the request is
-            applied; a rule whose source is missing or is not a Radio, Choice, String or
-            Number field, uses an operator the source type does not take, names an
-            option that the source does not offer or a value that does not suit the
-            operator, or rules that depend on each other in a loop, reject the whole
-            request. Radio and Choice options that a
+            applied, and any problem rejects the whole request with 422. The
+            response carries the translated message, not a key. The message
+            keys (each under `validation.fieldDisplayRule.`) are
+            sourceMissing, sourceSelf, sourceType (the source is not a Radio,
+            Choice, Number or String field),
+            operatorNotForSource (the operator does not suit the source's kind),
+            valueCount, valueBlank, valueNotANumber, valueUnknown (an option the
+            source does not offer), valueDuplicate, valueTooMany, ruleTooLong and
+            cycle (rules that depend on each other in a loop). Radio and Choice options that a
             request adds or changes must not be blank or contain '=' or '&'.
           allOf:
             - $ref: "#/components/schemas/FieldDisplayRule"
@@ -4580,9 +4623,10 @@ components:
             - Radio
         fieldKey:
           type: string
-          description: Identifies the field within its form. Display rules name their
-            source field by this key. Copied unchanged into new form versions and form
-            copies.
+          description: Identifies the field within its form. A lower-case UUID of any
+            version. Newly generated keys are UUID version 7, but existing keys may be
+            other versions. Display rules name their source field by this key. Copied
+            unchanged into new form versions and form copies.
         displayRule:
           $ref: "#/components/schemas/FieldDisplayRule"
     FolderPost:
