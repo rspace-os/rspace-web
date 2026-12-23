@@ -32,7 +32,7 @@ $(document).ready(function (e) {
   internalLinkDialog.init();
 
 	// listen for insert button click
-	parent.tinymce.activeEditor.on('internallink-insert', function () {
+	tinymceDialogUtils.onEditorEvent('internallink-insert', function () {
     if(parent && parent.tinymce) {
       var file = internalLinkDialog.selectedFile;
 
