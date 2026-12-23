@@ -25,6 +25,7 @@ import com.researchspace.service.inventory.InventoryOperationInProgressException
 import com.researchspace.service.inventory.PidinstAlreadyLinkedException;
 import java.sql.SQLException;
 import java.util.List;
+import org.hibernate.StaleObjectStateException;
 import org.hibernate.exception.GenericJDBCException;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -33,6 +34,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.orm.hibernate5.HibernateJdbcException;
+import org.springframework.orm.hibernate5.HibernateOptimisticLockingFailureException;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
@@ -264,6 +266,39 @@ class ApiControllerAdviceTest {
     assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
     assertEquals(
         ApiErrorCodes.EDIT_CONFLICT.getCode(), ((ApiError) response.getBody()).getInternalCode());
+  }
+
+  @Test
+  void lockWaitTimeoutMapsTo409() {
+    ApiControllerAdvice advice = new ApiControllerAdvice();
+    advice.messages = new MessageSourceUtils(new JsonMessageSource());
+
+    ResponseEntity<Object> response =
+        advice.handleDataAccess(
+            jdbcFailure(1205), new ServletWebRequest(new MockHttpServletRequest()));
+
+    assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+    assertEquals(
+        ApiErrorCodes.EDIT_CONFLICT.getCode(), ((ApiError) response.getBody()).getInternalCode());
+  }
+
+  @Test
+  void optimisticLockFailureIsConflict() {
+    ApiControllerAdvice advice = new ApiControllerAdvice();
+    advice.messages = new MessageSourceUtils(new JsonMessageSource());
+
+    ResponseEntity<Object> response =
+        advice.handleDataAccess(
+            new HibernateOptimisticLockingFailureException(
+                new StaleObjectStateException("com.researchspace.model.Group", 1L)),
+            new ServletWebRequest(new MockHttpServletRequest()));
+
+    ApiError error = (ApiError) response.getBody();
+    assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+    assertEquals(ApiErrorCodes.EDIT_CONFLICT.getCode(), error.getInternalCode());
+    assertEquals(
+        "This was changed by someone else at the same time. Reload and try again.",
+        error.getMessage());
   }
 
   @Test
