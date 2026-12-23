@@ -67,7 +67,7 @@ export class NotebookEntryStrip {
     );
   }
 
-  private async waitForEntryContent(name: string): Promise<void> {
+  async waitForEntryContent(name: string): Promise<void> {
     await expect(this.page.locator("#recordNameInHeader")).toHaveText(name);
     await expect(this.page.locator("#journalPageLoading")).toBeHidden();
     await this.getEntryCount();
