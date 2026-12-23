@@ -25,6 +25,7 @@ import org.apache.http.HttpResponse;
 import org.apache.http.NameValuePair;
 import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.HttpClient;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.entity.UrlEncodedFormEntity;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPut;
@@ -63,6 +64,9 @@ public class JSONClient {
 
   private static final Logger LOG = LoggerFactory.getLogger(JsonObject.class);
 
+  private static final int CONNECT_TIMEOUT_MILLIS = 10_000;
+  private static final int READ_TIMEOUT_MILLIS = 30_000;
+
   /** The base API URL */
   private String baseURL;
 
@@ -91,7 +95,17 @@ public class JSONClient {
     this.baseURL = baseURL + "/api";
     BasicCookieStore cookieStore = new BasicCookieStore();
     cookieStore.clear();
-    this.httpClient = HttpClientBuilder.create().setDefaultCookieStore(cookieStore).build();
+    RequestConfig requestConfig =
+        RequestConfig.custom()
+            .setConnectTimeout(CONNECT_TIMEOUT_MILLIS)
+            .setConnectionRequestTimeout(CONNECT_TIMEOUT_MILLIS)
+            .setSocketTimeout(READ_TIMEOUT_MILLIS)
+            .build();
+    this.httpClient =
+        HttpClientBuilder.create()
+            .setDefaultCookieStore(cookieStore)
+            .setDefaultRequestConfig(requestConfig)
+            .build();
     this.httpContext = new BasicHttpContext();
     this.httpContext.setAttribute(HttpClientContext.COOKIE_STORE, cookieStore);
     getVersion();
