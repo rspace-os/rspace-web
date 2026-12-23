@@ -20,7 +20,8 @@
     line-height: 30px;
     font-size: 14px;
     width: 200px; }
-    .wrapper .categoryLink .glyphicons {
+    .wrapper .categoryLink .fa {
+      padding: 6px 8px;
       font-size: 20px;
       vertical-align: middle; }
     .wrapper .categoryLink.selected {

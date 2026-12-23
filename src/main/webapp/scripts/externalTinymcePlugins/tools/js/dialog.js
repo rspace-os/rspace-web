@@ -34,12 +34,11 @@ var toolsDialog = {
 
 // TO-DO: Get these icons from the labtools app so we don't have to
 // hard-code it here.
-// See http://www.semo.edu/web/glyph/ for more icons...
 var categoryIcons = {
-	'radioactivity': 'glyphicons-hazard',
-	'calculator': 'glyphicons-calculator',
-	'converter': 'glyphicons-transfer',
-	'molarity': 'glyphicons-scale-classic'
+	'radioactivity': 'fa-exclamation-triangle',
+	'calculator': 'fa-calculator',
+	'converter': 'fa-exchange',
+	'molarity': 'fa-balance-scale'
 };
 function addCategoryIcons(categories) {
 	var catsWithIcons = [];
