@@ -82,7 +82,7 @@ describe("FilestoreLinkedDocumentsPanel", () => {
     expect(screen.queryByText("No Linked Documents")).not.toBeInTheDocument();
   });
 
-  it("reports a failed request inside the grid and keeps the heading", async () => {
+  it("reports a failed request as text and keeps the heading", async () => {
     server.use(http.get(ENDPOINT, () => HttpResponse.json({ message: "boom" }, { status: 500 })));
 
     render(withQueryClient(<FilestoreLinkedDocumentsPanel file={file} />));
