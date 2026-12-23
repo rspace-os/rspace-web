@@ -441,6 +441,12 @@ public class IrodsHttpApi {
    * found after the last chunk.
    */
   public DataObject write(File source, String path) throws IOException {
+    try (InputStream in = new FileInputStream(source)) {
+      return write(in, source.length(), path);
+    }
+  }
+
+  DataObject write(InputStream in, long length, String path) throws IOException {
     long room = info().maxRequestBodyBytes() - MULTIPART_OVERHEAD_BYTES;
     if (room <= 0) {
       throw new IOException("iRODS HTTP API body limit leaves no room for file bytes");
@@ -448,12 +454,13 @@ public class IrodsHttpApi {
     int chunkSize = (int) Math.min(TRANSFER_BYTES, room);
     HttpHeaders headers = new HttpHeaders();
     headers.setContentType(MediaType.MULTIPART_FORM_DATA);
-    long length = source.length();
-    try (InputStream in = new FileInputStream(source)) {
-      long offset = 0;
-      byte[] chunk;
-      DataObject confirmed = null;
-      do {
+    long offset = 0;
+    byte[] chunk;
+    DataObject confirmed = null;
+    do {
+      DataObject stored;
+      boolean accepted = false;
+      try {
         chunk = in.readNBytes(chunkSize);
         MultiValueMap<String, Object> form = new LinkedMultiValueMap<>();
         form.add("op", "write");
@@ -461,40 +468,58 @@ public class IrodsHttpApi {
         form.add("offset", String.valueOf(offset));
         form.add("truncate", offset == 0 ? "1" : "0");
         form.add("bytes", chunk);
-        DataObject stored;
-        boolean accepted = false;
-        try {
-          expectSuccess("write", post("write", headers, form));
-          accepted = true;
-          // the server answers success without testing its last block or the close, and the next
-          // chunk at its own offset would hide a lost tail behind the right final size
-          stored =
-              dataObjectByPath(path)
-                  .orElseThrow(() -> new IOException("No iRODS object after a write"));
-        } catch (IOException e) {
-          if (confirmed != null) {
-            throw new PartlyWrittenException(confirmed.id(), e);
-          }
-          if (accepted) {
-            throw new UnconfirmedWriteException(e);
-          }
-          throw e;
+        sendChunk(headers, form);
+        accepted = true;
+        // the server answers success without testing its last block or the close, and the next
+        // chunk at its own offset would hide a lost tail behind the right final size
+        stored =
+            dataObjectByPath(path)
+                .orElseThrow(() -> new IOException("No iRODS object after a write"));
+      } catch (IOException e) {
+        if (confirmed != null) {
+          throw new PartlyWrittenException(confirmed.id(), e);
         }
-        offset += chunk.length;
-        if (stored.size() != offset) {
-          throw new IncompleteWriteException(offset, stored.size(), stored.id());
+        if (accepted) {
+          throw new UnconfirmedWriteException(e);
         }
-        confirmed = stored;
-        // an empty file is one request with no bytes
-      } while (offset < length && chunk.length > 0);
-      return confirmed;
+        throw e;
+      }
+      if (confirmed != null && stored.id() != confirmed.id()) {
+        throw new PartlyWrittenException(
+            confirmed.id(), new IOException("Another iRODS object has the path of the write"));
+      }
+      offset += chunk.length;
+      if (stored.size() != offset) {
+        throw new IncompleteWriteException(offset, stored.size(), stored.id());
+      }
+      confirmed = stored;
+      // an empty file is one request with no bytes
+    } while (offset < length && chunk.length > 0);
+    return confirmed;
+  }
+
+  // a lost or unreadable answer says nothing about what iRODS stored; only a refusal does
+  private void sendChunk(HttpHeaders headers, Object form) throws IOException {
+    try {
+      expectSuccess("write", post("write", headers, form));
+    } catch (RefusedException | NfsAuthException e) {
+      throw e;
+    } catch (IOException e) {
+      throw new UnconfirmedWriteException(e);
     }
   }
 
-  /** A write iRODS accepted at least part of: some or all of the bytes may be at the path. */
+  /** The server or iRODS answered that it did not do what was asked. */
+  private static final class RefusedException extends IOException {
+    private RefusedException(String message, Throwable cause) {
+      super(message, cause);
+    }
+  }
+
+  /** A write whose outcome is unknown: some or all of the bytes may be at the path. */
   public static class UnconfirmedWriteException extends IOException {
     public UnconfirmedWriteException(IOException cause) {
-      this("iRODS accepted a write whose result could not be confirmed", cause);
+      this("The result of an iRODS write could not be confirmed", cause);
     }
 
     UnconfirmedWriteException(String message, Throwable cause) {
@@ -583,7 +608,7 @@ public class IrodsHttpApi {
   private static void expectSuccess(String operation, JsonNode answer) throws IOException {
     int status = statusCode(answer);
     if (status != 0) {
-      throw new IOException("iRODS refused a " + operation + ": status " + status);
+      throw new RefusedException("iRODS refused a " + operation + ": status " + status, null);
     }
   }
 
@@ -746,6 +771,9 @@ public class IrodsHttpApi {
   private static IOException failure(String operation, RestClientException e) {
     String status =
         e instanceof HttpStatusCodeException http ? ": HTTP " + http.getStatusCode().value() : "";
-    return new IOException("iRODS HTTP API " + operation + " failed" + status, e.getRootCause());
+    String message = "iRODS HTTP API " + operation + " failed" + status;
+    return e instanceof HttpClientErrorException
+        ? new RefusedException(message, e.getRootCause())
+        : new IOException(message, e.getRootCause());
   }
 }

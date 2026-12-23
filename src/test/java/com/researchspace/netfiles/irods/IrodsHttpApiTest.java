@@ -20,10 +20,14 @@ import com.researchspace.model.field.LocalizedIOException;
 import com.researchspace.netfiles.NfsAuthException;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.SequenceInputStream;
 import java.net.ConnectException;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
@@ -53,6 +57,7 @@ import org.springframework.http.client.ClientHttpRequest;
 import org.springframework.mock.http.client.MockClientHttpRequest;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.RequestMatcher;
+import org.springframework.test.web.client.ResponseCreator;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.util.UriComponentsBuilder;
 
@@ -742,6 +747,10 @@ class IrodsHttpApiTest {
 
   // null: no such object
   private void expectStoredSize(String name, Long size) {
+    expectStoredObject(7, name, size);
+  }
+
+  private void expectStoredObject(long id, String name, Long size) {
     expectQuery(
         "SELECT DATA_ID, DATA_NAME, COLL_NAME, DATA_SIZE, DATA_MODIFY_TIME WHERE COLL_NAME ="
             + " '/tempZone/home/alice' AND DATA_NAME = '"
@@ -749,7 +758,9 @@ class IrodsHttpApiTest {
             + "' LIMIT 50",
         size == null
             ? "[]"
-            : "[[\"7\",\""
+            : "[[\""
+                + id
+                + "\",\""
                 + name
                 + "\",\"/tempZone/home/alice\",\""
                 + size
@@ -815,6 +826,125 @@ class IrodsHttpApiTest {
 
     // iRODS refused the request, so nothing at the name can be the write's own
     assertFalse(failed instanceof IrodsHttpApi.UnconfirmedWriteException);
+  }
+
+  private static ResponseCreator irodsAnswers(String body) {
+    return withSuccess(body, MediaType.APPLICATION_JSON);
+  }
+
+  static Stream<Arguments> firstWriteAnswers() {
+    return Stream.of(
+        Arguments.of(
+            "read timeout", withException(new SocketTimeoutException("Read timed out")), true),
+        Arguments.of("reset", withException(new SocketException("Connection reset")), true),
+        Arguments.of("no connection", withException(new ConnectException("refused")), true),
+        Arguments.of("500", withStatus(HttpStatus.INTERNAL_SERVER_ERROR), true),
+        Arguments.of("502", withStatus(HttpStatus.BAD_GATEWAY), true),
+        Arguments.of("504", withStatus(HttpStatus.GATEWAY_TIMEOUT), true),
+        Arguments.of("no status code", irodsAnswers("{}"), true),
+        Arguments.of("not JSON", irodsAnswers("<html>"), true),
+        Arguments.of(
+            "iRODS status", irodsAnswers("{\"irods_response\":{\"status_code\":-818000}}"), false),
+        Arguments.of("400", withStatus(HttpStatus.BAD_REQUEST), false),
+        Arguments.of("403", withStatus(HttpStatus.FORBIDDEN), false),
+        Arguments.of("413", withStatus(HttpStatus.PAYLOAD_TOO_LARGE), false));
+  }
+
+  // without a definite refusal, iRODS may hold some or all of the file
+  @ParameterizedTest(name = "{0}: unconfirmed {2}")
+  @MethodSource("firstWriteAnswers")
+  void aFirstWriteIsUnconfirmedUnlessItWasRefused(
+      String answer, ResponseCreator response, boolean unconfirmed, @TempDir Path dir)
+      throws IOException {
+    File source = Files.writeString(dir.resolve("a.txt"), "abc").toFile();
+    expectLogin();
+    server.expect(requestTo(BASE + "/data-objects")).andRespond(response);
+
+    IOException failed =
+        assertThrows(IOException.class, () -> api.write(source, "/tempZone/home/alice/a.txt"));
+
+    server.verify();
+    assertEquals(unconfirmed, failed instanceof IrodsHttpApi.UnconfirmedWriteException);
+    assertFalse(failed instanceof IrodsHttpApi.PartlyWrittenException);
+  }
+
+  @Test
+  void aFirstWriteWhoseLoginIsRefusedIsAnAuthenticationFailure(@TempDir Path dir)
+      throws IOException {
+    File source = Files.writeString(dir.resolve("a.txt"), "abc").toFile();
+    expectLogin();
+    server
+        .expect(requestTo(BASE + "/data-objects"))
+        .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+    server
+        .expect(requestTo(BASE + "/authenticate"))
+        .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+    assertThrows(NfsAuthException.class, () -> api.write(source, "/tempZone/home/alice/a.txt"));
+    server.verify();
+  }
+
+  /** Gives this many bytes, then fails as a broken local disk would. */
+  private static InputStream readableFor(int bytes) {
+    return new SequenceInputStream(
+        new ByteArrayInputStream(new byte[bytes]),
+        new InputStream() {
+          @Override
+          public int read() throws IOException {
+            throw new IOException("local read failed");
+          }
+        });
+  }
+
+  @Test
+  void aLocalReadThatFailsAfterAConfirmedChunkCarriesTheIdOfWhatWasWritten() throws IOException {
+    int chunk = 1024 * 1024 - IrodsHttpApi.MULTIPART_OVERHEAD_BYTES;
+    expectLogin(INFO_070.replace("8388608", "1048576"));
+    expectWrite();
+    expectStoredSize("a.bin", (long) chunk);
+
+    IrodsHttpApi.PartlyWrittenException failed =
+        assertThrows(
+            IrodsHttpApi.PartlyWrittenException.class,
+            () -> api.write(readableFor(chunk), chunk + 5, "/tempZone/home/alice/a.bin"));
+
+    server.verify();
+    assertEquals(7L, failed.id());
+  }
+
+  @Test
+  void aLocalReadThatFailsBeforeAnythingWasSentIsAPlainFailure() {
+    server
+        .expect(requestTo(BASE + "/info"))
+        .andRespond(withSuccess(INFO_070, MediaType.APPLICATION_JSON));
+
+    IOException failed =
+        assertThrows(
+            IOException.class, () -> api.write(readableFor(0), 5, "/tempZone/home/alice/a.bin"));
+
+    server.verify();
+    assertFalse(failed instanceof IrodsHttpApi.UnconfirmedWriteException);
+  }
+
+  // something replaced the object between two chunks: only the first id is the write's own
+  @Test
+  void aChunkFoundInAnotherObjectStopsTheUploadWithTheFirstId(@TempDir Path dir)
+      throws IOException {
+    int chunk = 1024 * 1024 - IrodsHttpApi.MULTIPART_OVERHEAD_BYTES;
+    File source = twoChunkSource(dir);
+    expectWrite();
+    expectStoredSize("a.bin", (long) chunk);
+    expectWrite();
+    expectStoredObject(8, "a.bin", chunk + 5L);
+
+    IrodsHttpApi.PartlyWrittenException failed =
+        assertThrows(
+            IrodsHttpApi.PartlyWrittenException.class,
+            () -> api.write(source, "/tempZone/home/alice/a.bin"));
+
+    server.verify();
+    assertEquals(7L, failed.id());
+    assertFalse(failed instanceof IrodsHttpApi.IncompleteWriteException);
   }
 
   // iRODS accepted the first chunk, but whether it is stored is unknown
@@ -938,8 +1068,7 @@ class IrodsHttpApiTest {
   private static final String BOB_OWNS =
       "{\"name\":\"bob\",\"perm\":\"own\",\"type\":\"rodsuser\",\"zone\":\"tempZone\"}";
   private static final String GROUP_OWNS =
-      "{\"name\":\"rsdev2131grp\",\"perm\":\"own\",\"type\":\"rodsgroup\","
-          + "\"zone\":\"tempZone\"}";
+      "{\"name\":\"labgroup\",\"perm\":\"own\",\"type\":\"rodsgroup\"," + "\"zone\":\"tempZone\"}";
 
   private static String collectionStat(String inheritance, String permissions) {
     return "{\"irods_response\":{\"status_code\":0},\"type\":\"collection\","
@@ -980,7 +1109,7 @@ class IrodsHttpApiTest {
                     "op",
                     "is_member_of_group",
                     "group",
-                    "rsdev2131grp",
+                    "labgroup",
                     "user",
                     "alice",
                     "zone",
