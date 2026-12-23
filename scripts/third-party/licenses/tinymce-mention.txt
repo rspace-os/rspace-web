@@ -1,0 +1,5 @@
+## License
+
+MIT licensed
+
+Copyright (C) 2013 Cognistreamer, [http://cognistreamer.com](http://cognistreamer.com)

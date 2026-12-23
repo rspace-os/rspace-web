@@ -38,6 +38,8 @@ Run frontend commands from the repository root. Scripts enter `src/main/webapp/u
 | `pnpm run i18n:extract --sync-primary` | Extract and sync primary English translations |
 | `pnpm run i18n:types` | Generate i18n types |
 | `pnpm run i18n:lint` | Lint translation catalogs |
+| `pnpm run test:scripts` | Run the Node tests for root `scripts/`, which `pnpm test` skips |
+| `pnpm run licenses` | Write the third-party licenses file; needs a `-DgenerateReactDist` build first |
 | `mvn test -Dtest=MyClassName -Dfast=true` | Run one pure backend unit-test class |
 | `mvn clean test -Dfast=true` | Run all pure backend unit tests |
 | `mvn test -Dtest=MyClassName` | Run one Spring transactional test class |

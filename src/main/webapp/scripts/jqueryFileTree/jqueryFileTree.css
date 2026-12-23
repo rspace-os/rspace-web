@@ -74,7 +74,7 @@ UL.jqueryFileTree A:hover {
 .jqueryFileTree LI.ext_css { background: url(images/css.png) left top no-repeat; }
 .jqueryFileTree LI.ext_doc { background: url(images/doc.png) left top no-repeat; }
 .jqueryFileTree LI.ext_exe { background: url(images/application.png) left top no-repeat; }
-.jqueryFileTree LI.ext_gif { background: url(images/gif.png) left top no-repeat; }
+.jqueryFileTree LI.ext_gif { background: url(images/picture.png) left top no-repeat; }
 .jqueryFileTree LI.ext_fla { background: url(images/flash.png) left top no-repeat; }
 .jqueryFileTree LI.ext_flv { background: url(images/flash.png) left top no-repeat; }
 .jqueryFileTree LI.ext_h { background: url(images/code.png) left top no-repeat; }
@@ -82,8 +82,8 @@ UL.jqueryFileTree A:hover {
 .jqueryFileTree LI.ext_html { background: url(images/html.png) left top no-repeat; }
 .jqueryFileTree LI.ext_jar { background: url(images/java.png) left top no-repeat; }
 .jqueryFileTree LI.ext_java { background: url(images/java.png) left top no-repeat; }
-.jqueryFileTree LI.ext_jpg { background: url(images/jpg.png) left top no-repeat; }
-.jqueryFileTree LI.ext_jpeg { background: url(images/jpg.png) left top no-repeat; }
+.jqueryFileTree LI.ext_jpg { background: url(images/picture.png) left top no-repeat; }
+.jqueryFileTree LI.ext_jpeg { background: url(images/picture.png) left top no-repeat; }
 .jqueryFileTree LI.ext_js { background: url(images/script.png) left top no-repeat; }
 .jqueryFileTree LI.ext_lasso { background: url(images/code.png) left top no-repeat; }
 .jqueryFileTree LI.ext_log { background: url(images/txt.png) left top no-repeat; }
@@ -97,7 +97,7 @@ UL.jqueryFileTree A:hover {
 .jqueryFileTree LI.ext_pcx { background: url(images/picture.png) left top no-repeat; }
 .jqueryFileTree LI.ext_pdf { background: url(images/pdf.png) left top no-repeat; }
 .jqueryFileTree LI.ext_php { background: url(images/php.png) left top no-repeat; }
-.jqueryFileTree LI.ext_png { background: url(images/png.png) left top no-repeat; }
+.jqueryFileTree LI.ext_png { background: url(images/picture.png) left top no-repeat; }
 .jqueryFileTree LI.ext_ppt { background: url(images/ppt.png) left top no-repeat; }
 .jqueryFileTree LI.ext_psd { background: url(images/psd.png) left top no-repeat; }
 .jqueryFileTree LI.ext_pl { background: url(images/script.png) left top no-repeat; }
