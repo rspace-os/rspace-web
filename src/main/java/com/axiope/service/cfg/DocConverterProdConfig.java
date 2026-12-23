@@ -55,6 +55,12 @@ public class DocConverterProdConfig {
   @Value("${aspose.web.url:}")
   private String asposeWebAppUrl;
 
+  @Value("${aspose.web.connectTimeoutMs:5000}")
+  private int asposeWebConnectTimeoutMs;
+
+  @Value("${aspose.web.readTimeoutMs:120000}")
+  private int asposeWebReadTimeoutMs;
+
   @Value("${aspose.enabled:true}")
   private boolean asposeEnabled;
 
@@ -109,7 +115,12 @@ public class DocConverterProdConfig {
     try {
       URI uri = new URI(asposeWebAppUrl != null ? asposeWebAppUrl : "");
       AsposeWebAppClient webclient =
-          new AsposeWebAppClient(uri, asposeConversionChecker(), baseCfg.customerIDSupplier());
+          new AsposeWebAppClient(
+              uri,
+              asposeConversionChecker(),
+              baseCfg.customerIDSupplier(),
+              asposeWebConnectTimeoutMs,
+              asposeWebReadTimeoutMs);
       return webclient;
     } catch (URISyntaxException e) {
       throw new IllegalStateException(
