@@ -23,6 +23,7 @@ import com.researchspace.testutils.TestFactory;
 import com.researchspace.webapp.controller.IgnoreInLoggingInterceptor;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -102,6 +103,18 @@ class OmeroAuthControllerTest {
 
     assertNothingStored();
     assertReportsFailure(mav, "omero is down");
+  }
+
+  @Test
+  void connectReportsARefusedRedirectWithoutTheServerDetails() throws Exception {
+    when(jsonClient.getServers())
+        .thenThrow(new JSONClient.RedirectRefusedException(URI.create("https://elsewhere/api")));
+
+    ModelAndView mav = controller.connect(new OmeroUser("omerouser", "omeropassword"));
+
+    assertNothingStored();
+    assertReportsFailure(mav, "contact an administrator");
+    assertThat((String) mav.getModel().get("connectionError")).doesNotContain("elsewhere");
   }
 
   @Test

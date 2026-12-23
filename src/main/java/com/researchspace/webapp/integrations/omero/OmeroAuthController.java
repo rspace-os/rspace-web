@@ -117,12 +117,15 @@ public class OmeroAuthController extends BaseController {
       return new ModelAndView(new RedirectView(redirectUri));
     } catch (Exception e) {
       log.warn("Could not connect to OMERO for user {}", subject.getUsername(), e);
+      String error =
+          e instanceof JSONClient.RedirectRefusedException
+              ? getText("apps.omero.errors.redirectedElsewhere")
+              : getText("apps.omero.errors.login", new Object[] {e.getMessage()});
       ModelAndView mav = new ModelAndView(CONNECTED_VIEW);
       mav.addObject("appName", APP_DISPLAY_NAME);
       mav.addObject("connectionChannel", CONNECTION_CHANNEL);
       mav.addObject("connectionType", CONNECTION_TYPE);
-      mav.addObject(
-          "connectionError", getText("apps.omero.errors.login", new Object[] {e.getMessage()}));
+      mav.addObject("connectionError", error);
       return mav;
     }
   }

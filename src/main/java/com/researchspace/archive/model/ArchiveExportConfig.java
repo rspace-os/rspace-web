@@ -80,6 +80,22 @@ public class ArchiveExportConfig implements IArchiveExportConfig {
   public static final String XML = "xml";
 
   /**
+   * Stores one of our own constants rather than the caller's string, because the archive type ends
+   * up in export file paths.
+   *
+   * @param archiveType {@link #XML} or {@link #HTML}
+   * @throws IllegalArgumentException for any other value
+   */
+  public void setArchiveType(String archiveType) {
+    this.archiveType =
+        switch (archiveType) {
+          case XML -> XML;
+          case HTML -> HTML;
+          default -> throw new IllegalArgumentException("Unknown archive type: " + archiveType);
+        };
+  }
+
+  /**
    * Set the max depth of links to follow
    *
    * @param maxLinkLevel
