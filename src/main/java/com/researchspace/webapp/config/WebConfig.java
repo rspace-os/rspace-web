@@ -51,13 +51,13 @@ public class WebConfig extends WebMvcConfigurationSupport {
   @Value("${api.fileuploadRateLimit.enabled:false}")
   private String fileuploadRateLimitEnabled;
 
-  @Value("${api.permissiveCors.enabled:false}")
+  @Value("${api.permissiveCors.enabled}")
   private String permissiveCorsEnabled;
 
   @Value("${deployment.standalone}")
   private String standalone;
 
-  @Value("${dev.storybook.preview.enabled:false}")
+  @Value("${dev.storybook.preview.enabled}")
   private String storybookPreviewEnabled;
 
   /** Share the JSON-backed validator so MVC resolves application constraint messages. */

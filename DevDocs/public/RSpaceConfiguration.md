@@ -154,6 +154,7 @@ Licensing
 RSpace uses an external license server to monitor and restrict the number of active users  on each installation.
 In order to use RSpace effectively, the installation server should have external access over the internet to https://legacy.researchspace.com:8093 to ensure the license can be verified.
 
+* License checking is on only when `license.server.active=true`.
 * Adding an RSpace license: please see section 'Editing Properties' below.
 
 Editing properties
@@ -199,7 +200,7 @@ Unzip and follow the installation instructions in the file `Usage.md`.
 
 There are several deployment properties relating to document preview generation. These three are **mandatory** if you want document previewing enabled:
 
-* **aspose.enabled**  Needs to be set to 'true'
+* **aspose.enabled**  Must be 'true', which is the default
 * **aspose.license**  Absolute file path to Aspose license E.g. aspose.license=/etc/rspace/aspose/Aspose-Total-Java.lic
 * **aspose.app**      Absolute file path to Aspose standalone document converter E.g. aspose.app=/etc/rspace/aspose/aspose-app.jar
 * **aspose.logfile**  Absolute path to Aspose document converter's log file. E.g. aspose.logfile=/etc/rspace/aspose/logs.txt
@@ -317,8 +318,8 @@ The following properties enable BioPortal ontology term suggestions in tag autoc
 
 The following optional properties enable RSpace to connect to RaID API (if this integration is enabled):
 * **raid.server.config** configures the RaID server alias associated to *server url* .
-  **raid.server.config** should be configured (for local use) in dev/deployment.properties as we 
-                         have not got a central RaID server common to all RSpace instances.
+  No RaID server is configured by default; set **raid.server.config** in deployment.properties,
+  with each server's client credentials, since a server without a `clientId` can't connect.
   * For example:
 ```
 raid.server.config={ 
@@ -585,7 +586,7 @@ These shouldn't need changing in production
 In system panel, it is possible to view latest error log and send to ResearchSpace
 * **sysadmin.errorfile.path** The path to the error log file. This file will be in the directory specified by `logging.dir` property.
 * **sysadmin.rspace.support.email** Email address to send error logfiles to. Default is `operations@researchspace.com`
-* **slow.request.time** A duration, in milliseconds, default = 2000. Requests taking longer than this duration will be logged to SlowRequests.txt
+* **slow.request.time** A duration, in milliseconds, default = 5000. Requests taking longer than this duration will be logged to SlowRequests.txt
 # 
 * **csrf.filters.enabled** true/false, default=`true`. Forces correct Origin and Referer headers to protect against CSRF.
 * **csrf.filters.acceptedDomains** If `csrf.filters.enabled=true`, this specifies additional URLs that will be accepted by RSpace's CSRF filter, e.g. https://myrspace-alias.myserver.com

@@ -121,7 +121,7 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
     rsChemElementDao.remove(id);
   }
 
-  @Value("${chemistry.search.chemIdsDbQuery.pageSize:1000}")
+  @Value("${chemistry.search.chemIdsDbQuery.pageSize}")
   @Setter
   private Integer chemSearchChemIdsPageSize = 1000;
 

@@ -6,8 +6,10 @@ import com.researchspace.testutils.WithSpringContext;
 import org.junit.jupiter.api.BeforeAll;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.TestPropertySource;
 
 @ContextConfiguration(classes = ProdAPIConfig.class)
+@TestPropertySource(locations = "classpath:deployments/defaultDeployment.properties")
 @WithSpringContext
 public abstract class APIProdConfigTestBase {
 
