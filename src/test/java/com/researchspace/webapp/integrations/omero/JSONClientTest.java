@@ -3,6 +3,7 @@ package com.researchspace.webapp.integrations.omero;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.datasetJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.datasetsForProjectJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.imagesForDatasetJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.jpegDataUri;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.large_data_1_json;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.large_data_2_json;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.large_data_3_json;
@@ -13,19 +14,29 @@ import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.pr
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.screenAnnotationsJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.screenJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.screensJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.tinyJpeg;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.urlsJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.versionJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.wellsForPlateJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 
 import com.researchspace.testutils.StubHttpServer;
 import jakarta.json.JsonObject;
 import java.io.IOException;
+import java.net.SocketTimeoutException;
+import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import lombok.SneakyThrows;
+import org.apache.http.impl.client.CloseableHttpClient;
+import org.apache.http.impl.client.HttpClients;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,6 +70,50 @@ public class JSONClientTest {
     mockServer.get("/api").once().respond(withPort(versionJson));
     mockServer.get("/api/v0").respond(withPort(urlsJson));
     jsonClient = new JSONClient(baseUrl);
+  }
+
+  @AfterEach
+  public void closeClient() {
+    jsonClient.close();
+  }
+
+  @Test
+  public void readTimesOut() throws Exception {
+    mockServer.get("/api").once().respond(withPort(versionJson));
+    try (JSONClient shortReadTimeout = new JSONClient(baseUrl, 5000, 500)) {
+      mockServer.get("/api/v0/m/projects/51").delay(Duration.ofSeconds(3)).respond(projectJson);
+      assertThrows(SocketTimeoutException.class, () -> shortReadTimeout.getProjectWithId(51L));
+    }
+  }
+
+  @Test
+  public void discoveryFailureClosesHttpClient() throws Exception {
+    mockServer.get("/api").status(500).respond("{}");
+    CloseableHttpClient http = spy(HttpClients.custom().build());
+    assertThrows(Exception.class, () -> new JSONClient(baseUrl, http));
+    verify(http).close();
+  }
+
+  @Test
+  public void thumbnailBatchKeepsOnlyRequestedJpegDataUris() throws Exception {
+    String red = jpegDataUri(tinyJpeg(0xff0000));
+    String blue = jpegDataUri(tinyJpeg(0x0000ff));
+    mockServer
+        .get("/webclient/get_thumbnails/")
+        .respond(
+            "{\"1\": \""
+                + red
+                + "\", \"2\": \""
+                + blue
+                + "\", \"3\": null, \"4\": \"\", \"5\": \"data:image/jpeg;base64,\","
+                + " \"6\": \"data:image/jpeg;base64,QQ==\", \"7\": \""
+                + red.replace("image/jpeg", "image/png")
+                + "\"}");
+    Map<Long, String> thumbnails =
+        jsonClient.getThumbnails(
+            baseUrl + "/webclient/get_thumbnails/",
+            List.of("id=1", "id=3", "id=4", "id=5", "id=6", "id=7"));
+    assertEquals(Map.of(1L, red), thumbnails);
   }
 
   @Test

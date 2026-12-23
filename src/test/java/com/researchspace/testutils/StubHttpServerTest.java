@@ -1,12 +1,14 @@
 package com.researchspace.testutils;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -98,5 +100,42 @@ class StubHttpServerTest {
     server.get("/api").respond("version");
     server.reset();
     assertEquals(404, get("/api").statusCode());
+  }
+
+  @Test
+  void stubAnswersJsonWithStatus200ByDefault() throws Exception {
+    server.get("/api").respond("{}");
+    HttpResponse<String> response = get("/api");
+    assertEquals(200, response.statusCode());
+    assertEquals("application/json", response.headers().firstValue("Content-Type").orElse(""));
+  }
+
+  @Test
+  void statusAndContentTypeAreConfigurable() throws Exception {
+    server.get("/page").status(500).contentType("text/html").respond("<html/>");
+    HttpResponse<String> response = get("/page");
+    assertEquals(500, response.statusCode());
+    assertEquals("text/html", response.headers().firstValue("Content-Type").orElse(""));
+    assertEquals("<html/>", response.body());
+  }
+
+  @Test
+  void delayHoldsTheResponse() throws Exception {
+    server.get("/slow").delay(Duration.ofMillis(300)).respond("late");
+    long start = System.nanoTime();
+    assertEquals("late", get("/slow").body());
+    assertTrue(Duration.ofNanos(System.nanoTime() - start).toMillis() >= 300);
+  }
+
+  @Test
+  void requestCountCountsEveryRequestOnAPathUntilReset() throws Exception {
+    server.get("/api").respond("version");
+    get("/api");
+    get("/api?x=1");
+    get("/unmatched");
+    assertEquals(2, server.requestCount("/api"));
+    assertEquals(1, server.requestCount("/unmatched"));
+    server.reset();
+    assertEquals(0, server.requestCount("/api"));
   }
 }
