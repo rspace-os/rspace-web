@@ -6,6 +6,7 @@ import com.researchspace.model.ChemElementsFormat;
 import com.researchspace.model.RSChemElement;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import org.apache.commons.collections.CollectionUtils;
 import org.hibernate.jpa.HibernateHints;
 import org.hibernate.query.Query;
@@ -77,13 +78,39 @@ public class RSChemElementDaoHibernate extends GenericDaoHibernate<RSChemElement
   }
 
   @Override
-  public List<RSChemElement> getAllChemicalsWithFormat(ChemElementsFormat format) {
-    Query<RSChemElement> query =
-        getSession()
-            .createQuery(
-                " from RSChemElement chem where chem.chemElementsFormat = :format",
-                RSChemElement.class);
-    query.setParameter("format", format);
-    return query.list();
+  public Optional<RSChemElement> getImageElementForChemFile(Long ecatChemFileId) {
+    return getSession()
+        .createQuery(
+            "from RSChemElement chem where chem.ecatChemFileId = :ecatChemFileId order by case"
+                + " when chem.parentId is null then 0 else 1 end, chem.id",
+            RSChemElement.class)
+        .setParameter("ecatChemFileId", ecatChemFileId)
+        .setMaxResults(1)
+        .uniqueResultOptional();
+  }
+
+  @Override
+  public List<Long> getIdPageWithFormat(ChemElementsFormat format, long afterId, int limit) {
+    return getSession()
+        .createQuery(
+            "select chem.id from RSChemElement chem where chem.chemElementsFormat = :format and"
+                + " chem.id > :afterId order by chem.id",
+            Long.class)
+        .setParameter("format", format)
+        .setParameter("afterId", afterId)
+        .setMaxResults(limit)
+        .list();
+  }
+
+  @Override
+  public List<RSChemElement> getByIds(List<Long> ids) {
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    return getSession()
+        .createQuery(
+            "from RSChemElement chem where chem.id in (:ids) order by chem.id", RSChemElement.class)
+        .setParameterList("ids", ids)
+        .list();
   }
 }
