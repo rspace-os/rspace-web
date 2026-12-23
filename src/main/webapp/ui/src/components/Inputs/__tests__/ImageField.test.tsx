@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type React from "react";
 import { __setIsMobile } from "react-device-detect";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import DynamicallyLoadedImageEditor from "../DynamicallyLoadedImageEditor";
 import ImageField from "../ImageField";
 
@@ -95,6 +95,79 @@ describe("ImageField", () => {
         }),
         undefined,
       );
+    });
+  });
+
+  describe("A crop submitted while editing", () => {
+    let session = 0;
+    const uploadGuard = () => {
+      const captured = session;
+      return () => captured === session;
+    };
+    const reads: Array<{ result: string | null; onload: (() => void) | null }> = [];
+
+    beforeEach(() => {
+      reads.length = 0;
+      vi.stubGlobal(
+        "FileReader",
+        class {
+          result: string | null = null;
+          onload: (() => void) | null = null;
+          onerror: (() => void) | null = null;
+          readAsDataURL() {
+            reads.push(this);
+          }
+        },
+      );
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    async function openEditor() {
+      const user = userEvent.setup();
+      const storeImage = vi.fn();
+      render(<ImageField storeImage={storeImage} imageAsObjectURL={null} alt="alt" uploadGuard={uploadGuard} />);
+      await user.click(screen.getByText("common:imageEditingDialog.title"));
+      const editor = vi.mocked(DynamicallyLoadedImageEditor);
+      const { submitHandler } = editor.mock.calls.at(-1)?.[0] ?? { submitHandler: () => {} };
+      return { storeImage, submitHandler };
+    }
+
+    async function submitCrop() {
+      const { storeImage, submitHandler } = await openEditor();
+      submitHandler(new Blob());
+      return storeImage;
+    }
+
+    async function finishRead() {
+      reads[0].result = "data:cropped";
+      reads[0].onload?.();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    test("is stored with its guard when the session is unchanged", async () => {
+      const storeImage = await submitCrop();
+      await finishRead();
+      expect(storeImage).toHaveBeenCalledWith(
+        expect.objectContaining({ dataURL: "data:cropped", stillCurrent: expect.any(Function) }),
+      );
+    });
+
+    test("is dropped when the editing session ends before encoding finishes", async () => {
+      const { storeImage, submitHandler } = await openEditor();
+      session += 1;
+      submitHandler(new Blob());
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(reads).toHaveLength(0);
+      expect(storeImage).not.toHaveBeenCalled();
+    });
+
+    test("is dropped when the editing session ends during the read", async () => {
+      const storeImage = await submitCrop();
+      session += 1;
+      await finishRead();
+      expect(storeImage).not.toHaveBeenCalled();
     });
   });
 });

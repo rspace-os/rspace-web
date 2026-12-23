@@ -1,4 +1,5 @@
 import Alert from "@mui/material/Alert";
+import Skeleton from "@mui/material/Skeleton";
 import { observer } from "mobx-react-lite";
 import type React from "react";
 import { useContext } from "react";
@@ -17,7 +18,11 @@ function Image<
     image: BlobUrl | null;
     newBase64Image: string | null;
   },
-  FieldOwner extends HasEditableFields<Fields>,
+  FieldOwner extends HasEditableFields<Fields> & {
+    uploadGuard(): () => boolean;
+    imageLoading?: boolean;
+    cropSourceReady?: boolean;
+  },
 >({ fieldOwner, alt }: { fieldOwner: FieldOwner; alt: string }): React.ReactNode {
   const { t } = useTranslation("inventory");
   const { search } = useContext(SearchContext);
@@ -28,11 +33,24 @@ function Image<
   }
   const disabled = !isFieldEditable;
   const itemImage = fieldOwner.fieldValues.image;
+  const downloading = Boolean(fieldOwner.imageLoading) && !itemImage;
+  const placeholder = downloading ? (
+    <Skeleton
+      variant="rectangular"
+      width={150}
+      height={150}
+      role="progressbar"
+      aria-label={t("fields.image.loading")}
+      sx={{ m: "10px auto" }}
+    />
+  ) : null;
   return (
     <BatchFormField
       value={itemImage}
       label={t("fields.image.label")}
-      disabled={!fieldOwner.isFieldEditable("image")}
+      disabled={disabled}
+      noValueLabel={tooManytoBatchThis ? t("fields.image.tooManyToEdit", { max: MAX }) : fieldOwner.noValueLabel.image}
+      loadingPlaceholder={placeholder}
       explanation={itemImage ? t("fields.image.explanation") : null}
       canChooseWhichToEdit={fieldOwner.canChooseWhichToEdit && !tooManytoBatchThis}
       setDisabled={(checked) => {
@@ -40,22 +58,25 @@ function Image<
       }}
       renderInput={({ value }) => (
         <>
+          {placeholder}
           <ImageField
-            storeImage={({ dataURL, file }) => {
+            storeImage={({ dataURL, file, stillCurrent = fieldOwner.uploadGuard() }) => {
               void (async () => {
                 const scaledImage = await capImageAt1MB(file, dataURL);
+                if (!stillCurrent()) return;
                 fieldOwner.setFieldsDirty({
                   image: scaledImage,
                   newBase64Image: scaledImage,
                 });
               })();
             }}
+            uploadGuard={() => fieldOwner.uploadGuard()}
+            cropDisabled={fieldOwner.cropSourceReady === false}
             imageAsObjectURL={value}
             disabled={disabled}
             height={150}
             width={150}
             id="preview-image-form-element"
-            noValueLabel={fieldOwner.noValueLabel.image}
             alt={alt}
           />
           {tooManytoBatchThis && <Alert severity="info">{t("fields.image.tooManyToEdit", { max: MAX })}</Alert>}
