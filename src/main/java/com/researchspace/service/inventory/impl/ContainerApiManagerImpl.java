@@ -2,6 +2,7 @@ package com.researchspace.service.inventory.impl;
 
 import com.axiope.search.InventorySearchConfig.InventorySearchDeletedOption;
 import com.axiope.search.InventorySearchConfig.InventorySearchType;
+import com.axiope.search.SearchUtils;
 import com.researchspace.api.v1.auth.ApiRuntimeException;
 import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiContainerInfo;
@@ -23,7 +24,7 @@ import com.researchspace.model.events.InventoryRestoreEvent;
 import com.researchspace.model.events.InventoryTransferEvent;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.Container.ContainerType;
-import com.researchspace.model.inventory.ContainerLocation;
+import com.researchspace.model.inventory.ContainerContentRow;
 import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.model.inventory.InventoryRecord.InventoryRecordType;
 import com.researchspace.model.record.IActiveUserStrategy;
@@ -36,6 +37,8 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
@@ -233,25 +236,38 @@ public class ContainerApiManagerImpl extends InventoryApiManagerImpl<Container>
       return ApiInventorySearchResult.emptyResult();
     }
 
-    List<InventoryRecord> children = new ArrayList<InventoryRecord>();
-    for (ContainerLocation location : container.getLocations()) {
-      if (location.getStoredRecord() != null) {
-        children.add(location.getStoredRecord());
-      }
-    }
-    if (searchType != null && searchType != InventorySearchType.ALL) {
-      children =
-          children.stream()
-              .filter(ir -> ir.getType().equals(InventoryRecordType.valueOf(searchType.toString())))
-              .collect(Collectors.toList());
-    }
+    InventoryRecordType typeFilter =
+        searchType == null || searchType == InventorySearchType.ALL
+            ? null
+            : InventoryRecordType.valueOf(searchType.toString());
+    List<ContainerContentRow> rows =
+        new ArrayList<>(containerDao.getContentRows(containerId, typeFilter));
     if (StringUtils.isNotBlank(ownedBy)) {
-      children =
-          children.stream()
-              .filter(ir -> ir.getOwner().getUsername().equals(ownedBy))
-              .collect(Collectors.toList());
+      rows.removeIf(row -> !ownedBy.equals(row.ownerUsername()));
     }
-    return sortRepaginateConvertToApiInventorySearchResult(pgCrit, children, user);
+    rows.sort(ContainerContentRow.LOCATION_ORDER);
+    SearchUtils.sortContentRows(rows, pgCrit);
+    List<ContainerContentRow> pageRows =
+        SearchUtils.repaginateResults(
+            rows, pgCrit.getResultsPerPage(), pgCrit.getPageNumber().intValue());
+
+    return convertToApiInventorySearchResult(
+        (long) rows.size(), pgCrit.getPageNumber().intValue(), loadInRowOrder(pageRows), user);
+  }
+
+  private List<InventoryRecord> loadInRowOrder(List<ContainerContentRow> rows) {
+    Map<InventoryRecordType, List<Long>> idsByType =
+        rows.stream()
+            .collect(
+                Collectors.groupingBy(
+                    ContainerContentRow::type,
+                    Collectors.mapping(ContainerContentRow::id, Collectors.toList())));
+    Map<String, InventoryRecord> recordsByKey =
+        containerDao.getStoredRecordsByIds(idsByType).stream()
+            .collect(Collectors.toMap(r -> r.getType() + ":" + r.getId(), Function.identity()));
+    return rows.stream()
+        .map(row -> recordsByKey.get(row.type() + ":" + row.id()))
+        .collect(Collectors.toList());
   }
 
   @Override

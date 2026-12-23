@@ -4,6 +4,7 @@ import static com.researchspace.core.testutil.CoreTestUtils.getRandomName;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -11,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 import com.axiope.search.InventorySearchConfig.InventorySearchDeletedOption;
+import com.axiope.search.InventorySearchConfig.InventorySearchType;
 import com.axiope.search.SearchUtils;
 import com.researchspace.Constants;
 import com.researchspace.api.v1.auth.ApiRuntimeException;
@@ -22,6 +24,7 @@ import com.researchspace.api.v1.model.ApiContainerLocation;
 import com.researchspace.api.v1.model.ApiContainerLocationWithContent;
 import com.researchspace.api.v1.model.ApiExtraField;
 import com.researchspace.api.v1.model.ApiExtraField.ExtraFieldTypeEnum;
+import com.researchspace.api.v1.model.ApiInstrument;
 import com.researchspace.api.v1.model.ApiInventoryEditLock;
 import com.researchspace.api.v1.model.ApiInventoryEditLock.ApiInventoryEditLockStatus;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
@@ -33,6 +36,7 @@ import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiUser;
 import com.researchspace.core.util.ISearchResults;
+import com.researchspace.core.util.SortOrder;
 import com.researchspace.core.util.imageutils.ImageUtils;
 import com.researchspace.model.FileProperty;
 import com.researchspace.model.Group;
@@ -46,8 +50,11 @@ import com.researchspace.model.events.InventoryMoveEvent;
 import com.researchspace.model.events.InventoryRestoreEvent;
 import com.researchspace.model.events.InventoryTransferEvent;
 import com.researchspace.model.inventory.Container;
+import com.researchspace.model.inventory.Container.ContainerType;
 import com.researchspace.model.inventory.Container.GridLayoutAxisLabelEnum;
+import com.researchspace.model.inventory.ContainerLocation;
 import com.researchspace.model.inventory.InventoryRecord;
+import com.researchspace.model.inventory.InventoryRecord.InventoryRecordType;
 import com.researchspace.model.inventory.SubSample;
 import com.researchspace.service.impl.ContentInitializerForDevRunManager;
 import com.researchspace.service.inventory.impl.InventoryEditLockTracker;
@@ -58,8 +65,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 import org.apache.commons.io.IOUtils;
+import org.apache.commons.lang3.StringUtils;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -1659,5 +1671,314 @@ public class ContainerApiManagerTest extends SpringTransactionalTest {
     assertEquals(
         ApiInventorySharingMode.OWNER_GROUPS,
         containerApiMgr.getApiContainerById(created.getId(), testUser).getSharingMode());
+  }
+
+  @Test
+  public void contentPageLoadsOnlyPageEntities() {
+    ApiContainer listContainer = createBasicContainerForUser(testUser, "big list");
+    for (int i = 1; i <= 30; i++) {
+      ApiSampleWithFullSubSamples sample = new ApiSampleWithFullSubSamples("sample " + i);
+      ApiSubSample subSample = new ApiSubSample(String.format("a-%02d", i));
+      subSample.setParentContainer(listContainer);
+      sample.getSubSamples().add(subSample);
+      sampleApiMgr.createNewApiSample(sample, testUser);
+    }
+    for (int i = 1; i <= 5; i++) {
+      ApiContainer subContainer = new ApiContainer("c-" + i, ContainerType.LIST);
+      subContainer.setParentContainer(listContainer);
+      containerApiMgr.createNewApiContainer(subContainer, testUser);
+    }
+    for (int i = 1; i <= 2; i++) {
+      ApiInstrument instrument = new ApiInstrument();
+      instrument.setName("i-" + i);
+      instrument.setParentContainer(listContainer);
+      instrumentApiMgr.createNewApiInstrument(instrument, testUser);
+    }
+    PaginationCriteria<InventoryRecord> firstPageByName =
+        PaginationCriteria.createForClass(
+            InventoryRecord.class, SearchUtils.ORDER_BY_NAME, "ASC", 0L, 10);
+
+    ApiInventorySearchResult[] result = new ApiInventorySearchResult[1];
+    LoadCounts counts =
+        loadCountsFor(
+            () ->
+                result[0] =
+                    containerApiMgr.searchForContentOfContainer(
+                        listContainer.getId(), null, null, firstPageByName, testUser));
+
+    assertEquals(37, result[0].getTotalHits());
+    assertThat(result[0].getRecords())
+        .extracting(ApiInventoryRecordInfo::getName)
+        .containsExactly(
+            "a-01", "a-02", "a-03", "a-04", "a-05", "a-06", "a-07", "a-08", "a-09", "a-10");
+    assertEquals(0, counts.containerLocationsFetches(), counts.toString());
+    assertThat(counts.subSampleLoads()).as(counts.toString()).isLessThanOrEqualTo(10);
+  }
+
+  @Test
+  public void contentOrderMatchesLegacySortForEveryOrder() {
+    User pi = createAndSaveUserIfNotExists("pi" + getRandomName(8), Constants.PI_ROLE);
+    initialiseContentWithEmptyContent(pi);
+    Group group = createGroup(getRandomName(8), pi);
+    addUsersToGroup(pi, group, testUser);
+    ApiContainer piContainer = createBasicContainerForUser(pi, "mixed content");
+
+    createSubSampleInContainer(piContainer, "apple", testUser);
+    createSubSampleInContainer(piContainer, "Banana", testUser);
+    createSubSampleInContainer(piContainer, "\u00c1pple", testUser);
+    createSubSampleInContainer(piContainer, "apple", pi);
+    createSubSampleInContainer(piContainer, "apple", pi);
+    createSubSampleInContainer(piContainer, "_x", pi);
+    for (String name : List.of("Banana", "apple")) {
+      ApiContainer subContainer = new ApiContainer(name, ContainerType.LIST);
+      subContainer.setParentContainer(piContainer);
+      containerApiMgr.createNewApiContainer(subContainer, pi);
+    }
+    for (String name : List.of("\u00c1pple", "zeta")) {
+      ApiInstrument instrument = new ApiInstrument();
+      instrument.setName(name);
+      instrument.setParentContainer(piContainer);
+      instrumentApiMgr.createNewApiInstrument(instrument, pi);
+    }
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+
+    List<InventoryRecord> legacyChildren = new ArrayList<>();
+    for (ContainerLocation location :
+        containerApiMgr.getContainerById(piContainer.getId(), pi).getLocations()) {
+      if (location.getStoredRecord() != null) {
+        legacyChildren.add(location.getStoredRecord());
+      }
+    }
+    assertThat(legacyChildren).hasSize(10);
+
+    String otherCaseOwner = pi.getUsername().toUpperCase(Locale.ROOT);
+    assertNotEquals(pi.getUsername(), otherCaseOwner);
+    List<String> orderBys =
+        Arrays.asList(
+            null,
+            SearchUtils.ORDER_BY_NAME,
+            SearchUtils.ORDER_BY_TYPE,
+            SearchUtils.ORDER_BY_GLOBAL_ID,
+            SearchUtils.ORDER_BY_CREATION_DATE,
+            SearchUtils.ORDER_BY_MODIFICATION_DATE);
+    List<InventorySearchType> types =
+        List.of(
+            InventorySearchType.ALL,
+            InventorySearchType.SUBSAMPLE,
+            InventorySearchType.CONTAINER,
+            InventorySearchType.INSTRUMENT,
+            InventorySearchType.INSTRUMENT_TEMPLATE);
+    List<String> owners = Arrays.asList(null, "  ", pi.getUsername(), otherCaseOwner);
+
+    for (String orderBy : orderBys) {
+      for (SortOrder sortOrder : SortOrder.values()) {
+        for (long page : List.of(0L, 1L, 5L)) {
+          for (InventorySearchType type : types) {
+            for (String owner : owners) {
+              String combination =
+                  String.join(" ", "" + orderBy, "" + sortOrder, "" + page, "" + type, "" + owner);
+              PaginationCriteria<InventoryRecord> pgCrit =
+                  PaginationCriteria.createForClass(
+                      InventoryRecord.class, orderBy, sortOrder.toString(), page, 3);
+              ApiInventorySearchResult expected =
+                  legacyContentSearch(legacyChildren, owner, type, pgCrit, pi);
+              ApiInventorySearchResult actual =
+                  containerApiMgr.searchForContentOfContainer(
+                      piContainer.getId(), owner, type, pgCrit, pi);
+              assertSameContentResult(expected, actual, combination);
+              if (owner != null && owner.equals(otherCaseOwner)) {
+                assertEquals(0, actual.getTotalHits(), combination);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  @Test
+  public void contentModificationOrderKeepsMilliseconds() {
+    ApiContainer listContainer = createBasicContainerForUser(testUser, "same second");
+    createSubSampleInContainer(listContainer, "first located", testUser);
+    createSubSampleInContainer(listContainer, "second located", testUser);
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+    List<InventoryRecord> legacyChildren = new ArrayList<>();
+    for (ContainerLocation location :
+        containerApiMgr.getContainerById(listContainer.getId(), testUser).getLocations()) {
+      legacyChildren.add(location.getStoredRecord());
+    }
+    // same second in the modificationDate column, opposite order in modificationDateMillis
+    long second = 1_767_261_600_000L;
+    long[] millis = {second + 900, second + 100};
+    for (int i = 0; i < 2; i++) {
+      sessionFactory
+          .getCurrentSession()
+          .createNativeMutationQuery(
+              "update SubSample set modificationDate = :date, modificationDateMillis = :millis"
+                  + " where id = :id")
+          .setParameter("date", new Date(second))
+          .setParameter("millis", millis[i])
+          .setParameter("id", legacyChildren.get(i).getId())
+          .executeUpdate();
+    }
+    clearSessionAndEvictAll();
+    legacyChildren.clear();
+    for (ContainerLocation location :
+        containerApiMgr.getContainerById(listContainer.getId(), testUser).getLocations()) {
+      legacyChildren.add(location.getStoredRecord());
+    }
+    PaginationCriteria<InventoryRecord> firstByModification =
+        PaginationCriteria.createForClass(
+            InventoryRecord.class, SearchUtils.ORDER_BY_MODIFICATION_DATE, "ASC", 0L, 1);
+
+    ApiInventorySearchResult expected =
+        legacyContentSearch(legacyChildren, null, null, firstByModification, testUser);
+    ApiInventorySearchResult actual =
+        containerApiMgr.searchForContentOfContainer(
+            listContainer.getId(), null, null, firstByModification, testUser);
+
+    assertEquals("second located", actual.getRecords().get(0).getName());
+    assertSameContentResult(expected, actual, "modification date in the same second");
+  }
+
+  @Test
+  public void contentRespectsParentPermissionAndLimitedView() {
+    User pi = createAndSaveUserIfNotExists(getRandomName(10), Constants.PI_ROLE);
+    User outsider = createAndSaveUserIfNotExists(getRandomName(10));
+    initialiseContentWithEmptyContent(pi, outsider);
+    Group group = createGroup(getRandomName(8), pi);
+    addUsersToGroup(pi, group, testUser);
+    ApiContainer piContainer = createBasicContainerForUser(pi, "pi's cont");
+    createSubSampleInContainer(piContainer, "pi's subsample", pi);
+    createSubSampleInContainer(piContainer, "user's subsample", testUser);
+    PaginationCriteria<InventoryRecord> pgCrit =
+        PaginationCriteria.createDefaultForClass(InventoryRecord.class);
+
+    ApiInventorySearchResult outsiderResult =
+        containerApiMgr.searchForContentOfContainer(
+            piContainer.getId(), null, null, pgCrit, outsider);
+    assertEquals(0, outsiderResult.getTotalHits());
+    assertThat(outsiderResult.getRecords()).isEmpty();
+
+    // a limited-read child is stripped: remove testUser from the group, so pi's subsample stays
+    // readable to testUser only through the parent container
+    logoutAndLoginAs(pi);
+    grpMgr.removeUserFromGroup(testUser.getUsername(), group.getId(), pi);
+    ApiInventorySearchResult userResult =
+        containerApiMgr.searchForContentOfContainer(
+            piContainer.getId(), null, null, pgCrit, testUser);
+    assertEquals(2, userResult.getTotalHits());
+    assertEquals("pi's subsample", userResult.getRecords().get(0).getName());
+    assertTrue(userResult.getRecords().get(0).isClearedForLimitedView());
+    assertEquals("user's subsample", userResult.getRecords().get(1).getName());
+    assertFalse(userResult.getRecords().get(1).isClearedForLimitedView());
+  }
+
+  @Test
+  public void contentForChildDerivedReaderStillWorks() {
+    User pi = createAndSaveUserIfNotExists(getRandomName(10), Constants.PI_ROLE);
+    User otherUser = createAndSaveUserIfNotExists(getRandomName(10));
+    initialiseContentWithEmptyContent(pi, otherUser);
+    Group group = createGroup(getRandomName(8), pi);
+    addUsersToGroup(pi, group, otherUser);
+    ApiContainer piContainer = createBasicContainerForUser(pi, "pi's cont");
+    createSubSampleInContainer(piContainer, "pi's subsample", pi);
+    createSubSampleInContainer(piContainer, "other user's subsample", otherUser);
+    ApiContainer piSubContainer = new ApiContainer("pi's subcontainer", ContainerType.LIST);
+    piSubContainer.setParentContainer(piContainer);
+    containerApiMgr.createNewApiContainer(piSubContainer, pi);
+    logoutAndLoginAs(pi);
+    grpMgr.removeUserFromGroup(otherUser.getUsername(), group.getId(), pi);
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+
+    List<InventoryRecord> legacyChildren = new ArrayList<>();
+    for (ContainerLocation location :
+        containerApiMgr.getContainerById(piContainer.getId(), otherUser).getLocations()) {
+      if (location.getStoredRecord() != null) {
+        legacyChildren.add(location.getStoredRecord());
+      }
+    }
+    PaginationCriteria<InventoryRecord> pgCrit =
+        PaginationCriteria.createForClass(
+            InventoryRecord.class, SearchUtils.ORDER_BY_NAME, "DESC", 0L, 2);
+    ApiInventorySearchResult expected =
+        legacyContentSearch(legacyChildren, null, null, pgCrit, otherUser);
+    ApiInventorySearchResult actual =
+        containerApiMgr.searchForContentOfContainer(
+            piContainer.getId(), null, null, pgCrit, otherUser);
+
+    assertEquals(3, actual.getTotalHits());
+    assertSameContentResult(expected, actual, "child-derived reader");
+  }
+
+  private void createSubSampleInContainer(ApiContainer container, String name, User owner) {
+    ApiSampleWithFullSubSamples sample = new ApiSampleWithFullSubSamples();
+    ApiSubSample subSample = new ApiSubSample(name);
+    subSample.setParentContainer(container);
+    sample.getSubSamples().add(subSample);
+    sampleApiMgr.createNewApiSample(sample, owner);
+  }
+
+  /** The content search as it was before RSDEV-1960, over the container's stored records. */
+  private ApiInventorySearchResult legacyContentSearch(
+      List<InventoryRecord> storedRecords,
+      String ownedBy,
+      InventorySearchType searchType,
+      PaginationCriteria<InventoryRecord> pgCrit,
+      User user) {
+    List<InventoryRecord> children = new ArrayList<>(storedRecords);
+    if (searchType != null && searchType != InventorySearchType.ALL) {
+      children =
+          children.stream()
+              .filter(ir -> ir.getType().equals(InventoryRecordType.valueOf(searchType.toString())))
+              .collect(Collectors.toList());
+    }
+    if (StringUtils.isNotBlank(ownedBy)) {
+      children =
+          children.stream()
+              .filter(ir -> ir.getOwner().getUsername().equals(ownedBy))
+              .collect(Collectors.toList());
+    }
+    return containerApiMgr.sortRepaginateConvertToApiInventorySearchResult(pgCrit, children, user);
+  }
+
+  private void assertSameContentResult(
+      ApiInventorySearchResult expected, ApiInventorySearchResult actual, String combination) {
+    assertEquals(expected.getTotalHits(), actual.getTotalHits(), combination);
+    assertEquals(expected.getPageNumber(), actual.getPageNumber(), combination);
+    assertEquals(
+        expected.getRecords().stream()
+            .map(r -> r.getGlobalId() + ":" + r.isClearedForLimitedView())
+            .collect(Collectors.toList()),
+        actual.getRecords().stream()
+            .map(r -> r.getGlobalId() + ":" + r.isClearedForLimitedView())
+            .collect(Collectors.toList()),
+        combination);
+  }
+
+  private record LoadCounts(
+      long containerLocationsFetches, long subSampleLoads, long preparedStatements) {}
+
+  /** Hibernate load counts for the action, run on an empty session and second-level cache. */
+  private LoadCounts loadCountsFor(Runnable action) {
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+    sessionFactory.getCache().evictAllRegions();
+    Statistics stats = sessionFactory.getStatistics();
+    boolean wasEnabled = stats.isStatisticsEnabled();
+    stats.clear();
+    stats.setStatisticsEnabled(true);
+    try {
+      action.run();
+      return new LoadCounts(
+          stats.getCollectionStatistics(Container.class.getName() + ".locations").getFetchCount(),
+          stats.getEntityStatistics(SubSample.class.getName()).getLoadCount(),
+          stats.getPrepareStatementCount());
+    } finally {
+      stats.setStatisticsEnabled(wasEnabled);
+    }
   }
 }
