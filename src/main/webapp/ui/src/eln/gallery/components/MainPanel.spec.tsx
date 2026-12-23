@@ -31,6 +31,49 @@ import { MainPanelPage } from "./pageObjects/MainPanelPage";
 
 const panel = new MainPanelPage();
 
+/*
+ * RENDER COUNTING: in grid view every FileCard renders exactly one Avatar (the
+ * thumbnail) and nothing else on screen does, so wrapping Avatar with a counter
+ * counts card renders. Each Avatar instance records the name of the card it
+ * sits in, so renders can be counted per card. The page runs under StrictMode,
+ * so each card render counts twice.
+ */
+const cardRenders = vi.hoisted(() => ({
+  count: 0,
+  byInstance: new Map<string, number>(),
+  cardOfInstance: new Map<string, string>(),
+  reset() {
+    this.count = 0;
+    this.byInstance.clear();
+  },
+  byCard(): Map<string, number> {
+    const result = new Map<string, number>();
+    for (const [instance, renders] of this.byInstance) {
+      const card = this.cardOfInstance.get(instance) ?? "unknown";
+      result.set(card, (result.get(card) ?? 0) + renders);
+    }
+    return result;
+  },
+}));
+vi.mock("@mui/material/Avatar", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@mui/material/Avatar")>();
+  const { createElement, forwardRef, useId } = await import("react");
+  const Real = actual.default;
+  const Counting = forwardRef<HTMLDivElement, React.ComponentProps<typeof Real>>((props, ref) => {
+    const instance = useId();
+    cardRenders.count++;
+    cardRenders.byInstance.set(instance, (cardRenders.byInstance.get(instance) ?? 0) + 1);
+    const recordCard = (node: HTMLDivElement | null) => {
+      const name = node?.closest('[role="gridcell"]')?.textContent?.match(/Image\d+\.jpg|Folder\d+/)?.[0];
+      if (name) cardRenders.cardOfInstance.set(instance, name);
+      if (typeof ref === "function") ref(node);
+      else if (ref) ref.current = node;
+    };
+    return createElement(Real, { ...props, ref: recordCard });
+  });
+  return { ...actual, default: Counting };
+});
+
 // ── Clipboard stub ────────────────────────────────────────────────────────────
 // Shared state for stub; populated only during clipboard tests.
 let capturedClipboardText: string | null = null;
@@ -475,6 +518,143 @@ describe("MainPanel", () => {
          * and text colours of the file name, however, completely switch places
          * which should suffice.
          */
+      });
+    });
+
+    describe("Drag and drop", () => {
+      const CARD_COUNT = 40;
+      const moveRequest: { form: FormData | null } = { form: null };
+
+      beforeEach(() => {
+        moveRequest.form = null;
+        cardRenders.reset();
+        worker.use(
+          http.post("*/moveGalleriesElements", async ({ request }) => {
+            moveRequest.form = await request.formData();
+            return HttpResponse.json({ data: true, error: null, success: true, errorMsg: null });
+          }),
+        );
+      });
+
+      // dnd-kit announces drag start and each change of drop target here.
+      function dndLiveRegion(): Element {
+        const liveRegion = document.querySelector('[id^="DndLiveRegion"]');
+        if (!liveRegion) throw new Error("dnd-kit live region not found");
+        return liveRegion;
+      }
+
+      const dndLiveRegionText = () => dndLiveRegion().textContent ?? "";
+
+      const isOverFolder1 = () => /moved over droppable area 1\b/.test(dndLiveRegionText());
+
+      // Counts how often `over` changed, from what dnd-kit announces.
+      function recordDropTargetAnnouncements(): { overChanges: () => number; disconnect: () => void } {
+        const liveRegion = dndLiveRegion();
+        const announcements: Array<string> = [];
+        const observer = new MutationObserver(() => {
+          const text = liveRegion.textContent ?? "";
+          if (/moved over droppable area|no longer over a droppable area/.test(text)) announcements.push(text);
+        });
+        observer.observe(liveRegion, { childList: true, characterData: true, subtree: true });
+        return { overChanges: () => announcements.length, disconnect: () => observer.disconnect() };
+      }
+
+      // dnd-kit keeps measuring for a few commits after a drag starts.
+      async function waitForCardRendersToSettle(): Promise<void> {
+        let previous = -1;
+        await expect
+          .poll(
+            () => {
+              const settled = cardRenders.count === previous;
+              previous = cardRenders.count;
+              return settled;
+            },
+            { interval: 200 },
+          )
+          .toBe(true);
+      }
+
+      async function renderGrid(folderAt?: number): Promise<void> {
+        render(<BunchOfImages count={CARD_COUNT} folderAt={folderAt} />);
+        await expect.element(panel.gridCell("Image0.jpg")).toBeVisible();
+        await waitForCardRendersToSettle();
+        /*
+         * Guards the counting assumption: one Avatar per card and none
+         * elsewhere. Total renders vary after mount, so count instances.
+         */
+        expect(cardRenders.byInstance.size).toBe(CARD_COUNT);
+        expect([...cardRenders.byCard().keys()]).not.toContain("unknown");
+        expect(cardRenders.byCard().size).toBe(CARD_COUNT);
+      }
+
+      async function startKeyboardDrag(name: string): Promise<void> {
+        const card = panel.gridCell(name).element().parentElement;
+        if (!(card instanceof HTMLElement)) throw new Error(`No card found for "${name}"`);
+        card.focus();
+        await userEvent.keyboard("[Space]");
+        await expect.poll(dndLiveRegionText).toMatch(/picked up/i);
+      }
+
+      async function moveOverFolder1(): Promise<void> {
+        for (let i = 0; i < 12 && !isOverFolder1(); i++) await userEvent.keyboard("{ArrowRight}");
+        expect(isOverFolder1()).toBe(true);
+      }
+
+      test("moving a dragged file within one drop target does not re-render the other cards", async () => {
+        await renderGrid(1);
+        await startKeyboardDrag("Image0.jpg");
+        await moveOverFolder1();
+        await waitForCardRendersToSettle();
+        const announcements = recordDropTargetAnnouncements();
+
+        cardRenders.reset();
+        const moves = 2;
+        for (let i = 0; i < moves; i++) await userEvent.keyboard("{ArrowRight}");
+        await expect.poll(() => cardRenders.count).toBeGreaterThan(0);
+        await waitForCardRendersToSettle();
+        announcements.disconnect();
+
+        // The folder stayed the drop target for every move.
+        expect(announcements.overChanges()).toBe(0);
+        expect(isOverFolder1()).toBe(true);
+        /*
+         * Only the dragged card may re-render on a move: useDraggable gives it
+         * the drag transform. Before RSDEV-1764 every card re-rendered on every
+         * move through useDndContext().
+         */
+        const otherCardsRendered = [...cardRenders.byCard()].filter(([card]) => card !== "Image0.jpg");
+        expect(otherCardsRendered).toEqual([]);
+
+        // The drop lands on the folder the drag stayed over.
+        await userEvent.keyboard("[Space]");
+        await expect.poll(() => moveRequest.form?.get("target")).toBe("1");
+      });
+
+      test("moving across drop targets re-renders at most the cards whose target state changed", async () => {
+        await renderGrid(1);
+        await startKeyboardDrag("Image0.jpg");
+        const announcements = recordDropTargetAnnouncements();
+        await waitForCardRendersToSettle();
+
+        cardRenders.reset();
+        for (let i = 0; i < 12; i++) await userEvent.keyboard("{ArrowRight}");
+        await expect.poll(() => announcements.overChanges()).toBeGreaterThan(0);
+        await waitForCardRendersToSettle();
+        announcements.disconnect();
+
+        // useDroppable and useDraggable still re-render every card when `over` changes.
+        expect(cardRenders.count).toBeLessThanOrEqual((announcements.overChanges() + 2) * CARD_COUNT * 2);
+        await userEvent.keyboard("{Escape}");
+      });
+
+      test("a successful drop still moves the file", async () => {
+        await renderGrid(1);
+        await startKeyboardDrag("Image0.jpg");
+        await moveOverFolder1();
+        await userEvent.keyboard("[Space]");
+
+        await expect.poll(() => moveRequest.form?.get("target")).toBe("1");
+        expect(moveRequest.form?.getAll("filesId[]")).toEqual(["0"]);
       });
     });
   });
