@@ -511,6 +511,16 @@ Move to iRODS refuses a destination name that is already taken, and refuses a se
 
 Only native iRODS passwords work with this connector; PAM stays on Jargon. On iRODS 5.1, a user whose password is stored only in the hashed form (`password_storage_mode` set to `hashed` and the legacy password removed) cannot log in through HTTP API 0.7.0, which checks passwords against the legacy store only; RSpace then reports wrong credentials. The iRODS Search Path must be the zone's home (for example `/tempZone/home`) or a folder below it: iRODS hides `/` and `/<zone>` from ordinary users, and unlike Jargon this connector does not build a path to the user's home through them. With such a Search Path a user's login is refused with a message that their account cannot read the folder the file system opens.
 
+#### iRODS over Jargon
+
+An iRODS file system whose connector is `Jargon` reaches the zone on the iRODS port (1247 by default) with the Jargon library, version 4.3.7.0. It logs in to iRODS 4.3.x and 5.1 with native passwords.
+
+On iRODS 5.x the server tells every Jargon login that its login method is deprecated. Jargon writes that to the RSpace error log as two ERROR lines for each new connection (`IRODS error encountered:The legacy authentication plugin interface has been deprecated...` and `status from error is:-3002000`); the login still succeeds.
+
+PAM logins through Jargon were not tested with this library version, on any iRODS version. Version 4.3.7.0 changes how a PAM password that contains `;` or `\` is sent (an upstream fix); other PAM passwords are sent as before.
+
+On iRODS 5.1, a user whose password is stored only in the hashed form (`password_storage_mode` set to `hashed` and the legacy password removed) cannot log in through Jargon; RSpace then reports wrong credentials.
+
 ### Application behaviour
 These optional settings configure  behaviour of the RSpace application.
 
