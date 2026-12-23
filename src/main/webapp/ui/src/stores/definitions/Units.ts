@@ -1,7 +1,8 @@
+import i18n from "@/modules/common/i18n";
 import * as Parsers from "../../util/parsers";
 import Result from "../../util/result";
 import { match } from "../../util/Util";
-import type { UnitCategory } from "../stores/UnitStore";
+import unitsJson from "./units.json";
 
 /**
  * @module
@@ -10,6 +11,39 @@ import type { UnitCategory } from "../stores/UnitStore";
  *       for modelling quantities of those units, and functions for converting
  *       between them.
  */
+
+export type UnitCategory = "dimensionless" | "volume" | "mass" | "temperature" | "molarity" | "concentration";
+
+export type Unit = {
+  id: number;
+  label: string;
+  category: UnitCategory;
+};
+
+/**
+ * Every unit RSpace supports, sorted by category and then catalog order. The
+ * backend `RSUnitDef` enum is the source of truth for ids and categories, and
+ * `RSUnitDefsTest` fails if units.json drifts from it. Labels are the
+ * frontend's own SI symbols, not the backend's labels.
+ */
+const UNITS = unitsJson as ReadonlyArray<Unit>;
+
+/**
+ * "items" is a word rather than a symbol, so it is the one label that is translated.
+ */
+const displayUnit = (unit: Unit): Unit =>
+  unit.id === unitlessIds.items ? { ...unit, label: i18n.t("common:units.items") } : unit;
+
+export const getUnit = (id: number): Unit | undefined => {
+  const unit = UNITS.find((u) => u.id === id);
+  return unit ? displayUnit(unit) : undefined;
+};
+
+/**
+ * The units of the given categories, in catalog order within each category.
+ */
+export const unitsOfCategory = (categories: ReadonlyArray<string>): Array<Unit> =>
+  UNITS.filter((u) => categories.includes(u.category)).map(displayUnit);
 
 /**
  * First, enums for different categories of units of measure, and objects that model
@@ -289,7 +323,7 @@ export type Temperature = {
 /**
  * Absolute zero in degrees Celsius.
  */
-export const ABSOLUTE_ZERO = -273;
+export const ABSOLUTE_ZERO = -273.15;
 
 /**
  * The boiling point of nitrogen in degrees Celsius. Useful in defining
@@ -299,15 +333,29 @@ export const ABSOLUTE_ZERO = -273;
 export const LIQUID_NITROGEN = -196;
 
 /**
- * Convert a temperature from one scale to another.
+ * Convert a temperature from one scale to another, rounded to a whole degree.
+ * A valid temperature stays valid: where rounding would go below absolute
+ * zero (0 K is -459.67 °F), it rounds up instead.
  */
 export function temperatureFromTo(from: TemperatureScale, to: TemperatureScale, value: number): number {
   let valueInCelsius = value;
   if (from === KELVIN) valueInCelsius = value - 273.15;
   else if (from === FAHRENHEIT) valueInCelsius = (value - 32) / 1.8;
-  if (to === CELSIUS) return Math.round(valueInCelsius);
-  if (to === KELVIN) return Math.round(valueInCelsius + 273.15);
-  return Math.round(valueInCelsius * 1.8 + 32);
+  let converted = valueInCelsius * 1.8 + 32;
+  if (to === CELSIUS) converted = valueInCelsius;
+  else if (to === KELVIN) converted = valueInCelsius + 273.15;
+  const rounded = Math.round(converted);
+  return isBelowAbsoluteZero(rounded, to) && !isBelowAbsoluteZero(value, from) ? Math.ceil(converted) : rounded;
+}
+
+/**
+ * Whether a temperature is colder than absolute zero. This does not round, so
+ * -273.1 °C is allowed, matching the backend.
+ */
+export function isBelowAbsoluteZero(value: number, unitId: TemperatureScale): boolean {
+  if (unitId === KELVIN) return value < 0;
+  const celsius = unitId === FAHRENHEIT ? (value - 32) / 1.8 : value;
+  return celsius < ABSOLUTE_ZERO;
 }
 
 /**
@@ -321,7 +369,7 @@ export const validateTemperature = (temp: Temperature | null): Result<null> =>
       .flatMapDiscarding((t) => Parsers.isNotNaN(t.numericValue))
       .mapError(() => new Error("Temperature is invalid"))
       .flatMap((t) =>
-        t.numericValue >= temperatureFromTo(CELSIUS, t.unitId, ABSOLUTE_ZERO)
+        !isBelowAbsoluteZero(t.numericValue, t.unitId)
           ? Result.Ok(null)
           : Result.Error([new Error("Temperature is less than absolute zero")]),
       ),
