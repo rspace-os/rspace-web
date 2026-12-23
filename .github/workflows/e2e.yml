@@ -363,6 +363,9 @@ jobs:
           IGSN_ACCOUNT_ID: ${{ inputs.mode == 'real' && secrets.IGSN_ACCOUNT_ID || '' }}
           IGSN_PASSWORD: ${{ inputs.mode == 'real' && secrets.IGSN_PASSWORD || '' }}
           IGSN_REPO_PREFIX: ${{ inputs.mode == 'real' && secrets.IGSN_REPO_PREFIX || '' }}
+          PIDINST_B2INST_COMMUNITY_ID: ${{ inputs.mode == 'real' && secrets.PIDINST_B2INST_COMMUNITY_ID || '' }}
+          PIDINST_B2INST_TOKEN: ${{ inputs.mode == 'real' && secrets.PIDINST_B2INST_TOKEN || '' }}
+          PIDINST_B2INST_SERVER_URL: ${{ inputs.mode == 'real' && secrets.PIDINST_B2INST_SERVER_URL || '' }}
           PROTOCOLIO_USERNAME: ${{ inputs.mode == 'real' && secrets.PROTOCOLIO_USERNAME || '' }}
           PROTOCOLIO_PASSWORD: ${{ inputs.mode == 'real' && secrets.PROTOCOLIO_PASSWORD || '' }}
           RSPACE_DEV_ORCID_EMAIL: ${{ inputs.mode == 'real' && secrets.RSPACE_DEV_ORCID_EMAIL || '' }}

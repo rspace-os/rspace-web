@@ -39,7 +39,7 @@ export class ManageFormsPage extends BasePage {
 
   async search(query: string): Promise<void> {
     await this.page.getByRole("textbox", { name: "Search" }).fill(query);
-    await this.page.getByRole("button", { name: "Search" }).click();
+    await this.page.getByRole("button", { name: "Search", exact: true }).click();
     await this.page.getByRole("button", { name: "Clear search" }).waitFor({ state: "visible" });
   }
 

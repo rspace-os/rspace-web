@@ -88,7 +88,10 @@ test.describe("Sysadmin access and role", { tag: tags.SYSTEM }, () => {
     flowUserSession,
     flowSysadminGroupAdmin,
   }) => {
-    test.skip(true, "Known issue: Field Editor dialog never closes after adding a Number field: PRT-1148");
+    test.fixme(
+      true,
+      "Save and Close does nothing on a form that has not been reloaded: Jetty answers 405 to the blockUI.html include on a POSTed page: PRT-1148",
+    );
 
     const member = await createDynamicUser(clientSysadmin, "ROLE_USER", "e2eFormXferMember");
     const formName = uniqueName("e2eFormXferForm");

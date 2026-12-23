@@ -6,7 +6,7 @@ export type ReorderAction = "Top" | "Up" | "Down" | "Bottom";
 export class ReorderFieldsDialogComponent {
   readonly root: Locator;
 
-  constructor(page: Page) {
+  constructor(private readonly page: Page) {
     this.root = page.getByRole("dialog", { name: "Order Form Fields" });
   }
 
@@ -26,8 +26,9 @@ export class ReorderFieldsDialogComponent {
     await this.root.getByRole("button", { name: action, exact: true }).click();
   }
 
+  /** Done saves the order, then reloads the form page; the dialog only goes away with the old page. */
   async done(): Promise<void> {
-    await this.root.getByRole("button", { name: "Done" }).click();
+    await Promise.all([this.page.waitForEvent("load"), this.root.getByRole("button", { name: "Done" }).click()]);
     await this.root.waitFor({ state: "hidden" });
   }
 }

@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Request } from "@playwright/test";
 import { CreateSnippetDialogComponent } from "@/__tests__/e2e/components/document/CreateSnippetDialogComponent";
 import { activateFieldForEditing, resolveFieldId } from "@/__tests__/e2e/components/document/DocumentFieldHelpers";
 import { DocumentToolbar } from "@/__tests__/e2e/components/document/DocumentToolbar";
@@ -181,10 +181,15 @@ export class DocumentEditorPage extends DocumentPage {
     return this.page.getByRole("button", { name: "Insert from Dropbox" });
   }
 
-  async openDropboxPicker(): Promise<Page> {
-    const [popup] = await Promise.all([this.page.waitForEvent("popup"), this.dropboxToolbarButton.click()]);
-    await popup.waitForLoadState();
-    return popup;
+  /** Resolves with the chooser request, not the popup: Dropbox's own page may load slowly or, in WebKit, not at all. */
+  async openDropboxPicker(): Promise<Request> {
+    const [request] = await Promise.all([
+      this.page
+        .context()
+        .waitForEvent("request", (request) => request.url().startsWith("https://www.dropbox.com/chooser?")),
+      this.dropboxToolbarButton.click(),
+    ]);
+    return request;
   }
 
   get onedriveToolbarButton(): Locator {

@@ -13,6 +13,8 @@ export class CreateFormPage extends BasePage {
 
   async waitUntilLoaded(): Promise<void> {
     await this.page.getByRole("button", { name: "Save and Close" }).waitFor({ state: "visible" });
+    // The legacy script binds the buttons and dialogs on document ready, after the button is visible.
+    await this.page.waitForLoadState("load");
   }
 
   async openExisting(formId: number): Promise<void> {
@@ -37,7 +39,8 @@ export class CreateFormPage extends BasePage {
   }
 
   async rename(name: string): Promise<void> {
-    await this.page.getByText("Name: Untitled", { exact: true }).click();
+    // Only the name is clickable, not its "Name:" label.
+    await this.page.getByText("Untitled", { exact: true }).click();
     const dialog = this.page.getByRole("dialog", { name: "Rename" });
     await dialog.getByRole("textbox", { name: "Please enter a new name" }).fill(name);
     await dialog.getByRole("button", { name: "Rename" }).click();
