@@ -342,7 +342,7 @@ pipeline {
                     docker run --detach --rm \
                       --name "${CHEMISTRY_CONTAINER_NAME}" \
                       --publish 127.0.0.1::8090 \
-                      rspaceops/oss-chemistry:latest
+                      rspaceops/oss-chemistry:1.6.0
                     CHEMISTRY_PORT=$(docker port "${CHEMISTRY_CONTAINER_NAME}" 8090/tcp | sed 's/.*://')
                     export CHEMISTRY_URL="http://127.0.0.1:${CHEMISTRY_PORT}"
                     export JDBC_DB="${SANITIZED_DBNAME}"
