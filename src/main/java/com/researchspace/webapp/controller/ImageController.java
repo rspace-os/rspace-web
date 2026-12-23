@@ -32,6 +32,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -102,8 +103,9 @@ public class ImageController extends BaseController {
     if (ecatDocumentFile.getDocThumbnailFP() != null) {
       Optional<FileInputStream> fisOpt = fileStore.retrieve(ecatDocumentFile.getDocThumbnailFP());
       if (fisOpt.isPresent()) {
-        try (ByteArrayOutputStream bos = new ByteArrayOutputStream(4096)) {
-          IOUtils.copy(fisOpt.get(), bos);
+        try (FileInputStream in = fisOpt.get();
+            ByteArrayOutputStream bos = new ByteArrayOutputStream(4096)) {
+          IOUtils.copy(in, bos);
           byteSupplier = bos::toByteArray;
         }
       }
@@ -126,20 +128,27 @@ public class ImageController extends BaseController {
           && docConverter.supportsConversion(ecatDocumentFile, "png")) {
         File secureTmpDir = IoUtils.createOrGetSecureTempDirectory().toFile();
         File tempFile = File.createTempFile("input", ".png", secureTmpDir);
-        ConversionResult result = docConverter.convert(ecatDocumentFile, "png", tempFile);
-        ecatDocumentFile.setNumThumbnailConversionAttemptsMade(++numAttempts);
-        if (result.isSuccessful()) {
-          FileProperty fp =
-              fileStore.createAndSaveFileProperty(
-                  InternalFileStore.DOC_THUMBNAIL_CATEGORY,
-                  subject,
-                  result.getConverted().getName(),
-                  new FileInputStream(result.getConverted()));
-          ecatDocumentFile.setDocThumbnailFP(fp);
-          byte[] data = FileUtils.readFileToByteArray(result.getConverted());
-          byteSupplier = () -> data;
+        try {
+          ConversionResult result = docConverter.convert(ecatDocumentFile, "png", tempFile);
+          ecatDocumentFile.setNumThumbnailConversionAttemptsMade(++numAttempts);
+          if (result.isSuccessful()) {
+            FileProperty fp;
+            try (FileInputStream in = new FileInputStream(result.getConverted())) {
+              fp =
+                  fileStore.createAndSaveFileProperty(
+                      InternalFileStore.DOC_THUMBNAIL_CATEGORY,
+                      subject,
+                      result.getConverted().getName(),
+                      in);
+            }
+            ecatDocumentFile.setDocThumbnailFP(fp);
+            byte[] data = FileUtils.readFileToByteArray(result.getConverted());
+            byteSupplier = () -> data;
+          }
+          recordManager.save(ecatDocumentFile, subject);
+        } finally {
+          deleteTempFile(tempFile);
         }
-        recordManager.save(ecatDocumentFile, subject);
       } else if (numAttempts >= MAX_THUMBNAIL_ATTEMPTS) {
         log.info(
             "Attempting thumbnail generation for doc {} has failed multiple times, not retrying",
@@ -461,5 +470,13 @@ public class ImageController extends BaseController {
     imageInfo.setName(r.getName());
     imageInfo.setId(r.getId());
     return imageInfo;
+  }
+
+  private void deleteTempFile(File tempFile) {
+    try {
+      Files.deleteIfExists(tempFile.toPath());
+    } catch (IOException e) {
+      log.warn("Could not delete temporary thumbnail file {}", tempFile, e);
+    }
   }
 }

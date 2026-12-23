@@ -175,12 +175,15 @@ public class PdfWordExportManagerImpl extends AbstractExporter implements PdfWor
               null);
       ConversionResult thumbnail = exportUtils.createThumbnailForExport(fp.getFileName(), exporter);
       if (thumbnail.isSuccessful()) {
-        FileProperty exportThumbnail =
-            fileStore.createAndSaveFileProperty(
-                InternalFileStore.DOC_THUMBNAIL_CATEGORY,
-                exporter,
-                thumbnail.getConverted().getName(),
-                new FileInputStream(thumbnail.getConverted()));
+        FileProperty exportThumbnail;
+        try (FileInputStream in = new FileInputStream(thumbnail.getConverted())) {
+          exportThumbnail =
+              fileStore.createAndSaveFileProperty(
+                  InternalFileStore.DOC_THUMBNAIL_CATEGORY,
+                  exporter,
+                  thumbnail.getConverted().getName(),
+                  in);
+        }
         resultFile.setDocThumbnailFP(exportThumbnail);
       }
 
