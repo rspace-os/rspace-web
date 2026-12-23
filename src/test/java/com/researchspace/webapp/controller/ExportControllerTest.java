@@ -1,16 +1,20 @@
 package com.researchspace.webapp.controller;
 
 import static com.researchspace.core.util.TransformerUtils.toList;
+import static com.researchspace.session.SessionAttributeUtils.LATEST_IMPORT_REPORT;
 import static com.researchspace.testutils.SystemPropertyTestFactory.createAnyAppWithConfigElements;
 import static org.apache.commons.lang3.RandomStringUtils.randomAlphabetic;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -58,6 +62,7 @@ import com.researchspace.service.UserManager;
 import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.IExportUtils;
 import com.researchspace.service.archive.ImportArchiveReport;
+import com.researchspace.service.archive.ImportArchiveReportSummary;
 import com.researchspace.service.archive.ImportStrategy;
 import com.researchspace.service.archive.PostArchiveCompletion;
 import com.researchspace.service.dmp.PlanReferenceResolver;
@@ -75,6 +80,7 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.Principal;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -100,6 +106,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap;
+import org.springframework.web.util.WebUtils;
 
 @ExtendWith(MockitoExtension.class)
 public class ExportControllerTest {
@@ -307,6 +314,10 @@ public class ExportControllerTest {
   }
 
   private void setUpImportSuccessFile() throws Exception {
+    setUpImportSuccessFile(new ImportArchiveReport());
+  }
+
+  private void setUpImportSuccessFile(ImportArchiveReport report) throws Exception {
     any_bytes = new byte[] {0, 1, 2};
     oKfile = createOKMultipartFile(any_bytes);
     redirectAttributesMap = new RedirectAttributesModelMap();
@@ -317,7 +328,7 @@ public class ExportControllerTest {
             Mockito.any(ArchivalImportConfig.class),
             Mockito.any(ProgressMonitor.class),
             Mockito.any(ImportStrategy.class)))
-        .thenReturn(new ImportArchiveReport());
+        .thenReturn(report);
   }
 
   @Test
@@ -329,6 +340,74 @@ public class ExportControllerTest {
         exportController.importArchive(oKfile, session, redirectAttributesMap, principal),
         "Success redirect not sent");
     verify(ontologyDocManager).updateImportedOntologiesWithCorrectForm("user1a");
+    assertInstanceOf(ImportArchiveReportSummary.class, session.getAttribute(LATEST_IMPORT_REPORT));
+  }
+
+  @Test
+  public void summaryFailureStillShowsReport() throws Exception {
+    ImportArchiveReport report = Mockito.spy(new ImportArchiveReport());
+    doThrow(new IllegalStateException("lazy load failed")).when(report).toSummary();
+    setUpImportSuccessFile(report);
+
+    assertEquals(
+        "redirect:/import/archiveImportReport",
+        exportController.importArchive(oKfile, session, redirectAttributesMap, principal));
+    ImportArchiveReportSummary stored =
+        assertInstanceOf(
+            ImportArchiveReportSummary.class, session.getAttribute(LATEST_IMPORT_REPORT));
+    assertTrue(stored.getRecordInfo().isEmpty());
+  }
+
+  @Test
+  public void legacyReportConvertedOnRead() {
+    ImportArchiveReport legacy = new ImportArchiveReport();
+    legacy.getErrorList().addErrorMsg("legacy error");
+    session.setAttribute(LATEST_IMPORT_REPORT, legacy);
+
+    ImportArchiveReportSummary returned = exportController.getLatestImportReport(session);
+
+    assertEquals(List.of("legacy error"), returned.getErrorList().getErrorMessages());
+    assertSame(returned, session.getAttribute(LATEST_IMPORT_REPORT));
+  }
+
+  @Test
+  public void importDuringLegacyConversionWins() throws Exception {
+    LockRecordingSession lockSession = new LockRecordingSession();
+    ImportArchiveReport legacy = Mockito.spy(new ImportArchiveReport());
+    lockSession.setAttribute(LATEST_IMPORT_REPORT, legacy);
+    lockSession.writesHoldingMutex.clear();
+    ImportArchiveReport newer = new ImportArchiveReport();
+    newer.getInfoList().addErrorMsg("newer import");
+    setUpImportSuccessFile(newer);
+    // another tab's import completes while this read is converting the legacy report
+    doAnswer(
+            invocation -> {
+              exportController.importArchive(oKfile, lockSession, redirectAttributesMap, principal);
+              return invocation.callRealMethod();
+            })
+        .when(legacy)
+        .toSummary();
+
+    exportController.getLatestImportReport(lockSession);
+
+    ImportArchiveReportSummary stored =
+        assertInstanceOf(
+            ImportArchiveReportSummary.class, lockSession.getAttribute(LATEST_IMPORT_REPORT));
+    assertEquals(List.of("newer import"), stored.getInfoList().getErrorMessages());
+    assertEquals(List.of(true), lockSession.writesHoldingMutex);
+  }
+
+  /** Records, for each write of the import report, whether the writer held the session mutex. */
+  private static final class LockRecordingSession extends MockHttpSession {
+    private final List<Boolean> writesHoldingMutex = new ArrayList<>();
+
+    @Override
+    public void setAttribute(String name, Object value) {
+      if (LATEST_IMPORT_REPORT.equals(name)) {
+        writesHoldingMutex.add(Thread.holdsLock(WebUtils.getSessionMutex(this)));
+      }
+      super.setAttribute(name, value);
+    }
   }
 
   @Test

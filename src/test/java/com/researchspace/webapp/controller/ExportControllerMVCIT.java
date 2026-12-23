@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.Constants;
 import com.researchspace.archive.ArchivalImportConfig;
@@ -88,6 +89,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -845,13 +847,44 @@ public class ExportControllerMVCIT extends MVCTestBase {
 
       File inside = importFolder.resolve("v1-35.zip").toFile();
       FileUtils.copyFile(realFile, inside);
+      MockHttpSession session = new MockHttpSession();
       mockMvc
           .perform(
               post(SERVER_IMPORT_URL)
+                  .session(session)
                   .principal(anyUser::getUsername)
                   .param(SERVER_PATH, inside.getAbsolutePath()))
           .andExpect(flash().attributeCount(0))
           .andExpect(redirectedUrl("/import/archiveImportReport"));
+
+      // the report read back from the session keeps every RecordInformation property
+      MvcResult latest =
+          mockMvc
+              .perform(
+                  get("/export/ajax/latestImportResults")
+                      .session(session)
+                      .principal(anyUser::getUsername))
+              .andExpect(status().isOk())
+              .andExpect(jsonPath("$.successful").value(true))
+              .andReturn();
+      JsonNode row =
+          new ObjectMapper()
+              .readTree(latest.getResponse().getContentAsString(StandardCharsets.UTF_8))
+              .at("/recordInfo/0");
+      assertThat(row.fieldNames())
+          .toIterable()
+          .contains(
+              "id",
+              "version",
+              "type",
+              "ownerUsername",
+              "creationDate",
+              "fromImport",
+              "originalOwnerUsernamePreImport",
+              "creationDateWithClientTimezoneOffset",
+              "modificationDateWithClientTimezoneOffset");
+      assertTrue(row.get("fromImport").asBoolean());
+      assertThat(row.at("/oid/idString").asText()).startsWith("SD");
     } finally {
       propertyHolder.setImportArchiveFromServerEnabled(Boolean.toString(wasEnabled));
       propertyHolder.setImportArchiveFromServerFolder(previousFolder);
