@@ -37,7 +37,7 @@ public class ProdAPIConfig extends BaseAPIConfig {
   static final String API_BETA_ENABLED = "api.beta.enabled";
 
   @Value("${api.beta.enabled}")
-  private Boolean betaApiEnabled = Boolean.FALSE;
+  private Boolean betaApiEnabled = Boolean.TRUE;
 
   @Value("${" + API_GLOBAL_LIMIT_DAY + "}")
   private Integer apiGlobalLimitDay = 100_000;

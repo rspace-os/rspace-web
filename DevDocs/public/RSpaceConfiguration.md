@@ -318,8 +318,8 @@ The following properties enable BioPortal ontology term suggestions in tag autoc
 
 The following optional properties enable RSpace to connect to RaID API (if this integration is enabled):
 * **raid.server.config** configures the RaID server alias associated to *server url* .
-  The default configures the RaID demo server without client credentials; set **raid.server.config**
-  in deployment.properties to add credentials or use other RaID servers.
+  No RaID server is configured by default; set **raid.server.config** in deployment.properties,
+  with each server's client credentials, since a server without a `clientId` can't connect.
   * For example:
 ```
 raid.server.config={ 
