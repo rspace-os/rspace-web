@@ -406,11 +406,6 @@ function insertContentAfterFileUpload(activeEditorId, result) {
   var template = "";
   var json = {};
   if (result.type == "Video" || result.type == "Audio") {
-    var videoHTML = "";
-    if (isPlayableOnJWPlayer(result.extension)) {
-      videoHTML = setUpJWMediaPlayer(result.id, result.name, result.extension);
-    }
-    json.videoHTML = videoHTML;
     json.id = result.id;
     json.filename = result.name;
     json.extension = result.extension;

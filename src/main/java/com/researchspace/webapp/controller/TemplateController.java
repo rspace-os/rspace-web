@@ -98,7 +98,6 @@ public class TemplateController extends BaseController {
       templateFile = "boxVersionedLink.vm";
     } else if (isAV(name)) {
       mustachify(velocityModel, "iconSrc", "extension", "filename", "imgClass", "compositeId");
-      velocityModel.put("videoHTML", "{{{videoHTML}}}");
       velocityModel.put("infoIconSrc", "/images/getInfo12.png");
       templateFile = "mediaPlayerHTML.vm";
     } else if (isComment(name)) {

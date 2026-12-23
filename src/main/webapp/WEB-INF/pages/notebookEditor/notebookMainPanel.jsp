@@ -51,7 +51,6 @@
     </div>
     <div id="notebook"></div>
     <axt:signature record="${notebook}"></axt:signature>
-    <div id="tempData" style="display: none"></div>
     <input
             type="file"
             class="fromLocalComputer fileReplaceInput"
