@@ -7,10 +7,11 @@ import org.hibernate.dialect.MariaDBDialect;
  * MariaDB dialect pinned to version 10.6, replacing Hibernate's {@code MariaDB106Dialect} (removed
  * in ORM 7).
  *
- * <p>Plain {@link MariaDBDialect} cannot get a usable server version through MySQL Connector/J: on
- * MariaDB 10.x the driver reports 5.5, and on 11+ the metadata read fails and Hibernate falls back
- * to its minimum version. Hibernate uses a {@code DialectResolutionInfo} constructor when a dialect
- * has one, so this class must keep only the no-arg constructor for the pin to hold.
+ * <p>MariaDB Connector/J reports the real server version, so plain {@link MariaDBDialect} would
+ * work. The pin keeps Hibernate's SQL the same on every supported server (10.11 and later) and
+ * unchanged from {@code MariaDB106Dialect}; raising it is a separate change. Hibernate uses a
+ * {@code DialectResolutionInfo} constructor when a dialect has one, so this class must keep only
+ * the no-arg constructor for the pin to hold.
  */
 public class RSpaceMariaDBDialect extends MariaDBDialect {
 
