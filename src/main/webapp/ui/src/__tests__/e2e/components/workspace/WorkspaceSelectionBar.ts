@@ -35,7 +35,7 @@ export class WorkspaceSelectionBar {
     await this.root.waitFor({ state: "visible" });
   }
 
-  private item(name: string): Locator {
+  item(name: string): Locator {
     return this.root.getByRole("listitem").filter({ has: this.page.getByText(name, { exact: true }) });
   }
 

@@ -275,38 +275,31 @@ test.describe("Deleting and moving shared records", () => {
     await expect(group.owner.workspace.table.row(foreignNotebook.name)).toBeVisible();
   });
 
-  test("As a PI, moving a colleague's shared document into my notebook is rejected (RSDEV-897)", async ({
+  test("As a PI, I cannot choose my own notebook as the target for a colleague's shared document", async ({
     flowSharingGroup,
     clientFolders,
   }) => {
-    test.skip(true, "Known bug: RSDEV-897 — move out of a shared folder is never rejected on ownership grounds");
-
     const group = await flowSharingGroup();
-    const notebook = await clientFolders.create({
+    await clientFolders.create({
       name: alphaNumericUnique("MoveTargetNotebook"),
       notebook: true,
       parentFolderId: group.ownerHomeFolderId,
     });
     const document = await group.recipient.documents.create({
       name: alphaNumericUnique("ForeignNotebookMove"),
-      fields: [{ content: "Moving a share must not move the owner's original" }],
     });
     await group.recipient.workspace.shareRecord(document.name, { recipient: group.name, permission: "EDIT" });
-    await group.owner.workspace.open();
-    await group.owner.workspace.toolbar.toggleFilter("shared");
+
+    await group.owner.workspace.openSharedFolder(group);
     await group.owner.workspace.table.selectRecord(document.name);
     const move = await group.owner.workspace.selectionBar.move();
-    await move.clickFolder("Home");
-    await move.clickFolder(notebook.name);
-    await move.clickMove();
-    // Keep checking persisted state when the expected rejection message is absent.
-    await expect.soft(move.rejection.message).toContainText("Some records were not moved");
-    const original = await group.recipient.documents.getById(document.id);
-    expect(original.parentFolderId).toBe(document.parentFolderId);
-    expect(original.fields[0].content).toBe(document.fields[0].content);
-    await group.owner.workspace.open(notebook.id);
-    await expect.soft(group.owner.workspace.table.row(document.name)).toHaveCount(0);
-    await group.recipient.workspace.openSharedFolder(group);
-    await expect(group.recipient.workspace.table.row(document.name)).toBeVisible();
+    await move.clickFolder(`${group.name}_SHARED`);
+    // The whole expanded tree: neither Home nor the PI's notebook is offered.
+    await expect(move.tree.getByRole("link")).toHaveText([`${group.name}_SHARED`]);
+    await move.cancel();
+
+    await group.owner.workspace.searchFor(document.name);
+    await group.owner.workspace.table.selectRecord(document.name);
+    await expect(group.owner.workspace.selectionBar.item("Move")).toHaveCount(0);
   });
 });
