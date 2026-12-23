@@ -62,6 +62,8 @@ export const env = {
   sftpFilestoreHostKey: optional("E2E_SFTP_FILESTORE_HOST_KEY", ""),
   sambaFilestoreUrl: optional("E2E_SAMBA_FILESTORE_URL", ""),
   irodsFilestoreUrl: optional("E2E_IRODS_FILESTORE_URL", ""),
+  irods5FilestoreUrl: optional("E2E_IRODS5_FILESTORE_URL", ""),
+  irods5FilestorePort: optional("E2E_IRODS5_FILESTORE_PORT", "1247"),
   irodsHttpFilestoreUrl: optional("E2E_IRODS_HTTP_FILESTORE_URL", ""),
   realIrodsUrl: optional("E2E_REAL_IRODS_URL", ""),
   realIrodsUsername: optional("E2E_REAL_IRODS_USERNAME", ""),

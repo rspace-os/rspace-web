@@ -10,7 +10,7 @@ import { withSysadminPage } from "@/__tests__/e2e/fixtures/flows/sessions/sysadm
 import { SystemConfigPage } from "@/__tests__/e2e/pageObjects/system/SystemConfigPage";
 import { trackedUniqueNames } from "@/__tests__/e2e/testData";
 
-export type FilestoreBackend = "s3" | "sftp" | "samba" | "irods" | "irods-http";
+export type FilestoreBackend = "s3" | "sftp" | "samba" | "irods" | "irods-5" | "irods-http";
 
 /** Relative to the filestore folders end in "/". */
 type FilestoreLinkPath = `/${string}`;
@@ -204,6 +204,20 @@ function backendConfig(backend: FilestoreBackend): BackendConfig {
             ),
             remoteHost: { host: env.realIrodsUrl, port: 1247, hint: "check the network connection to it" },
           };
+    case "irods-5":
+      return isMock
+        ? irodsConfig(
+            "e2e-local-irods-5",
+            env.irods5FilestoreUrl,
+            CONTAINER_LOGIN,
+            CONTAINER_FOLDER,
+            SEEDED,
+            (homeFolder) => jargonOptions(homeFolder, env.irods5FilestorePort),
+          )
+        : {
+            ...irodsConfig("e2e-real-irods-5", "", CONTAINER_LOGIN, CONTAINER_FOLDER, SEEDED),
+            skipReason: "iRODS 5 has no shared test server; mock mode only.",
+          };
     case "irods-http":
       return isMock
         ? irodsConfig(
@@ -283,8 +297,8 @@ function sambaConfig(
 }
 
 // The Jargon connector's options, as the sysadmin form saves them.
-const jargonOptions = (homeFolder: string) =>
-  `IRODS_ZONE=tempZone\nIRODS_HOME_DIR=${homeFolder}\nIRODS_PORT=1247\nIRODS_CSNEG=\nIRODS_AUTH=NATIVE\n`;
+const jargonOptions = (homeFolder: string, port = "1247") =>
+  `IRODS_ZONE=tempZone\nIRODS_HOME_DIR=${homeFolder}\nIRODS_PORT=${port}\nIRODS_CSNEG=\nIRODS_AUTH=NATIVE\n`;
 
 function irodsConfig(
   name: string,
