@@ -59,7 +59,7 @@ public class ExternalWorkFlowDataManagerImpl implements ExternalWorkFlowDataMana
   }
 
   @Override
-  public Set<ExternalWorkFlowData> findAllExternalWorkFlowDataForFieldsAndServiceType(
+  public List<ExternalWorkFlowData> findAllExternalWorkFlowDataForFieldsAndServiceType(
       ExternalService externalService, List<Long> ids) {
     return externalWorkFlowDataDao.findAllExternalWorkFlowDataForFieldsAndServiceType(
         externalService, ids);
