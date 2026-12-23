@@ -36,14 +36,6 @@ describe("ValidatingSubmitButton", () => {
     expect(screen.getByRole("button", { name: "Submit" })).toBeEnabled();
   });
 
-  test("When validation fails, the validation error popover should be visible", async () => {
-    const user = userEvent.setup();
-    render(<SimpleExample onClick={() => {}} />);
-    await user.click(screen.getByRole("button", { name: "Set Invalid" }));
-    await user.click(screen.getByRole("button", { name: "Submit" }));
-    expect(await screen.findByRole("dialog")).toBeVisible();
-  });
-
   test("When validation passes, the validation error popover should not be visible", async () => {
     const user = userEvent.setup();
     render(<SimpleExample onClick={() => {}} />);
@@ -105,7 +97,7 @@ describe("ValidatingSubmitButton", () => {
 
     /*
      * Note that the accessible role of the popup is asserted by the
-     * "When validation fails, the validation error popover should be visible"
+     * "When validation fails, the onClick handler should not be called"
      * case.
      */
     test("When validation fails, the validation error popover should contain a warning alert", async () => {

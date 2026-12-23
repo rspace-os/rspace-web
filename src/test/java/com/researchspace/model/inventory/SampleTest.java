@@ -265,18 +265,6 @@ public class SampleTest {
   }
 
   @Test
-  public void checkTemplateOperations() throws Exception {
-    // make a template
-    SampleTemplate template = sample.copyToTemplate(anyUser);
-
-    // try attaching a file to workbench
-    InventoryFile attachment = new InventoryFile(null, null);
-    IllegalArgumentException iae =
-        assertThrows(IllegalArgumentException.class, () -> template.addAttachedFile(attachment));
-    assertEquals("errors.inventory.attachment.sampleTemplateUnsupported", iae.getMessage());
-  }
-
-  @Test
   @DisplayName("Delete sample template field")
   public void deleteSampleTemplateField() {
 

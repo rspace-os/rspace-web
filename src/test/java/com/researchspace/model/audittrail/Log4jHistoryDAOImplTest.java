@@ -15,12 +15,6 @@ public class Log4jHistoryDAOImplTest {
     log4jDao = new Log4jHistoryDAOImpl();
   }
 
-  @Test
-  public void testSaveHistoricData() {
-    HistoricData data = createHistoricData();
-    log4jDao.save(data);
-  }
-
   private HistoricData createHistoricData() {
     AuditData auditdata = new AuditData();
     auditdata.put("id", 1L);

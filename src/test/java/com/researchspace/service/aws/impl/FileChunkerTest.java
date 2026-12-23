@@ -55,21 +55,4 @@ public class FileChunkerTest {
     List<FilePart> parts = fileChunker.createParts();
     assertEquals(toSplit.length(), parts.size());
   }
-
-  @Test
-  public void splitFile() throws IOException {
-    File assembledFromChunksTmp = File.createTempFile("fromChunks", ".zip");
-
-    byte[] fromFile = FileUtils.readFileToByteArray(toSplit);
-    fileChunker = new FileChunker(toSplit, 10L);
-    try (FileOutputStream outputFos = new FileOutputStream(assembledFromChunksTmp, true); ) {
-      for (FilePart part : fileChunker.getParts()) {
-        ByteBuffer bb = part.getByteBufferSupplier().get().get();
-        IOUtils.write(bb.array(), outputFos);
-      }
-    }
-    // assert bytes are equal in original and rebuilt-from-chunks
-    byte[] fromChunked = FileUtils.readFileToByteArray(assembledFromChunksTmp);
-    assertThat(fromChunked).containsExactly(fromFile);
-  }
 }

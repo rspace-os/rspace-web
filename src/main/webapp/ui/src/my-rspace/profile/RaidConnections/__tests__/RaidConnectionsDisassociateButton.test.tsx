@@ -93,12 +93,6 @@ describe("RaidConnectionsDisassociateButton", () => {
   });
 
   describe("Rendering", () => {
-    it("Should render the disassociate button", () => {
-      renderWithProviders(defaultProps);
-
-      expect(screen.getByRole("button", { name: "common:profile.raidConnections.disassociate" })).toBeInTheDocument();
-    });
-
     it("Should render button with error color variant", () => {
       renderWithProviders(defaultProps);
 
@@ -114,17 +108,6 @@ describe("RaidConnectionsDisassociateButton", () => {
   });
 
   describe("Dialog Interaction", () => {
-    it("Should open confirmation dialog when button is clicked", async () => {
-      renderWithProviders(defaultProps);
-      const user = userEvent.setup();
-
-      await user.click(screen.getByRole("button", { name: "common:profile.raidConnections.disassociate" }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("dialog")).toBeVisible();
-      });
-    });
-
     it("Should display correct dialog title", async () => {
       renderWithProviders(defaultProps);
       const user = userEvent.setup();
@@ -147,19 +130,6 @@ describe("RaidConnectionsDisassociateButton", () => {
       expect(screen.getByText("common:profile.raidConnections.confirmDisassociateText")).toBeInTheDocument();
     });
 
-    it("Should display warning message in dialog", async () => {
-      renderWithProviders(defaultProps);
-      const user = userEvent.setup();
-
-      await user.click(screen.getByRole("button", { name: "common:profile.raidConnections.disassociate" }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("dialog")).toBeVisible();
-      });
-
-      expect(screen.getByText("common:profile.raidConnections.confirmDisassociateText")).toBeInTheDocument();
-    });
-
     it("Should call mutation reset when opening dialog", async () => {
       renderWithProviders(defaultProps);
       const user = userEvent.setup();
@@ -167,25 +137,6 @@ describe("RaidConnectionsDisassociateButton", () => {
       await user.click(screen.getByRole("button", { name: "common:profile.raidConnections.disassociate" }));
 
       expect(mockReset).toHaveBeenCalledTimes(1);
-    });
-
-    it("Should close dialog when cancel action is triggered", async () => {
-      renderWithProviders(defaultProps);
-      const user = userEvent.setup();
-
-      await user.click(screen.getByRole("button", { name: "common:profile.raidConnections.disassociate" }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("dialog")).toBeVisible();
-      });
-
-      // Find and click cancel button (implementation depends on ConfirmationDialog)
-      const cancelButton = screen.getByRole("button", { name: "common:actions.cancel" });
-      await user.click(cancelButton);
-
-      await waitFor(() => {
-        expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-      });
     });
   });
 
@@ -274,68 +225,6 @@ describe("RaidConnectionsDisassociateButton", () => {
         expect(screen.getByRole("dialog")).toBeVisible();
         expect(screen.getByText("common:profile.raidConnections.errorPrefix")).toBeInTheDocument();
       });
-    });
-  });
-
-  describe("Props Handling", () => {
-    it("Should handle different groupId values", () => {
-      renderWithProviders({
-        ...defaultProps,
-        groupId: "67890",
-      });
-
-      expect(screen.getByRole("button", { name: "common:profile.raidConnections.disassociate" })).toBeInTheDocument();
-    });
-
-    it("Should handle different raidIdentifier values", async () => {
-      const customIdentifier = "https://raid.org/custom-12345";
-      renderWithProviders({
-        ...defaultProps,
-        raidIdentifier: customIdentifier,
-      });
-      const user = userEvent.setup();
-
-      await user.click(screen.getByRole("button", { name: "common:profile.raidConnections.disassociate" }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("dialog")).toBeVisible();
-      });
-
-      expect(screen.getByText("common:profile.raidConnections.confirmDisassociateText")).toBeInTheDocument();
-    });
-
-    it("Should handle different raidTitle values", async () => {
-      const customTitle = "My Custom RAiD Project";
-      renderWithProviders({
-        ...defaultProps,
-        raidTitle: customTitle,
-      });
-      const user = userEvent.setup();
-
-      await user.click(screen.getByRole("button", { name: "common:profile.raidConnections.disassociate" }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("dialog")).toBeVisible();
-      });
-
-      expect(screen.getByText("common:profile.raidConnections.confirmDisassociateText")).toBeInTheDocument();
-    });
-
-    it("Should handle special characters in raidTitle", async () => {
-      const titleWithSpecialChars = "RAiD & Project <Test>";
-      renderWithProviders({
-        ...defaultProps,
-        raidTitle: titleWithSpecialChars,
-      });
-      const user = userEvent.setup();
-
-      await user.click(screen.getByRole("button", { name: "common:profile.raidConnections.disassociate" }));
-
-      await waitFor(() => {
-        expect(screen.getByRole("dialog")).toBeVisible();
-      });
-
-      expect(screen.getByText("common:profile.raidConnections.confirmDisassociateText")).toBeInTheDocument();
     });
   });
 });

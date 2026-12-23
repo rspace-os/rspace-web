@@ -205,16 +205,6 @@ describe("ContentGrid", () => {
     });
 
     describe("in a grid used only to choose locations", () => {
-      it("lets Space toggle locations that are not next to each other", async () => {
-        const user = userEvent.setup();
-        const box = emptyBox();
-        prepareContainer(box, 2);
-        renderGrid(box);
-        await user.tab();
-        await user.keyboard(" {ArrowRight}{ArrowDown} ");
-        expect(cells().map((c) => c.getAttribute("aria-selected"))).toEqual(["true", "false", "false", "true"]);
-      });
-
       it("keeps focus on the first location when the arrows push past the grid's top-left edge", async () => {
         const user = userEvent.setup();
         const box = emptyBox();

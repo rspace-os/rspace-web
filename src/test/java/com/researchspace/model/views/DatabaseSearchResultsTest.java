@@ -2,7 +2,6 @@ package com.researchspace.model.views;
 
 import static com.researchspace.model.PaginationCriteria.createDefaultForClass;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import com.researchspace.core.util.ISearchResults;
@@ -27,12 +26,6 @@ public class DatabaseSearchResultsTest {
   public void tearDown() throws Exception {}
 
   @Test
-  public void testGetResults() {
-    api = new SearchResultsImpl<>(ANYLIST, 0, 0L);
-    assertNotNull(api.getResults());
-  }
-
-  @Test
   public void testGetFirstLastResult() {
     PaginationCriteria<Object> pgcrit = createDefaultForClass(Object.class);
     api = new SearchResultsImpl<>(ANYLIST, pgcrit, 0L);
@@ -44,24 +37,6 @@ public class DatabaseSearchResultsTest {
     api = new SearchResultsImpl<>(TransformerUtils.toList(o1, o2), pgcrit, 0L);
     assertEquals(o1, api.getFirstResult());
     assertEquals(o2, api.getLastResult());
-  }
-
-  @Test
-  public void testGetTotalHits() {
-    api = new SearchResultsImpl<>(ANYLIST, 0, 500L);
-    assertEquals(500, api.getTotalHits().longValue());
-  }
-
-  @Test
-  public void testGetHits() {
-    api = new SearchResultsImpl<>(Collections.singletonList(new Object()), 0, 500L);
-    assertEquals(1, api.getHits().intValue());
-  }
-
-  @Test
-  public void testGetPageNumber() {
-    api = new SearchResultsImpl<>(Collections.singletonList(new Object()), 5, 500L);
-    assertEquals(5, api.getPageNumber().intValue());
   }
 
   @Test

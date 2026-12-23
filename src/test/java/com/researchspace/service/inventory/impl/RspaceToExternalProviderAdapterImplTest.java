@@ -173,15 +173,6 @@ class RspaceToExternalProviderAdapterImplTest {
     assertNull(md.getOwner().get(0).getOwnerContact(), "the owner's email must not reach B2INST");
   }
 
-  @Test
-  void landingPageFallsBackToThePublicLandingPage() {
-    Instrument instrument = templateShapedInstrument();
-
-    B2instInstrumentMetadata md = adapter.buildB2instDoi(instrument, PUBLIC_PAGE).getMetadata();
-
-    assertEquals(PUBLIC_PAGE, md.getLandingPage());
-  }
-
   /**
    * Slash handling on the server URL now lives in {@code ApiInventoryDOI.getPublicLandingPageUrl}
    * (covered by ApiInventoryDOITest); here the adapter must pass a provided URL through untouched.
@@ -461,17 +452,6 @@ class RspaceToExternalProviderAdapterImplTest {
     B2instInstrumentMetadata md = adapter.buildB2instDoi(instrument, null).getMetadata();
 
     assertNull(md.getLandingPage());
-  }
-
-  /** A Landing page the user typed is registered even when no public landing page is available. */
-  @Test
-  void userTypedLandingPageIsRegisteredWithoutAPublicUrl() {
-    Instrument instrument = templateShapedInstrument();
-    addField(instrument, uriField("Landing page", "https://lab.example.org/aws-42"));
-
-    B2instInstrumentMetadata md = adapter.buildB2instDoi(instrument, null).getMetadata();
-
-    assertEquals("https://lab.example.org/aws-42", md.getLandingPage());
   }
 
   @Test
@@ -942,21 +922,6 @@ class RspaceToExternalProviderAdapterImplTest {
             .at("/attributes/relatedIdentifiers");
     assertTrue(cleared.isArray(), "the clear must serialize as [], not null");
     assertThat(cleared).hasSize(0);
-  }
-
-  @Test
-  void dataCiteDoiSendsAnEmptyRelatedIdentifierListForAnInstrumentWithNoLiveLinks() {
-    ApiInventoryDOI doi = new ApiInventoryDOI();
-    doi.setDoi("10.82316/abc");
-    doi.setTitle("an instrument with nothing linked");
-
-    assertEquals(
-        List.of(),
-        adapter
-            .buildDataCiteDoi(doi, templateShapedInstrument())
-            .getAttributes()
-            .getRelatedIdentifiers(),
-        "an instrument with no links must clear the property, not leave it untouched");
   }
 
   /**

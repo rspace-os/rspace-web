@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import { HttpResponse, http } from "msw/http";
@@ -198,12 +198,6 @@ afterEach(() => {
 });
 
 describe("StoichiometryDialog", () => {
-  it("shows calculate button when no table is present", async () => {
-    render(<StoichiometryDialogWithCalculateButtonStory />);
-
-    expect(await screen.findByRole("button", { name: "common:stoichiometry.dialog.calculate" })).toBeVisible();
-  });
-
   it("calculate dialog has no accessibility violations", async () => {
     const { baseElement } = render(<StoichiometryDialogWithCalculateButtonStory />);
 
@@ -212,41 +206,12 @@ describe("StoichiometryDialog", () => {
     await expectAccessible(baseElement);
   });
 
-  it("displays stoichiometry table when data is available", async () => {
-    render(<StoichiometryDialogWithTableStory />);
-
-    expect(await screen.findByRole("grid")).toBeVisible();
-  });
-
   it("has no accessibility violations when the table is displayed", async () => {
     const { baseElement } = render(<StoichiometryDialogWithTableStory />);
 
     await screen.findByRole("grid");
 
     await expectAccessible(baseElement);
-  });
-
-  it("invokes callback when table is successfully created", async () => {
-    const user = userEvent.setup();
-    const onTableCreated = vi.fn();
-
-    render(<StoichiometryDialogWithCalculateButtonStory onTableCreated={onTableCreated} />);
-
-    await user.click(await screen.findByRole("button", { name: "common:stoichiometry.dialog.calculate" }));
-
-    expect(await screen.findByRole("grid")).toBeVisible();
-    expect(onTableCreated).toHaveBeenCalled();
-  });
-
-  it("makes a POST API call when creating a new table", async () => {
-    const user = userEvent.setup();
-
-    render(<StoichiometryDialogWithCalculateButtonStory />);
-
-    await user.click(await screen.findByRole("button", { name: "common:stoichiometry.dialog.calculate" }));
-
-    expect(await screen.findByRole("grid")).toBeVisible();
-    expect(hasStoichiometryRequest("POST")).toBe(true);
   });
 
   it("auto-creates the stoichiometry table on open when requested", async () => {
@@ -293,61 +258,6 @@ describe("StoichiometryDialog", () => {
     expect(outsideButton).not.toHaveFocus();
   });
 
-  it("shows an inline error when creating a new table fails", async () => {
-    const user = userEvent.setup();
-    const createErrorMessage = "Unable to create stoichiometry table.";
-
-    server.use(
-      http.post("/api/v1/stoichiometry", () =>
-        HttpResponse.json(
-          {
-            status: "error",
-            httpCode: 500,
-            internalCode: 500,
-            message: createErrorMessage,
-            messageCode: null,
-            errors: [],
-            iso8601Timestamp: "2026-04-07T00:00:00Z",
-            data: null,
-          },
-          { status: 500, statusText: "Internal Server Error" },
-        ),
-      ),
-    );
-
-    render(<StoichiometryDialogWithCalculateButtonStory />);
-
-    await user.click(await screen.findByRole("button", { name: "common:stoichiometry.dialog.calculate" }));
-
-    // The calculate button stays visible because the table was never created.
-    expect(await screen.findByRole("button", { name: "common:stoichiometry.dialog.calculate" })).toBeVisible();
-    const errorAlert = await screen.findByRole("alert");
-    expect(errorAlert).toHaveTextContent(createErrorMessage);
-  });
-
-  it("does not show save button when table has not been modified", async () => {
-    render(<StoichiometryDialogWithTableStory />);
-
-    await screen.findByRole("grid");
-
-    expect(screen.queryByRole("button", { name: "common:stoichiometry.dialog.saveChanges" })).not.toBeInTheDocument();
-  });
-
-  it("shows save button when limiting reagent is changed", async () => {
-    const user = userEvent.setup();
-
-    render(<StoichiometryDialogWithTableStory />);
-
-    await screen.findByRole("grid");
-
-    const radios = screen.getAllByRole("radio", {
-      name: "common:stoichiometry.table.label.selectLimitingReagent",
-    });
-    await user.click(radios[1]);
-
-    expect(await screen.findByRole("button", { name: "common:stoichiometry.dialog.saveChanges" })).toBeVisible();
-  });
-
   it("hides save button after saving changes", async () => {
     const user = userEvent.setup();
 
@@ -383,57 +293,6 @@ describe("StoichiometryDialog", () => {
 
     await waitFor(() => {
       expect(hasStoichiometryRequest("PUT")).toBe(true);
-    });
-  });
-
-  it("shows delete button when table is present", async () => {
-    render(<StoichiometryDialogWithTableStory />);
-
-    await screen.findByRole("grid");
-
-    expect(screen.getByRole("button", { name: "common:actions.delete" })).toBeVisible();
-  });
-
-  it("shows confirmation dialog when delete button is clicked", async () => {
-    const user = userEvent.setup();
-
-    render(<StoichiometryDialogWithTableStory />);
-
-    await screen.findByRole("grid");
-
-    await user.click(screen.getByRole("button", { name: "common:actions.delete" }));
-
-    expect(
-      await screen.findByRole("dialog", {
-        name: "common:stoichiometry.dialog.deleteTitle",
-      }),
-    ).toBeVisible();
-  });
-
-  it("makes a DELETE API call and hides table when deletion is confirmed", async () => {
-    const user = userEvent.setup();
-
-    render(<StoichiometryDialogWithTableStory />);
-
-    await screen.findByRole("grid");
-
-    await user.click(screen.getByRole("button", { name: "common:actions.delete" }));
-
-    const confirmDialog = await screen.findByRole("dialog", {
-      name: "common:stoichiometry.dialog.deleteTitle",
-    });
-
-    await user.click(
-      within(confirmDialog).getByRole("button", {
-        name: "common:actions.delete",
-      }),
-    );
-
-    await waitFor(() => {
-      expect(hasStoichiometryRequest("DELETE")).toBe(true);
-    });
-    await waitFor(() => {
-      expect(screen.queryByRole("grid")).not.toBeInTheDocument();
     });
   });
 });

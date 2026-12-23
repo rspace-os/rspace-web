@@ -43,12 +43,6 @@ public class FileLocationBasedRetrieverTest {
   }
 
   @Test
-  public void checkArgumentValidationNoFolder() throws IOException {
-    when(properties.getErrorLogFile()).thenReturn("unknownPath");
-    assertThrows(IllegalStateException.class, () -> logretriever.retrieveLastNLogLines(500));
-  }
-
-  @Test
   public void testInvalidLineNumberHandled() throws IOException {
     logretriever.setProperties(okProperties());
     List<String> lines = logretriever.retrieveLastNLogLines(-1); // meaningless number

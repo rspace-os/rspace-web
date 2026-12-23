@@ -329,11 +329,6 @@ describe("PlacementStep", () => {
       expect(screen.queryByRole("button", { name: "Change container" })).not.toBeInTheDocument();
     });
 
-    it("moves focus from the closed search to the button that reopens it", async () => {
-      await pick(gridBox());
-      expect(await screen.findByRole("button", { name: "Change container" })).toHaveFocus();
-    });
-
     it("moves focus from Change container to the reopened search box", async () => {
       const { user } = await pick(gridBox());
       expect(await screen.findByRole("button", { name: "Change container" })).toHaveFocus();

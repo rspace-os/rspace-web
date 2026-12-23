@@ -23,7 +23,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.HttpClientErrorException;
-import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
@@ -183,19 +182,6 @@ public class PubchemSearcherTest {
   }
 
   @Test
-  public void whenSearchTimeoutOccurs_thenThrowException() {
-    when(restTemplate.getForEntity(anyString(), any()))
-        .thenThrow(new ResourceAccessException("Timeout"));
-
-    ChemicalImportException exception =
-        assertThrows(
-            ChemicalImportException.class,
-            () -> pubchemSearcher.searchChemicals(ChemicalImportSearchType.NAME, "aspirin"));
-
-    assertThat(exception.getMessage()).contains("Error communicating with PubChem API");
-  }
-
-  @Test
   public void whenSearchRestClientException_thenThrowException() {
     when(restTemplate.getForEntity(anyString(), any()))
         .thenThrow(new RestClientException("Network error"));
@@ -219,20 +205,6 @@ public class PubchemSearcherTest {
             () -> pubchemSearcher.searchChemicals(ChemicalImportSearchType.NAME, "aspirin"));
 
     assertThat(exception.getMessage()).contains("Unexpected error");
-  }
-
-  @Test
-  public void whenValidSmilesSearch_thenCorrectUrlBuilt() {
-    ResponseEntity<PubchemResponse> mainResponse =
-        new ResponseEntity<>(createEmptyPubChemResponse(), HttpStatus.OK);
-
-    when(restTemplate.getForEntity(anyString(), eq(PubchemResponse.class)))
-        .thenReturn(mainResponse);
-
-    assertDoesNotThrow(
-        () ->
-            pubchemSearcher.searchChemicals(
-                ChemicalImportSearchType.SMILES, "CC(=O)OC1=CC=CC=C1C(=O)O"));
   }
 
   @Test

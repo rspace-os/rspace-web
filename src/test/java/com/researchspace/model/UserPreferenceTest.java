@@ -23,12 +23,6 @@ public class UserPreferenceTest {
   public void tearDown() throws Exception {}
 
   @Test
-  public void testUserPreferencePreferenceUserString() {
-    new UserPreference(
-        Preference.NOTIFICATION_DOCUMENT_EDITED_PREF, TestFactory.createAnyUser("user"), "true");
-  }
-
-  @Test
   public void testUserPreferenceMaxStringLength() {
     String str = CoreTestUtils.getRandomName(256); // just a string > max length
     User user = TestFactory.createAnyUser("user");

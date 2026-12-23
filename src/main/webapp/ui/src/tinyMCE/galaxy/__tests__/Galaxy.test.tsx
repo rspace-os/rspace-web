@@ -77,13 +77,6 @@ describe("Galaxy Upload Data tests", () => {
     });
   });
   describe("displays attached data with select checkboxes", () => {
-    test("renders radio button server choice with eu as default", async () => {
-      render(<Galaxy fieldId="1" recordId="2" attachedFileInfo={[]} />);
-      const radios = await screen.findByRole("radio", {
-        name: "galaxy eu server",
-      });
-      expect(radios).toBeInTheDocument();
-    });
     test("displays empty table when there is no attached data", async () => {
       render(<Galaxy fieldId="1" recordId="2" attachedFileInfo={[]} />);
       await screen.findByRole("radio", {

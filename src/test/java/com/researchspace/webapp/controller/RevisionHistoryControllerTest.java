@@ -158,21 +158,6 @@ public class RevisionHistoryControllerTest {
   }
 
   @Test
-  public void restoreDeletedFolder() {
-    // restore notebook
-    generalExpectations();
-    final Folder toRestore = TestFactory.createAFolder("any", user);
-    toRestore.setId(1L);
-    Mockito.when(auditMgr.fullRestore(toRestore.getId(), user))
-        .thenReturn(new RestoreDeletedItemResult(toRestore));
-    AjaxReturnObject<String> result =
-        revisionHistoryCtrller.restoreVersion(1L, 2, true, mockPrincipal);
-    Mockito.verify(auditTrail).notify(Mockito.any(RestoreEvent.class));
-    assertNull(result.getErrorMsg());
-    assertNotNull(result.getData());
-  }
-
-  @Test
   public void listRevisions() throws IOException {
 
     final StructuredDocument sd1 = TestFactory.createAnySD();

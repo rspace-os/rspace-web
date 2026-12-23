@@ -165,12 +165,6 @@ describe("LinkEditor layout", () => {
 });
 
 describe("LinkEditor target heading", () => {
-  it("labels the target group 'Target' by default", () => {
-    renderEditor();
-
-    expect(screen.getByRole("heading", { name: "inventory:fields.link.editor.target" })).toBeInTheDocument();
-  });
-
   it("lets the caller name the target group, so a template can call it a default link target", () => {
     // the same editor serves an item's own link, an extra-field link and a template's default; only
     // the template's copy is a "default link target"

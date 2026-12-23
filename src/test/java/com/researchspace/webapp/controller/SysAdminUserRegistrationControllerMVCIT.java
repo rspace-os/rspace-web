@@ -20,7 +20,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.axiope.userimport.UserImportResult;
 import com.researchspace.Constants;
 import com.researchspace.ldap.UserLdapRepo;
-import com.researchspace.license.InactiveLicenseTestService;
 import com.researchspace.model.Community;
 import com.researchspace.model.Group;
 import com.researchspace.model.Role;
@@ -29,7 +28,6 @@ import com.researchspace.model.dto.UserRegistrationInfo;
 import com.researchspace.model.field.ErrorList;
 import com.researchspace.properties.IMutablePropertyHolder;
 import com.researchspace.service.impl.ConfigurableLogger;
-import com.researchspace.service.impl.license.NoCheckLicenseService;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
@@ -684,26 +682,6 @@ public class SysAdminUserRegistrationControllerMVCIT extends MVCTestBase {
       communityString += ", \"labGroups\": [" + groupsString + "]";
     }
     return communityString + "}";
-  }
-
-  // need some test for part where we actually create users
-  // @Test
-  public void testBatchUploadWhenNoLicenses() throws Exception {
-    try {
-      controller.setLicenseService(new InactiveLicenseTestService());
-
-      MockMultipartFile mf =
-          new MockMultipartFile(
-              "xfile", "usersShort.csv", "csv", getTestResourceFileStream("usersShort.csv"));
-      mockMvc
-          .perform(
-              multipart("/system/userRegistration/csvUpload").file(mf).principal(sysAdminPrincipal))
-          .andExpect(exceptionThrown())
-          .andReturn();
-    } finally {
-      // tidy up for next test
-      controller.setLicenseService(new NoCheckLicenseService());
-    }
   }
 
   private ResultMatcher exceptionThrown() {

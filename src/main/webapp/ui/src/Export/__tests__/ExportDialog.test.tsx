@@ -147,21 +147,6 @@ async function nextToRepositoryStep(user: ReturnType<typeof userEvent.setup>) {
 
 describe("ExportDialog", () => {
   mockAxios.onGet("deploymentproperties/ajax/property").reply(200, true);
-  test("Should be renderable", () => {
-    render(
-      <ExportDialog
-        exportSelection={{
-          type: "selection",
-          exportTypes: [],
-          exportNames: [],
-          exportIds: [],
-        }}
-        open={false}
-        allowFileStores={true}
-      />,
-    );
-    expect(true).toBe(true);
-  });
   describe("Validations should be enforced.", () => {
     describe("Exporting with filestores links", () => {
       test("but without being logged in should show a warning.", async () => {

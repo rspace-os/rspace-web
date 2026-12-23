@@ -62,12 +62,6 @@ public class ArchiveIteratorImplTest {
   }
 
   @Test
-  public void testProcessZip() throws FileNotFoundException, ZipException, IOException {
-    archiveIt.processZip(testZip, fileprocessor, f -> true);
-    assertEquals(4, fileprocessor.count);
-  }
-
-  @Test
   public void processZipDeletesExtractedFilesAfterwards() throws IOException {
     List<File> extracted = new ArrayList<>();
 

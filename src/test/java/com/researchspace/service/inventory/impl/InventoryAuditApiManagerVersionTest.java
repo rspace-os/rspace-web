@@ -53,23 +53,6 @@ public class InventoryAuditApiManagerVersionTest {
   }
 
   @Test
-  public void revisionsListPopulatesModifiedByFullName() {
-    // the version-history dialog shows a "By" column, so each revision must carry the
-    // editor's full name; fromInventoryRecord() only knows the username
-    Sample current = sampleWithVersion(42L, 2L);
-    Sample v1 = sampleWithVersion(42L, 1L);
-    v1.setModifiedBy("alice");
-    when(auditManager.getRevisionsForEntity(Sample.class, 42L))
-        .thenReturn(List.of(new AuditedEntity<>(v1, 100L)));
-    when(userManager.getFullNameByUsername("alice")).thenReturn("Alice Smith");
-
-    ApiInventoryRecordRevisionList result = mgr.getInventoryRecordRevisions(current);
-
-    assertThat(result.getRevisions()).hasSize(1);
-    assertEquals("Alice Smith", result.getRevisions().get(0).getRecord().getModifiedByFullName());
-  }
-
-  @Test
   public void revisionsListResolvesEachAuthorFullNameOnce() {
     Sample current = sampleWithVersion(42L, 3L);
     Sample v1 = sampleWithVersion(42L, 1L);

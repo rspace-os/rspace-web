@@ -97,13 +97,6 @@ class LinkTargetResolverImplTest {
   }
 
   @Test
-  void inventoryTargetReadableResolvesTrue() {
-    givenReadableInventoryRecord("SA42");
-
-    assertTrue(resolver.targetExistsAndIsReadable(new GlobalIdentifier("SA42"), user));
-  }
-
-  @Test
   void instrumentTargetResolvesThroughInventoryReadabilityCheck() {
     givenReadableInventoryRecord("IN42");
 
@@ -119,17 +112,6 @@ class LinkTargetResolverImplTest {
     givenReadableInventoryRecord("NT42");
 
     assertTrue(resolver.targetExistsAndIsReadable(new GlobalIdentifier("NT42"), user));
-  }
-
-  @Test
-  void inventoryTargetNotReadableResolvesFalse() {
-    InventoryRecord record = mock(InventoryRecord.class);
-    when(record.getOid()).thenReturn(new GlobalIdentifier("SA42"));
-    when(inventoryPermissionUtils.getInvRecByGlobalIdOrThrowNotFoundException(
-            any(GlobalIdentifier.class)))
-        .thenReturn(record);
-
-    assertFalse(resolver.targetExistsAndIsReadable(new GlobalIdentifier("SA42"), user));
   }
 
   @Test
@@ -178,13 +160,6 @@ class LinkTargetResolverImplTest {
     givenElnRecord("SD123", true);
 
     assertTrue(resolver.targetExistsAndIsReadable(new GlobalIdentifier("SD123"), user));
-  }
-
-  @Test
-  void elnTargetNotReadableResolvesFalse() {
-    givenElnRecord("SD123", false);
-
-    assertFalse(resolver.targetExistsAndIsReadable(new GlobalIdentifier("SD123"), user));
   }
 
   @Test

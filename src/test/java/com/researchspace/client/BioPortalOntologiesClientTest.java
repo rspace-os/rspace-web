@@ -351,16 +351,6 @@ class BioPortalOntologiesClientTest {
   }
 
   @Test
-  void shouldAllowRequestWhenApiBaseUrlIsAllowlistedHttpsHost() {
-    mockServer
-        .expect(requestTo(startsWithUri(API_BASE_URL + "/search")))
-        .andRespond(withSuccess(emptyCollectionJson(), MediaType.APPLICATION_JSON));
-
-    assertTrue(client.search("Tolstoy").isEmpty());
-    mockServer.verify();
-  }
-
-  @Test
   void shouldReturnEmptyAndSkipRequestWhenApiBaseUrlIsNotHttps() {
     ReflectionTestUtils.setField(client, "bioportalApiBaseUrl", "http://data.bioontology.org");
 

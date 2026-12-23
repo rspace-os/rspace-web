@@ -4,44 +4,12 @@ import static com.researchspace.core.util.DateUtil.convertDateToISOFormat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import java.text.ParseException;
-import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.TimeZone;
-import org.joda.time.DateTimeZone;
 import org.junit.jupiter.api.Test;
 
 public class DateUtilTest {
-
-  private class DateUtilTSS extends DateUtil {
-    DateTimeZone tz;
-
-    // override session mechanism
-    DateTimeZone getUserTimezone() {
-      return tz;
-    }
-  }
-
-  @Test
-  public void testconvertToUTCTimeZone() throws ParseException {
-
-    TimeZone localTz = TimeZone.getTimeZone("Asia/Irkutsk");
-    // mimic HTTP Session
-    DateUtilTSS dateUtiltss = new DateUtilTSS();
-    // mimic HTTP Session
-    dateUtiltss.tz = DateTimeZone.forTimeZone(localTz);
-
-    TimeZone utctz = TimeZone.getTimeZone("UTC");
-    Calendar cal = Calendar.getInstance();
-    cal.setTimeZone(localTz);
-
-    SimpleDateFormat df = new SimpleDateFormat();
-    df.setTimeZone(TimeZone.getTimeZone("Asia/Irkutsk"));
-    String localTimeStr = (df.format(cal.getTime())); // + 9
-
-    Date serverInputTimeForLocal = df.parse(localTimeStr);
-  }
 
   final String TIME_ZERO_UTC = "1970-01-01T00:00:00.000Z";
   final String TIME_ZERO_PLUS2 = "1970-01-01T02:00:00.000+02:00";
