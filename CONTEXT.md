@@ -444,6 +444,12 @@ resolved during design. This file is a glossary only — no implementation detai
 
 ## Filestore links
 
+- **Filestore** — a user's named entry point into an Institutional File System,
+  reached from the Gallery. Removing a filestore from the Gallery only hides it:
+  RSpace keeps it so that Filestore links made through it still resolve. So once
+  any user has created a filestore on an Institutional File System, a sysadmin
+  can no longer delete that file system, only disable it.
+  _Avoid_: File Store, net file store
 - **Filestore link** — a reference from the text of an ELN document to a
   Filestore item, a file or a folder. A document may hold several, and one item
   may be linked from many documents. An Inventory item refers to a Filestore
