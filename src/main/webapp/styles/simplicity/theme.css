@@ -1,11 +1,10 @@
-/* no @import here (except the frozen Google-fonts snapshot below) -- imports
+/* no @import here -- imports
    bypass the ?v= cache-busting that rst:assetUrl applies to this file (RSDEV-1227: an
    @imported child changed in a release, browsers with this file cached kept serving the
    stale child). Inline changes here instead of adding @import.
    tools.css, header.css, layout.css and messages.css also still exist standalone -- they are
-   linked directly elsewhere via rst:assetUrl, which already cache-busts them correctly. */
-
-@import url(/styles/google-roboto-font/Roboto_300_400_500_700.css);
+   linked directly elsewhere via rst:assetUrl, which already cache-busts them correctly.
+   The Roboto font CSS is linked per page via rst:assetUrl too. */
 
 /* --- tools.css --- */
 /* A CSS Framework by Mike Stenhouse of Content with Style */
