@@ -39,13 +39,21 @@
 		<property name="password" value="${jdbc.password}" />
 		<property name="maxTotal" value="200" />
 		<property name="maxIdle" value="30" />
-		<property name="timeBetweenEvictionRunsMillis" value="60000"></property> <!-- 10 minutes -->
-		<property name="minEvictableIdleTimeMillis" value ="60000"/><!-- 10 minutes -->
+		<property name="minIdle" value="${jdbc.pool.minIdle}" />
+		<property name="timeBetweenEvictionRunsMillis" value="30000" /><!-- 30 seconds -->
+		<property name="minEvictableIdleTimeMillis" value="600000" /><!-- 10 minutes -->
+		<!-- the evictor also validates every idle connection on each run; the borrow check stays
+		 so a dead connection is never handed out after a database restart or a server-side kill -->
+		<property name="testOnBorrow" value="true" />
+		<property name="testWhileIdle" value="true" />
+		<property name="numTestsPerEvictionRun" value="-1" /><!-- all idle connections -->
+		<property name="validationQueryTimeout" value="5" /><!-- seconds -->
 		<property name="initialSize" value ="5"/>
 		<property name="maxWaitMillis" value="3000" />
 		<!-- if using utf8mb4 on DB we shouldn't set this -->
 		<property name="connectionProperties" value="${jdbc.connectionProperties}"/>
 		<property name="poolPreparedStatements" value="true" />
+		<property name="maxOpenPreparedStatements" value="100" /><!-- per connection -->
 		<property name="defaultAutoCommit" value="true" />
 	</bean>
 	
