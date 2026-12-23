@@ -1,7 +1,7 @@
 import { cleanup, render } from "@testing-library/react";
 import { HttpResponse, http } from "msw/http";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { worker } from "@/__tests__/browserMocks";
 import { emulateHighContrast, expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import {
@@ -470,12 +470,40 @@ describe("Stoichiometry Table", () => {
       await expect.element(table.cell("Cyclopentane", columns.equivalent)).toHaveTextContent("3");
     });
 
-    test("Editing negative equivalent value reverts to original value", async () => {
+    test.each([
+      { value: "-1", message: "Equivalent cannot be negative." },
+      { value: "0", message: "Equivalent must be greater than 0." },
+    ])(
+      "Rejecting an Equivalent of $value shows an error and keeps the cell in edit mode",
+      async ({ value, message }) => {
+        render(<StoichiometryTableWithDataStory />);
+        await table.waitForLoad();
+        const equivalentCell = table.cell("Cyclopentadiene", columns.equivalent);
+        await expect.element(equivalentCell).toHaveTextContent("2");
+
+        await table.editCell({ row: 1, column: columns.equivalent, value });
+
+        await expect.element(page.getByRole("alert", { name: `Change not applied ${message}` })).toBeVisible();
+        await expect.element(equivalentCell.getByRole("spinbutton")).toHaveValue(Number(value));
+
+        await userEvent.keyboard("{Escape}");
+        await expect.element(equivalentCell).toHaveTextContent("2");
+        await expect.element(table.cell("Cyclopentadiene", columns.mass)).not.toHaveTextContent("NaN");
+      },
+    );
+
+    test("An Equivalent edit sticks after the limiting reactant's type is changed", async () => {
       render(<StoichiometryTableWithDataStory />);
       await table.waitForLoad();
-      await expect.element(table.cell("Cyclopentadiene", columns.equivalent)).toHaveTextContent("2");
-      await table.editCell({ row: 1, column: columns.equivalent, value: "-1" });
-      await expect.element(table.cell("Cyclopentadiene", columns.equivalent)).toHaveTextContent("2");
+
+      await page.getByRole("combobox", { name: "Select type for Benzene" }).click();
+      await page.getByRole("option", { name: "Product" }).click();
+      await expect.element(table.limitingReagentRadio("Benzene")).not.toBeInTheDocument();
+
+      await table.editCell({ row: 1, column: columns.equivalent, value: "4" });
+
+      await expect.element(table.cell("Cyclopentadiene", columns.equivalent)).toHaveTextContent("4");
+      await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
     });
 
     test("Shows an insufficient stock warning when actual mass exceeds linked stock", async () => {

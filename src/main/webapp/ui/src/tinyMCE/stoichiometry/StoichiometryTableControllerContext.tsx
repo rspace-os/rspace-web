@@ -13,7 +13,10 @@ export type StoichiometryTableController = {
   removeInventoryLink: (moleculeId: number) => void;
   undoRemoveInventoryLink: (moleculeId: number) => void;
   selectLimitingReagent: (molecule: EditableMolecule) => void;
+  /** Throws when the edit is rejected; report the error with handleRowUpdateError. */
   processRowUpdate: (newRow: EditableMolecule, oldRow: EditableMolecule) => EditableMolecule;
+  /** Shows a rejected row update to the user. */
+  handleRowUpdateError: (error: unknown) => void;
 };
 const StoichiometryTableControllerContext = React.createContext<StoichiometryTableController | null>(null);
 type StoichiometryTableControllerProviderProps = {
