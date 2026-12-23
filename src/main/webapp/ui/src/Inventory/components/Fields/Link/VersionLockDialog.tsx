@@ -204,13 +204,7 @@ export default function VersionLockDialog(props: VersionLockDialogProps): React.
   }
 
   return (
-    <Dialog
-      open={props.open}
-      onClose={props.onCancel}
-      aria-label={t("fields.link.versionLock.label", { globalId: props.globalId })}
-      fullWidth
-      maxWidth="md"
-    >
+    <Dialog open={props.open} onClose={props.onCancel} fullWidth maxWidth="md">
       <DialogTitle>{t("fields.link.versionLock.titleFor", { globalId: props.globalId })}</DialogTitle>
       <DialogContent>
         <VersionLockPicker
