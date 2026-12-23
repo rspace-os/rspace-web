@@ -474,6 +474,10 @@ resolved during design. This file is a glossary only — no implementation detai
   (the zone's iRODS HTTP API server). A sysadmin chooses it when adding the file
   system and it cannot be changed afterwards.
   _Avoid_: iRODS client (the client type covers both), WebSocket
+- **Partial file** — the copy Move to iRODS writes in the destination folder,
+  under a temporary name, while a move is in progress. It becomes the moved file
+  only once it is complete, and a failed move removes it.
+  _Avoid_: temp file, staging file, partial object
 - **Metadata sidecar** — the DataCite-style YAML record RSpace composes for the
   files of an S3 folder and can save next to them; the Gallery action that
   creates it is labelled "Generate Data Record". It names, by their Global ID
