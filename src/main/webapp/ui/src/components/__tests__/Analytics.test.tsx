@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { makeAutoObservable } from "mobx";
+import { makeAutoObservable, reaction } from "mobx";
 import { HttpResponse, http } from "msw";
 import posthog from "posthog-js";
 import { StrictMode, useContext } from "react";
@@ -86,6 +86,34 @@ it("shares properties and PostHog initialization across Analytics trees", async 
   expect(posthog.register).toHaveBeenCalledExactlyOnceWith({ loggedIn: false });
   await user.click(buttons[0]);
   expect(posthog.capture).toHaveBeenCalledWith("React event", { source: "test" });
+});
+
+it("tracks an event sent as soon as PostHog becomes available", async () => {
+  server.use(
+    http.get("/public/analyticsProperties", () =>
+      HttpResponse.json({ analyticsEnabled: true, analyticsServerType: "posthog", analyticsServerKey: "test-key" }),
+    ),
+  );
+  const { Analytics, Status, AnalyticsContext, context } = await loadAnalytics();
+  const stopReaction = reaction(
+    () => context.isAvailable,
+    (isAvailable) => {
+      if (isAvailable) context.trackEvent("Ready");
+    },
+  );
+  try {
+    render(
+      <AnalyticsContext.Provider value={context}>
+        <Analytics>
+          <Status />
+        </Analytics>
+      </AnalyticsContext.Provider>,
+    );
+    await screen.findByRole("button", { name: "true" });
+    expect(posthog.capture).toHaveBeenCalledExactlyOnceWith("Ready", undefined);
+  } finally {
+    stopReaction();
+  }
 });
 
 it("redacts publication link tokens from PostHog events and replay URLs", async () => {
