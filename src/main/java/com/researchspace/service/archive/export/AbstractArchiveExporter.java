@@ -110,7 +110,7 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
     }
     preZip(manifest, exportList, aconfig, exportContext, archived);
     RoCrateHandler.finishProcessRoCrate(manifest, aconfig, exportContext, roCrate, archived);
-    ArchivalCheckSum csum = zipAndSaveChecksumInDB(aconfig, exportObjectGenerator, exportContext);
+    ArchivalCheckSum csum = zipAndSaveChecksumInDB(aconfig, exportContext);
     exportContext.setCsum(csum);
     ArchiveResult archiveResult =
         postArchive(aconfig, exportObjectGenerator, archived, folderTree, exportContext);
@@ -217,14 +217,7 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
           exportObjecGen.makeGalleryExport(
               (EcatMediaFile) recordToExport, revision, recordFolder, archived, roCrateHandler);
           exportLinkedMediaFiles(
-              recordToExport,
-              aconfig,
-              exportObjecGen,
-              context,
-              archived,
-              rid,
-              folderTree,
-              exportList);
+              recordToExport, aconfig, exportObjecGen, context, archived, folderTree, exportList);
         }
       }
 
@@ -244,7 +237,6 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
       ExportObjectGenerator exportObjecGen,
       ExportContext context,
       List<ExportedRecord> archived,
-      GlobalIdentifier rid,
       List<ArchiveFolder> folderTree,
       ImmutableExportRecordList exportList) {
 
@@ -278,13 +270,12 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
     if (context.getArchiveAssmblyFlder().exists()) {
       FileUtils.forceDelete(context.getArchiveAssmblyFlder());
     }
-    ArchiveResult archiveResult = generateResults(aconfig, xmlDoc, archived, folderTree, context);
+    ArchiveResult archiveResult = generateResults(aconfig, archived, folderTree, context);
     return archiveResult;
   }
 
   private ArchiveResult generateResults(
       IArchiveExportConfig aconfig,
-      ExportObjectGenerator xmlDoc,
       List<ExportedRecord> exported,
       List<ArchiveFolder> folderTree,
       ExportContext context)
@@ -394,10 +385,7 @@ public abstract class AbstractArchiveExporter implements ArchiveExportServiceMan
   }
 
   private ArchivalCheckSum zipAndSaveChecksumInDB(
-      IArchiveExportConfig aconfig,
-      ExportObjectGenerator exportObjectGnerator,
-      ExportContext exportContext)
-      throws IOException {
+      IArchiveExportConfig aconfig, ExportContext exportContext) throws IOException {
     String contentsChecksum =
         ArchiveUtils.calculateFolderContentsChecksum(exportContext.getArchiveAssmblyFlder());
     long sum = writeZip(exportContext, aconfig);

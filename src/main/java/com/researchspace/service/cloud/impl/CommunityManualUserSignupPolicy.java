@@ -47,12 +47,11 @@ public class CommunityManualUserSignupPolicy extends AbstractUserSignupPolicy
     if (existingTempUser) {
       return handleInvitedUser(userFromForm, request);
     } else {
-      return handleNewUserViaSignupForm(userFromForm, request);
+      return handleNewUserViaSignupForm(userFromForm);
     }
   }
 
-  private User handleNewUserViaSignupForm(User userFromForm, HttpServletRequest request)
-      throws UserExistsException {
+  private User handleNewUserViaSignupForm(User userFromForm) throws UserExistsException {
     // we create a temp user, but they have real credentials so
     // we just need to mark them as temp user.
     userFromForm.setEnabled(false);

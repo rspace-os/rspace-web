@@ -70,7 +70,7 @@ public class BasketApiManagerImpl implements BasketApiManager {
     newBasket.setName(newBasketName);
     newBasket.setOwner(user);
     if (globalIds != null) {
-      addItemsToBasket(newBasket, globalIds, user);
+      addItemsToBasket(newBasket, globalIds);
     }
 
     Basket savedBasket = basketDao.save(newBasket);
@@ -89,11 +89,11 @@ public class BasketApiManagerImpl implements BasketApiManager {
   @Override
   public ApiBasket addItemsToBasket(Long basketId, List<String> itemGlobalIds, User user) {
     Basket basket = getOwnedBasketOrThrow(basketId, user);
-    addItemsToBasket(basket, itemGlobalIds, user);
+    addItemsToBasket(basket, itemGlobalIds);
     return getApiBasketWithPopulatedContent(basket, user);
   }
 
-  private void addItemsToBasket(Basket basket, List<String> itemGlobalIds, User user) {
+  private void addItemsToBasket(Basket basket, List<String> itemGlobalIds) {
     if (itemGlobalIds != null) {
       for (String globalIdString : itemGlobalIds) {
         GlobalIdentifier globalId = new GlobalIdentifier(globalIdString);

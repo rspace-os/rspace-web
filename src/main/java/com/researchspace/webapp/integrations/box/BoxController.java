@@ -14,7 +14,6 @@ import com.researchspace.webapp.integrations.helper.OauthAuthorizationError;
 import com.researchspace.webapp.integrations.helper.OauthAuthorizationError.OauthAuthorizationErrorBuilder;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -184,13 +183,11 @@ public class BoxController {
     }
 
     byte[] byteArray = stream.toByteArray();
-    try (ByteArrayInputStream in = new ByteArrayInputStream(byteArray)) {
-      ResponseHeaders.setContentTypeAndPreventSniffing(response, "application/octet-stream");
-      response.setContentLength((int) byteArray.length);
-      response.setHeader("Content-Disposition", String.format("attachment; filename=\"%s\"", name));
-      OutputStream outStream = response.getOutputStream();
-      outStream.write(byteArray);
-    }
+    ResponseHeaders.setContentTypeAndPreventSniffing(response, "application/octet-stream");
+    response.setContentLength((int) byteArray.length);
+    response.setHeader("Content-Disposition", String.format("attachment; filename=\"%s\"", name));
+    OutputStream outStream = response.getOutputStream();
+    outStream.write(byteArray);
   }
 
   @RequestMapping(value = "/redirect_uri", method = RequestMethod.GET)

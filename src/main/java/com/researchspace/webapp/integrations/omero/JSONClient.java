@@ -30,6 +30,7 @@ import org.apache.http.NameValuePair;
 import org.apache.http.ProtocolException;
 import org.apache.http.client.ClientProtocolException;
 import org.apache.http.client.HttpClient;
+import org.apache.http.client.config.RequestConfig;
 import org.apache.http.client.entity.UrlEncodedFormEntity;
 import org.apache.http.client.methods.HttpGet;
 import org.apache.http.client.methods.HttpPut;
@@ -73,6 +74,10 @@ public class JSONClient {
 
   private static final Logger LOG = LoggerFactory.getLogger(JsonObject.class);
 
+  private static final int CONNECT_TIMEOUT_MILLIS = 10_000;
+  // matches OMERO.web's default worker timeout (omero.web.wsgi_timeout)
+  private static final int READ_TIMEOUT_MILLIS = 60_000;
+
   /** The configured OMERO server; every request and redirect goes to its scheme, host and port */
   private final HttpHost server;
 
@@ -109,9 +114,16 @@ public class JSONClient {
     this.baseURL = baseURL + "/api";
     BasicCookieStore cookieStore = new BasicCookieStore();
     cookieStore.clear();
+    // no connection-request timeout: parallel thumbnail batches queue for the 2 pooled connections
+    RequestConfig requestConfig =
+        RequestConfig.custom()
+            .setConnectTimeout(CONNECT_TIMEOUT_MILLIS)
+            .setSocketTimeout(READ_TIMEOUT_MILLIS)
+            .build();
     this.httpClient =
         HttpClientBuilder.create()
             .setDefaultCookieStore(cookieStore)
+            .setDefaultRequestConfig(requestConfig)
             .setRedirectStrategy(new ConfiguredServerRedirects())
             .build();
     this.httpContext = new BasicHttpContext();

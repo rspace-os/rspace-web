@@ -532,14 +532,14 @@ public class GroupManagerImpl implements GroupManager {
     if (grp.isProjectGroup()) {
       Folder projectGroupsShared = folderDao.getProjectGroupsSharedFolderForUser(u);
       if (projectGroupsShared == null) {
-        projectGroupsShared = createProjectGroupsSharedFolders(grp, u);
+        projectGroupsShared = createProjectGroupsSharedFolders(u);
       }
       return projectGroupsShared;
     }
     return folderDao.getCollaborationGroupsSharedFolderForUser(u);
   }
 
-  private Folder createProjectGroupsSharedFolders(Group grp, User u) {
+  private Folder createProjectGroupsSharedFolders(User u) {
     Folder sharedFolder = folderDao.getUserSharedFolder(u);
     Folder projectGroupsShared =
         recordFactory.createSystemCreatedFolder(Folder.PROJECT_GROUPS_FOLDER_NAME, u);
