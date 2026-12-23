@@ -67,7 +67,7 @@ public class RSFormApiHandlerImpl implements RSFormApiHandler {
 
     doDeleteTempFields(user, incomingFormFieldIds, originalIdToTmpId, formMgr);
     AbstractForm reorderedForm = formMgr.reorderFields(tempForm.getId(), orderedTmpIds, user);
-    // save - this relinquishes edit lock too, so just do it at the end.
+    // save last, after the fields are reordered
     reorderedForm.setTags(formPost.getTags());
     reorderedForm.setName(formPost.getName());
     reorderedForm = doSave(reorderedForm, user);

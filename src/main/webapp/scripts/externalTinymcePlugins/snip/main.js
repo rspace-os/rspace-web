@@ -32,27 +32,29 @@ var snippetDialog = {
 			fieldId: fieldId
 		};
 
-		var successMsg;
-
-		$.ajaxSetup({ async: false });
+		// a second Create while the request is in flight must not create the snippet twice
+		if (snippetDialog.saveInProgress) {
+			return;
+		}
+		snippetDialog.saveInProgress = true;
+		// a name typed while the request is pending would be lost when the dialog closes
+		$("#snippet_name").prop("readOnly", true);
 
 		var jxqr = $.post(url, data, function (result) {
 			if (result.errorMsg !== null) {
 				apprise(RS.msg(result.errorMsg.key, ...result.errorMsg.arguments));
 			} else {
-				successMsg = RS.msg(result.data.key, ...result.data.arguments);
+				RS.confirm(RS.msg(result.data.key, ...result.data.arguments), "success", 3000, null, null);
+				ed.windowManager.close();
 			}
 		});
 		jxqr.fail(function () {
 			tinymceDialogUtils.showErrorAlert(RS.msg("legacyjs.tinymce.snip.createFailed"));
 		});
-
-		$.ajaxSetup({ async: true });
-
-		if (successMsg) {
-			RS.confirm(successMsg, "success", 3000, null, null);
-			ed.windowManager.close();
-		}
+		jxqr.always(function () {
+			snippetDialog.saveInProgress = false;
+			$("#snippet_name").prop("readOnly", false);
+		});
 	},
 };
 

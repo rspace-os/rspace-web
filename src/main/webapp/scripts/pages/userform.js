@@ -1,5 +1,8 @@
 
 function initUploadImageDialog(){
+  // a pending upload reloads the page when it succeeds, so the dialog stays open until it settles
+  // rather than let the user start profile edits that the reload would discard
+  var uploadInProgress = false;
   $(document).ready(function(){
     $('#uploadImageDialog').dialog({
       title: RS.msg("legacyjs.userForm.uploadImageDialogTitle"),
@@ -14,6 +17,9 @@ function initUploadImageDialog(){
       open: function() {
         initPhotoTakingArea();
       },
+      beforeClose: function() {
+        return !uploadInProgress;
+      },
       close: function() {
         stopVideoStream();
       },
@@ -24,12 +30,23 @@ function initUploadImageDialog(){
           stopVideoStream();
         },
         [RS.msg("legacyjs.userForm.upload")]: function (e){
+          // one upload at a time; the button stays disabled after a success while the page reloads
+          var $uploadButton = $(e.target).closest("button");
+          var $buttons = $uploadButton.closest(".ui-dialog-buttonpane").find("button");
+          $buttons.prop("disabled", true);
+          uploadInProgress = true;
 
           var cfg = {
             postParamName:"imageFile",
             postURL:"/userform/profileImage/upload",
             "onloadSuccess":function (json){
                 window.location.reload();
+            },
+            onComplete: function (ok) {
+              if (!ok) {
+                uploadInProgress = false;
+                $buttons.prop("disabled", false);
+              }
             }
           };
           
@@ -37,6 +54,7 @@ function initUploadImageDialog(){
           if (photoTabActive && photoSnapped) {
             var canvas = document.getElementById('profileImageVideoCanvas');
             canvas.toBlob(function(blob) {
+              // a null blob is refused as nothing selected, which re-enables the button
               cfg.fileBlob = blob;
               cfg.filename = 'from_camera.png';
               RS.submitIconUpload(cfg);
