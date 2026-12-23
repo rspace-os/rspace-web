@@ -64,6 +64,7 @@
         <div id="onedrive.linking.enabled.description"><spring:message code="system.property.description.oneDriveLinkingEnabled" /></div>
         <div id="owncloud.available.description"><spring:message code="system.property.description.owncloudAvailable" /></div>
         <div id="nextcloud.available.description"><spring:message code="system.property.description.nextcloudAvailable" /></div>
+        <div id="irods.http.available.description"><spring:message code="system.property.description.irodsHttpAvailable" /></div>
         <div id="chemistry.available.description"><spring:message code="system.property.description.chemistryAvailable" /></div>
         <div id="slack.available.description"><spring:message code="system.property.description.slackAvailable" /></div>
         <div id="orcid.available.description"><spring:message code="system.property.description.orcidAvailable" /></div>

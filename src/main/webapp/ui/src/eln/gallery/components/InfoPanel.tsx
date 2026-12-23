@@ -26,7 +26,7 @@ import { Optional } from "../../../util/optional";
 import * as Parsers from "../../../util/parsers";
 import Result from "../../../util/result";
 import usePrimaryAction from "../primaryActionHooks";
-import { useGalleryActions } from "../useGalleryActions";
+import { useAlertPreviewFailed, useGalleryActions } from "../useGalleryActions";
 import { Description, Filestore, type GalleryFile, idToString, RemoteFile } from "../useGalleryListing";
 import { useGallerySelection } from "../useGallerySelection";
 import { useAsposePreview } from "./CallableAsposePreview";
@@ -109,6 +109,7 @@ const PrimaryActionButton = ({
   const { t } = useTranslation(["gallery", "common"]);
   const { openImagePreview } = useImagePreview();
   const { openPdfPreview } = usePdfPreview();
+  const alertPreviewFailed = useAlertPreviewFailed();
   const { openSnapGenePreview } = useSnapGenePreview();
   const { openSnippetPreview } = useSnippetPreview();
   const { openAsposePreview, loading: asposeLoading } = useAsposePreview();
@@ -128,11 +129,14 @@ const PrimaryActionButton = ({
             return {
               label: t("actionsMenu.view"),
               act: () => {
-                void action.downloadHref().then((url) => {
-                  openImagePreview(url, {
-                    caption: action.caption,
-                  });
-                });
+                void action
+                  .downloadHref()
+                  .then((url) => {
+                    openImagePreview(url, {
+                      caption: action.caption,
+                    });
+                  })
+                  .catch(alertPreviewFailed);
               },
             };
           case "collabora":
@@ -155,9 +159,12 @@ const PrimaryActionButton = ({
             return {
               label: t("actionsMenu.view"),
               act: () => {
-                void action.downloadHref().then((href) => {
-                  openPdfPreview(href);
-                });
+                void action
+                  .downloadHref()
+                  .then((href) => {
+                    openPdfPreview(href);
+                  })
+                  .catch(alertPreviewFailed);
               },
             };
           case "aspose":

@@ -74,6 +74,7 @@ public class LogoutController extends BaseController {
       session.removeAttribute(SessionAttributeUtils.IS_RUN_AS);
       User previousAdminUser = userManager.getUserByUsername(adminUname, true);
       getCurrentActiveUsers().removeUser(principal.getName(), session);
+      session.setAttribute(SessionAttributeUtils.AUTHENTICATED_USER_ID, previousAdminUser.getId());
       updateSessionUser(previousAdminUser, session);
       SECURITY_LOG.info(
           "User [{}] no longer running as [{}]", prev.getPrimaryPrincipal(), principal.getName());

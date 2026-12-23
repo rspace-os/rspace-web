@@ -603,7 +603,7 @@ public class DSWClient {
     return oneLine.isEmpty() ? "none" : StringUtils.abbreviate(oneLine, 50);
   }
 
-  private HttpHeaders getHttpHeaders(String serverAlias, DSWConnectionConfig connCfg) {
+  private HttpHeaders getHttpHeaders(String serverAlias) {
     HttpHeaders headers = new HttpHeaders();
     headers.setAccept(Collections.singletonList(MediaType.APPLICATION_JSON));
     String apiKey = getApiKey(serverAlias);
@@ -631,15 +631,15 @@ public class DSWClient {
   public JsonNode currentUser(String serverAlias, AppConfigElementSet cfg)
       throws HttpClientErrorException, URISyntaxException, MalformedURLException {
     DSWConnectionConfig connCfg = new DSWConnectionConfig(cfg);
-    return currentUser(serverAlias, connCfg, getApiBaseUrl(connCfg));
+    return currentUser(serverAlias, getApiBaseUrl(connCfg));
   }
 
-  private JsonNode currentUser(String serverAlias, DSWConnectionConfig connCfg, String apiBaseUrl) {
+  private JsonNode currentUser(String serverAlias, String apiBaseUrl) {
     return restTemplate
         .exchange(
             UriComponentsBuilder.fromUriString(apiBaseUrl + "users/current").build().toUri(),
             HttpMethod.GET,
-            new HttpEntity<>(getHttpHeaders(serverAlias, connCfg)),
+            new HttpEntity<>(getHttpHeaders(serverAlias)),
             JsonNode.class)
         .getBody();
   }
@@ -650,13 +650,12 @@ public class DSWClient {
           MalformedURLException,
           DSWProjectRetrievalException {
     DSWConnectionConfig connCfg = new DSWConnectionConfig(cfg);
-    return getProjectsForCurrentUser(serverAlias, connCfg, getApiBaseUrl(connCfg));
+    return getProjectsForCurrentUser(serverAlias, getApiBaseUrl(connCfg));
   }
 
-  private DSWProjects getProjectsForCurrentUser(
-      String serverAlias, DSWConnectionConfig connCfg, String apiBaseUrl)
+  private DSWProjects getProjectsForCurrentUser(String serverAlias, String apiBaseUrl)
       throws DSWProjectRetrievalException {
-    JsonNode currentUser = currentUser(serverAlias, connCfg, apiBaseUrl);
+    JsonNode currentUser = currentUser(serverAlias, apiBaseUrl);
     DSWUser dswUser = null;
     try {
       dswUser = mapper.readValue(currentUser.toString(), DSWUser.class);
@@ -673,7 +672,7 @@ public class DSWClient {
                     .build()
                     .toUri(),
                 HttpMethod.GET,
-                new HttpEntity<>(getHttpHeaders(serverAlias, connCfg)),
+                new HttpEntity<>(getHttpHeaders(serverAlias)),
                 DSWProjects.class)
             .getBody();
     return projects;
@@ -706,7 +705,7 @@ public class DSWClient {
             .build()
             .toUri()
             .toString();
-    DSWProjects projects = getProjectsForCurrentUser(serverAlias, connCfg, apiBaseUrl);
+    DSWProjects projects = getProjectsForCurrentUser(serverAlias, apiBaseUrl);
     List<DSWProject> currentProjects =
         Arrays.stream(projects.getProjects())
             .filter(p -> p.getUuid().equals(planUuid))
@@ -725,7 +724,7 @@ public class DSWClient {
                     .build()
                     .toUri(),
                 HttpMethod.GET,
-                new HttpEntity<>(getHttpHeaders(serverAlias, connCfg)),
+                new HttpEntity<>(getHttpHeaders(serverAlias)),
                 JsonNode.class)
             .getBody();
 

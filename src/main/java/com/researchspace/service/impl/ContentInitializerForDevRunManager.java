@@ -50,7 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Default initializer for example content */
 @Service("contentInitializer")
-@Profile({"run", "dev"})
+@Profile("dev")
 public class ContentInitializerForDevRunManager extends AbstractContentInitializer {
 
   // default form/template names

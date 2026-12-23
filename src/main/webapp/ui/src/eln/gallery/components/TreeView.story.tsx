@@ -45,7 +45,7 @@ const mockFolder = new LocalGalleryFile({
 
 mockFolder.downloadHref = () => Promise.resolve("/mock/folder/download");
 
-const mockImageFile = new LocalGalleryFile({
+const mockImageFileArgs: ConstructorParameters<typeof LocalGalleryFile>[0] = {
   id: 2,
   globalId: "GL456",
   name: "test-image.jpg",
@@ -67,7 +67,8 @@ const mockImageFile = new LocalGalleryFile({
   originalImageId: null,
   metadata: {},
   token: "test-token",
-});
+};
+const mockImageFile = new LocalGalleryFile(mockImageFileArgs);
 
 mockImageFile.downloadHref = () =>
   Promise.resolve(
@@ -211,11 +212,26 @@ mockSpecialCharsFile.downloadHref = () =>
     "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/2wBDAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQH/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAv/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwA/fAAAAA//2Q==",
   );
 
-export function TreeViewWithFiles(): React.ReactNode {
+export function TreeViewWithImageThatCannotBeOpened({ reason }: { reason: string }): React.ReactNode {
+  const image = new LocalGalleryFile(mockImageFileArgs);
+  image.downloadHref = () =>
+    Promise.reject(
+      Object.assign(new Error("Request failed with status code 500"), {
+        response: { data: new Blob([JSON.stringify({ message: reason })], { type: "application/json" }) },
+      }),
+    );
+  return <TreeViewWithFiles files={[image]} />;
+}
+
+export function TreeViewWithFiles({
+  files = [mockFolder, mockImageFile, mockPdfFile],
+}: {
+  files?: ReadonlyArray<LocalGalleryFile>;
+}): React.ReactNode {
   const listing = {
     tag: "list" as const,
-    list: [mockFolder, mockImageFile, mockPdfFile],
-    totalHits: 3,
+    list: files,
+    totalHits: files.length,
     loadMore: Optional.empty<() => Promise<void>>(),
     refreshing: false,
   };

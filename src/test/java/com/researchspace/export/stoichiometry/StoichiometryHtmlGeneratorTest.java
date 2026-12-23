@@ -24,8 +24,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 /**
  * Integration test for {@link StoichiometryHtmlGenerator} that exercises the real Velocity engine
  * with the production {@code stoichiometry-table.vm} template. Verifies header generation for
- * reaction-less stoichiometries (RSDEV-1091, commit 905507a4) and for the existing reaction-linked
- * paths.
+ * reaction-less stoichiometries and for the existing reaction-linked paths.
  */
 public class StoichiometryHtmlGeneratorTest {
 

@@ -1,0 +1,27 @@
+name: History guard
+# Scheduled, not on push: a push-triggered workflow is read from the pushed
+# branch, and a branch on the old history does not contain it.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sweep:
+    # Forks and mirrors may keep the old history.
+    if: github.repository == 'rspace-os/rspace-web'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail if a branch or tag contains the removed folder in its history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git init -q repo && cd repo
+          git fetch -q --filter=blob:none "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" '+refs/heads/*:refs/remotes/o/*' '+refs/tags/*:refs/tags/*'
+          hits=$(git rev-list --all --full-history -- src/main/webapp/scripts/zwibbler2/)
+          if [ -n "$hits" ]; then
+            git for-each-ref --format='%(refname)' $(printf -- '--contains %s ' $hits)
+            echo "::error::The refs listed above contain the removed Zwibbler folder."
+            exit 1
+          fi

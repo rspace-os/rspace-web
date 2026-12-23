@@ -32,6 +32,9 @@ public enum NfsFileSystemOption {
   /** iRODS CS negotiation policy */
   IRODS_CSNEG,
 
+  /** how RSpace reaches the iRODS zone: HTTP for the zone's HTTP API server, blank for Jargon */
+  IRODS_CONNECTOR,
+
   /** AWS S3 region */
   S3_REGION,
 

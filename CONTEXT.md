@@ -444,6 +444,12 @@ resolved during design. This file is a glossary only — no implementation detai
 
 ## Filestore links
 
+- **Filestore** — a user's named entry point into an Institutional File System,
+  reached from the Gallery. Removing a filestore from the Gallery only hides it:
+  RSpace keeps it so that Filestore links made through it still resolve. So once
+  any user has created a filestore on an Institutional File System, a sysadmin
+  can no longer delete that file system, only disable it.
+  _Avoid_: File Store, net file store
 - **Filestore link** — a reference from the text of an ELN document to a
   Filestore item, a file or a folder. A document may hold several, and one item
   may be linked from many documents. An Inventory item refers to a Filestore
@@ -463,6 +469,11 @@ resolved during design. This file is a glossary only — no implementation detai
   current document content, kept in step with the documents so that the Linked
   documents of a Filestore item can be answered without reading every document.
   _Avoid_: link table, nfs link table
+- **iRODS connector** — how RSpace reaches the iRODS zone behind an
+  Institutional File System: **Jargon** (the iRODS native protocol) or **HTTP**
+  (the zone's iRODS HTTP API server). A sysadmin chooses it when adding the file
+  system and it cannot be changed afterwards.
+  _Avoid_: iRODS client (the client type covers both), WebSocket
 - **Metadata sidecar** — the DataCite-style YAML record RSpace composes for the
   files of an S3 folder and can save next to them; the Gallery action that
   creates it is labelled "Generate Data Record". It names, by their Global ID
@@ -726,8 +737,8 @@ resolved during design. This file is a glossary only — no implementation detai
 
 - **Spring profile**: the named wiring a running RSpace starts with. RSpace picks it at
   startup, not at build time, so the profile isn't built into the WAR. `prod` is the
-  default and the wiring customers run. `run` is a legacy override, kept for comparison
-  until removed. `dev` and the other test profiles exist only for the JUnit suite.
+  default and the wiring customers run. `dev` and the other test profiles exist only for the
+  JUnit suite.
   _Avoid_: compiled with a profile, run build, prod build
 
 - **Deployment property**: a per-server setting that switches a feature on or off, or
@@ -736,8 +747,8 @@ resolved during design. This file is a glossary only — no implementation detai
   _Avoid_: compile flag, profile switch
 
 - **Liquibase context**: a label selecting which database changesets apply (`run`,
-  `dev-test`, `cloud`). Unrelated to the Spring profile, although one context is also named
-  `run`.
+  `dev-test`, `cloud`). Unrelated to Spring profiles, although RSpace once had a Spring
+  profile also named `run`.
   _Avoid_: run profile (when the context is meant)
 
 - **Production example content**: the per-user example documents, Notebook and Chemistry

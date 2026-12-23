@@ -25,8 +25,7 @@ This is then made a bean in BaseConfig under the name of
 sharedSnippetsFolderCreator()
 ```
 
-ProductionConfig (prod profile) and TestAppConfig (legacy run profile, NOT IN TESTS!) now add this to a
-list of inits - see
+ProductionConfig adds this to its list of initialisers. See:
 
 ```
 GlobalInitManager.setApplicationInitialisors() 
@@ -36,13 +35,11 @@ For tests that startup a Spring container, RSDevConfig (dev profile) sets up
 GlobalInitManager.setApplicationInitialisors() AND IT DOES NOT populate with the same list of beans that the real config
 classes do. (It does not add GroupSharedSnippetsFolderAppInitialiser)
 
-There are two automated tests for app startup, ProdConfigWiringTest and RunConfigWiringTestIT. Each boots a Spring
-context for its own profile, so each needs its own surefire execution. Otherwise several Spring containers run at once
-and their beans clash. Booting the prod context also seeds built-in forms and other content that nothing removes, so
-ProdConfigWiringTest must not run in default-test: it would break tests such as FormDaoTest that count forms. The pom
-excludes it from default-test and runs it in the unit-tests-production execution, a separate JVM that starts after
-default-test. It excludes RunConfigWiringTestIT from the standard integration run, because the other tests there use the
-dev profile, and runs it in integration-tests-run. The executions look like this:
+ProdConfigWiringTest is the automated test for app startup. It boots a Spring context for the prod profile, so it needs
+its own surefire execution. Otherwise several Spring containers run at once and their beans clash. Booting the prod
+context also seeds built-in forms and other content that nothing removes, so ProdConfigWiringTest must not run in
+default-test: it would break tests such as FormDaoTest that count forms. The pom excludes it from default-test and runs
+it in the unit-tests-production execution, a separate JVM that starts after default-test. The executions look like this:
 
 ```
 <execution> <!-- separate execution for 'prod' profile tests -->
@@ -69,39 +66,20 @@ dev profile, and runs it in integration-tests-run. The executions look like this
 								<include>**/*IT.java</include>
 							</includes>
 							<excludes>
-								<!-- run/prod tests  -->
-								<exclude>**/RunConfigWiringTestIT.java</exclude>
-								<exclude>**/SysAdminConfigControllerMVCIT.java</exclude>
-								<exclude>**/SysAdminSupportControllerMVCIT.java</exclude>
-								<!-- other problematic tests -->
+								<!-- problematic tests -->
 								<exclude>**/ExportApiControllerMVCIT.java</exclude>
 							</excludes>
 						</configuration>
 					</execution>
-					<execution> <!-- for 'run' profile IT tests -->
-						<id>integration-tests-run</id>
-						<phase>integration-test</phase>
-						<goals>
-							<goal>test</goal>
-						</goals>
-						<configuration>
-							<includes>
-								<include>**/RunConfigWiringTestIT.java</include>
-								<include>**/SysAdminConfigControllerMVCIT.java</include>
-								<include>**/SysAdminSupportControllerMVCIT.java</include>
-							</includes>
-						</configuration>
-					</execution>
 ```
 
-ProdConfigWiringTest and RunConfigWiringTestIT use the 'prod' and 'run' profiles, so they can test the real set of
-initialiser beans that run on a real app start, such as GroupSharedSnippetsFolderAppInitialiser. `-Dfast=true` skips
-ProdConfigWiringTest.
+ProdConfigWiringTest uses the 'prod' profile, so it can test the real set of initialiser beans that run on a real app
+start, such as GroupSharedSnippetsFolderAppInitialiser. `-Dfast=true` skips ProdConfigWiringTest.
 
-Both classes need a disposable database. Booting a context runs the startup initialisers and leaves their data behind,
-and RunConfigWiringTestIT also empties every group's shared snippet ACL. A separate execution does not provide that
-database. When -Djdbc.url is set, as in CI and Jenkins, it is used as is and nothing is started for you. Never point it
-at a database you want to keep. Without -Djdbc.url, the tests start a throwaway MariaDB in Docker.
+It needs a disposable database. Booting a context runs the startup initialisers and leaves their data behind. A separate
+execution does not provide that database. When -Djdbc.url is set, as in CI and Jenkins, it is used as is and nothing is
+started for you. Never point it at a database you want to keep. Without -Djdbc.url, the tests start a throwaway MariaDB
+in Docker.
 
 Keep data-changing checks out of ProdConfigWiringTest, because its job is to check the wiring and not to change data.
 GroupManagerTest tests the shared snippet folder migration and rolls back.
@@ -173,7 +151,7 @@ and
 ContentInitializerForDevRunManager
 ```
 
-`ContentInitializerForDevRunManager` is the `contentInitializer` bean under the `run` and `dev` profiles.
+`ContentInitializerForDevRunManager` is the `contentInitializer` bean under the `dev` profile, which JUnit tests use.
 Under `prod`, `ProductionConfig` defines the bean. It is `ProdContentInitializerManager` by default, which is what
 customers get. Set `rs.dev.seedData=true` in `deployments/dev/deployment.properties` and restart the app to use
 `ContentInitializerForDevRunManager` under `prod` instead. AWS instances deployed from a branch also run `prod`.
@@ -182,7 +160,7 @@ With `rs.dev.seedData=true`, new users get dev example content. At startup, `Sam
 each missing shared form and sample template by name before the server accepts user requests. When that succeeds, two
 users seeded at the same moment never create a shared form or template. The production built-in forms come first.
 RSpace reuses an existing `Experiment` form, and a missing one becomes the production form. Users seeded at startup
-before `SampleTemplateAppInitialiser` runs create the forms and run's three sample templates themselves, and
+before `SampleTemplateAppInitialiser` runs create the forms and the first three sample templates themselves, and
 `SampleTemplateAppInitialiser` then adds the other templates. Users seeded after startup only read them.
 These are the forms and templates:
 
@@ -204,9 +182,9 @@ others. On a database that already has forms or templates, for example one first
 creates a missing form or template that seeding needs, and seeding fails with an error that points to the startup log.
 A user whose seeding fails is seeded again at their next login.
 
-The flag doesn't change how `run` looks up templates. With the flag off or under `run`, users who log in for the first
-time at the same moment, on a database with no forms and no startup seeding, each create the forms and sample
-templates, which leaves duplicates. This happened before the flag existed.
+With the flag off, users who log in for the first time at the same moment, on a database with no forms and no
+startup seeding, each create the forms and sample templates, which leaves duplicates. This happened before the flag
+existed.
 
 You can set the flag before or after the first user is created. Turning it off later leaves the shared built-ins in
 place. The flag changes only users that RSpace seeds after the restart. RSpace seeds a user once, when the user's

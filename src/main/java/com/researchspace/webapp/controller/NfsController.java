@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.model.DeploymentPropertyType;
 import com.researchspace.model.User;
 import com.researchspace.model.UserKeyPair;
+import com.researchspace.model.field.LocalizedException;
 import com.researchspace.model.netfiles.NfsElement;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileStoreInfo;
@@ -290,7 +291,10 @@ public class NfsController extends BaseController {
 
     } catch (IOException ex) {
       log.warn(ex.getMessage(), ex);
-      return getText("netFileStores.errors.download");
+      // a plain IOException keeps the generic text: its message may hold internals
+      return ex instanceof LocalizedException
+          ? messages.getExceptionMessage(ex)
+          : getText("netFileStores.errors.download");
     }
 
     return SUCCESS_MSG;

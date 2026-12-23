@@ -36,7 +36,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Checks the run initialiser when rs.dev.seedData adds the production built-ins. */
+/** Checks the dev initialiser when rs.dev.seedData adds the production built-ins. */
 public class ContentInitializerBuiltInsIT extends RealTransactionSpringTestBase {
 
   private static final List<String> REQUIRED_FORMS =

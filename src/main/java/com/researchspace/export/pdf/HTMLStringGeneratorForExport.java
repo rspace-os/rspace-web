@@ -187,7 +187,7 @@ public class HTMLStringGeneratorForExport implements HTMLStringGenerator {
     if (exportConfig.isComments()) {
       comments = parseCommentImg(exportConfig, jsoupDoc);
     }
-    List<ArchivalNfsFile> nfsLinks = extractNfsLinks(strucDoc, htmlStr);
+    List<ArchivalNfsFile> nfsLinks = extractNfsLinks(htmlStr);
     scaleImages(exportConfig, jsoupDoc);
     addBaseURLToInternalLinks(jsoupDoc);
     replaceIframesWithEmbedCodeLink(jsoupDoc);
@@ -297,7 +297,7 @@ public class HTMLStringGeneratorForExport implements HTMLStringGenerator {
     return new SessionTimeZoneUtils().formatDateTimeForClient(anyDate);
   }
 
-  private List<ArchivalNfsFile> extractNfsLinks(StructuredDocument strucDoc, String htmlStr) {
+  private List<ArchivalNfsFile> extractNfsLinks(String htmlStr) {
     FieldContents contents = new FieldContents();
     ArchiveModelFactory archiveModelFactory = new ArchiveModelFactory();
     contents =

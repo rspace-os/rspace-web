@@ -114,7 +114,7 @@ function mockNetwork() {
   });
 
   // Analytics provider (axios.create with baseURL /session/ajax).
-  mockAxios.onGet("/session/ajax/analyticsProperties").reply(200, { analyticsEnabled: false });
+  mockAxios.onGet("/public/analyticsProperties").reply(200, { analyticsEnabled: false });
 
   // AppBar live chat properties (axios.create with baseURL /session/ajax).
   mockAxios.onGet("/session/ajax/livechatProperties").reply(200, { livechatEnabled: false });
