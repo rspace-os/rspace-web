@@ -158,6 +158,27 @@ class RecordManagerImplNotebookWalkTest {
     assertEquals(0, lookup(-1, true).readableSeen());
   }
 
+  @Test
+  void pageLoadRechecksMembershipAndKeepsOrder() {
+    List<Long> stored = List.of(5L, 3L, 9L);
+    Map<Long, Record> pageRows = new HashMap<>();
+    for (Long id : stored) {
+      StructuredDocument doc = TestFactory.createAnySD();
+      doc.setId(id);
+      pageRows.put(id, doc);
+    }
+    when(recordDao.getNotebookEntryIdsAmong(NOTEBOOK_ID, stored)).thenReturn(List.of(9L, 5L));
+    when(recordDao.getRecordsByIdsInOrder(List.of(5L, 9L)))
+        .thenReturn(List.of(pageRows.get(5L), pageRows.get(9L)));
+    when(permissnUtils.isPermitted(any(), eq(PermissionType.READ), eq(user))).thenReturn(true);
+
+    List<Record> page = recordManager.getLoadableNotebookEntriesByIds(user, NOTEBOOK_ID, stored);
+
+    assertEquals(List.of(5L, 9L), page.stream().map(Record::getId).toList());
+    verify(recordDao, times(1)).getNotebookEntryIdsAmong(any(), anyList());
+    verify(recordDao, times(1)).getRecordsByIdsInOrder(anyList());
+  }
+
   private NotebookPositionLookup lookup(int readableIndex, boolean countAllOnMiss) {
     return recordManager.findNotebookEntryAtReadableIndex(
         user, NOTEBOOK_ID, readableIndex, countAllOnMiss);
