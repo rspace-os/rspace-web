@@ -2,6 +2,7 @@ package com.researchspace.testutils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
@@ -11,10 +12,12 @@ import com.researchspace.service.IApplicationInitialisor;
 import com.researchspace.service.LicenseService;
 import com.researchspace.service.RepositoryFactory;
 import com.researchspace.service.UserManager;
+import com.researchspace.service.chemistry.ChemistryClient;
 import com.researchspace.service.impl.DeveloperGroupSetup;
 import com.researchspace.service.impl.GroupSharedSnippetsFolderAppInitialiser;
 import com.researchspace.service.impl.LuceneSearchIndexInitialisor;
 import com.researchspace.spring.taskexecutors.ShiroThreadBindingSubjectThreadPoolExecutor;
+import com.researchspace.webapp.integrations.pyrat.PyratClient;
 import java.util.List;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -26,7 +29,10 @@ import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationContext;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.client.RestTemplate;
 
 /**
  * Guardrail: boots the prod Spring context, the wiring every running RSpace now uses. Booting runs
@@ -38,7 +44,13 @@ import org.springframework.test.context.TestPropertySource;
  */
 @ProductionProfileTestConfiguration
 @TestPropertySource(
-    properties = {"docConverter.taskExecutor.max=251", "index.taskExecutor.queue=123"})
+    properties = {
+      "docConverter.taskExecutor.max=251",
+      "index.taskExecutor.queue=123",
+      "http.client.connectTimeoutMs=1234",
+      "http.client.readTimeoutMs=5678",
+      "chemistry.service.readTimeoutMs=91011"
+    })
 @WithSpringContext
 public class ProdConfigWiringTest {
 
@@ -62,6 +74,12 @@ public class ProdConfigWiringTest {
 
   @Autowired private ApplicationContext context;
 
+  @Autowired private RestTemplate restTemplate;
+
+  @Autowired private PyratClient pyratClient;
+
+  @Autowired private ChemistryClient chemistryClient;
+
   @BeforeAll
   public static void skipFastRuns() throws Exception {
     TestRunnerController.ignoreIfFastRun();
@@ -72,6 +90,22 @@ public class ProdConfigWiringTest {
     // check that property values are parsed and injected OK
     assertEquals(123, indexTaskExecutor.getConfiguredQueueCapacity());
     assertEquals(251, docConverterTaskExecutor.getMaxPoolSize());
+  }
+
+  @Test
+  public void outboundHttpClientsUseConfiguredTimeouts() {
+    assertTimeouts(restTemplate, 1234, 5678);
+    assertTimeouts(
+        (RestTemplate) ReflectionTestUtils.getField(pyratClient, "restTemplate"), 1234, 5678);
+    assertTimeouts(
+        (RestTemplate) ReflectionTestUtils.getField(chemistryClient, "restTemplate"), 1234, 91011);
+  }
+
+  private void assertTimeouts(RestTemplate template, int connectMs, int readMs) {
+    SimpleClientHttpRequestFactory factory =
+        assertInstanceOf(SimpleClientHttpRequestFactory.class, template.getRequestFactory());
+    assertEquals(connectMs, ReflectionTestUtils.getField(factory, "connectTimeout"));
+    assertEquals(readMs, ReflectionTestUtils.getField(factory, "readTimeout"));
   }
 
   @Test
