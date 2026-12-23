@@ -29,12 +29,12 @@ import CreateMenu from "../ToolbarCreateMenu";
 import SocialActions from "../ToolbarSocial";
 import type { ToolbarConditionalRender, ToolbarEventHandlers } from "../types";
 import AdvancedSearch from "./AdvancedSearch/AdvancedSearch";
-import CompareDialog from "./CompareDialog";
 import { installAddressBarSync } from "./DefaultSearch/addressBarSync";
 import DefaultSearch from "./DefaultSearch/DefaultSearch";
 import { searchLinkFailureReason } from "./DefaultSearch/searchLinkFailure";
 import { RECORD_LIST_SHOWN, VIEW_MODE_BUTTON_ID } from "./DefaultSearch/workspaceGlobals";
 import { parseSearchQuery } from "./DefaultSearch/workspaceSearchUrl";
+import LazyCompareDialog from "./LazyCompareDialog";
 import RenameDialog from "./RenameDialog";
 import SimpleSearch from "./SimpleSearch/SimpleSearch";
 import TagDialog from "./TagDialog";
@@ -661,7 +661,7 @@ class WorkspaceToolbar extends React.Component<WorkspaceToolbarProps> {
             <BaseToolbar content={this.content()} />
             {this.state.advancedOpen && <AdvancedSearch ref={this.advancedSearch} />}
             <TagDialog />
-            <CompareDialog />
+            <LazyCompareDialog />
             <RenameDialog />
             <ShareDialog />
           </Analytics>

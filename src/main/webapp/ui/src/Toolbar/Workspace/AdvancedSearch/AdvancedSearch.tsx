@@ -18,10 +18,11 @@ import MenuItem from "@mui/material/MenuItem";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
 import Select from "@mui/material/Select";
+import Skeleton from "@mui/material/Skeleton";
 import Tooltip from "@mui/material/Tooltip";
 import { produce } from "immer";
 import React from "react";
-import DateField from "../../../components/Inputs/DateField";
+import ErrorBoundary from "../../../components/ErrorBoundary";
 import i18n from "../../../modules/common/i18n";
 import AnalyticsContext from "../../../stores/contexts/Analytics";
 import { CardWrapper } from "../../../styles/CommonStyles";
@@ -29,6 +30,8 @@ import FilePicker from "./RecordSelect/FilePicker";
 import Searchbox from "./Searchbox";
 import TagSelect from "./TagSelect/TagSelect";
 import UserSelect from "./UserSelect/UserSelect";
+
+const DateField = React.lazy(() => import("../../../components/Inputs/DateField"));
 
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
 declare const workspaceSettings: any;
@@ -361,32 +364,47 @@ class AdvancedSearch extends React.Component<any, any> {
           )}
           {DATE_FILTERS.includes(query.filter) && (
             <Grid container spacing={1}>
-              <Grid>
-                <DateField
-                  data-test-id={`a-search-input-${idx}-from`}
-                  label={i18n.t("workspace:toolbar.advancedSearch.dateFrom")}
-                  value={query.from}
-                  disableFuture
-                  placeholder={i18n.t("workspace:toolbar.advancedSearch.datePlaceholderFrom")}
-                  onChange={({ target: { value } }) => this.handleDateChange(idx, "from", value)}
-                  maxDate={query.to}
-                  // @ts-expect-error pragmatic jsx->tsx conversion: outputFormat is not a typed DateField prop
-                  outputFormat="date"
-                />
-              </Grid>
-              <Grid>
-                <DateField
-                  data-test-id={`a-search-input-${idx}-to`}
-                  label={i18n.t("workspace:toolbar.advancedSearch.dateTo")}
-                  value={query.to}
-                  disableFuture
-                  placeholder={i18n.t("workspace:toolbar.advancedSearch.datePlaceholderTo")}
-                  onChange={({ target: { value } }) => this.handleDateChange(idx, "to", value)}
-                  minDate={query.from}
-                  // @ts-expect-error pragmatic jsx->tsx conversion: outputFormat is not a typed DateField prop
-                  outputFormat="date"
-                />
-              </Grid>
+              <ErrorBoundary message={i18n.t("workspace:toolbar.workspaceToolbar.featureLoadFailed")}>
+                <React.Suspense
+                  fallback={
+                    <>
+                      <Grid>
+                        <Skeleton variant="rounded" width="10em" height={48} />
+                      </Grid>
+                      <Grid>
+                        <Skeleton variant="rounded" width="10em" height={48} />
+                      </Grid>
+                    </>
+                  }
+                >
+                  <Grid>
+                    <DateField
+                      data-test-id={`a-search-input-${idx}-from`}
+                      label={i18n.t("workspace:toolbar.advancedSearch.dateFrom")}
+                      value={query.from}
+                      disableFuture
+                      placeholder={i18n.t("workspace:toolbar.advancedSearch.datePlaceholderFrom")}
+                      onChange={({ target: { value } }) => this.handleDateChange(idx, "from", value)}
+                      maxDate={query.to}
+                      // @ts-expect-error pragmatic jsx->tsx conversion: outputFormat is not a typed DateField prop
+                      outputFormat="date"
+                    />
+                  </Grid>
+                  <Grid>
+                    <DateField
+                      data-test-id={`a-search-input-${idx}-to`}
+                      label={i18n.t("workspace:toolbar.advancedSearch.dateTo")}
+                      value={query.to}
+                      disableFuture
+                      placeholder={i18n.t("workspace:toolbar.advancedSearch.datePlaceholderTo")}
+                      onChange={({ target: { value } }) => this.handleDateChange(idx, "to", value)}
+                      minDate={query.from}
+                      // @ts-expect-error pragmatic jsx->tsx conversion: outputFormat is not a typed DateField prop
+                      outputFormat="date"
+                    />
+                  </Grid>
+                </React.Suspense>
+              </ErrorBoundary>
             </Grid>
           )}
           {query.filter === "records" && (
