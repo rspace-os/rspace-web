@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.io.IOUtils;
@@ -27,6 +28,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /** Generates an RSpace document from an incoming Word file */
+@Slf4j
 public class MSWordImporter implements ExternalFileImporter {
 
   public void setFolderMgr(FolderManager folderMgr) {
@@ -48,8 +50,21 @@ public class MSWordImporter implements ExternalFileImporter {
 
   static class TempConverterData {
     File tempFolder;
+    File inputFile;
     String origDocName;
-    ConversionResult result;
+
+    File findHtml() {
+      return FileUtils.listFiles(
+              tempFolder,
+              FileFilterUtils.and(
+                  suffixFileFilter("html"),
+                  FileFilterUtils.fileFileFilter(),
+                  FileFilterUtils.notFileFilter(
+                      FileFilterUtils.nameFileFilter(inputFile.getName()))),
+              null)
+          .iterator()
+          .next();
+    }
   }
 
   @Override
@@ -57,32 +72,17 @@ public class MSWordImporter implements ExternalFileImporter {
       InputStream wordFile, User user, Folder targetFolder, Folder imageFolder, String originalName)
       throws IOException {
     TempConverterData converted = doConversion(wordFile, originalName);
-    if (converted.result.isSuccessful()) {
-      File html =
-          FileUtils.listFiles(
-                  converted.tempFolder,
-                  FileFilterUtils.and(suffixFileFilter("html"), FileFilterUtils.fileFileFilter()),
-                  null)
-              .iterator()
-              .next();
-      HTMLContentProvider htmlProvider = new HTMLContentProvider(converted.tempFolder, html);
+    try {
+      HTMLContentProvider htmlProvider =
+          new HTMLContentProvider(converted.tempFolder, converted.findHtml());
       // create default image folder if one not already specified
       if (htmlProvider.hasImages() && imageFolder == null) {
         imageFolder =
             folderMgr.createGallerySubfolder(converted.origDocName, IMAGES_MEDIA_FLDER_NAME, user);
       }
       return creator.create(htmlProvider, targetFolder, imageFolder, converted.origDocName, user);
-    } else {
-      throw new IllegalStateException(converted.result.getErrorMsg());
-    }
-  }
-
-  private ConversionResult convert(InputStream wordFile, File tempInputFile, File tempOutputFolder)
-      throws IOException {
-    try (FileOutputStream tempFos = new FileOutputStream(tempInputFile)) {
-      IOUtils.copy(wordFile, tempFos);
-      File tempOutfile = File.createTempFile("word", ".html", tempOutputFolder);
-      return converter.convert(new ConvertibleFile(tempInputFile), "html", tempOutfile);
+    } finally {
+      deleteTempFolder(converted.tempFolder);
     }
   }
 
@@ -90,21 +90,14 @@ public class MSWordImporter implements ExternalFileImporter {
   public BaseRecord replace(InputStream wordFile, User user, Long toReplaceID, String originalName)
       throws IOException, DocumentAlreadyEditedException {
     TempConverterData converted = doConversion(wordFile, originalName);
-    if (converted.result.isSuccessful()) {
-      File html =
-          FileUtils.listFiles(
-                  converted.tempFolder,
-                  FileFilterUtils.and(suffixFileFilter("html"), FileFilterUtils.fileFileFilter()),
-                  null)
-              .iterator()
-              .next();
+    try {
       return creator.replace(
           toReplaceID,
-          new HTMLContentProvider(converted.tempFolder, html),
+          new HTMLContentProvider(converted.tempFolder, converted.findHtml()),
           converted.origDocName,
           user);
-    } else {
-      throw new IllegalStateException(converted.result.getErrorMsg());
+    } finally {
+      deleteTempFolder(converted.tempFolder);
     }
   }
 
@@ -116,14 +109,44 @@ public class MSWordImporter implements ExternalFileImporter {
     String origDocNameNoSpaces = StringUtils.replaceChars(origDocName, " ", "");
     Path secureTempDir = IoUtils.createOrGetSecureTempDirectory();
     File tempFolder = Files.createTempDirectory(secureTempDir, origDocNameNoSpaces).toFile();
-    File tempFile =
-        File.createTempFile(
-            "origDocName", "." + getExtension(originalName), secureTempDir.toFile());
-    ConversionResult result = convert(wordFile, tempFile, tempFolder);
+    File tempFile;
+    File tempOutfile;
+    try {
+      // the input sits inside the conversion folder, so one delete removes both
+      tempFile = File.createTempFile("origDocName", "." + getExtension(originalName), tempFolder);
+      try (FileOutputStream tempFos = new FileOutputStream(tempFile)) {
+        IOUtils.copy(wordFile, tempFos);
+      }
+      tempOutfile = File.createTempFile("word", ".html", tempFolder);
+    } catch (IOException | RuntimeException e) {
+      deleteTempFolder(tempFolder);
+      throw e;
+    }
+    ConversionResult result;
+    try {
+      result = converter.convert(new ConvertibleFile(tempFile), "html", tempOutfile);
+    } catch (UnsupportedOperationException e) {
+      // no converter accepted the file, so no worker was started
+      deleteTempFolder(tempFolder);
+      throw e;
+    }
+    if (!result.isSuccessful()) {
+      // The folder is kept after a failed result or any exception: an async conversion that the
+      // caller gave up on (AsyncDocumentConverterService) may still be reading or writing it.
+      throw new IllegalStateException(result.getErrorMsg());
+    }
     TempConverterData data = new TempConverterData();
     data.origDocName = origDocName;
     data.tempFolder = tempFolder;
-    data.result = result;
+    data.inputFile = tempFile;
     return data;
+  }
+
+  private void deleteTempFolder(File tempFolder) {
+    try {
+      FileUtils.deleteDirectory(tempFolder);
+    } catch (IOException e) {
+      log.warn("Could not delete temporary Word import folder {}", tempFolder, e);
+    }
   }
 }
