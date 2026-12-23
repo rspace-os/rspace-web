@@ -59,6 +59,8 @@ export function BunchOfImages(): React.ReactNode {
       ],
       totalHits: 8,
       loadMore: Optional.empty<() => Promise<void>>(),
+      firstItemIndex: 0,
+      loadPrevious: Optional.empty<() => Promise<void>>(),
       refreshing: false,
     },
   };
@@ -146,6 +148,8 @@ export function NestedFoldersWithImageFile(): React.ReactNode {
       ],
       totalHits: 1,
       loadMore: Optional.empty<() => Promise<void>>(),
+      firstItemIndex: 0,
+      loadPrevious: Optional.empty<() => Promise<void>>(),
       refreshing: false,
     },
   };
@@ -181,6 +185,8 @@ export function NestedFoldersWithImageFile(): React.ReactNode {
       ],
       totalHits: 1,
       loadMore: Optional.empty<() => Promise<void>>(),
+      firstItemIndex: 0,
+      loadPrevious: Optional.empty<() => Promise<void>>(),
       refreshing: false,
     },
   };
@@ -216,6 +222,8 @@ export function NestedFoldersWithImageFile(): React.ReactNode {
       ],
       totalHits: 1,
       loadMore: Optional.empty<() => Promise<void>>(),
+      firstItemIndex: 0,
+      loadPrevious: Optional.empty<() => Promise<void>>(),
       refreshing: false,
     },
   };
