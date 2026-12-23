@@ -1,9 +1,10 @@
 package com.researchspace.spring.taskexecutors;
 
 import java.util.concurrent.Callable;
-import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.subject.Subject;
 import org.springframework.core.task.TaskRejectedException;
@@ -43,17 +44,39 @@ public class ShiroThreadBindingSubjectThreadPoolExecutor extends ThreadPoolTaskE
     return rc;
   }
 
+  /**
+   * Binds the current Shiro subject to the task. Cancelling the returned future also removes a
+   * queued task from the queue, so callers that give up free its slot for new work at once.
+   */
   @Override
   public <T> Future<T> submit(Callable<T> task) {
-    // associate subject with supplied callable.
-    ExecutorService executor = getThreadPoolExecutor();
+    ThreadPoolExecutor executor = getThreadPoolExecutor();
     Subject subject = SecurityUtils.getSubject();
-    task = subject.associateWith(task);
+    FutureTask<T> future = new QueueReleasingFutureTask<>(subject.associateWith(task), executor);
     try {
-      return executor.submit(task);
+      executor.execute(future);
     } catch (RejectedExecutionException ex) {
       throw new TaskRejectedException(
           "Executor [" + executor + "] did not accept task: " + task, ex);
+    }
+    return future;
+  }
+
+  private static final class QueueReleasingFutureTask<T> extends FutureTask<T> {
+    private final ThreadPoolExecutor executor;
+
+    QueueReleasingFutureTask(Callable<T> callable, ThreadPoolExecutor executor) {
+      super(callable);
+      this.executor = executor;
+    }
+
+    @Override
+    public boolean cancel(boolean mayInterruptIfRunning) {
+      boolean cancelled = super.cancel(mayInterruptIfRunning);
+      if (cancelled) {
+        executor.remove(this);
+      }
+      return cancelled;
     }
   }
 }
