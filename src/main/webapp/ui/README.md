@@ -82,6 +82,16 @@ TinyMCE 5 pages also use `scripts/viteBundleLoader.mjs` plus bundle-name globals
 defined in the JSP headers to preload the Vite-built TinyMCE helper and plugin
 entrypoints before TinyMCE initialises.
 
+In production, `StaticAssetCacheControlFilter` serves everything under
+`/ui/dist/chunks/` and `/ui/dist/assets/` and the manifest's `isEntry` files
+with `Cache-Control: public, max-age=31536000, immutable`, and
+`.vite/manifest.json` and all `.map` files with `no-cache` (a map keeps its
+asset's hashed name even when only its line mappings change). The header goes only on 2xx and 304
+responses, never on errors for those paths. Keep `[hash]` in the `entryFileNames`,
+`chunkFileNames` and `assetFileNames` patterns in `vite.config.ts`, and only emit
+unhashed files (such as `legacyMessages.*.js` or `tinymce/`) outside `chunks/`
+and `assets/`.
+
 When `-DreactDevMode=true`, JSP-emitted asset URLs stay root-relative
 (`/ui/dist/...`). `ViteDevServerProxyServlet` reverse-proxies those requests
 from Jetty to the Vite dev server, so the browser never sees the dev server's
