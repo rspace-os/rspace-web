@@ -1,5 +1,9 @@
 import { type Download, expect, type Locator, type Page } from "@playwright/test";
 import { AddFilestoreDialog } from "@/__tests__/e2e/components/gallery/AddFilestoreDialog";
+import {
+  type FilestoreCredentials,
+  FilestoreLoginDialog,
+} from "@/__tests__/e2e/components/gallery/FilestoreLoginDialog";
 import { GalleryActionsMenu } from "@/__tests__/e2e/components/gallery/GalleryActionsMenu";
 import { GalleryEditImageDialog } from "@/__tests__/e2e/components/gallery/GalleryEditImageDialog";
 import { galleryEmptyStateLocator } from "@/__tests__/e2e/components/gallery/GalleryEmptyState";
@@ -37,9 +41,11 @@ export class GalleryPage extends BasePage {
   readonly searchInput: Locator;
   private readonly searchToggleButton: Locator;
   private readonly filesListingRegion: Locator;
+  private readonly loginDialog: FilestoreLoginDialog;
 
   constructor(page: Page) {
     super(page);
+    this.loginDialog = new FilestoreLoginDialog(page);
     this.sidebar = new GallerySidebar(page);
     this.infoPanel = new GalleryInfoPanel(page);
     this.actions = new GalleryActionsMenu(page);
@@ -147,8 +153,12 @@ export class GalleryPage extends BasePage {
     await this.isLoaded();
   }
 
-  async openFilestore(name: string): Promise<void> {
+  /** With credentials, completes the login the filestore asks for first. */
+  async openFilestore(name: string, credentials?: FilestoreCredentials): Promise<void> {
     await this.fileCell(name).dblclick();
+    if (credentials) {
+      await this.loginDialog.login(credentials);
+    }
     await this.page
       .getByRole("navigation", { name: "Breadcrumbs" })
       .getByRole("button", { name, exact: true })

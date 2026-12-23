@@ -498,7 +498,7 @@ The following property is specific to iRODS filesystems that use the HTTP connec
 
 #### iRODS over the HTTP API
 
-An iRODS file system whose connector is `HTTP` reaches the zone through an iRODS HTTP API server instead of the iRODS port 1247. The `HTTP` connector is offered only while the system setting `irods.http.available` is `ALLOWED` (System > Configuration > System Settings, under Storage and Document Management); it is `DENIED` by default. Switching it off later stops new HTTP file systems only: existing ones keep working and can still be edited. The sysadmin enters the server's full URL, version included, for example `https://irods.example.org/irods-http-api/0.7.0`. The iRODS side must provide:
+An iRODS file system whose connector is `HTTP` reaches the zone through an iRODS HTTP API server instead of the iRODS port 1247. The `HTTP` connector is offered only while the system setting `irods.http.available` is `ALLOWED` (System > Configuration > System Settings, under Storage and Document Management); it is `DENIED` by default. Switching it off later stops adding HTTP file systems and changing a file system to `HTTP`: existing HTTP file systems keep working, can still be edited, and can be changed back to Jargon. The sysadmin enters the server's full URL, version included, for example `https://irods.example.org/irods-http-api/0.7.0`. The iRODS side must provide:
 
 * one iRODS HTTP API server, version 0.7.0, per zone, running as a single instance (its login tokens are kept in its memory). The published 0.7.0 image is built on the iRODS 4.3.2 libraries and cannot read a file whose name or path contains a single quote: such files are listed, and opening one says why it cannot be read. An HTTP API 0.7.0 built on the iRODS 5.1.0 packages reads them;
 * iRODS 4.3.2 or later on the zone's catalog server (the connector's catalog queries use GenQuery2), and 4.3.5 or later for permissions given through a group: on 4.3.2 to 4.3.4 the catalog queries this connector uses for browsing and links leave out files and folders a user can reach only through a group, so a collection shared with a group looks empty; Move to iRODS does not rely on those queries alone to check that the destination name is free: it also asks the iRODS API, which sees files shared through a group, so such a file is refused as an existing name. On these versions such a file can still be overwritten or removed if that check itself fails at the moment of the move;
@@ -510,6 +510,26 @@ An iRODS file system whose connector is `HTTP` reaches the zone through an iRODS
 Move to iRODS refuses a destination name that is already taken, and refuses a second move of a file to the same destination while the first is running. It cannot protect a file that another iRODS client creates under the same name between RSpace's check and the upload, or writes into while the move runs: such a file can be overwritten, or removed for good if the move then fails.
 
 Only native iRODS passwords work with this connector; PAM stays on Jargon. On iRODS 5.1, a user whose password is stored only in the hashed form (`password_storage_mode` set to `hashed` and the legacy password removed) cannot log in through HTTP API 0.7.0, which checks passwords against the legacy store only; RSpace then reports wrong credentials. The iRODS Search Path must be the zone's home (for example `/tempZone/home`) or a folder below it: iRODS hides `/` and `/<zone>` from ordinary users, and unlike Jargon this connector does not build a path to the user's home through them. With such a Search Path a user's login is refused with a message that their account cannot read the folder the file system opens.
+
+##### Changing the connector of an existing iRODS file system
+
+The sysadmin changes the connector in System > Institutional File Systems: open the file system's Details, pick the other Connector, enter what it needs, then press Update.
+
+* To `HTTP`: the full iRODS HTTP API URL.
+* To `Jargon`: the iRODS host (a name or IP address, without `http://` or `https://`), zone, port, CS_NEG and Password Type. They have to be entered again, because they are not kept while the file system uses HTTP.
+
+The filestores of the file system, the filestore links in documents and in Inventory Link fields, and the iRODS Search Path stay as they are. Users log in to iRODS again. Link details, the Move to iRODS dialog and new exports show the new address; exports made earlier keep the old one. A user who has a filestore folder open in the Gallery when the change is saved cannot download from it (the error says they are not logged in), and its Info panel cannot load linked documents or related Inventory items, until they open a folder, which asks for the login.
+
+The client type of a file system cannot be changed to or from iRODS once the file system is added, with either connector; until now only the HTTP connector was locked this way. Add a new file system instead.
+
+A change is refused, and the file system keeps its connector, when:
+
+* it is to `HTTP` and the file system uses PAM passwords: only native iRODS passwords work over HTTP;
+* it is to `HTTP` and the Search Path is `/` or the zone folder alone: give the file system a narrower Search Path first. A saved filestore or link path that does not start with the new Search Path stops pointing at its item;
+* it is to `HTTP` and `irods.http.available` is not `ALLOWED`;
+* it is to `Jargon` and the host field still holds an address with `http://` or `https://`.
+
+After a change to `HTTP`, the limits of the HTTP connector apply: files and folders with a `+` in their name or path cannot be opened, and the published 0.7.0 image cannot read names with a single quote.
 
 #### iRODS over Jargon
 

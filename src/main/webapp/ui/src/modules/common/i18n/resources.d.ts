@@ -7118,7 +7118,12 @@ export default interface Resources {
         }
       },
       "irods": {
-        "connectorLocked": "The connector of an iRODS file system cannot be changed after the file system is added. Add a new file system to use the other connector.",
+        "clientTypeLocked": "A file system cannot be changed to or from iRODS after it is added. Add a new file system instead.",
+        "connectorChange": {
+          "jargonHost": "The Jargon connector needs the iRODS host name or IP address, without http:// or https://. The file system keeps the HTTP connector.",
+          "pam": "This file system uses PAM passwords, which the HTTP connector does not support. The file system keeps the Jargon connector.",
+          "searchPath": "The HTTP connector cannot use an iRODS Search Path of \"/\" or of the zone folder alone. The file system keeps the Jargon connector."
+        },
         "httpApi": {
           "alreadyExists": "A file with this name already exists in the destination folder.",
           "authFailed": "iRODS did not accept the username or password.",
@@ -7136,7 +7141,7 @@ export default interface Resources {
           "urlNotHttps": "The iRODS HTTP API URL must be a full https:// URL with no user name or password, no % escapes, and nothing after the version (no ? or #), for example https://irods.example.org/irods-http-api/0.7.0",
           "writeFailed": "iRODS did not accept the file. The destination folder may be missing, or you may not be allowed to write to it."
         },
-        "httpConnectorOff": "Adding an iRODS file system with the HTTP connector is switched off. To add one, set irods.http.available to ALLOWED in System > Configuration > System Settings."
+        "httpConnectorOff": "The HTTP connector for iRODS file systems is switched off. To use it, set irods.http.available to ALLOWED in System > Configuration > System Settings."
       },
       "login": {
         "dialog": {

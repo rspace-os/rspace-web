@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -355,5 +356,17 @@ public class NfsControllerTest extends SpringTransactionalTest {
 
     assertEquals(
         "attachment; filename=\"a\\\\b\\\"c.txt\"", response.getHeader("Content-Disposition"));
+  }
+
+  @Test
+  public void sessionClientsAreCheckedAgainstTheirFileSystemsConnectorWhenRead() {
+    Map<Long, NfsClient> nfsClients = new HashMap<>();
+    nfsClients.put(TEST_FILE_SYSTEM_ID, nfsClientMock);
+    request.getSession().setAttribute(NfsController.SESSION_NFS_CLIENTS, nfsClients);
+
+    Map<Long, NfsClient> read = controller.retrieveNfsClientsMapFromSession(request);
+
+    assertSame(nfsClients, read);
+    verify(nfsManagerMock).logoutClientsOfAnotherConnector(nfsClients);
   }
 }
