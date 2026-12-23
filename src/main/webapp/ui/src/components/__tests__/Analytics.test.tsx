@@ -238,12 +238,55 @@ it("keeps analytics unavailable when disabled and stops queueing legacy events",
   expect(posthog.capture).not.toHaveBeenCalled();
 });
 
+it("retries network errors and 5xx replies within one setup", async () => {
+  let requests = 0;
+  server.use(
+    http.get("/public/analyticsProperties", () => {
+      requests++;
+      if (requests === 1) return HttpResponse.error();
+      if (requests === 2) return new HttpResponse(null, { status: 503 });
+      return HttpResponse.json({
+        analyticsEnabled: true,
+        analyticsServerType: "posthog",
+        analyticsServerKey: "test-key",
+      });
+    }),
+  );
+  const { Analytics, Status } = await loadAnalytics();
+  render(
+    <Analytics>
+      <Status />
+    </Analytics>,
+  );
+  expect(await screen.findByRole("button", { name: "true" }, { timeout: 3000 })).toBeInTheDocument();
+  expect(requests).toBe(3);
+  expect(posthog.init).toHaveBeenCalledTimes(1);
+});
+
+it("does not retry a client error", async () => {
+  let requests = 0;
+  server.use(
+    http.get("/public/analyticsProperties", () => {
+      requests++;
+      return new HttpResponse(null, { status: 404 });
+    }),
+  );
+  const { Analytics, Status } = await loadAnalytics();
+  render(
+    <Analytics>
+      <Status />
+    </Analytics>,
+  );
+  expect(await screen.findByRole("button", { name: "false" })).toBeInTheDocument();
+  expect(requests).toBe(1);
+});
+
 it("handles a failed properties request and lets a later mount retry", async () => {
   let requests = 0;
   server.use(
     http.get("/public/analyticsProperties", () => {
       requests++;
-      return requests === 1
+      return requests <= 3
         ? new HttpResponse(null, { status: 503 })
         : HttpResponse.json({ analyticsEnabled: true, analyticsServerType: "posthog", analyticsServerKey: "test-key" });
     }),
@@ -264,14 +307,15 @@ it("handles a failed properties request and lets a later mount retry", async () 
       </Analytics>
     </AnalyticsContext.Provider>,
   );
-  await screen.findByRole("button", { name: "false" });
+  await screen.findByRole("button", { name: "false" }, { timeout: 3000 });
+  expect(requests).toBe(3);
   render(
     <Analytics>
       <Status />
     </Analytics>,
   );
   await screen.findByRole("button", { name: "true" });
-  expect(requests).toBe(2);
+  expect(requests).toBe(4);
   expect(posthog.init).toHaveBeenCalledTimes(1);
   expect(posthog.capture).toHaveBeenCalledExactlyOnceWith("Before failure", { queued: true });
 });

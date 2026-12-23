@@ -40,6 +40,31 @@ declare global {
 const ONE_MINUTE_IN_MS = 60 * 60 * 1000;
 
 /*
+ * Every root waits on the one shared request, so a transient failure would
+ * leave all of them without analytics until the next mount. Network errors and
+ * 5xx replies are retried after these delays; other errors are not.
+ */
+const SETTINGS_RETRY_DELAYS_MS = [250, 1000];
+
+function isTransient(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false;
+  const status = error.response?.status;
+  return status === undefined || status >= 500;
+}
+
+async function withRetries<T>(request: () => Promise<T>): Promise<T> {
+  for (const delayMs of SETTINGS_RETRY_DELAYS_MS) {
+    try {
+      return await request();
+    } catch (e) {
+      if (!isTransient(e)) throw e;
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+  return request();
+}
+
+/*
  * A publication link's last path segment is a secret: for a link-only
  * publication, anyone with the URL can read it. Analytics providers record
  * page URLs by default, so replace that segment before anything is sent.
@@ -237,14 +262,16 @@ function setUpAnalyticsOnce(): Promise<AnalyticsSetup> {
           analyticsUserId,
           loggedIn,
         },
-      } = await api.get<{
-        analyticsEnabled: boolean;
-        analyticsServerType: "posthog" | "segment";
-        analyticsServerHost: string;
-        analyticsServerKey: string;
-        analyticsUserId?: string;
-        loggedIn: boolean;
-      }>("/analyticsProperties");
+      } = await withRetries(() =>
+        api.get<{
+          analyticsEnabled: boolean;
+          analyticsServerType: "posthog" | "segment";
+          analyticsServerHost: string;
+          analyticsServerKey: string;
+          analyticsUserId?: string;
+          loggedIn: boolean;
+        }>("/analyticsProperties"),
+      );
       if (!analyticsEnabled) {
         // Drop events queued by RS.trackEvent and ignore later ones: the cached result never drains them.
         window.analytics = { track: () => {} };
