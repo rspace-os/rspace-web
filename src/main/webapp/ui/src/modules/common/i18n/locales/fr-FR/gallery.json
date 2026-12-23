@@ -1,0 +1,484 @@
+{
+  "actions": {
+    "delete": {
+      "filesCannotBeDeleted": "Certains des fichiers sélectionnés ne peuvent pas être supprimés.",
+      "filesFailed": "Échec de la suppression des fichiers.",
+      "filestoreFailed": "Échec de la suppression du Serveur de Fichiers.",
+      "filestoreSuccess": "Serveur de Fichiers supprimé.",
+      "itemFailed": "Échec de la suppression de l'élément.",
+      "itemsFailed": "{count, plural, one {Échec de la suppression de l'élément.} other {Échec de la suppression des éléments.}}",
+      "itemsSuccess": "{count, plural, one {Élément supprimé.} other {Éléments supprimés.}}",
+      "remoteFailed": "{count, plural, one {Échec de la suppression de # élément.} other {Échec de la suppression de {count} éléments.}}",
+      "remoteSuccess": "{count, plural, one {# élément supprimé.} other {{count} éléments supprimés.}}"
+    },
+    "description": {
+      "changeFailed": "Échec de la modification de la description du fichier.",
+      "missing": "Le fichier n'a pas de description.",
+      "updateFailed": "Échec de la mise à jour de la description.",
+      "updateSuccess": "Description mise à jour."
+    },
+    "download": {
+      "allFailed": "Échec du téléchargement de tous les fichiers.",
+      "failed": "{partial, select, true {Échec du téléchargement de certains fichiers.} other {Échec du téléchargement des fichiers.}}",
+      "success": "{partial, select, true {Certains fichiers ont été téléchargés.} other {Fichiers téléchargés.}}"
+    },
+    "duplicate": {
+      "filesCannotBeDuplicated": "Certains des fichiers sélectionnés ne peuvent pas être dupliqués.",
+      "filesFailed": "Échec de la duplication des fichiers.",
+      "itemFailed": "Échec de la duplication de l'élément.",
+      "itemsFailed": "{count, plural, one {Échec de la duplication de l'élément.} other {Échec de la duplication des éléments.}}",
+      "itemsSuccess": "{count, plural, one {Élément dupliqué.} other {Éléments dupliqués.}}"
+    },
+    "folder": {
+      "createFailed": "Échec de la création du dossier.",
+      "createSuccess": "Dossier créé."
+    },
+    "inProgress": {
+      "deleting": "Suppression...",
+      "duplicating": "Duplication...",
+      "moving": "Déplacement...",
+      "renaming": "Renommage...",
+      "uploading": "Chargement..."
+    },
+    "move": {
+      "filesCannotBeMoved": "Certains des fichiers sélectionnés ne peuvent pas être déplacés.",
+      "filesFailed": "Échec du déplacement des fichiers.",
+      "itemFailed": "Échec du déplacement de l'élément.",
+      "itemsFailed": "{count, plural, one {Échec du déplacement de l'élément.} other {Échec du déplacement des éléments.}}",
+      "itemsSuccess": "{count, plural, one {Élément déplacé.} other {Éléments déplacés.}}",
+      "remoteFailed": "{count, plural, one {Échec du déplacement de # élément.} other {Échec du déplacement de {count} éléments.}}",
+      "remoteSuccess": "{count, plural, one {# élément déplacé.} other {{count} éléments déplacés.}}",
+      "snippetsFolderFailed": "Impossible de déplacer des fichiers dans les dossiers SNIPPETS.",
+      "snippetsFolderMessage": "Partagez-les : ils apparaîtront automatiquement dans ces dossiers."
+    },
+    "rename": {
+      "failed": "Échec du renommage de l'élément.",
+      "fileCannotBeRenamed": "Le fichier sélectionné ne peut pas être renommé.",
+      "fileFailed": "Échec du renommage du fichier.",
+      "success": "Élément renommé."
+    },
+    "upload": {
+      "failed": "{count, plural, one {Échec du chargement du fichier.} other {Échec du chargement des fichiers.}}",
+      "success": "{count, plural, one {Fichier chargé.} other {Fichiers chargés.}}"
+    },
+    "uploadNewVersion": {
+      "cannotBeSet": "Impossible de définir une nouvelle version pour ce fichier.",
+      "failed": "Échec du chargement de la nouvelle version.",
+      "fileFailed": "Échec du chargement de la nouvelle version du fichier.",
+      "success": "Nouvelle version chargée."
+    }
+  },
+  "actionsMenu": {
+    "actions": "Actions",
+    "cannotView": "Impossible d'afficher ce fichier pour les raisons suivantes :",
+    "deleteS3Confirm": {
+      "body": "Cette action supprime définitivement {count} {count, plural, one {élément} other {éléments}} du Serveur de Fichiers S3. Elle est irréversible.",
+      "confirmText": "supprimer totalement",
+      "confirmTextLabel": "Saisissez « supprimer totalement » pour confirmer",
+      "title": "Supprimer définitivement ?"
+    },
+    "downloadImageForEditingFailed": "Échec du téléchargement de l'image à modifier",
+    "generateDataRecord": "Générer une fiche de données",
+    "generateDataRecordNotS3": "Disponible uniquement dans un Serveur de Fichiers S3 accessible en écriture.",
+    "label": "actions",
+    "moveToIrods": "Déplacer vers iRODS",
+    "moveToS3": "Déplacer vers S3",
+    "nameRequired": "Le nom ne peut pas être vide.",
+    "processEditedImageFailed": "Échec du traitement de l'image modifiée",
+    "rename": "Renommer",
+    "renameLabel": "Nom",
+    "renamePrompt": "Veuillez saisir un nouveau nom pour {name}.",
+    "saveAsNewImage": "Enregistrer comme nouvelle image",
+    "uploadNewVersion": "Charger une nouvelle version",
+    "validation": {
+      "cannotDownloadFolders": "Impossible de télécharger des dossiers.",
+      "cannotDownloadSnippets": "Impossible de télécharger des Extraits.",
+      "cannotEdit": "Impossible de modifier cet élément.",
+      "cannotLogOut": "Impossible de se déconnecter de cet élément.",
+      "currentFolderUnknown": "Le dossier actuel est inconnu.",
+      "deleteLimit": "Impossible de supprimer plus de 50 éléments à la fois.",
+      "duplicateLimit": "Impossible de dupliquer plus de 50 éléments à la fois.",
+      "exportLimit": "Impossible d'exporter plus de 100 éléments à la fois.",
+      "loadingUser": "Chargement des informations sur la Personne Utilisatrice...",
+      "missingGlobalId": "Impossible de partager des Extraits sans Global ID.",
+      "moveLimit": "Impossible de déplacer plus de 50 éléments à la fois.",
+      "noFilesSelected": "Aucun fichier sélectionné.",
+      "nothingSelected": "Aucune sélection.",
+      "onlyOneLogout": "Vous ne pouvez vous déconnecter que d'un seul élément à la fois.",
+      "onlyOneNewVersion": "Vous ne pouvez mettre à jour qu'un seul élément à la fois avec une nouvelle version.",
+      "onlyOneRename": "Vous ne pouvez renommer qu'un seul élément à la fois.",
+      "onlyOneVersionHistory": "Vous ne pouvez consulter l'historique des versions que d'un seul élément à la fois.",
+      "onlyOwnerCanShare": "Seuls les propriétaires de l'Extrait peuvent modifier ses paramètres de partage.",
+      "onlySnippetsShareable": "Seuls les Extraits peuvent être partagés.",
+      "selectSnippet": "Vous devez sélectionner au moins un Extrait.",
+      "tooManyItems": "Trop d'éléments sélectionnés.",
+      "userLoadFailed": "Impossible de charger les informations sur la Personne Utilisatrice. Le partage est temporairement indisponible."
+    },
+    "versionHistory": {
+      "columns": {
+        "by": "Modifié par",
+        "modified": "Date de modification",
+        "name": "Nom",
+        "size": "Taille",
+        "version": "Version"
+      },
+      "loadFailed": "Impossible de charger l'historique des versions.",
+      "menuItem": "Afficher l'historique des versions",
+      "none": "Aucun historique des versions n'est encore disponible pour cet élément.",
+      "tableLabel": "Historique des versions",
+      "title": "Historique des versions : {name}",
+      "versionCurrent": "v{version} (actuelle)",
+      "versionShort": "v{version}",
+      "versionViewing": "v{version} (affichée)"
+    },
+    "view": "Afficher"
+  },
+  "addFilestoreDialog": {
+    "addFailed": "Échec de l'ajout du Serveur de Fichiers",
+    "addFilestore": "Ajouter un Serveur de Fichiers",
+    "addSuccess": "Serveur de Fichiers ajouté",
+    "browseFailed": "Échec de la navigation dans le Serveur de Fichiers",
+    "bucketTopLevel": "(niveau supérieur du compartiment)",
+    "chooseFilesystem": "Choisir un système de fichiers",
+    "chooseFolder": "Choisir un dossier",
+    "filesystemHelp": "Votre Admin Système doit configurer un système de fichiers pour qu'il apparaisse ici.",
+    "filesystemStep": "Choisir un système de fichiers",
+    "filesystemStepLabel": "Sélectionner un système de fichiers",
+    "folderHelp": "Vous pouvez configurer plusieurs Serveurs de Fichiers à partir du même système de fichiers, avec des dossiers de premier niveau différents, pour accéder plus facilement aux contenus profondément imbriqués.",
+    "folderStep": "Sélectionner le dossier de premier niveau du Serveur de Fichiers",
+    "folderStepLabel": "Sélectionner le dossier de premier niveau du Serveur de Fichiers",
+    "loading": "Chargement...",
+    "nameHelp": "Ce nom est utilisé dans RSpace pour vous aider à identifier le Serveur de Fichiers.",
+    "nameLabel": "Nom du Serveur de Fichiers",
+    "nameStep": "Nommer le Serveur de Fichiers",
+    "nameStepLabel": "Nommer le Serveur de Fichiers",
+    "noReadAccess": "(aucun accès en lecture ; contactez votre Admin Système)"
+  },
+  "callableAsposePreview": {
+    "generatePdfError": "Impossible de générer un aperçu PDF pour les documents .{fileExtension}.",
+    "previewError": "Impossible de générer l'aperçu."
+  },
+  "callablePdfPreview": {
+    "title": "Aperçu PDF"
+  },
+  "carousel": {
+    "currentFileIndex": "Position du fichier actuel",
+    "generatingPdf": "Génération du PDF...",
+    "label": "Vue en carrousel des fichiers",
+    "loadingImage": "Chargement de l'image...",
+    "loadingPdf": "Chargement du PDF...",
+    "next": "Suivant",
+    "noFolders": "Il n'y a aucun dossier.",
+    "previewAlt": "Aperçu de {name}",
+    "previous": "Précédent",
+    "refreshing": "Actualisation..."
+  },
+  "errors": {
+    "parseResponse": "Impossible d'analyser la réponse.",
+    "tryRefreshing": "Veuillez actualiser la page.",
+    "unknownError": "Erreur inconnue",
+    "unknownReason": "Raison inconnue"
+  },
+  "filestoreLoginDialog": {
+    "couldNotAuthenticate": "Échec de l'authentification",
+    "login": "Se connecter",
+    "password": "Mot de passe",
+    "prompt": "Veuillez vous authentifier sur le système de fichiers {filesystemName}.",
+    "title": "Connexion au Serveur de Fichiers",
+    "username": "Identifiant",
+    "wrongCredentials": "Identifiants incorrects ?"
+  },
+  "filestores": {
+    "logoutFailed": "Échec de la déconnexion de {name}",
+    "logoutSuccess": "Déconnexion de {name} effectuée"
+  },
+  "infoPanel": {
+    "details": "Détails",
+    "dmpDetails": "Détails du PGD",
+    "labels": {
+      "addedToS3By": "Ajouté à S3 par",
+      "addedToS3On": "Ajouté à S3 le",
+      "created": "Créé le",
+      "description": "Description",
+      "doiLink": "Lien DOI",
+      "globalId": "Global ID",
+      "link": "Lien",
+      "modified": "Modifié le",
+      "originalImageId": "ID de l'image d'origine",
+      "owner": "Propriétaire",
+      "size": "Taille",
+      "source": "Source",
+      "totalSize": "Taille totale",
+      "type": "Type",
+      "version": "Version"
+    },
+    "nameLabel": "Nom",
+    "noDescriptionPlaceholder": "Aucune description",
+    "noNamePlaceholder": "Sans nom",
+    "nothingSelected": "Aucune sélection.",
+    "sources": {
+      "argos": "ARGOS",
+      "dmpOnline": "DMPonline",
+      "dmpTool": "DMPTool",
+      "dsw": "DSW / FAIR Wizard",
+      "unknown": "Inconnue"
+    }
+  },
+  "insertFileFailed": "Impossible d'insérer le fichier « {fileName} »",
+  "irods": {
+    "errors": {
+      "authenticationFailed": "Échec de l'authentification",
+      "copyFailed": "Impossible de copier le fichier.",
+      "couldNotReachServer": "Impossible de joindre le serveur iRODS",
+      "filesAlreadyExist": "Certains fichiers, ou tous, existent déjà",
+      "moveFailed": "Impossible de déplacer le fichier.",
+      "partialCopyFailed": "Échec de la copie de certains fichiers.",
+      "partialMoveFailed": "Échec du déplacement de certains fichiers."
+    },
+    "success": {
+      "copied": "Fichiers copiés.",
+      "moved": "Fichiers déplacés."
+    }
+  },
+  "landingPage": {
+    "error": "Erreur : {error}",
+    "filestoreEnabledError": "Erreur lors de la vérification de l'activation des Serveurs de Fichiers.",
+    "invalidSection": "Cette section de la Galerie n'est pas valide.",
+    "loading": "Chargement..."
+  },
+  "linkedDocumentsPanel": {
+    "columns": {
+      "globalId": "Global ID",
+      "name": "Nom"
+    },
+    "heading": "Documents liés",
+    "loadFailed": "Erreur lors du chargement des documents liés.",
+    "noRows": "Aucun document lié",
+    "privateDocs": "{count, plural, one {# document privé appartenant à {ownerFullName}} other {# documents privés appartenant à {ownerFullName}}}",
+    "unknownOwner": "une Personne Utilisatrice inconnue"
+  },
+  "listing": {
+    "alerts": {
+      "processFailed": "Impossible de traiter le contenu de la Galerie.",
+      "refreshFailed": "Erreur lors de l'actualisation de la liste de la Galerie.",
+      "retrieveFilestoresFailed": "Erreur lors de la récupération des Serveurs de Fichiers.",
+      "retrieveGalleryFilesFailed": "Erreur lors de la récupération des fichiers de la Galerie.",
+      "retrieveRemoteFilesFailed": "Erreur lors de la récupération des fichiers distants."
+    },
+    "empty": {
+      "addFilestore": "Ajoutez un Serveur de Fichiers depuis le menu Créer.",
+      "addFilestoreInGallery": "Pour ajouter un Serveur de Fichiers, ouvrez la Galerie et choisissez Créer > Ajouter un Serveur de Fichiers.",
+      "errorLoadingFiles": "Erreur lors du chargement des fichiers.",
+      "folder": "Le dossier « {folderName} » est vide.",
+      "folderSearch": "Aucun élément du dossier « {folderName} » ne correspond au terme de recherche « {searchTerm} ».",
+      "loading": "Chargement...",
+      "section": "Il n'y a aucun élément de premier niveau ({section}).",
+      "sectionSearch": "Aucun élément de premier niveau ({section}) ne correspond au terme de recherche « {searchTerm} »."
+    }
+  },
+  "loadMore": "Charger plus",
+  "mainPanel": {
+    "breadcrumbsLabel": "Fil d'Ariane",
+    "cancelDrag": "Annuler",
+    "cannotDropFiles": "Impossible de déposer des fichiers ici pour les charger.",
+    "carouselView": "Carrousel",
+    "carouselViewDesc": "Faites défiler tous les fichiers pour en trouver un.",
+    "clearSearch": "Effacer",
+    "copyToClipboard": "Copier dans le presse-papiers",
+    "filesListingControlsLabel": "commandes de la liste des fichiers",
+    "filesListingLabel": "liste des fichiers",
+    "gridView": "Grille",
+    "gridViewDesc": "Parcourez les fichiers par miniatures.",
+    "gridViewLabel": "vue en grille des fichiers",
+    "historicalVersionLabel": "version {version}, une ancienne version",
+    "infoPanelLabel": "panneau d'informations",
+    "linkCopied": "Lien copié dans le presse-papiers.",
+    "linkCopyFailed": "Échec de la copie du lien dans le presse-papiers. Veuillez réessayer.",
+    "noFolders": "Il n'y a aucun dossier.",
+    "refreshing": "Actualisation...",
+    "searchCurrentFolderLabel": "Rechercher dans le dossier actuel",
+    "searchPlaceholder": "Rechercher",
+    "searchThisFolder": "Rechercher dans ce dossier",
+    "sort": "Trier",
+    "sortActions": {
+      "modificationDateAsc": "Appuyez pour trier du plus ancien au plus récent",
+      "modificationDateDesc": "Appuyez pour trier du plus récent au plus ancien",
+      "nameAsc": "Appuyez pour trier de A à Z",
+      "nameDesc": "Appuyez pour trier de Z à A"
+    },
+    "sortListingLabel": "trier la liste",
+    "sortOptions": {
+      "modificationDate": "Date de modification",
+      "name": "Nom"
+    },
+    "sortStatus": {
+      "modificationDateAsc": "(Tri du plus ancien au plus récent)",
+      "modificationDateDesc": "(Tri du plus récent au plus ancien)",
+      "nameAsc": "(Tri de A à Z)",
+      "nameDesc": "(Tri de Z à A)"
+    },
+    "treeView": "Arborescence",
+    "treeViewDesc": "Affichez et gérez la hiérarchie des dossiers.",
+    "versionLabel": "version {version}",
+    "viewOptionsLabel": "options d'affichage",
+    "views": "Vues"
+  },
+  "moveDialog": {
+    "description": "Choisissez un dossier ou appuyez sur le bouton « Placer au premier niveau ».",
+    "makeTopLevel": "Placer au premier niveau",
+    "title": "Déplacer"
+  },
+  "moveToIrods": {
+    "description": "Vous avez sélectionné {count} {count, plural, one {élément} other {éléments}} à déplacer vers le serveur iRODS",
+    "destination": {
+      "explanation": "Les dossiers disponibles sont configurés dans la section Serveurs de Fichiers de la Galerie.",
+      "label": "Destination dans iRODS",
+      "placeholder": "Sélectionnez une destination"
+    },
+    "errors": {
+      "misconfigured": "Veuillez vérifier auprès de votre Admin Système qu'iRODS est correctement configuré.",
+      "noFilestoreConfigured": {
+        "body": "Ajoutez-en un dans la section Serveurs de Fichiers de la Galerie, ou contactez votre Admin Système.",
+        "title": "Aucun Serveur de Fichiers iRODS n'a été configuré."
+      }
+    },
+    "helpTitle": "Aide iRODS",
+    "login": {
+      "legend": "Connexion à iRODS",
+      "password": "Mot de passe",
+      "prompt": "Veuillez saisir vos identifiants de connexion pour {serverName}{hasServerUrl, select, yes { ({serverUrl})} other {}}",
+      "username": "Identifiant"
+    },
+    "retainCopy": "Conserver une copie dans RSpace",
+    "submit": "Déplacer",
+    "title": "Déplacer vers iRODS",
+    "validation": {
+      "destinationRequired": "Une destination est obligatoire.",
+      "loadingLocations": "Chargement des emplacements disponibles",
+      "passwordRequired": "Le mot de passe du serveur iRODS est obligatoire.",
+      "usernameRequired": "L'identifiant du serveur iRODS est obligatoire."
+    }
+  },
+  "moveToS3": {
+    "destination": {
+      "explanation": "Les Serveurs de Fichiers disponibles sont configurés dans la section Serveurs de Fichiers de la Galerie.",
+      "label": "Serveur de Fichiers S3 de destination",
+      "noWriteAccess": "Aucun accès en écriture",
+      "placeholder": "Sélectionnez un Serveur de Fichiers"
+    },
+    "errors": {
+      "misconfigured": "Veuillez vérifier auprès de votre Admin Système que le Serveur de Fichiers S3 est correctement configuré.",
+      "noFilestoreConfigured": {
+        "body": "Ajoutez-en un dans la section Serveurs de Fichiers de la Galerie, ou contactez votre Admin Système.",
+        "title": "Aucun Serveur de Fichiers S3 n'a été configuré."
+      },
+      "noWriteAccess": {
+        "body": "Votre compte ne figure sur la liste d'autorisation en écriture d'aucun Serveur de Fichiers S3. Si vous avez besoin d'un accès en écriture, contactez votre Admin Système.",
+        "title": "Vous n'avez accès en écriture à aucun Serveur de Fichiers S3."
+      }
+    },
+    "moveDescription": "Vous avez sélectionné {count} {count, plural, one {élément} other {éléments}} à déplacer vers S3. Par défaut, les éléments seront ajoutés à S3 et retirés de RSpace. Vous pourrez créer des liens vers les éléments S3 dans les documents RSpace.",
+    "moveTitle": "Déplacer vers S3",
+    "retainRspaceCopy": "Conserver une copie dans RSpace",
+    "retainSourceCopy": "Conserver une copie dans le compartiment source",
+    "transferDescription": "Vous avez sélectionné {count} {count, plural, one {élément} other {éléments}} à transférer vers un autre compartiment S3. Par défaut, les éléments seront copiés vers la destination et supprimés de la source.",
+    "transferTitle": "Transférer vers S3"
+  },
+  "moveWithinFilestore": {
+    "description": "Choisissez un dossier de destination dans ce Serveur de Fichiers, ou déplacez l'élément à son premier niveau.",
+    "loading": "Chargement...",
+    "move": "Déplacer",
+    "moveToTopLevel": "Déplacer au premier niveau",
+    "title": "Déplacer",
+    "validation": {
+      "noFolder": "Aucun dossier n'est sélectionné.",
+      "tooManyFolders": "Plusieurs dossiers sont sélectionnés."
+    }
+  },
+  "pageTitle": "Galerie RSpace",
+  "pageTitleWithContext": "{pageContext} | Galerie RSpace",
+  "pinnedVersion": {
+    "invalid": "« {version} » n'est pas un numéro de version valide.",
+    "notFound": "Cet élément n'a pas de version {version}.",
+    "notice": "Affichage de la version {version} de cet élément. Cette version est verrouillée en modification.",
+    "referencesAreItemLevel": "Les documents liés et les éléments d'Inventaire associés ci-dessous font référence à cet élément dans son ensemble, et non à la version affichée. RSpace n'enregistre pas la version utilisée pour chaque référence.",
+    "viewLatest": "Afficher la dernière version"
+  },
+  "referencingInventoryItems": {
+    "loadFailed": "Erreur lors du chargement des éléments d'Inventaire associés.",
+    "noRows": "Aucun élément d'Inventaire associé",
+    "privateItems": "{count, plural, one {# élément privé appartenant à {ownerFullName}} other {# éléments privés appartenant à {ownerFullName}}}"
+  },
+  "s3": {
+    "errors": {
+      "copyFailed": "Impossible de copier les fichiers vers S3.",
+      "moveFailed": "Impossible de déplacer les fichiers vers S3.",
+      "partialCopyFailed": "Échec de la copie de certains fichiers vers S3.",
+      "partialMoveFailed": "Échec du déplacement de certains fichiers vers S3.",
+      "partialTransferFailed": "Échec du transfert de certains fichiers vers S3.",
+      "transferFailed": "Impossible de transférer les fichiers vers S3."
+    },
+    "success": {
+      "copied": "Fichiers copiés vers S3.",
+      "moved": "Fichiers déplacés vers S3.",
+      "transferred": "Fichiers transférés vers S3."
+    }
+  },
+  "sections": {
+    "audios": "Audio",
+    "chemistry": "Chimie",
+    "dmps": "PGD",
+    "documents": "Documents",
+    "images": "Images",
+    "miscellaneous": "Divers",
+    "networkFiles": "Serveurs de Fichiers",
+    "pdfDocuments": "Exportations",
+    "snippets": "Extraits",
+    "videos": "Vidéos"
+  },
+  "selection": {
+    "empty": "Aucune sélection",
+    "files": "{count} {count, plural, one {fichier sélectionné} other {fichiers sélectionnés}}",
+    "filesAndFolders": "{fileCount} {fileCount, plural, one {fichier} other {fichiers}} et {folderCount} {folderCount, plural, one {dossier} other {dossiers}} sélectionnés",
+    "folders": "{count} {count, plural, one {dossier sélectionné} other {dossiers sélectionnés}}"
+  },
+  "sidebar": {
+    "addFilestore": "Ajouter un Serveur de Fichiers",
+    "createFilestoreFolder": "Nouveau dossier du Serveur de Fichiers",
+    "createFolder": "Nouveau dossier",
+    "createFolderLabel": "Nom",
+    "createFolderNameRequired": "Un nom est obligatoire.",
+    "createFolderPrompt": "Veuillez nommer le nouveau dossier.",
+    "dmpImport": "Importer un PGD",
+    "dmpsLabel": "PGD",
+    "noFilestoresConfigured": "L'Admin Système n'a configuré aucun Serveur de Fichiers externe.",
+    "s3FolderNote": "Remarque : S3 ne gère pas nativement les dossiers. Ils peuvent être simulés par un objet vide servant d'espace réservé, et la hiérarchie est exprimée uniquement par des préfixes dans les noms d'objets. Dans bien des cas, une liste de fichiers à plat sera plus facile à gérer qu'une structure de dossiers.",
+    "sectionsDrawerLabel": "panneau des sections de la Galerie",
+    "uploadFiles": "Charger des fichiers"
+  },
+  "sidecarFile": {
+    "contentLabel": "Aperçu de la fiche de métadonnées",
+    "description": "Prévisualisez la fiche de métadonnées générée pour ce dossier, puis enregistrez-la sur le Serveur de Fichiers.",
+    "loading": "Génération de la fiche de métadonnées...",
+    "previewFailed": "Impossible de générer la fiche de métadonnées.",
+    "save": "Enregistrer sur S3",
+    "saveFailed": "Impossible d'enregistrer la fiche de métadonnées.",
+    "saveSuccess": "{filename} enregistré sur le Serveur de Fichiers."
+  },
+  "snippetPreview": {
+    "error": "Erreur : {error}",
+    "loadError": "Échec du chargement du contenu de l'Extrait",
+    "loading": "Chargement du contenu de l'Extrait...",
+    "noContent": "Aucun contenu disponible",
+    "title": "Aperçu de l'Extrait : {name}"
+  },
+  "treeView": {
+    "filesLabel": "vue en arborescence des fichiers",
+    "noFolders": "Il n'y a aucun dossier.",
+    "refreshing": "Actualisation...",
+    "shiftSelectionUnsupportedMessage": "Utilisez Commande/Ctrl pour sélectionner chaque élément l'un après l'autre, ou passez à la vue en grille.",
+    "shiftSelectionUnsupportedTitle": "La sélection avec Maj n'est pas prise en charge dans la vue en arborescence."
+  },
+  "unknownError": "",
+  "unknownOwner": "Propriétaire inconnu"
+}

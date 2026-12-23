@@ -1,0 +1,715 @@
+{
+  "actions": {
+    "connect": "Connecter",
+    "disconnect": "Déconnecter",
+    "refresh": "Actualiser",
+    "test": "Tester"
+  },
+  "disconnect": {
+    "error": "Impossible de se déconnecter de {appName}.",
+    "success": "Déconnexion de {appName} réussie."
+  },
+  "dmpIntegrations": {
+    "argos": "Argos",
+    "dialog": {
+      "argosDocsLink": "Pour en savoir plus, consultez <externalLink href=\"https://argos.openaire.eu\">argos.openaire.eu</externalLink> et notre <helpDocs docLink=\"argos\">documentation de l'intégration Argos</helpDocs>.",
+      "argosImportDesc": "L'importation d'un PGD depuis <strong>argos.openaire.eu</strong> permettra de le consulter et de le référencer dans RSpace.",
+      "columns": {
+        "contactAffiliation": "Affiliation du contact",
+        "contactName": "Nom du contact",
+        "created": "Création",
+        "createdAt": "Date de création",
+        "description": "Description",
+        "grant": "Subvention",
+        "id": "ID",
+        "label": "Libellé",
+        "modified": "Modification",
+        "modifiedAt": "Date de modification",
+        "name": "Nom",
+        "select": "Sélectionner",
+        "title": "Titre",
+        "updatedAt": "Date de mise à jour"
+      },
+      "dmpassistantDocsLink": "Pour en savoir plus, consultez <externalLink href=\"https://dmp-pgd.ca\">dmp-pgd.ca</externalLink> et notre <helpDocs docLink=\"dmpassistant\">documentation de l'intégration de l'Assistant PGD</helpDocs>.",
+      "dmpassistantImportDesc": "L'importation de PGD depuis <strong>dmp-pgd.ca</strong> permettra de les consulter et de les référencer dans RSpace. Sélectionnez un ou plusieurs PGD, puis cliquez sur Importer.",
+      "dmponlineDocsLink": "Pour en savoir plus, consultez <externalLink href=\"https://dmponline.dcc.ac.uk\">dmponline.dcc.ac.uk</externalLink> et notre <helpDocs docLink=\"dmponline\">documentation de l'intégration DMPonline</helpDocs>.",
+      "dmponlineImportDesc": "L'importation d'un PGD depuis <strong>dmponline.dcc.ac.uk</strong> permettra de le consulter et de le référencer dans RSpace.",
+      "dmptoolImportDescAndDocsLink": "L'importation d'un PGD{hasAlias, select, yes { depuis {serverAlias}} other {}} permettra de le consulter et de le référencer dans RSpace. Pour en savoir plus, consultez <externalLink href=\"https://dmptool.org\">dmptool.org</externalLink> et notre <helpDocs docLink=\"dmptool\">documentation de l'intégration DMPTool</helpDocs>.",
+      "dswImportDescAndDocsLink": "L'importation d'un projet depuis <strong>{serverAlias}</strong> permettra de le consulter et de le référencer en tant que PGD dans RSpace. Pour en savoir plus, consultez <externalLink href=\"https://guide.ds-wizard.org/en/latest/\">https://guide.ds-wizard.org/en/latest</externalLink> et notre <helpDocs docLink=\"dsw\">documentation de l'intégration DSW / FAIR Wizard</helpDocs>.",
+      "error": {
+        "couldNotGet": "Impossible de récupérer les PGD : {message}",
+        "couldNotImport": "Impossible d'importer le PGD",
+        "fetchFailed": "Échec de la récupération.",
+        "importFailed": "Échec de l'importation.",
+        "loadFailed": "Échec du chargement de la liste des PGD. Veuillez actualiser la page.",
+        "unableToLoad": "Impossible de charger les PGD.",
+        "unableToLoadProjects": "Impossible de charger les projets.",
+        "unableToLoadProjectsMessage": "<errorMsg/><br/>Pour en savoir plus, <helpDocs docLink=\"dsw\">consultez notre documentation</helpDocs>."
+      },
+      "forMoreInfo": "Pour en savoir plus, <helpDocs docLink=\"dmptoolImportingDmps\">consultez notre documentation</helpDocs>.",
+      "helpTitle": "Aide sur {name}",
+      "importButton": "Importer{count, plural, =0 {} =1 {} other { (#)}}",
+      "importButtonCount": "Importer ({count})",
+      "importDmpIntoGallery": "Importer un PGD dans la Galerie",
+      "importDmpsIntoGallery": "Importer des PGD dans la Galerie",
+      "importSuccess": "Opération réussie.",
+      "importSuccessMessage": "Le PGD {planId} a bien été importé.",
+      "loadingDmps": "Chargement de la liste des PGD.",
+      "noDmpIsSelected": "Aucun PGD n'est sélectionné.",
+      "noDmps": "Aucun PGD",
+      "noDmpSelected": "Aucun PGD sélectionné.",
+      "noProjects": "Aucun projet trouvé",
+      "notSpecified": "Non spécifié",
+      "search": {
+        "collaborators": "Collaborateurs(-trices)",
+        "filters": "Filtres de recherche",
+        "funder": "Organisme financeur"
+      },
+      "selectAllLabel": "Sélectionner tous les PGD de cette page",
+      "selectColumn": "Sélectionner",
+      "selectDmpLabel": "Sélectionner {title}",
+      "selectPlanLabel": "Sélectionner le plan : {label}"
+    },
+    "dmpAssistant": "Assistant PGD",
+    "dmponline": "DMPonline",
+    "dmptool": "DMPTool",
+    "dsw": "DSW / FAIR Wizard",
+    "endpoint": {
+      "importFailed": "{count, plural, one {Échec de l'importation du PGD.} other {Échec de l'importation des PGD.}}",
+      "importSuccess": "{count, plural, one {PGD importé avec succès.} other {{count} PGD importés avec succès.}}",
+      "listFailed": "Impossible de récupérer les PGD disponibles."
+    },
+    "scope": {
+      "both": "Les deux",
+      "instructions": {
+        "selectScopeAndPlan": "Sélectionnez une portée pour obtenir les plans les plus récents. Sélectionnez un plan, puis cliquez sur « Importer » pour l'ajouter à la Galerie."
+      },
+      "mine": "Les miens",
+      "name": "Options de portée des PGD",
+      "public": "Publics"
+    }
+  },
+  "externalWorkflows": {
+    "columns": {
+      "container": "Conteneur/historique Galaxy",
+      "created": "Création de l'invocation",
+      "dataUploaded": "Données chargées",
+      "invocation": "Invocation",
+      "status": "Statut de l'invocation"
+    },
+    "dataUploadedDesc": "Données chargées et invocations de workflows utilisant ces données",
+    "dialogTitle": "Données des workflows Galaxy",
+    "error": {
+      "notFound": "Impossible de récupérer des résultats pertinents. Message d'erreur : {errorMessage}",
+      "seeError": "Voir l'erreur Galaxy",
+      "timeout": "La requête a expiré.",
+      "title": "Erreur",
+      "unauthorized": "Clé API Galaxy non valide. Veuillez saisir à nouveau votre clé API sur la page Applications.",
+      "unknown": "Problème inconnu. Veuillez vérifier que votre serveur Galaxy est en cours d'exécution. Message d'erreur : {errorMessage}"
+    },
+    "loadingLabel": "Veuillez patienter pendant le chargement des workflows de calcul associés à ce champ.",
+    "noRows": "Aucune donnée n'est jointe à ce document.",
+    "queryingLabel": "Veuillez patienter, une requête Galaxy est en cours.",
+    "queryingTitle": "Requête Galaxy en cours",
+    "showWorkflowsLabel": "Afficher les workflows de calcul associés à ce champ"
+  },
+  "integrationCard": {
+    "disable": "DÉSACTIVER",
+    "enable": "ACTIVER",
+    "moreInfo": {
+      "docsOnly": "Pour en savoir plus, consultez : <helpDocs docLink=\"{docLink}\">{helpLinkText}</helpDocs>.",
+      "withWebsite": "Pour en savoir plus, consultez notre <website>site web</website> et la page <helpDocs docLink=\"{docLink}\">{helpLinkText}</helpDocs>."
+    },
+    "setup": "Configuration"
+  },
+  "integrations": {
+    "apiDirect": {
+      "curlExample": "Exemple cURL :",
+      "description": "Interagissez directement avec l'API RSpace à l'aide de scripts et d'applications personnalisées.",
+      "helpLink": "Documentation de l'API",
+      "name": "Accès direct à l'API",
+      "pythonSdk": "SDK Python :",
+      "setup": {
+        "generateKey": "Dans Mon RSpace → Mon profil, générez une clé API.",
+        "instructions": "<ol><li>Dans Mon RSpace → Mon profil, générez une clé API.</li><li>Utilisez la clé API dans vos scripts selon les exemples suivants :</li></ol>",
+        "useKey": "Utilisez la clé API dans vos scripts selon les exemples suivants :"
+      },
+      "usage": "Accédez à RSpace par programmation avec Python, R ou tout autre langage prenant en charge HTTP, pour automatiser des tâches et l'intégrer à vos propres outils."
+    },
+    "argos": {
+      "description": "Créez, gérez et échangez des plans de gestion des données sur une plateforme ouverte et extensible.",
+      "helpLink": "Documentation de l'intégration ARGOS",
+      "name": "ARGOS",
+      "setup": {
+        "imported": "Les PGD ARGOS peuvent désormais être importés depuis la Galerie RSpace.",
+        "instructions": "<ol><li>Activez l'intégration.</li><li>Les PGD ARGOS peuvent désormais être importés depuis la Galerie RSpace.</li></ol>"
+      },
+      "usage": "Vous pouvez importer des plans de gestion des données (PGD) depuis ARGOS dans RSpace. Vous pouvez ensuite référencer ces PGD dans des documents RSpace et les joindre à des dépôts de données lors de l'exportation vers des entrepôts."
+    },
+    "box": {
+      "description": "Collaborez avec qui vous voulez, où que vous soyez, grâce à un cloud de gestion de contenu et de workflows.",
+      "helpLink": "Documentation des intégrations de stockage cloud",
+      "linkType": {
+        "ask": "Choisissez entre un lien dynamique et un lien versionné lors de l'insertion d'un lien.",
+        "askDescription": "Certains liens peuvent ainsi pointer vers des fichiers actuels, et d'autres vers des versions antérieures.",
+        "live": "Dynamique",
+        "liveDescription": "Seuls des liens dynamiques (qui pointent toujours vers la dernière version du fichier) sont insérés.",
+        "versioned": "Versionné",
+        "versionedDescription": "Si le fichier est modifié dans Box après la création du lien, vous pourrez toujours télécharger la version d'origine. Cette fonctionnalité n'est disponible qu'avec les comptes Box premium."
+      },
+      "name": "Box",
+      "setup": {
+        "checkLinkType": "Vérifiez que l'option de type de lien ci-dessous est correcte.",
+        "instructions": "<ol><li>Activez l'intégration.</li><li>Vérifiez que l'option de type de lien ci-dessous est correcte.</li><li>Lorsque vous modifiez un document, cliquez sur l'icône Box dans la barre d'outils de l'Éditeur de Texte.</li></ol>",
+        "toolbar": "Lorsque vous modifiez un document, cliquez sur l'icône Box dans la barre d'outils de l'Éditeur de Texte."
+      },
+      "sysadminNote": "Pour activer les options désactivées, veuillez contacter votre Admin Système.",
+      "usage": "Vous pouvez inclure des fichiers Box dans vos documents RSpace. Les fichiers sont intégrés sous forme de liens vers leur emplacement dans Box."
+    },
+    "calira": {
+      "alerts": {
+        "connectError": "Impossible de se connecter à Calira",
+        "connectSuccess": "Connexion à Calira réussie."
+      },
+      "description": "Gérez la planification des équipements de laboratoire, de la maintenance et du personnel grâce à une plateforme web.",
+      "helpLink": "Documentation de l'intégration Calira",
+      "name": "Calira",
+      "setup": {
+        "connect": "Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte Calira.",
+        "instructions": "<ol><li>Créez un compte Calira.</li><li>Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte Calira.</li><li>Activez l'intégration.</li><li>Lorsque vous modifiez un document, cliquez sur l'icône Calira dans la barre d'outils de l'Éditeur de Texte pour accéder aux données des équipements et les insérer.</li></ol>",
+        "register": "Créez un compte Calira.",
+        "toolbar": "Lorsque vous modifiez un document, cliquez sur l'icône Calira dans la barre d'outils de l'Éditeur de Texte pour accéder aux données des équipements et les insérer."
+      },
+      "usage": "Vous pouvez afficher vos réservations d'équipements Calira et les insérer dans des documents RSpace sous forme de tableaux de données. Ces tableaux contiennent des liens directs vers les réservations dans Calira."
+    },
+    "chemistry": {
+      "description": "Dessinez et modifiez des structures chimiques standard et avancées avec un éditeur chimique web.",
+      "helpLink": "Documentation de l'intégration Chimie",
+      "name": "Chimie",
+      "setup": {
+        "dragDrop": "Vous pouvez également glisser-déposer des fichiers de structures chimiques existants dans un champ de texte d'un document, puis les modifier.",
+        "instructions": "<ol><li>Activez l'intégration.</li><li>Lorsque vous modifiez un document, cliquez sur l'icône de l'intégration dans la barre d'outils de l'Éditeur de Texte pour ouvrir l'éditeur de structures chimiques.</li><li>Vous pouvez également glisser-déposer des fichiers de structures chimiques existants dans un champ de texte d'un document, puis les modifier.</li></ol>",
+        "toolbar": "Lorsque vous modifiez un document, cliquez sur l'icône de l'intégration dans la barre d'outils de l'Éditeur de Texte pour ouvrir l'éditeur de structures chimiques."
+      },
+      "usage": "Vous pouvez dessiner des structures et des réactions chimiques dans des documents, rechercher des structures chimiques dans tout votre Bureau, et importer ou exporter dans des formats standard tels que ChemDraw, mol, SMILES, etc."
+    },
+    "dataverse": {
+      "alerts": {
+        "deleteConfigError": "Impossible de supprimer la configuration.",
+        "deleteConfigSuccess": "Configuration supprimée.",
+        "saveExistingError": "Erreur lors de l'enregistrement de la configuration Dataverse.",
+        "saveExistingSuccess": "Informations Dataverse enregistrées.",
+        "saveNewError": "Impossible d'enregistrer les informations Dataverse",
+        "saveNewSuccess": "Informations Dataverse enregistrées",
+        "testInvalid": "Les informations de connexion ne sont pas valides.",
+        "testValid": "Les informations de connexion sont valides."
+      },
+      "configuredLabel": "Dataverse configuré sous le nom {name}",
+      "deleteConfirm": {
+        "message": "Supprimer la configuration Dataverse « {name} » ?",
+        "title": "Supprimer la configuration Dataverse ?"
+      },
+      "description": "Explorez, analysez et partagez des données grâce à un logiciel d'entrepôt de données de recherche open source.",
+      "errorGettingConfigs": "Une erreur s'est produite lors de la récupération des Dataverse configurés.",
+      "fields": {
+        "alias": "Nom du Dataverse",
+        "aliasRequired": "Le nom est obligatoire.",
+        "apiKey": "Clé API",
+        "apiKeyRequired": "La clé API est obligatoire.",
+        "serverUrl": "URL du serveur",
+        "urlRequired": "L'URL est obligatoire."
+      },
+      "helpLink": "Documentation de l'intégration Dataverse",
+      "multipleConfig": "Vous pouvez configurer la connexion à plusieurs Dataverse.",
+      "name": "Dataverse",
+      "setup": {
+        "enterCredentials": "Saisissez les identifiants requis, puis cliquez sur Enregistrer.",
+        "exportDialog": "Dataverse sera alors disponible comme option dans la boîte de dialogue d'exportation.",
+        "instructions": "<ol><li>Saisissez les identifiants requis, puis cliquez sur Enregistrer.</li><li>Cliquez sur Tester pour vérifier que vos identifiants sont corrects.</li><li>Activez l'intégration.</li><li>Dataverse sera alors disponible comme option dans la boîte de dialogue d'exportation.</li></ol>",
+        "test": "Cliquez sur Tester pour vérifier que vos identifiants sont corrects."
+      },
+      "usage": "Vous pouvez exporter vos fichiers et données directement depuis RSpace vers Dataverse. Vous pouvez préciser diverses métadonnées et des termes de vocabulaire contrôlé pour le dépôt."
+    },
+    "digitalCommonsData": {
+      "alerts": {
+        "connectError": "Impossible de se connecter à Digital Commons Data",
+        "connectSuccess": "Connexion à Digital Commons Data réussie."
+      },
+      "description": "Exportez des jeux de données vers l'entrepôt de données, avec des identifiants uniques pérennes pour en faciliter le référencement et la citation.",
+      "helpLink": "Documentation de l'intégration Digital Commons Data / Mendeley Data",
+      "name": "Digital Commons Data / Mendeley Data",
+      "setup": {
+        "connect": "Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte Digital Commons Data et Mendeley Data.",
+        "exportDialog": "Digital Commons Data / Mendeley Data sera alors disponible comme option dans la boîte de dialogue d'exportation.",
+        "instructions": "<ol><li>Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte Digital Commons Data et Mendeley Data.</li><li>Activez l'intégration.</li><li>Digital Commons Data / Mendeley Data sera alors disponible comme option dans la boîte de dialogue d'exportation.</li></ol>"
+      },
+      "usage": "Vous pouvez exporter vos fichiers et données directement depuis RSpace vers Digital Commons Data ou Mendeley Data."
+    },
+    "dmpAssistant": {
+      "alerts": {
+        "connectError": "Impossible de se connecter à l'Assistant PGD",
+        "connectSuccess": "Connexion à l'Assistant PGD réussie."
+      },
+      "description": "Assistant PGD : créez et gérez des plans de gestion des données dans DMPRoadmap.",
+      "helpLink": "Documentation de l'intégration de l'Assistant PGD",
+      "name": "Assistant PGD",
+      "setup": {
+        "connect": "Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte Assistant PGD.",
+        "gallery": "Vous pouvez désormais importer un PGD depuis la Galerie et associer un PGD à des données dans la boîte de dialogue d'exportation.",
+        "instructions": "<ol><li>Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte Assistant PGD.</li><li>Activez l'intégration.</li><li>Vous pouvez désormais importer un PGD depuis la Galerie et associer un PGD à des données dans la boîte de dialogue d'exportation.</li></ol>"
+      },
+      "usage": "Vous pouvez importer des plans de gestion des données (PGD) depuis l'Assistant PGD dans RSpace, les référencer dans des documents RSpace et les joindre à des dépôts de données lors de l'exportation vers des entrepôts."
+    },
+    "dmponline": {
+      "alerts": {
+        "connectError": "Impossible de se connecter à DMPonline",
+        "connectSuccess": "Connexion à DMPonline réussie."
+      },
+      "description": "Créez des plans de gestion des données pour vos recherches.",
+      "helpLink": "Documentation de l'intégration DMPonline",
+      "name": "DMPonline",
+      "setup": {
+        "connect": "Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte DMPonline.",
+        "gallery": "Vous pouvez désormais importer un PGD depuis la Galerie et associer un PGD à des données dans la boîte de dialogue d'exportation.",
+        "instructions": "<ol><li>Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte DMPonline.</li><li>Activez l'intégration.</li><li>Vous pouvez désormais importer un PGD depuis la Galerie et associer un PGD à des données dans la boîte de dialogue d'exportation.</li></ol>"
+      },
+      "usage": "Vous pouvez importer des plans de gestion des données (PGD) depuis DMPonline dans RSpace. Vous pouvez ensuite référencer ces PGD dans des documents RSpace et les joindre à des dépôts de données lors de l'exportation vers des entrepôts."
+    },
+    "dmptool": {
+      "alerts": {
+        "connectError": "Impossible de se connecter à DMPTool",
+        "connectSuccess": "Connexion à DMPTool réussie."
+      },
+      "description": "Créez des plans de gestion des données pour vos recherches grâce à un outil web guidé proposant des Modèles.",
+      "helpLink": "Documentation de l'intégration DMPTool",
+      "name": "DMPTool",
+      "setup": {
+        "connect": "Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte DMPTool.",
+        "gallery": "Vous pouvez désormais importer un PGD depuis la Galerie et associer un PGD à des données dans la boîte de dialogue d'exportation.",
+        "instructions": "<ol><li>Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte DMPTool.</li><li>Activez l'intégration.</li><li>Vous pouvez désormais importer un PGD depuis la Galerie et associer un PGD à des données dans la boîte de dialogue d'exportation.</li></ol>"
+      },
+      "usage": "Vous pouvez importer des plans de gestion des données (PGD) depuis DMPTool dans RSpace et associer des PGD à des exportations vers des entrepôts. Toute exportation depuis RSpace met automatiquement à jour le PGD dans DMPTool avec le DOI du dépôt."
+    },
+    "dropbox": {
+      "description": "Stockez vos fichiers, accédez-y et partagez-les sur tous vos appareils grâce à un stockage cloud en ligne.",
+      "helpLink": "Documentation des intégrations de stockage cloud",
+      "name": "Dropbox",
+      "setup": {
+        "instructions": "<ol><li>Activez l'intégration.</li><li>Lorsque vous modifiez un document, cliquez sur l'icône Dropbox dans la barre d'outils de l'Éditeur de Texte.</li></ol>",
+        "toolbar": "Lorsque vous modifiez un document, cliquez sur l'icône Dropbox dans la barre d'outils de l'Éditeur de Texte."
+      },
+      "usage": "Vous pouvez inclure des fichiers Dropbox dans vos documents RSpace. Les fichiers sont intégrés sous forme de liens vers leur emplacement dans Dropbox."
+    },
+    "dryad": {
+      "alerts": {
+        "connectError": "Impossible de se connecter à Dryad",
+        "connectSuccess": "Connexion à Dryad réussie."
+      },
+      "description": "Déposez, découvrez et citez des données de recherche grâce à un entrepôt en libre accès avec curation.",
+      "helpLink": "Documentation de l'intégration Dryad",
+      "name": "Dryad",
+      "setup": {
+        "connect": "Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte Dryad.",
+        "exportDialog": "Dryad sera alors disponible comme option dans la boîte de dialogue d'exportation.",
+        "instructions": "<ol><li>Dryad utilise l'ORCID iD pour l'authentification ; si vous n'avez pas d'ORCID iD, vous pouvez en créer un sur <externalLink href=\"https://orcid.org/register\">orcid.org/register</externalLink></li><li>Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte Dryad.</li><li>Dryad sera alors disponible comme option dans la boîte de dialogue d'exportation.</li></ol>"
+      },
+      "usage": "Vous pouvez exporter vos fichiers et données directement depuis RSpace vers Dryad et fournir des métadonnées pour le dépôt."
+    },
+    "dsw": {
+      "alerts": {
+        "deleteConfigError": "Impossible de supprimer la configuration.",
+        "deleteConfigSuccess": "Configuration supprimée.",
+        "saveExistingError": "Erreur lors de l'enregistrement de la configuration DSW.",
+        "saveExistingSuccess": "Informations DSW enregistrées.",
+        "saveNewError": "Impossible d'enregistrer les informations DSW",
+        "saveNewSuccess": "Informations DSW enregistrées",
+        "testInvalid": "Les informations de connexion ne sont pas valides.",
+        "testValid": "Les informations de connexion sont valides."
+      },
+      "configuredLabel": "DSW configuré avec le libellé {label}",
+      "description": "Importez des plans de gestion des données depuis Data Stewardship Wizard ou FAIR Wizard.",
+      "errorGettingConfigs": "Une erreur s'est produite lors de la récupération des instances DSW configurées.",
+      "fields": {
+        "apiKey": "Clé API",
+        "apiKeyRequired": "La clé API est obligatoire.",
+        "label": "Libellé",
+        "labelRequired": "Le libellé est obligatoire.",
+        "serverUrl": "URL du serveur",
+        "urlRequired": "L'URL est obligatoire."
+      },
+      "helpLink": "Documentation de l'intégration DSW",
+      "multipleConfig": "Vous pouvez configurer la connexion à plusieurs instances DSW ou FAIR Wizard.",
+      "name": "DSW / FAIR Wizard",
+      "setup": {
+        "enterCredentials": "Saisissez les identifiants requis, puis cliquez sur Enregistrer.",
+        "gallery": "Vous pouvez désormais importer un projet DSW ou FAIR Wizard en tant que PGD depuis la Galerie, et associer ce PGD à des données dans la boîte de dialogue d'exportation.",
+        "instructions": "<ol><li>Saisissez les identifiants requis, puis cliquez sur Enregistrer.</li><li>Cliquez sur Tester pour vérifier que vos identifiants sont corrects.</li><li>Activez l'intégration.</li><li>Vous pouvez désormais importer un projet DSW ou FAIR Wizard en tant que PGD depuis la Galerie, et associer ce PGD à des données dans la boîte de dialogue d'exportation.</li></ol>",
+        "test": "Cliquez sur Tester pour vérifier que vos identifiants sont corrects."
+      },
+      "usage": "Vous pouvez importer des projets depuis Data Stewardship Wizard ou FAIR Wizard dans RSpace et les associer, en tant que plans de gestion des données, à des exportations vers des entrepôts."
+    },
+    "fieldmark": {
+      "description": "Collectez hors ligne des données structurées et géospatiales d'Échantillons et de terrain, pour les importer facilement dans l'Inventaire.",
+      "fields": {
+        "apiKey": "Clé API"
+      },
+      "helpLink": "Documentation de l'intégration Fieldmark",
+      "name": "Fieldmark",
+      "setup": {
+        "copyToken": "Copiez le jeton API dans le champ ci-dessous, puis cliquez sur Enregistrer.",
+        "importButton": "Utilisez le bouton d'importation de l'Inventaire, puis sélectionnez Fieldmark pour parcourir les Cahiers à importer.",
+        "instructions": "<ol><li>Obtenez un jeton API auprès de Fieldmark.</li><li>Copiez le jeton API dans le champ ci-dessous, puis cliquez sur Enregistrer.</li><li>Activez l'intégration.</li><li>Utilisez le bouton d'importation de l'Inventaire, puis sélectionnez Fieldmark pour parcourir les Cahiers à importer.</li></ol>",
+        "obtainToken": "Obtenez un jeton API auprès de Fieldmark."
+      },
+      "usage": "Vous pouvez importer vos Cahiers <strong>Fieldmark</strong> dans l'Inventaire"
+    },
+    "figshare": {
+      "alerts": {
+        "connectError": "Impossible de se connecter à Figshare",
+        "connectSuccess": "Connexion à Figshare réussie."
+      },
+      "description": "Gérez facilement l'ensemble de vos productions de recherche et rendez-les citables, partageables et faciles à trouver.",
+      "helpLink": "Documentation de l'intégration Figshare",
+      "name": "Figshare",
+      "setup": {
+        "connect": "Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte Figshare.",
+        "exportDialog": "Figshare sera alors disponible comme option dans la boîte de dialogue d'exportation.",
+        "instructions": "<ol><li>Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte Figshare.</li><li>Activez l'intégration.</li><li>Figshare sera alors disponible comme option dans la boîte de dialogue d'exportation.</li></ol>"
+      },
+      "usage": "Vous pouvez exporter vos fichiers et données directement depuis RSpace vers Figshare. Vous pouvez préciser diverses métadonnées et associer au dépôt un PGD provenant de DMPTool."
+    },
+    "galaxy": {
+      "alerts": {
+        "addError": "Erreur lors de l'ajout du nouveau serveur Galaxy.",
+        "addSuccess": "Nouveau serveur Galaxy ajouté.",
+        "deleteError": "Impossible de supprimer la clé API.",
+        "deleteSuccess": "Clé API supprimée.",
+        "saveError": "Erreur lors de l'enregistrement de la clé API.",
+        "saveSuccess": "Clé API enregistrée."
+      },
+      "apiKeyLabel": "Clé API pour {alias}",
+      "description": "Galaxy est un système gratuit et open source pour l'analyse de données, les workflows et bien plus encore.",
+      "helpLink": "Documentation de l'intégration Galaxy",
+      "name": "Galaxy",
+      "noServers": "Aucun serveur authentifié.",
+      "setup": {
+        "chooseServer": "Choisissez le serveur correspondant dans le menu Ajouter ci-dessous.",
+        "enterToken": "Saisissez le jeton d'accès dans le champ qui s'affiche, puis enregistrez.",
+        "instructions": "<ol><li>Demandez un jeton d'accès personnel dans Galaxy en accédant à username → Preferences → « Manage API key ».</li><li>Choisissez le serveur correspondant dans le menu Ajouter ci-dessous.</li><li>Saisissez le jeton d'accès dans le champ qui s'affiche, puis enregistrez.</li><li>Activez l'intégration.</li><li>Lorsque vous modifiez un document, cliquez sur l'icône Galaxy dans la barre d'outils de l'Éditeur de Texte.</li></ol>",
+        "requestToken": "Demandez un jeton d'accès personnel dans Galaxy en accédant à username → Preferences → « Manage API key ».",
+        "toolbar": "Lorsque vous modifiez un document, cliquez sur l'icône Galaxy dans la barre d'outils de l'Éditeur de Texte."
+      },
+      "usage": "Vous pouvez connecter vos workflows et données Galaxy à RSpace. Vous pouvez ainsi envoyer des données de RSpace vers Galaxy et réimporter les résultats dans vos Cahiers."
+    },
+    "github": {
+      "alerts": {
+        "addError": "Échec de l'ajout de l'entrepôt.",
+        "addSuccess": "Entrepôt ajouté.",
+        "connectError": "Impossible de se connecter à GitHub",
+        "fetchError": "Impossible de récupérer la liste des entrepôts",
+        "removeError": "Échec du retrait de l'entrepôt.",
+        "removeSuccess": "Entrepôt retiré."
+      },
+      "description": "Stockez et gérez votre code grâce à une plateforme de développement logiciel et de gestion de versions Git.",
+      "errors": {
+        "authWindowFailed": "Impossible d'ouvrir la fenêtre d'authentification GitHub"
+      },
+      "helpLink": "Documentation de l'intégration GitHub",
+      "name": "GitHub",
+      "orElse": "Erreur lors de la récupération des entrepôts configurés",
+      "repositories": {
+        "additionalHeading": "Lier d'autres entrepôts",
+        "linkedHeading": "Entrepôts liés",
+        "loading": "Chargement des entrepôts disponibles",
+        "nameHeader": "Nom de l'entrepôt",
+        "noAvailable": "Aucun entrepôt n'est disponible.",
+        "noLinked": "Aucun entrepôt n'est lié."
+      },
+      "setup": {
+        "authorise": "Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte GitHub.",
+        "instructions": "<ol><li>Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte GitHub.</li><li>Sélectionnez les entrepôts auxquels vous souhaitez donner accès à RSpace.</li><li>Activez l'intégration.</li><li>Lorsque vous modifiez un document, cliquez sur l'icône GitHub dans la barre d'outils de l'Éditeur de Texte.</li></ol>",
+        "select": "Sélectionnez les entrepôts auxquels vous souhaitez donner accès à RSpace.",
+        "toolbar": "Lorsque vous modifiez un document, cliquez sur l'icône GitHub dans la barre d'outils de l'Éditeur de Texte."
+      },
+      "usage": "Vous pouvez créer des liens vers des projets, des dossiers ou des fichiers stockés dans des entrepôts GitHub directement depuis RSpace."
+    },
+    "googleDrive": {
+      "description": "Créez, organisez et partagez vos fichiers grâce à un service collaboratif dans le cloud.",
+      "helpLink": "Documentation des intégrations de stockage cloud",
+      "name": "Google Drive",
+      "setup": {
+        "instructions": "<ol><li>Activez l'intégration.</li><li>Lorsque vous modifiez un document, cliquez sur l'icône Google Drive dans la barre d'outils de l'Éditeur de Texte.</li><li>Connectez-vous à Google et approuvez l'accès. Si Google demande l'accès aux cookies, sélectionnez <strong>Autoriser les cookies</strong> pour ouvrir le sélecteur de fichiers.</li></ol>",
+        "toolbar": "Lorsque vous modifiez un document, cliquez sur l'icône Google Drive dans la barre d'outils de l'Éditeur de Texte."
+      },
+      "usage": "Vous pouvez inclure des fichiers Google Drive dans vos documents RSpace. Les fichiers sont intégrés sous forme de liens vers leur emplacement dans Google Drive."
+    },
+    "jove": {
+      "description": "Intégrez des lecteurs vidéo JoVE et d'autres plateformes (par exemple YouTube, TIB AV-Portal).",
+      "helpLink": "Documentation de l'intégration vidéo",
+      "name": "JoVE",
+      "setup": {
+        "instructions": "<ol><li>Ouvrez un document dans l'Éditeur de Documents, puis cliquez sur le bouton <strong>Vidéo</strong> de la barre d'outils de l'éditeur, du menu d'insertion ou du menu des commandes à barre oblique.</li><li>Collez une URL JoVE complète provenant d'une page <code>jove.com</code> prise en charge, par exemple <code>https://www.jove.com/v/60908/...</code> ou <code>https://app.jove.com/v/60908/...</code>.</li><li>Sélectionnez <strong>Insérer</strong> pour placer la vidéo JoVE intégrée à la position actuelle du curseur.</li></ol>",
+        "noteFull": "<strong>Remarque :</strong> coller une URL JoVE directement dans le document ne l'intègre pas automatiquement ; utilisez l'action Vidéo de l'éditeur pour intégrer une vidéo."
+      },
+      "usage": "Intégrez des vidéos JoVE dans des documents RSpace : ouvrez l'outil Vidéo depuis l'Éditeur de Documents, collez une URL JoVE, puis insérez la vidéo intégrée à la position du curseur."
+    },
+    "jupyter": {
+      "description": "Enregistrez automatiquement vos Cahiers Jupyter et les données associées dans RSpace. À chaque exécution, enregistrez une version, joignez les données mises à jour et consultez les Cahiers directement dans RSpace.",
+      "helpLink": "Documentation RSpace sur les Cahiers Jupyter",
+      "name": "Synchronisation des Cahiers Jupyter",
+      "setup": {
+        "instructions": "<ol><li><strong>Activez l'accès à l'API :</strong> générez votre clé API dans Mon RSpace → Mon profil.</li><li><strong>Configurez l'instance Jupyter pour tous les Cahiers :</strong> suivez les instructions de la documentation d'aide RSpace pour installer le client RSpace avec pip. Exécutez une cellule Python contenant le code suivant :<strong>Étape d'installation unique :</strong><installCommand/>Exécutez la cellule, puis <strong>redémarrez le noyau et</strong> <strong>actualisez l'onglet du navigateur</strong> dans lequel Jupyter s'exécute.</li><li><strong>Configurez le Cahier :</strong> suivez les instructions de la documentation d'aide RSpace pour importer le script sync_notebook.<strong>Effectuez cette étape une fois par Cahier :</strong><notebookCommand/>Exécutez la cellule, <strong>redémarrez le noyau</strong>, puis exécutez à nouveau la cellule <strong>sans redémarrer le noyau. Enregistrez le Cahier.</strong></li><li><strong>Exécutez le code :</strong> collez ce code dans <strong>la dernière cellule du Cahier :</strong><syncCommand/></li></ol>"
+      },
+      "usage": "Utilisez le client Python RSpace >=v2.6.2 pour envoyer des données depuis des Cahiers Jupyter vers RSpace. Vous pouvez ainsi créer et partager des documents fondés sur les données à l'aide de Cahiers Jupyter."
+    },
+    "msteams": {
+      "alerts": {
+        "addError": "Échec de l'ajout du canal.",
+        "addSuccess": "Canal ajouté.",
+        "removeError": "Échec du retrait du canal.",
+        "removeSuccess": "Canal retiré."
+      },
+      "description": "Échangez des messages et passez des appels vidéo avec vos collègues grâce à une plateforme collaborative avec stockage de fichiers.",
+      "fields": {
+        "channelName": "Nom du connecteur de canal",
+        "webhookUrl": "URL du webhook"
+      },
+      "helpLink": "Documentation de l'intégration Microsoft Teams",
+      "name": "Teams",
+      "orElse": "Erreur lors de la récupération des canaux configurés.",
+      "setup": {
+        "instructions": "La procédure de configuration de cette intégration est décrite dans <helpDocs docLink=\"teams\">l'article sur l'intégration Microsoft Teams.</helpDocs>"
+      },
+      "tableHeader": "Nom du connecteur de canal",
+      "usage": "Vous pouvez publier des messages concernant un document RSpace spécifique dans un canal Teams, directement depuis RSpace."
+    },
+    "nextCloud": {
+      "alerts": {
+        "connectError": "Impossible de se connecter à Nextcloud",
+        "connectSuccess": "Connexion à Nextcloud réussie."
+      },
+      "description": "Créez, organisez et partagez vos fichiers grâce à un système d'hébergement de fichiers open source.",
+      "helpLink": "Documentation de l'intégration Nextcloud",
+      "name": "Nextcloud",
+      "setup": {
+        "instructions": "<ol><li>Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte Nextcloud.</li><li>Lorsque vous modifiez un document, cliquez sur l'icône Nextcloud dans la barre d'outils de l'Éditeur de Texte.</li></ol>"
+      },
+      "usage": "Vous pouvez créer des liens vers des documents Nextcloud directement depuis RSpace."
+    },
+    "omero": {
+      "alerts": {
+        "connectError": "Impossible de se connecter à OMERO",
+        "connectSuccess": "Connexion à OMERO réussie."
+      },
+      "credentialsFormLabel": "Identifiants OMERO",
+      "description": "Affichez, gérez et partagez vos données d'images de microscopie grâce à un entrepôt central extensible.",
+      "fields": {
+        "password": "Mot de passe",
+        "username": "Identifiant"
+      },
+      "helpLink": "Documentation de l'intégration OMERO",
+      "name": "OMERO",
+      "setup": {
+        "credentials": "Indiquez vos identifiants OMERO, puis cliquez sur Connecter.",
+        "instructions": "<ol><li>Indiquez vos identifiants OMERO, puis cliquez sur Connecter.</li><li>Activez l'intégration.</li><li>Lorsque vous modifiez un document, cliquez sur l'icône OMERO dans la barre d'outils de l'Éditeur de Texte pour accéder aux données d'images et les insérer.</li></ol>",
+        "toolbar": "Lorsque vous modifiez un document, cliquez sur l'icône OMERO dans la barre d'outils de l'Éditeur de Texte pour accéder aux données d'images et les insérer."
+      },
+      "usage": "Vous pouvez importer des miniatures et des métadonnées d'images OMERO dans des documents RSpace."
+    },
+    "oneDrive": {
+      "description": "Stockez, partagez et synchronisez vos fichiers grâce à un service d'hébergement de fichiers intégré à Microsoft 365.",
+      "helpLink": "Documentation des intégrations de stockage cloud",
+      "name": "OneDrive",
+      "setup": {
+        "instructions": "<ol><li>Activez l'intégration.</li><li>Lorsque vous modifiez un document, cliquez sur l'icône OneDrive dans la barre d'outils de l'Éditeur de Texte.</li></ol>",
+        "toolbar": "Lorsque vous modifiez un document, cliquez sur l'icône OneDrive dans la barre d'outils de l'Éditeur de Texte."
+      },
+      "usage": "Vous pouvez inclure des fichiers OneDrive dans vos documents RSpace. Les fichiers sont intégrés sous forme de liens vers leur emplacement dans OneDrive."
+    },
+    "ownCloud": {
+      "alerts": {
+        "connectError": "Impossible de se connecter à ownCloud",
+        "connectSuccess": "Connexion à ownCloud réussie."
+      },
+      "description": "Créez, gérez et partagez vos fichiers grâce à un système d'hébergement de fichiers open source.",
+      "helpLink": "Documentation de l'intégration ownCloud",
+      "name": "ownCloud",
+      "setup": {
+        "instructions": "<ol><li>Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte ownCloud.</li><li>Lorsque vous modifiez un document, cliquez sur l'icône ownCloud dans la barre d'outils de l'Éditeur de Texte.</li></ol>"
+      },
+      "usage": "Vous pouvez créer des liens vers des documents ownCloud directement depuis RSpace."
+    },
+    "protocolsIo": {
+      "alerts": {
+        "connectError": "Impossible de se connecter à protocols.io",
+        "connectSuccess": "Connexion à protocols.io réussie."
+      },
+      "description": "Développez, organisez et partagez des protocoles expérimentaux reproductibles grâce à un entrepôt sécurisé.",
+      "helpLink": "Documentation de l'intégration protocols.io",
+      "name": "protocols.io",
+      "setup": {
+        "connect": "Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte protocols.io.",
+        "import": "Vous pouvez désormais importer des protocoles depuis le menu Créer du Bureau, ou depuis la barre d'outils de l'Éditeur de Texte lorsque vous modifiez un document.",
+        "instructions": "<ol><li>Créez un compte protocols.io.</li><li>Cliquez sur Connecter pour autoriser RSpace à accéder à votre compte protocols.io.</li><li>Activez l'intégration.</li><li>Vous pouvez désormais importer des protocoles depuis le menu Créer du Bureau, ou depuis la barre d'outils de l'Éditeur de Texte lorsque vous modifiez un document.</li></ol>",
+        "register": "Créez un compte protocols.io."
+      },
+      "usage": "Vous pouvez parcourir des protocoles privés et publics, et les importer dans RSpace."
+    },
+    "pyrat": {
+      "alerts": {
+        "addError": "Erreur lors de l'ajout du nouveau serveur PyRAT.",
+        "addSuccess": "Nouveau serveur PyRAT ajouté.",
+        "deleteError": "Impossible de supprimer la clé API.",
+        "deleteSuccess": "Clé API supprimée.",
+        "saveError": "Erreur lors de l'enregistrement de la clé API.",
+        "saveSuccess": "Clé API enregistrée."
+      },
+      "apiKeyLabel": "Clé API pour {alias}",
+      "description": "Gagnez en efficacité, facilitez l'accès et garantissez la conformité grâce à un logiciel de gestion des colonies d'animaux de laboratoire.",
+      "helpLink": "Documentation de l'intégration PyRAT",
+      "name": "PyRAT",
+      "noServers": "Aucun serveur authentifié.",
+      "setup": {
+        "chooseServer": "Choisissez le serveur correspondant dans le menu Ajouter ci-dessous.",
+        "enterToken": "Saisissez le jeton d'accès dans le champ qui s'affiche, puis enregistrez.",
+        "instructions": "<ol><li>Demandez un jeton d'accès personnel dans PyRAT en accédant à Administration → API → Request access.</li><li>Choisissez le serveur correspondant dans le menu Ajouter ci-dessous.</li><li>Saisissez le jeton d'accès dans le champ qui s'affiche, puis enregistrez.</li><li>Activez l'intégration.</li><li>Lorsque vous modifiez un document, cliquez sur l'icône PyRAT dans la barre d'outils de l'Éditeur de Texte.</li></ol>",
+        "requestToken": "Demandez un jeton d'accès personnel dans PyRAT en accédant à Administration → API → Request access.",
+        "toolbar": "Lorsque vous modifiez un document, cliquez sur l'icône PyRAT dans la barre d'outils de l'Éditeur de Texte."
+      },
+      "usage": "Vous pouvez parcourir les animaux d'une base de données PyRAT et créer des liens vers ceux-ci directement depuis RSpace."
+    },
+    "raid": {
+      "alerts": {
+        "addError": "Impossible d'ajouter {alias} comme nouvelle connexion RAiD.",
+        "addSuccess": "Nouveau serveur RAiD ajouté.",
+        "connectAliasError": "Impossible de se connecter au serveur RAiD {alias}",
+        "connectError": "Impossible de se connecter au serveur RAiD",
+        "connectSuccess": "Connexion au serveur RAiD {alias} réussie.",
+        "deleteError": "Impossible de mettre fin à la connexion RAiD {alias}.",
+        "deleteSuccess": "Connexion supprimée.",
+        "disconnectError": "Impossible de mettre fin à la connexion RAiD {alias}",
+        "disconnectSuccess": "Déconnexion réussie.",
+        "serverStatus": "Le serveur a répondu avec le statut {status} : {statusText}"
+      },
+      "description": "Intégrez des identifiants d'activités de recherche (RAiD) à vos projets et déclarez vos activités de recherche dans vos enregistrements RAiD.",
+      "helpLink": "Documentation",
+      "multipleConfig": "Vous pouvez ajouter plusieurs points de service pour prendre en charge différents registres RAiD. Chaque propriétaire de Groupe de Projet peut s'authentifier et gérer ses propres associations RAiD.",
+      "name": "RAiD",
+      "noServers": "Aucun serveur authentifié.",
+      "setup": {
+        "configure": "Configurez votre point de service RAiD pour activer l'authentification et l'association aux projets :",
+        "instructions": "<ol><li>Demandez à votre Admin Système de configurer les connexions aux serveurs RAiD. Pour en savoir plus, consultez <helpDocs docLink=\"raid\">notre documentation destinée aux Admins Système</helpDocs>.</li><li>Cliquez sur le bouton <strong>Ajouter</strong> ci-dessous, puis sélectionnez le serveur RAiD auquel vous souhaitez vous connecter.</li><li>Lorsque le serveur apparaît dans la liste des serveurs, cliquez sur le bouton <strong>Connecter</strong> et connectez-vous avec vos identifiants RAiD.</li><li>Commencez à associer des RAiD à vos Groupes de Projet.</li></ol>",
+        "startAssociating": "Commencez à associer des RAiD à vos Groupes de Projet.",
+        "step1": "Demandez à votre Admin Système de configurer les connexions aux serveurs RAiD. Pour en savoir plus, consultez <helpDocs docLink=\"raid\">notre documentation destinée aux Admins Système</helpDocs>.",
+        "step2": "Cliquez sur le bouton <strong>Ajouter</strong> ci-dessous, puis sélectionnez le serveur RAiD auquel vous souhaitez vous connecter.",
+        "step3": "Lorsque le serveur apparaît dans la liste des serveurs, cliquez sur le bouton <strong>Connecter</strong> et connectez-vous avec vos identifiants RAiD."
+      },
+      "usage": "Connectez vos projets RSpace à RAiD (identifiants d'activités de recherche) pour suivre et déclarer des activités de recherche telles que les exportations vers des entrepôts. RAiD fournit des identifiants pérennes pour les projets de recherche, ce qui facilite la déclaration des activités de recherche aux organismes de financement et aux établissements."
+    },
+    "slack": {
+      "alerts": {
+        "addError": "Échec de l'ajout du canal.",
+        "addSuccess": "Canal ajouté.",
+        "channelDetailsError": "Impossible d'obtenir les détails du nouveau canal Slack.",
+        "connectError": "Impossible de se connecter à Slack",
+        "deleteError": "Impossible de supprimer le canal.",
+        "deleteSuccess": "Canal supprimé.",
+        "labelError": "Échec de la modification du libellé.",
+        "labelSuccess": "Libellé modifié."
+      },
+      "description": "Échangez des messages et collaborez avec votre équipe grâce à un outil de communication dans le cloud.",
+      "errors": {
+        "authWindowFailed": "Impossible d'ouvrir la fenêtre d'authentification Slack",
+        "resultsUnavailable": "Enregistrement effectué, mais impossible d'afficher les résultats."
+      },
+      "fields": {
+        "channelName": "Nom du canal",
+        "rspaceLabel": "Libellé RSpace",
+        "workspace": "Espace de travail"
+      },
+      "helpLink": "Documentation de l'intégration Slack",
+      "loadingChannel": "Chargement d'un nouveau canal",
+      "name": "Slack",
+      "orElse": "Erreur lors de la récupération des entrepôts configurés",
+      "setup": {
+        "instructions": "La procédure de configuration de cette intégration est décrite dans <helpDocs docLink=\"slack\">l'article sur l'intégration Slack.</helpDocs>"
+      },
+      "usage": "Vous pouvez envoyer des messages ou transférer des notifications vers les canaux Slack de votre choix. Vous pouvez également publier des liens vers des documents RSpace directement dans des canaux Slack ou des messages privés."
+    },
+    "zenodo": {
+      "description": "Déposez des articles de recherche et des jeux de données dans un entrepôt ouvert généraliste doté d'identifiants pérennes (PID).",
+      "fields": {
+        "apiKey": "Clé API"
+      },
+      "helpLink": "Documentation de l'intégration Zenodo",
+      "name": "Zenodo",
+      "setup": {
+        "copyToken": "Copiez le jeton API dans le champ ci-dessous, puis cliquez sur Enregistrer.",
+        "exportDialog": "Zenodo sera alors disponible comme option dans la boîte de dialogue d'exportation.",
+        "getToken": "Obtenez un jeton API auprès de Zenodo en accédant à Settings → Applications, et nommez le jeton « RSpace ».",
+        "instructions": "<ol><li>Obtenez un jeton API auprès de Zenodo en accédant à Settings → Applications, et nommez le jeton « RSpace ».</li><li>Copiez le jeton API dans le champ ci-dessous, puis cliquez sur Enregistrer.</li><li>Zenodo sera alors disponible comme option dans la boîte de dialogue d'exportation.</li></ol>"
+      },
+      "usage": "Vous pouvez exporter vos fichiers et données directement depuis RSpace vers Zenodo. Vous pouvez préciser diverses métadonnées et des termes de vocabulaire contrôlé pour le dépôt, et référencer un PGD provenant d'Argos."
+    }
+  },
+  "integrationsEndpoint": {
+    "unknownError": "Erreur inconnue",
+    "unknownReason": "Raison inconnue",
+    "updateFailed": "Échec de la mise à jour.",
+    "updateSuccess": "Mise à jour réussie."
+  },
+  "page": {
+    "introText": "RSpace propose des intégrations avec diverses applications tierces qui offrent des fonctionnalités supplémentaires. Les applications doivent être activées pour fonctionner, et certaines nécessitent une authentification. <helpDocs docLink=\"appsIntroduction\">Pour en savoir plus, consultez la présentation des Applications.</helpDocs>",
+    "nothingHere": "Rien à afficher !",
+    "sections": {
+      "disabled": {
+        "description": "Les applications suivantes ne sont pas activées sur ce compte. Cliquez sur la carte d'une application pour obtenir les instructions de configuration permettant d'activer l'intégration.",
+        "title": "Désactivées"
+      },
+      "enabled": {
+        "description": "Les applications suivantes sont activées sur ce compte. Cliquez sur la carte d'une application pour modifier ou désactiver l'intégration.",
+        "title": "Activées"
+      },
+      "external": {
+        "description": "Ces applications RSpace ont été conçues par des partenaires ou d'autres équipes de développement logiciel externes. Remarque : ResearchSpace n'assure pas d'assistance directe pour ces intégrations.",
+        "title": "Intégrations RSpace tierces"
+      },
+      "unavailable": {
+        "description": "Les applications suivantes doivent être activées par votre Admin Système avant de pouvoir être utilisées ; veuillez vous adresser directement à cette personne pour les configurer.",
+        "title": "Non disponibles"
+      }
+    },
+    "title": "Applications"
+  },
+  "previewInfo": {
+    "chemistryStatus": {
+      "disabled": "L'intégration Chimie n'est pas activée. Veuillez contacter votre Admin Système pour l'activer.",
+      "error": "Erreur lors de la vérification de l'intégration Chimie : {error}",
+      "loading": "Vérification de l'état de l'intégration Chimie..."
+    }
+  },
+  "pyrat": {
+    "columnVisibility": {
+      "hideSettings": "Masquer les paramètres de visibilité des colonnes",
+      "label": "Visibilité des colonnes",
+      "selectVisibleColumns": "Sélectionner les colonnes visibles",
+      "showSettings": "Afficher les paramètres de visibilité des colonnes"
+    },
+    "error": {
+      "apiVersion": "Seule la version 2 de l'API PyRAT est prise en charge.",
+      "badRequest": "Requête incorrecte.",
+      "network": "Erreur réseau. Veuillez vérifier vos connexions.",
+      "timeout": "La requête a expiré.",
+      "title": "Erreur",
+      "unauthorized": "Compte ou jeton client PyRAT non valide.",
+      "unknown": "Erreur inconnue"
+    },
+    "filter": {
+      "hideOptions": "Masquer les options de filtrage",
+      "integerValidation": "La valeur doit être un nombre entier",
+      "label": "Filtre",
+      "showOptions": "Afficher les options de filtrage"
+    },
+    "insertButton": "Insérer"
+  }
+}
