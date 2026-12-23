@@ -1,51 +1,74 @@
 import Autocomplete from "@mui/material/Autocomplete";
 import TextField from "@mui/material/TextField";
-import React, { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
+import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
+import { deploymentPropertyQueryClient } from "@/hooks/api/deploymentPropertyQueryClient";
+
+type ViewableUser = { username: string; firstName?: string; lastName?: string };
+
+const NO_USERS: ReadonlyArray<ViewableUser> = [];
 
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
 export default function UserSelect(props: any) {
   const { t } = useTranslation("workspace");
-  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-  const [multi, setMulti] = React.useState<any[]>([]);
-  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-  const [suggestions, setSuggestions] = React.useState<any[]>([]);
+  const [multi, setMulti] = React.useState<ViewableUser[]>([]);
 
-  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-  function handleChangeMulti(value: any) {
+  function handleChangeMulti(value: ViewableUser[]) {
     setMulti(value);
     props.updateSelected(value, "username");
   }
 
-  useEffect(() => {
-    const fetchData = async () => {
-      const result = await axios("/workspace/ajax/getViewablePublicUserInfoList");
-
-      setSuggestions(result.data.data);
-      if (props.selected) {
-        const usernames: string[] = props.selected.split("<<>>");
-        // A link can name a user this viewer cannot see. Keep them, so that running the search again is unchanged
-        const local_selected = usernames.map(
-          // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-          (username) => result.data.data.find((r: any) => r.username === username) ?? { username },
+  // A plain useQuery, not a suspense query: this toolbar island has no
+  // Suspense boundary, and the autocomplete just stays empty while loading.
+  const { data: suggestions = NO_USERS } = useQuery(
+    {
+      queryKey: ["rspace.viewableUsers"],
+      // The abort signal is deliberately not passed to axios: if the last
+      // consumer unmounts mid-flight, the request completes and fills the cache.
+      queryFn: async () => {
+        const { data } = await axios.get<{ data: ReadonlyArray<ViewableUser> }>(
+          "/workspace/ajax/getViewablePublicUserInfoList",
         );
-        handleChangeMulti(local_selected);
-      }
-    };
+        return data.data;
+      },
+      staleTime: 5 * 60_000,
+      retry: false,
+    },
+    deploymentPropertyQueryClient,
+  );
 
-    fetchData();
-  }, []);
+  // Report the preselected users once, when the list first loads, not again
+  // when a background refetch replaces the cached list.
+  const reportedSelected = useRef(false);
+  useEffect(() => {
+    if (suggestions === NO_USERS || reportedSelected.current) return;
+    reportedSelected.current = true;
+    if (props.selected) {
+      // A link can name a user this viewer cannot see. Keep them, so that running the search again is unchanged
+      const local_selected = props.selected
+        .split("<<>>")
+        .map((s: string) => suggestions.find((r) => r.username === s) ?? { username: s });
+      handleChangeMulti(local_selected);
+    }
+  }, [suggestions]);
+
+  // Show each selection as the latest list has it, so a refetch updates the
+  // chip labels; a username the list lacks keeps its saved entry.
+  const value = multi.map((m) => suggestions.find((s) => s.username === m.username) ?? m);
+  const unresolved = value.filter((v) => !suggestions.includes(v));
+  const options = unresolved.length > 0 ? [...suggestions, ...unresolved] : suggestions;
 
   return (
     <Autocomplete
       sx={{ flexGrow: 1, mt: "9px" }}
-      options={suggestions}
-      getOptionLabel={(option) =>
-        option.firstName === undefined && option.lastName === undefined
-          ? option.username
-          : `${option.firstName ?? ""} ${option.lastName ?? ""} - ${option.username}`
-      }
+      options={options}
+      getOptionLabel={(option) => {
+        const name = [option.firstName, option.lastName].filter(Boolean).join(" ");
+        return name ? `${name} - ${option.username}` : option.username;
+      }}
+      // A refetch replaces the option objects, so match selections by username.
       isOptionEqualToValue={(option, value) => option.username === value.username}
       onChange={(_, selection) => handleChangeMulti(selection)}
       renderInput={(props) => (
@@ -66,7 +89,7 @@ export default function UserSelect(props: any) {
       }}
       size="small"
       multiple
-      value={multi}
+      value={value}
       data-test-id={props.testId}
     />
   );
