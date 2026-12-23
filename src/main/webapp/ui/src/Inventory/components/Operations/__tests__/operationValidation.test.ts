@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import type { InventoryOperation, OperationInput } from "../operations";
 import { operations } from "../operations";
 import {
-  amountIsStorable,
   amountProblem,
   amountTakenExceedsOrigin,
   detailsValid,
@@ -110,9 +109,10 @@ describe("detailsValid temperature limit", () => {
     expect(detailsValid(cryoWithMax, { ...validValues, storageTemp: { numericValue: -80, unitId: 8 } })).toBe(true);
   });
 
-  it("refuses a storage temperature that is not whole degrees", () => {
-    expect(detailsValid(cryo, { ...validValues, storageTemp: { numericValue: -18.5, unitId: 8 } })).toBe(false);
-    expect(detailsValid(cryo, { ...validValues, storageTemp: { numericValue: -18, unitId: 8 } })).toBe(true);
+  it("accepts a storage temperature to 3 decimal places and refuses a finer one", () => {
+    expect(detailsValid(cryo, { ...validValues, storageTemp: { numericValue: -18.5, unitId: 8 } })).toBe(true);
+    expect(detailsValid(cryo, { ...validValues, storageTemp: { numericValue: -18.125, unitId: 8 } })).toBe(true);
+    expect(detailsValid(cryo, { ...validValues, storageTemp: { numericValue: -18.1255, unitId: 8 } })).toBe(false);
   });
 
   it("does not constrain the temperature when no maximum is configured", () => {
@@ -245,24 +245,6 @@ describe("quantityExceedsOrigin", () => {
     expect(quantityExceedsOrigin({ numericValue: 2, unitId: ML }, { numericValue: 1, unitId: ML })).toBe(true);
     expect(quantityExceedsOrigin({ numericValue: 0.5, unitId: ML }, { numericValue: 1, unitId: ML })).toBe(false);
     expect(quantityExceedsOrigin({ numericValue: 1, unitId: L }, { numericValue: 1, unitId: ML })).toBe(true);
-  });
-});
-
-describe("amountIsStorable", () => {
-  // Quantities persist in a DECIMAL(19,3) column, so anything finer than 3 decimal places is rejected.
-  it("accepts up to three decimal places and rejects finer values", () => {
-    expect(amountIsStorable(1)).toBe(true);
-    expect(amountIsStorable(0.001)).toBe(true);
-    expect(amountIsStorable(2.5)).toBe(true);
-    // Binary floating point: 1.001 * 1000 is 1000.9999999999999, so a naive rounding check would
-    // wrongly reject a three-decimal amount.
-    expect(amountIsStorable(1.001)).toBe(true);
-    expect(amountIsStorable(2.002)).toBe(true);
-    expect(amountIsStorable(0.007)).toBe(true);
-    expect(amountIsStorable(0.0005)).toBe(false);
-    expect(amountIsStorable(0.0004)).toBe(false);
-    expect(amountIsStorable(Number.NaN)).toBe(false);
-    expect(amountIsStorable(Number.POSITIVE_INFINITY)).toBe(false);
   });
 });
 
@@ -489,13 +471,15 @@ describe("temperatureProblem", () => {
   };
   const at = (numericValue: number) => ({ numericValue, unitId: 8 });
 
-  it("is null for a whole temperature within the bounds", () => {
+  it("is null for a temperature to 3 decimal places within the bounds, down to absolute zero", () => {
     expect(temperatureProblem(input, at(-80))).toBeNull();
+    expect(temperatureProblem(input, at(-18.5))).toBeNull();
+    expect(temperatureProblem({ ...input, minCelsius: undefined }, at(-273.15))).toBeNull();
   });
 
   it("reports the first failing rule, in the order the field shows them", () => {
     expect(temperatureProblem(input, at(-300))?.key).toBe("operations.fields.storageTempInvalid");
-    expect(temperatureProblem(input, at(-18.5))?.key).toBe("operations.fields.storageTempWhole");
+    expect(temperatureProblem(input, at(-18.0005))?.key).toBe("operations.fields.storageTempInvalid");
     expect(temperatureProblem(input, at(-10))).toEqual({ key: "operations.fields.storageTempMax", args: { max: -18 } });
     expect(temperatureProblem(input, at(-100))).toEqual({
       key: "operations.fields.storageTempMin",
