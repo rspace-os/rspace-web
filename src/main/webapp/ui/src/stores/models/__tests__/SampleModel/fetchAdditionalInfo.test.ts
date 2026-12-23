@@ -18,6 +18,10 @@ const mockRootStore = {
   },
   imageStore: {
     fetchImage: vi.fn<(url: string) => Promise<string>>(),
+    // Full images take a lease; here it is the fetchImage double with nothing to release.
+    acquireImage(url: string) {
+      return this.fetchImage(url).then((blobUrl) => ({ blobUrl, attach: () => {}, release: () => {} }));
+    },
   },
 };
 

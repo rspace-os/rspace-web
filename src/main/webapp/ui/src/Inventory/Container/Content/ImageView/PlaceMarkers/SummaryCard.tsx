@@ -14,6 +14,7 @@ import type { Location } from "../../../../../stores/definitions/Container";
 import InventoryBaseRecord from "../../../../../stores/models/InventoryBaseRecord";
 import { preventEventBubbling } from "../../../../../util/Util";
 import useNavigateHelpers from "../../../../useNavigateHelpers";
+import { useRetainedImage } from "../../../../useRetainedImage";
 import NumberedLocation from "../NumberedLocation";
 
 type ActionButtonArgs = {
@@ -52,6 +53,10 @@ function SummaryCard({
 
   const helperText = location.hasContent ? "" : t("container.content.placeMarkers.emptyLocationHelper");
 
+  // Shows the content's image only if it is already loaded, so this pins it without fetching.
+  useRetainedImage(location.content instanceof InventoryBaseRecord ? location.content : null, "image", {
+    fetch: false,
+  });
   const hasImage = location.content instanceof InventoryBaseRecord && Boolean(location.content.image);
 
   return (

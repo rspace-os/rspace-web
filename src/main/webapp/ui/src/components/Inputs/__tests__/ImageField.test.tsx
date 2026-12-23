@@ -46,6 +46,9 @@ vi.mock("react-device-detect", () => ({
     isMobileValue = value;
   }),
 }));
+vi.mock("../../ImagePreview", () => ({
+  default: ({ link }: { link: string }) => <img alt="Zoomed" src={link} />,
+}));
 vi.mock("../DynamicallyLoadedImageEditor", () => ({
   default: vi.fn(() => {
     return <div></div>;
@@ -169,5 +172,26 @@ describe("ImageField", () => {
       await finishRead();
       expect(storeImage).not.toHaveBeenCalled();
     });
+  });
+
+  test("the zoom preview closes when the field shows another image", async () => {
+    // ImageField reads the blob of the URL it shows for the editor.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve({ blob: () => Promise.resolve(new Blob()) })),
+    );
+    const user = userEvent.setup();
+    const field = (url: string) => (
+      <ImageField storeImage={() => {}} imageAsObjectURL={url} id="image" alt="Preview" disabled />
+    );
+    const { rerender } = render(field("blob:a"));
+    await user.click(screen.getByRole("img", { name: "Preview" }));
+    expect(screen.getByRole("img", { name: "Zoomed" })).toHaveAttribute("src", "blob:a");
+
+    rerender(field("blob:b"));
+
+    expect(screen.queryByRole("img", { name: "Zoomed" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("img").filter((img) => img.getAttribute("src") === "blob:a")).toHaveLength(0);
+    vi.unstubAllGlobals();
   });
 });
