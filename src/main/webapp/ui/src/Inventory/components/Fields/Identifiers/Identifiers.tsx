@@ -12,7 +12,7 @@ import FormControlLabel from "@mui/material/FormControlLabel";
 import Grid from "@mui/material/Grid";
 import IconButton from "@mui/material/IconButton";
 import Stack from "@mui/material/Stack";
-import { ThemeProvider, useTheme } from "@mui/material/styles";
+import { useTheme } from "@mui/material/styles";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import useMediaQuery from "@mui/material/useMediaQuery";
@@ -21,6 +21,7 @@ import { observer } from "mobx-react-lite";
 import React, { type ComponentType, type ReactNode, useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import TransRichText, { helpDocsArticleUrl } from "@/modules/common/i18n/TransRichText";
 import createAccentedTheme from "../../../../accentedTheme";
 import { ACCENT_COLOR } from "../../../../assets/branding/rspace/inventory";
@@ -631,7 +632,7 @@ const AssignDialog = observer(
     const { t } = useTranslation(["inventory", "common"]);
 
     return (
-      <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+      <RSpaceThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
         <Dialog
           open={open}
           onClose={() => {
@@ -695,7 +696,7 @@ const AssignDialog = observer(
             </ValidatingSubmitButton>
           </DialogActions>
         </Dialog>
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     );
   },
 );

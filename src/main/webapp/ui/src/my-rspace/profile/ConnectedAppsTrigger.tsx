@@ -1,9 +1,9 @@
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import materialTheme from "../../theme";
 import ConnectedAppsTable from "./ConnectedAppsTable";
 
@@ -17,7 +17,7 @@ export default function ConnectedAppsTrigger() {
 
   return (
     <StyledEngineProvider injectFirst enableCssLayer>
-      <ThemeProvider theme={materialTheme}>
+      <RSpaceThemeProvider theme={materialTheme}>
         {!open && (
           <Box sx={{ width: "690px", padding: "0px 15px" }}>
             <Button color="primary" onClick={handleOpen}>
@@ -26,7 +26,7 @@ export default function ConnectedAppsTrigger() {
           </Box>
         )}
         {open && <ConnectedAppsTable />}
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </StyledEngineProvider>
   );
 }

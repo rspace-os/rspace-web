@@ -3,10 +3,10 @@ import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
 import InputBase from "@mui/material/InputBase";
 import Paper from "@mui/material/Paper";
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import React, { useEffect } from "react";
 import { useTranslation } from "react-i18next";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import I18nRoot from "../modules/common/i18n/I18nRoot";
 import materialTheme from "../theme";
 
@@ -107,14 +107,14 @@ function BaseSearchFallback({ placeholder, variant }: { placeholder: string; var
 export default function WrappedBaseSearch(props: React.ComponentProps<typeof BaseSearch>) {
   return (
     <StyledEngineProvider injectFirst enableCssLayer>
-      <ThemeProvider theme={materialTheme}>
+      <RSpaceThemeProvider theme={materialTheme}>
         <I18nRoot
           namespaces={["common"]}
           fallback={<BaseSearchFallback placeholder={props.placeholder} variant={props.variant} />}
         >
           <BaseSearch {...props} />
         </I18nRoot>
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </StyledEngineProvider>
   );
 }

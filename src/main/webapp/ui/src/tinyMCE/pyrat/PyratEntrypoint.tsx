@@ -1,7 +1,7 @@
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import createAccentedTheme from "@/accentedTheme";
 import { ACCENT_COLOR } from "@/assets/branding/pyrat";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import i18n from "@/modules/common/i18n";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import { createPluginDialog } from "../pluginDialogRoot";
@@ -24,9 +24,9 @@ class PyratPlugin {
       (claim ? dialog.open : dialog.update)(
         <I18nRoot namespaces={["apps", "common", "workspace"]}>
           <StyledEngineProvider injectFirst enableCssLayer>
-            <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+            <RSpaceThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
               <PyratDialog editor={editor} open={false} onClose={() => {}} {...props} />
-            </ThemeProvider>
+            </RSpaceThemeProvider>
           </StyledEngineProvider>
         </I18nRoot>,
       );

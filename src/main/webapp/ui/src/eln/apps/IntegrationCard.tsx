@@ -14,12 +14,13 @@ import Link from "@mui/material/Link";
 import { radioClasses } from "@mui/material/Radio";
 import Stack from "@mui/material/Stack";
 import { svgIconClasses } from "@mui/material/SvgIcon";
-import { createTheme, type ThemeOptions, ThemeProvider, useTheme } from "@mui/material/styles";
+import { createTheme, type ThemeOptions, useTheme } from "@mui/material/styles";
 import Typography, { typographyClasses } from "@mui/material/Typography";
 import { observer } from "mobx-react-lite";
 import type React from "react";
 import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import type { Hsl } from "../../accentedTheme";
 import { Dialog } from "../../components/DialogBoundary";
 import TransRichText, { type HelpDocsArticle } from "../../modules/common/i18n/TransRichText";
@@ -139,7 +140,7 @@ function IntegrationCard<Credentials>({
   } as const;
 
   return (
-    <ThemeProvider
+    <RSpaceThemeProvider
       theme={createTheme(theme as unknown as ThemeOptions, {
         components: {
           MuiLink: {
@@ -510,7 +511,7 @@ function IntegrationCard<Credentials>({
           )}
         </DialogActions>
       </Dialog>
-    </ThemeProvider>
+    </RSpaceThemeProvider>
   );
 }
 export default observer(IntegrationCard);

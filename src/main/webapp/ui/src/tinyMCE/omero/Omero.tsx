@@ -5,12 +5,12 @@ import Grid from "@mui/material/Grid";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
 import Stack from "@mui/material/Stack";
-import { ThemeProvider } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import type { TFunction } from "i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import type { Cell } from "../../components/EnhancedTableHead";
 import useLocalStorage from "../../hooks/browser/useLocalStorage";
 import materialTheme from "../../theme";
@@ -658,7 +658,7 @@ function Omero({ omero_web_url }: OmeroArgs): React.ReactNode {
 
   return (
     <StyledEngineProvider injectFirst enableCssLayer>
-      <ThemeProvider theme={materialTheme}>
+      <RSpaceThemeProvider theme={materialTheme}>
         <RadioGroup
           row
           aria-label={t("tinymce.omero.dataTypeChoiceLabel")}
@@ -734,7 +734,7 @@ function Omero({ omero_web_url }: OmeroArgs): React.ReactNode {
             )}
           </Grid>
         </Grid>
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </StyledEngineProvider>
   );
 }

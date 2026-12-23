@@ -35,6 +35,17 @@ type AccentMenuItemArgs = {
   compact?: boolean;
   disabled?: boolean;
   "aria-haspopup"?: "menu" | "dialog";
+
+  /*
+   * Use these properties for a choice among several items, with `role`
+   * "menuitemradio", or a toggle, with "menuitemcheckbox". Show the checked
+   * state visibly too, for example with `action`.
+   */
+  role?: "menuitem" | "menuitemradio" | "menuitemcheckbox";
+  "aria-checked"?: boolean;
+  /** Shown at the end of the item, such as a mark on the checked item. */
+  action?: React.ReactNode;
+
   titleTypographyProps?: {
     sx?: SxProps<Theme>;
   };
@@ -84,6 +95,9 @@ const AccentMenuItem = React.forwardRef<typeof MenuItem, AccentMenuItemArgs>(
       autoFocus,
       tabIndex,
       "aria-haspopup": ariaHasPopup,
+      role,
+      "aria-checked": ariaChecked,
+      action,
       title,
       subheader,
       avatar,
@@ -103,6 +117,8 @@ const AccentMenuItem = React.forwardRef<typeof MenuItem, AccentMenuItemArgs>(
       autoFocus={autoFocus}
       tabIndex={tabIndex}
       aria-haspopup={ariaHasPopup}
+      role={role}
+      aria-checked={ariaChecked}
       component={component}
       href={href}
       selected={
@@ -180,6 +196,21 @@ const AccentMenuItem = React.forwardRef<typeof MenuItem, AccentMenuItemArgs>(
             fontSize: "1rem",
             fontWeight: 500,
           },
+          /*
+           * The theme keeps a disabled item's text legible (legibleDisabledItem);
+           * a muted background and avatar mark it as disabled.
+           */
+          [`&.${menuItemClasses.disabled}`]: {
+            backgroundColor: prefersMoreContrast ? "#fff" : theme.palette.action.hover,
+            [`& .${cardHeaderClasses.avatar}`]: {
+              borderColor: theme.palette.action.disabledBackground,
+              backgroundColor: theme.palette.action.disabledBackground,
+            },
+            [`& .${svgIconClasses.root}`]: {
+              background: theme.palette.action.disabledBackground,
+              color: theme.palette.text.secondary,
+            },
+          },
         };
       }}
     >
@@ -187,6 +218,7 @@ const AccentMenuItem = React.forwardRef<typeof MenuItem, AccentMenuItemArgs>(
         title={title}
         avatar={avatar}
         subheader={subheader}
+        action={action}
         slotProps={{
           ...slotProps,
           title: {

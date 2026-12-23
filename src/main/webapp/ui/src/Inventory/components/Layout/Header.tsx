@@ -1,6 +1,6 @@
-import { ThemeProvider } from "@mui/material/styles";
 import { observer } from "mobx-react-lite";
 import type React from "react";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import createAccentedTheme from "../../../accentedTheme";
 import { ACCENT_COLOR } from "../../../assets/branding/rspace/inventory";
 import AppBar from "../../../components/AppBar";
@@ -19,7 +19,7 @@ function Header({ sidebarId }: HeaderArgs): React.ReactNode {
   };
 
   return (
-    <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+    <RSpaceThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
       <AppBar
         variant="page"
         currentPage="inventory"
@@ -33,7 +33,7 @@ function Header({ sidebarId }: HeaderArgs): React.ReactNode {
           supportsSkipToContent: true,
         }}
       />
-    </ThemeProvider>
+    </RSpaceThemeProvider>
   );
 }
 

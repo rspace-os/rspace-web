@@ -1,5 +1,5 @@
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import IdentifiersDialog, { type Editor } from "@/tinyMCE/inventory/identifiers";
 import createAccentedTheme from "../../../accentedTheme";
 import { ACCENT_COLOR } from "../../../assets/branding/rspace/inventory";
@@ -41,11 +41,11 @@ class IdentifiersPlugin {
       (claim ? dialog.open : dialog.update)(
         <I18nRoot namespaces={["workspace", "common"]}>
           <StyledEngineProvider injectFirst enableCssLayer>
-            <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+            <RSpaceThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
               <Alerts>
                 <IdentifiersDialog editor={editor} open={false} onClose={() => {}} {...props} />
               </Alerts>
-            </ThemeProvider>
+            </RSpaceThemeProvider>
           </StyledEngineProvider>
         </I18nRoot>,
       );

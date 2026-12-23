@@ -9,10 +9,10 @@ import LinearProgress from "@mui/material/LinearProgress";
 import MobileStepper from "@mui/material/MobileStepper";
 import Snackbar from "@mui/material/Snackbar";
 import SnackbarContent from "@mui/material/SnackbarContent";
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import React from "react";
 import axios from "@/common/axios";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import i18n from "@/modules/common/i18n";
 import materialTheme from "../theme";
 import Step1 from "./CreateGroupStep1";
@@ -254,7 +254,7 @@ class CreateGroup extends React.Component<CreateGroupProps, any> {
     return (
       <div>
         <StyledEngineProvider injectFirst enableCssLayer>
-          <ThemeProvider theme={materialTheme}>
+          <RSpaceThemeProvider theme={materialTheme}>
             <Button
               variant="contained"
               color="primary"
@@ -360,7 +360,7 @@ class CreateGroup extends React.Component<CreateGroupProps, any> {
                 sx={{ backgroundColor: "#4CAF50" }}
               />
             </Snackbar>
-          </ThemeProvider>
+          </RSpaceThemeProvider>
         </StyledEngineProvider>
       </div>
     );
