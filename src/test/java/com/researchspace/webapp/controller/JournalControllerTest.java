@@ -27,6 +27,7 @@ import com.researchspace.model.record.Record;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.JournalEntry;
 import com.researchspace.model.views.NotebookEntryLookup;
+import com.researchspace.model.views.NotebookPositionLookup;
 import com.researchspace.service.FolderManager;
 import com.researchspace.service.RecordSigningManager;
 import com.researchspace.service.SystemPropertyPermissionManager;
@@ -448,6 +449,27 @@ public class JournalControllerTest extends SpringTransactionalTest {
         }
       }
       return NotebookEntryLookup.NONE;
+    }
+
+    @Override
+    public NotebookPositionLookup findNotebookEntryAtReadableIndex(
+        User user, Long notebookId, int readableIndex, boolean countAllOnMiss) {
+      List<Long> ids = getDescendantRecordIdsExcludeFolders(notebookId);
+      int readableSeen = 0;
+      for (int i = 0; i < ids.size(); i++) {
+        Record candidate = get(ids.get(i));
+        if (candidate == null) {
+          continue;
+        }
+        if (readableSeen == readableIndex) {
+          return new NotebookPositionLookup(candidate, i, readableSeen + 1);
+        }
+        readableSeen++;
+        if (readableIndex < 0 && !countAllOnMiss) {
+          break;
+        }
+      }
+      return new NotebookPositionLookup(null, -1, readableSeen);
     }
   }
 

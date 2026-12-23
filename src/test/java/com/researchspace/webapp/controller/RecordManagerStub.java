@@ -23,6 +23,7 @@ import com.researchspace.model.record.Snippet;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.FolderRecordPair;
 import com.researchspace.model.views.NotebookEntryLookup;
+import com.researchspace.model.views.NotebookPositionLookup;
 import com.researchspace.model.views.RSpaceDocView;
 import com.researchspace.model.views.RecordCopyResult;
 import com.researchspace.model.views.RecordTypeFilter;
@@ -253,6 +254,12 @@ public class RecordManagerStub implements RecordManager {
   @Override
   public NotebookEntryLookup findNotebookEntryById(User user, Long notebookId, Long recordId) {
     return NotebookEntryLookup.NONE;
+  }
+
+  @Override
+  public NotebookPositionLookup findNotebookEntryAtReadableIndex(
+      User user, Long notebookId, int readableIndex, boolean countAllOnMiss) {
+    return new NotebookPositionLookup(null, -1, 0);
   }
 
   @Override
