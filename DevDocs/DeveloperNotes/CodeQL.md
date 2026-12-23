@@ -20,10 +20,11 @@ Code scanning fails a pull request only for alerts that the pull request introdu
 already exist on `main` show in the Security tab and do not block anyone.
 
 If your change introduces an alert, read the alert's data-flow path on the pull request and fix
-it. Only when one of the reasons below applies, dismiss it in the Security tab instead: RSpace
-team members with write access can dismiss their own alerts, and other contributors should ask a
-team member. Do not suppress it in code. The dismissal comment must let a later reader check the
-decision:
+it. Only when one of the reasons below applies, dismiss it instead, with **Dismiss alert** on the
+alert's annotation in the pull request. The Security tab lists only alerts on `main` by default,
+so an alert that exists only on your pull request does not show there. RSpace team members with
+write access can dismiss their own alerts, and other contributors should ask a team member. Do not
+suppress it in code. The dismissal comment must let a later reader check the decision:
 
 - **False positive**: the flow cannot happen, because the input is sanitised, checked or
   constrained before it is used. Name that sanitiser, check or constraint by class or method name.
