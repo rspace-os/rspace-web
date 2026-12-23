@@ -1,7 +1,5 @@
 package com.researchspace.auth;
 
-import static org.apache.commons.lang3.StringUtils.join;
-
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.model.AbstractUserOrGroupImpl;
 import com.researchspace.model.IFieldLinkableElement;
@@ -63,11 +61,35 @@ public class PermissionUtils implements IPermissionUtils {
   private Set<String> usersToNotify =
       Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
 
+  /** Null only for {@code new PermissionUtils()} callers (JSP tags), which never publish. */
+  private AuthorizationCacheVersions cacheVersions;
+
+  @Autowired
+  void setCacheVersions(AuthorizationCacheVersions cacheVersions) {
+    this.cacheVersions = cacheVersions;
+    // flag again on publication (after commit or rollback), so a reload helper that consumed the
+    // flag before the change completed reloads its User once more
+    cacheVersions.addPublishListener(usersToNotify::addAll);
+  }
+
   /**
-   * Refreshes shiro cache for logged in subject. Needs to do some hacky casting due to spring AOP
-   * proxy objects
+   * Records a change to the current subject's authorisation data and clears the subject's cached
+   * authorisation info. Callers change the subject's data first, so this is a writer call: inside a
+   * transaction the change is published when the transaction completes.
    */
   public void refreshCache() {
+    String subjectUserName = getSubjectUserName();
+    if (cacheVersions != null && subjectUserName != null) {
+      cacheVersions.recordChange(List.of(subjectUserName));
+    }
+    clearSubjectCache();
+  }
+
+  /**
+   * Clears the current subject's cached authorisation info in every realm. Needs some hacky casting
+   * due to Spring AOP proxy objects.
+   */
+  protected void clearSubjectCache() {
     PrincipalCollection principals = SecurityUtils.getSubject().getPrincipals();
     log.info(
         "Refreshing authorisation cache for [{}]",
@@ -96,42 +118,34 @@ public class PermissionUtils implements IPermissionUtils {
     }
   }
 
+  /**
+   * Flags the users at once, for the reload helpers, and records the change so that it is published
+   * when the transaction completes (at once without a transaction). For a group, the change is
+   * recorded for the group as well as for the members resolved here, so a member who joins
+   * concurrently is also invalidated.
+   */
   public void notifyUserOrGroupToRefreshCache(AbstractUserOrGroupImpl userOrGroup) {
-    if (userOrGroup.isGroup()) {
-      log.info("Notifying group {} to refresh permissions cache", userOrGroup.getUniqueName());
-      for (User u : userOrGroup.asGroup().getMembers()) {
-        log.info("Notifying user {} to refresh permissions cache", u.getUsername());
-        usersToNotify.add(u.getUsername());
-      }
-    } else {
-      log.info(
-          "Notifying user {} to refresh permissions cache", userOrGroup.asUser().getUsername());
-      usersToNotify.add(userOrGroup.asUser().getUsername());
+    List<String> usernames =
+        userOrGroup.isGroup()
+            ? userOrGroup.asGroup().getMembers().stream().map(User::getUsername).toList()
+            : List.of(userOrGroup.asUser().getUsername());
+    Long groupId = userOrGroup.isGroup() ? userOrGroup.asGroup().getId() : null;
+    log.info("Notifying users {} to refresh permissions cache", usernames);
+    usersToNotify.addAll(usernames);
+    if (cacheVersions != null) {
+      cacheVersions.recordChange(usernames, groupId == null ? List.of() : List.of(groupId));
     }
   }
 
   public boolean refreshCacheIfNotified() {
-
     String subjectUserName = getSubjectUserName();
-    boolean refreshCache = false;
-    if (subjectUserName != null) {
-      synchronized (usersToNotify) {
-        if (usersToNotify.contains(subjectUserName)) {
-          log.info("User {} has been notified to refresh permission cache", subjectUserName);
-          refreshCache = true;
-          usersToNotify.remove(subjectUserName);
-          log.info(
-              "After removing {}, Users to notify now contains users: {}",
-              subjectUserName,
-              join(usersToNotify, ","));
-        }
-      }
-      // this doesn't need to be synchronized.
-      if (refreshCache) {
-        refreshCache();
-      }
+    if (subjectUserName == null || !usersToNotify.remove(subjectUserName)) {
+      return false;
     }
-    return refreshCache;
+    log.info("User {} has been notified to refresh permission cache", subjectUserName);
+    // a reader consuming its flag: clear the cache without recording a change
+    clearSubjectCache();
+    return true;
   }
 
   protected String getSubjectUserName() {

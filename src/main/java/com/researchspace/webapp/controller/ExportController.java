@@ -590,7 +590,7 @@ public class ExportController extends BaseController {
     if (isMultiDocWordExport(exportSelection.getExportIds(), exportToFileConfig)) {
       return badRequest(getExportFailureMessage(getMultiDocExportErrorMsg()));
     }
-    User exporter = getUserByUsername(principal.getName());
+    User exporter = getCurrentExporter(principal);
 
     if (exportConfig.getProjectGroupId() != null
         && !validateRaidAndDecorate(exporter, projectGroup, exportConfig)) {
@@ -809,7 +809,7 @@ public class ExportController extends BaseController {
     if (!diskSpaceChecker.canStartArchiveProcess()) {
       return badRequest(getText("workspace.export.noDiskSpace"));
     }
-    User exporter = getUserByUsername(principal.getName());
+    User exporter = getCurrentExporter(principal);
     if (exportDialogConfig.getProjectGroupId() != null
         && !validateRaidAndDecorate(exporter, projectGroup, exportDialogConfig)) {
       return badRequest(getRaidValidationError(exportDialogConfig));
@@ -871,6 +871,15 @@ public class ExportController extends BaseController {
     }
 
     return ResponseEntity.ok(getText("importExport.pdfArchiving.submission.success"));
+  }
+
+  /**
+   * Loads the exporter from the database rather than the session copy. Record permission checks
+   * fall back to the exporter's group memberships, and the session copy keeps the groups it was
+   * loaded with, so a member removed from a group could otherwise export that group's documents.
+   */
+  private User getCurrentExporter(Principal principal) {
+    return userManager.getUserByUsername(principal.getName(), true);
   }
 
   private String getRaidValidationError(AbstractExportDialog exportDialog) {
