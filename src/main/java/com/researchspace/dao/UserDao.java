@@ -7,6 +7,7 @@ import com.researchspace.model.TokenBasedVerification;
 import com.researchspace.model.User;
 import com.researchspace.model.UserPreference;
 import com.researchspace.model.UserProfile;
+import com.researchspace.model.dto.UserBasicInfo;
 import com.researchspace.model.dtos.UserRoleView;
 import com.researchspace.model.preference.Preference;
 import com.researchspace.model.views.UserStatistics;
@@ -238,4 +239,27 @@ public interface UserDao extends GenericDao<User, Long> {
 
   /** Retrieves all tags used for tagging users (on System->Users page) */
   List<String> getAllUserTags();
+
+  /**
+   * Basic information on at most {@code maxResults} users in {@code scope} whose first name, last
+   * name, email, username or tags match {@code term}, using the same matching as {@link
+   * #searchUsers(String)}. Reads scalar columns and role names only; no {@link User} entity is
+   * loaded. Results are ordered by last name descending, except {@link UserSearchScope.Kind#PI_OF},
+   * ordered by username; see {@link UserSearchScope} for the scopes.
+   *
+   * @param scope the users that may be returned
+   * @param term a search term, or null or empty for no term filter
+   * @param maxResults the maximum number of users to return
+   * @return the users' basic information, with role names sorted and comma-separated
+   */
+  List<UserBasicInfo> searchUserInfoInScope(UserSearchScope scope, String term, int maxResults);
+
+  /**
+   * Gets the id of the user with this username if, in the database, they hold any of these roles.
+   *
+   * @param username a username
+   * @param roles the roles to check, at least one
+   * @return the user's id, or empty if the user does not exist or holds none of the roles
+   */
+  Optional<Long> findIdIfHasAnyRole(String username, Role... roles);
 }
