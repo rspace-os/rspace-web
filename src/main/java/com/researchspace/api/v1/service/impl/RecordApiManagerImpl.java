@@ -2,7 +2,6 @@ package com.researchspace.api.v1.service.impl;
 
 import com.researchspace.api.v1.model.ApiDocument;
 import com.researchspace.api.v1.model.ApiField;
-import com.researchspace.api.v1.service.ApiFieldContent;
 import com.researchspace.api.v1.service.ApiFieldsHelper;
 import com.researchspace.api.v1.service.RecordApiManager;
 import com.researchspace.model.User;
@@ -23,9 +22,13 @@ import com.researchspace.service.DocumentAlreadyEditedException;
 import com.researchspace.service.DocumentTagManager;
 import com.researchspace.service.FolderManager;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.PreparedFieldContent;
 import com.researchspace.service.RecordManager;
 import com.researchspace.service.SharingHandler;
+import com.researchspace.service.chemistry.ApiChemPreparations;
 import com.researchspace.service.impl.RecordEditorTracker;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import lombok.Setter;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.shiro.authz.AuthorizationException;
@@ -122,36 +125,33 @@ public class RecordApiManagerImpl implements RecordApiManager {
     }
     String tags = apiDoc.getTags();
     documentTagManager.apiSaveTagForDocument(doc.getId(), tags, user);
-    boolean fieldsUpdated = saveDocFields(apiDoc, doc, user);
-    if (fieldsUpdated) {
-      saveDocAfterFieldsUpdated(doc, user);
+    Map<Long, PreparedFieldContent> contentByFieldId = prepareDocFields(apiDoc, doc, user);
+    if (!contentByFieldId.isEmpty()) {
+      FolderRecordPair fldRecPair =
+          recordManager.saveFieldContentsAndDocument(doc.getId(), contentByFieldId, user);
+      publisher.publishEvent(createGenericEvent(user, fldRecPair.getRecord(), AuditAction.WRITE));
     }
   }
 
-  private boolean saveDocFields(ApiDocument apiDoc, StructuredDocument doc, User user) {
-    boolean fieldsUpdated = false;
+  /** Prepares supplied field contents outside any transaction; writes nothing. */
+  private Map<Long, PreparedFieldContent> prepareDocFields(
+      ApiDocument apiDoc, StructuredDocument doc, User user) {
+    Map<Long, PreparedFieldContent> contentByFieldId = new LinkedHashMap<>();
+    ApiChemPreparations chemPreparations = apiFieldsHelper.newChemPreparations(user);
     if (apiDoc.getFields() != null) {
       for (int i = 0; i < apiDoc.getFields().size(); i++) {
         ApiField apiField = apiDoc.getFields().get(i);
         String apiFieldContent = apiField.getContent();
         if (apiFieldContent != null) {
           Field field = doc.getFields().get(i);
-          ApiFieldContent processedContent =
-              apiFieldsHelper.getContentToSaveForIncomingApiContent(
-                  apiField.getContent(), field, user);
-          recordManager.saveTemporaryDocument(field, user, processedContent.getContent());
-          fieldsUpdated = true;
+          contentByFieldId.put(
+              field.getId(),
+              apiFieldsHelper.prepareContentForIncomingApiContent(
+                  apiFieldContent, field, user, chemPreparations));
         }
       }
     }
-    return fieldsUpdated;
-  }
-
-  private void saveDocAfterFieldsUpdated(StructuredDocument doc, User user)
-      throws DocumentAlreadyEditedException {
-    FolderRecordPair fldRecPair =
-        recordManager.saveStructuredDocument(doc.getId(), user.getUsername(), true, null);
-    publisher.publishEvent(createGenericEvent(user, fldRecPair.getRecord(), AuditAction.WRITE));
+    return chemPreparations.withRepeatCopies(contentByFieldId);
   }
 
   private HistoricalEvent createGenericEvent(User user, Object object, AuditAction create) {

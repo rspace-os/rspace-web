@@ -127,6 +127,32 @@ public interface RSChemElementManager extends GenericManager<RSChemElement, Long
       EcatChemistryFile chemistryFile, long fieldId, User user) throws IOException;
 
   /**
+   * Loads what an API chemistry preparation needs, in one short transaction, with no write and no
+   * chemistry-service call: the gallery element for the file, else the first element linked to it,
+   * else the file's chemistry string for a new conversion.
+   *
+   * @param chemistryFileId the chemistry file
+   * @param user the user, who must be able to read the file
+   * @return the lookup outcome and its source values
+   */
+  ChemSource loadChemSource(long chemistryFileId, User user);
+
+  /**
+   * Persists a chemistry element prepared by {@link #loadChemSource} and the chemistry service,
+   * joining the caller's transaction, with the same writes {@link #createChemElement} makes for the
+   * same input. Runs the gallery-then-linked lookup again first; if the kind, the file version or
+   * the source element changed since preparation, runs {@link #createChemElement} in place instead.
+   *
+   * @param data the prepared values
+   * @param fieldId the field the element belongs to
+   * @param user the user, who must be able to write the field's document
+   * @return the persisted element
+   * @throws java.io.UncheckedIOException if the image file cannot be stored, so the caller's
+   *     transaction rolls back
+   */
+  RSChemElement persistPreparedChemElement(PreparedChemData data, long fieldId, User user);
+
+  /**
    * Update {@link RSChemElement} linked the chemistry file being updated
    *
    * @param newChemistryFile the new version of the chemistry file
