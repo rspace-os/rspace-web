@@ -65,7 +65,8 @@ public class JSONClient {
   private static final Logger LOG = LoggerFactory.getLogger(JsonObject.class);
 
   private static final int CONNECT_TIMEOUT_MILLIS = 10_000;
-  private static final int READ_TIMEOUT_MILLIS = 30_000;
+  // matches OMERO.web's default worker timeout (omero.web.wsgi_timeout)
+  private static final int READ_TIMEOUT_MILLIS = 60_000;
 
   /** The base API URL */
   private String baseURL;
@@ -95,10 +96,10 @@ public class JSONClient {
     this.baseURL = baseURL + "/api";
     BasicCookieStore cookieStore = new BasicCookieStore();
     cookieStore.clear();
+    // no connection-request timeout: parallel thumbnail batches queue for the 2 pooled connections
     RequestConfig requestConfig =
         RequestConfig.custom()
             .setConnectTimeout(CONNECT_TIMEOUT_MILLIS)
-            .setConnectionRequestTimeout(CONNECT_TIMEOUT_MILLIS)
             .setSocketTimeout(READ_TIMEOUT_MILLIS)
             .build();
     this.httpClient =
