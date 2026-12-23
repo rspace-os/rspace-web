@@ -50,22 +50,22 @@ class DryadRSpaceRepositoryTest {
   private DryadRSpaceRepository repoAdapter;
   @Mock private IDepositor author;
   private ObjectMapper mapper = new ObjectMapper();
+  private RepositoryConfig config;
 
   @BeforeEach
   public void setUp() throws MalformedURLException {
-    RepositoryConfig config =
+    config =
         new RepositoryConfig(
             new URL("https://dryad-stg.cdlib.org/api/v2"), "token", "", "app.dryad");
     repoAdapter = new DryadRSpaceRepository();
-    repoAdapter.configure(config);
-    repoAdapter.setDryadClient(dryadClient);
+    repoAdapter.clientFactory = cfg -> dryadClient;
     repoAdapter.setMessages(new MessageSourceUtils(new JsonMessageSource()));
   }
 
   @Test
   void testTestConnection() {
     when(dryadClient.testConnection()).thenReturn(true);
-    assertTrue(repoAdapter.testConnection().isSucceeded());
+    assertTrue(repoAdapter.testConnection(config).isSucceeded());
   }
 
   @Test
@@ -75,7 +75,7 @@ class DryadRSpaceRepositoryTest {
         .thenReturn(new DryadFile());
     SubmissionMetadata metadata = getTestSubmissionMetaData();
     File file = new File("src/test/resources/test.txt");
-    RepositoryOperationResult dataset = repoAdapter.submitDeposit(null, file, metadata, null);
+    RepositoryOperationResult dataset = repoAdapter.submitDeposit(null, file, metadata, config);
     assertTrue(dataset.isSucceeded());
     assertEquals("Export uploaded to Dryad successfully.", dataset.getMessage());
     assertEquals(
@@ -88,7 +88,7 @@ class DryadRSpaceRepositoryTest {
     when(dryadClient.createSubmission(any(DryadSubmission.class))).thenReturn(getDryadDataset());
 
     repoAdapter.submitDeposit(
-        null, new File("src/test/resources/test.txt"), getTestSubmissionMetaData(), null);
+        null, new File("src/test/resources/test.txt"), getTestSubmissionMetaData(), config);
 
     ArgumentCaptor<DryadSubmission> submission = ArgumentCaptor.forClass(DryadSubmission.class);
     verify(dryadClient).createSubmission(submission.capture());
@@ -131,7 +131,7 @@ class DryadRSpaceRepositoryTest {
 
   private DryadSubmission submissionSent(SubmissionMetadata metadata) throws IOException {
     when(dryadClient.createSubmission(any(DryadSubmission.class))).thenReturn(getDryadDataset());
-    repoAdapter.submitDeposit(null, new File("src/test/resources/test.txt"), metadata, null);
+    repoAdapter.submitDeposit(null, new File("src/test/resources/test.txt"), metadata, config);
     ArgumentCaptor<DryadSubmission> submission = ArgumentCaptor.forClass(DryadSubmission.class);
     verify(dryadClient).createSubmission(submission.capture());
     return submission.getValue();
@@ -159,7 +159,7 @@ class DryadRSpaceRepositoryTest {
     File file = new File("src/test/resources/test.txt");
 
     RepositoryOperationResult result =
-        repoAdapter.submitDeposit(null, file, getTestSubmissionMetaData(), null);
+        repoAdapter.submitDeposit(null, file, getTestSubmissionMetaData(), config);
 
     assertFalse(result.isSucceeded());
     assertEquals(

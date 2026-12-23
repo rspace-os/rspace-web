@@ -66,21 +66,20 @@ class DigitalCommonsDataRepositoryTest {
             null,
             "app.digital_commons_data");
     this.repoAdapter = new DigitalCommonsDataRepository();
-    this.repoAdapter.configure(repositoryConfig);
-    this.repoAdapter.setDigitalCommonsDataClient(digitalCommonsDataClient);
+    this.repoAdapter.clientFactory = cfg -> digitalCommonsDataClient;
     this.repoAdapter.setMessages(new MessageSourceUtils(new JsonMessageSource()));
   }
 
   @Test
   void testTestConnectionSucceed() {
     when(digitalCommonsDataClient.testConnection()).thenReturn(true);
-    assertTrue(repoAdapter.testConnection().isSucceeded());
+    assertTrue(repoAdapter.testConnection(repositoryConfig).isSucceeded());
   }
 
   @Test
   void testTestConnectionFails() {
     when(digitalCommonsDataClient.testConnection()).thenReturn(false);
-    RepositoryOperationResult result = repoAdapter.testConnection();
+    RepositoryOperationResult result = repoAdapter.testConnection(repositoryConfig);
     assertFalse(result.isSucceeded());
     assertEquals("Test connection failed - please check settings.", result.getMessage());
   }

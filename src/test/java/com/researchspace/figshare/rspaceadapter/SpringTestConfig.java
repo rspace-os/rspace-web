@@ -37,7 +37,7 @@ public class SpringTestConfig {
   @Bean
   FigshareRSpaceRepository figshareRSpaceRepository() {
     FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
-    repo.setFigshare(figshareTemplate());
+    repo.clientFactory = cfg -> figshareTemplate();
     return repo;
   }
 }

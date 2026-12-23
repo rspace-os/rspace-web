@@ -106,7 +106,7 @@ class FigshareRSpaceRepositoryExportDepositTest {
     figshare.setFileOps(new FileOperationsImpl(restTemplate, "test-token"));
 
     repo = new FigshareRSpaceRepository();
-    repo.setFigshare(figshare);
+    repo.clientFactory = cfg -> figshare;
     repo.setMessages(new MessageSourceUtils(new JsonMessageSource()));
     repo.setCategories(new ArrayList<>(List.of(new FigshareCategory(25219L, 300L, "Algebra"))));
     repo.setFigshareLicenses(

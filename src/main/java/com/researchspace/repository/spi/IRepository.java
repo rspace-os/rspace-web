@@ -24,30 +24,16 @@ public interface IRepository {
           return new RepositoryOperationResult(false, "noops", null, null);
         }
 
-        /**
-         * Perform any configuration on the repository object by clients
-         *
-         * @param config A {@link RepositoryConfig}
-         */
-        public void configure(RepositoryConfig config) {}
-
         @Override
-        public RepositoryOperationResult testConnection() {
+        public RepositoryOperationResult testConnection(RepositoryConfig repoCfg) {
           return new RepositoryOperationResult(false, "noops", null, null);
         }
 
         @Override
-        public RepositoryConfigurer getConfigurer() {
+        public RepositoryConfigurer getConfigurer(RepositoryConfig repoCfg) {
           return RepositoryConfigurer.NULL_OPS;
         }
       };
-
-  /**
-   * Perform any configuration on the repository object by clients
-   *
-   * @param config A {@link RepositoryConfig}
-   */
-  void configure(RepositoryConfig config);
 
   /**
    * Performs the submission of the deposit
@@ -55,6 +41,7 @@ public interface IRepository {
    * @param depositor the User performing the deposit
    * @param toDeposit the file to deposit to the archive
    * @param metadata a {@link SubmissionMetadata}
+   * @param repoCfg the connection details and credentials of the user making the deposit
    * @throws RepositoryDepositException - wraps any low level implementation exception.
    */
   RepositoryOperationResult submitDeposit(
@@ -63,11 +50,15 @@ public interface IRepository {
   /**
    * Should be a read-only, quick operation that verifies connection to the repository
    *
-   * @return A success message if connection is OK
-   * @throws {@link IllegalStateException} if connection not OK
+   * @param repoCfg the connection details and credentials to test
+   * @return the outcome, with a message for the user
    */
-  RepositoryOperationResult testConnection();
+  RepositoryOperationResult testConnection(RepositoryConfig repoCfg);
 
-  /** Gets an object to help configure the repository submission. */
-  RepositoryConfigurer getConfigurer();
+  /**
+   * Gets an object to help configure the repository submission.
+   *
+   * @param repoCfg the connection details and credentials used for any lookups it makes
+   */
+  RepositoryConfigurer getConfigurer(RepositoryConfig repoCfg);
 }

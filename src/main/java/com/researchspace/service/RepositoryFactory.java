@@ -3,8 +3,8 @@ package com.researchspace.service;
 import com.researchspace.repository.spi.IRepository;
 
 /**
- * Service-locator interface to get fresh instances of Repository objects. See @Configuration
- * annotated classes for factory bean definitions.
+ * Service-locator interface to get Repository adapters by bean name. See @Configuration annotated
+ * classes for factory bean definitions.
  */
 public interface RepositoryFactory {
   /**
