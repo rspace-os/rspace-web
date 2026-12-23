@@ -15,13 +15,18 @@ import com.researchspace.core.util.StringAbbreviationUtils;
 import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.RecordGroupSharing;
+import com.researchspace.model.TaggableElnRecord;
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.SharedRecordSearchCriteria;
+import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.ObjectToIdPropertyTransformer;
 import com.researchspace.model.record.Record;
+import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.testutils.TestFactory;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.apache.commons.lang3.StringUtils;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,6 +37,7 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
   private @Autowired RecordDao recordDao;
   private @Autowired RecordGroupSharingDao rShareDao;
   private @Autowired GroupDao grpDao;
+  private @Autowired FolderDao folderDao;
 
   private User user;
 
@@ -198,5 +204,122 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
     ids = rShareDao.findSharedRecords(recordIds);
     assertThat(ids).hasSize(1);
     assertEquals(ids.get(0), r.getId());
+  }
+
+  @Test
+  public void sharedTagMetaDataMatchesEntityLoadForDocumentsAndFolders() {
+    User sharee = createAndSaveUserIfNotExists(CoreTestUtils.getRandomName(10));
+    Group grp = TestFactory.createAnyGroup(user, sharee);
+    grp.setUniqueName(CoreTestUtils.getRandomName(8));
+    grp = grpDao.save(grp);
+
+    shareDocWithTag(grp, "alpha,beta", "meta-alpha");
+    shareDocWithTag(grp, "Alpha", "meta-Alpha-upper");
+    shareDocWithTag(grp, "100%_done", "meta-percent");
+    shareDocWithTag(grp, "1000done", "meta-no-percent");
+    shareDocWithTag(grp, "", "meta-empty-tag");
+    shareDocWithTag(grp, null, "meta-null-tag");
+    shareDocWithTag(grp, "same", "meta-identical");
+    shareDocWithTag(grp, "same", "meta-identical");
+    shareDocWithTag(grp, "plain", "meta-onlyInMetadata");
+    Record deleted = shareDocWithTag(grp, "gone", "meta-deleted");
+    deleted.setRecordDeleted(true);
+    recordDao.save(deleted);
+    Record sharedTwice = shareDocWithTag(grp, "twice", "meta-twice");
+    rShareDao.save(new RecordGroupSharing(sharee, sharedTwice));
+    shareFolderWithTag(grp, "alphaFolder", "meta-folder");
+    shareFolderWithTag(grp, null, "meta-folder-null-tag");
+    Record ownedBySharee = TestFactory.createAnyRecord(sharee);
+    ((StructuredDocument) ownedBySharee).setDocTag("alpha");
+    ((StructuredDocument) ownedBySharee).setTagMetaData("meta-own");
+    recordDao.save(ownedBySharee);
+    rShareDao.save(new RecordGroupSharing(grp, ownedBySharee));
+    flush();
+
+    for (String filter :
+        new String[] {null, "", "  ", "alpha", "Alpha", "%", "_", "100%_", "onlyInMetadata"}) {
+      List<String> actual = rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, filter);
+      assertThat(actual)
+          .as("filter '%s'", filter)
+          .containsExactlyInAnyOrderElementsOf(tagMetaDataByEntityLoad(sharee, filter));
+    }
+    assertThat(rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, null))
+        .containsExactlyInAnyOrder(
+            "meta-alpha",
+            "meta-Alpha-upper",
+            "meta-percent",
+            "meta-no-percent",
+            "meta-identical",
+            "meta-identical",
+            "meta-onlyInMetadata",
+            "meta-deleted",
+            "meta-twice",
+            "meta-folder");
+    assertThat(rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, "  "))
+        .containsExactlyInAnyOrderElementsOf(
+            rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, null));
+    assertThat(rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, "%"))
+        .containsExactly("meta-percent");
+    assertThat(rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, "onlyInMetadata"))
+        .isEmpty();
+  }
+
+  @Test
+  public void sharedTagMetaDataUsesAtMostTwoStatementsWithoutLoadingEntities() {
+    User sharee = createAndSaveUserIfNotExists(CoreTestUtils.getRandomName(10));
+    Group grp = TestFactory.createAnyGroup(user, sharee);
+    grp.setUniqueName(CoreTestUtils.getRandomName(8));
+    grp = grpDao.save(grp);
+    for (int i = 0; i < 10; i++) {
+      shareDocWithTag(grp, "tag" + i, "meta" + i);
+      shareFolderWithTag(grp, "ftag" + i, "folderMeta" + i);
+    }
+    flush();
+
+    Statistics stats = sessionFactory.getStatistics();
+    boolean wasEnabled = stats.isStatisticsEnabled();
+    stats.clear();
+    stats.setStatisticsEnabled(true);
+    try {
+      assertThat(rShareDao.getTagsMetaDataForRecordsSharedWithUser(sharee, "tag")).hasSize(20);
+      long statements = stats.getPrepareStatementCount();
+      assertTrue(
+          statements >= 1 && statements <= 2,
+          "one projection per taggable type at most, but was " + statements);
+      assertEquals(0, stats.getEntityLoadCount());
+    } finally {
+      stats.setStatisticsEnabled(wasEnabled);
+      stats.clear();
+    }
+  }
+
+  /** The implementation before RSDEV-2039: load every shared record and filter in Java. */
+  private List<String> tagMetaDataByEntityLoad(User subject, String tagFilter) {
+    return rShareDao.getSharedRecordsWithUser(subject).stream()
+        .filter(
+            br -> br.isTaggable() && StringUtils.isNotEmpty(((TaggableElnRecord) br).getDocTag()))
+        .filter(
+            br ->
+                StringUtils.isBlank(tagFilter)
+                    || ((TaggableElnRecord) br).getDocTag().contains(tagFilter))
+        .map(br -> ((TaggableElnRecord) br).getTagMetaData())
+        .collect(Collectors.toList());
+  }
+
+  private Record shareDocWithTag(Group grp, String docTag, String tagMetaData) {
+    StructuredDocument doc = (StructuredDocument) TestFactory.createAnyRecord(user);
+    doc.setDocTag(docTag);
+    doc.setTagMetaData(tagMetaData);
+    recordDao.save(doc);
+    rShareDao.save(new RecordGroupSharing(grp, doc));
+    return doc;
+  }
+
+  private void shareFolderWithTag(Group grp, String docTag, String tagMetaData) {
+    Folder folder = TestFactory.createAFolder(CoreTestUtils.getRandomName(8), user);
+    folder.setDocTag(docTag);
+    folder.setTagMetaData(tagMetaData);
+    folderDao.save(folder);
+    rShareDao.save(new RecordGroupSharing(grp, folder));
   }
 }
