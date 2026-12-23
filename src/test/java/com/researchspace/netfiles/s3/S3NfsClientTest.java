@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -15,6 +16,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.api.v1.model.ApiExternalStorageOperationResult;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.netfiles.DeletableTarget;
 import com.researchspace.netfiles.FilestoreAuditMetadata;
@@ -31,6 +33,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
@@ -39,8 +42,12 @@ import org.apache.commons.io.FileUtils;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import software.amazon.awssdk.http.SdkHttpResponse;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 @ExtendWith(MockitoExtension.class)
 public class S3NfsClientTest {
@@ -51,6 +58,11 @@ public class S3NfsClientTest {
   @BeforeEach
   void setUp() {
     client = new S3NfsClient("testUser", s3Utilities);
+  }
+
+  private void s3AcceptsUploads() {
+    when(s3Utilities.uploadNewToS3(any(), any(), any()))
+        .thenReturn(SdkHttpResponse.builder().statusCode(200).build());
   }
 
   private DestClientFixture newDestClient() {
@@ -77,58 +89,125 @@ public class S3NfsClientTest {
 
   @Test
   public void uploadFile_uploadsToS3AndReturnsKey() throws IOException {
+    s3AcceptsUploads();
     File source = new File("Picture1.png");
     String key = client.uploadFile(source, "dest/folder");
 
     assertEquals("dest/folder/Picture1.png", key);
-    verify(s3Utilities).uploadToS3("dest/folder", source, Collections.emptyMap());
+    verify(s3Utilities).uploadNewToS3("dest/folder", source, Collections.emptyMap());
   }
 
   @Test
   public void uploadFile_withMetadata_passesMetadataToS3Utilities() throws IOException {
+    s3AcceptsUploads();
     File source = new File("Picture1.png");
     Map<String, String> metadata = Map.of("rspace-user", "alice", "rspace-record-id", "42");
 
     String key = client.uploadFile(source, "dest/folder", metadata);
 
     assertEquals("dest/folder/Picture1.png", key);
-    verify(s3Utilities).uploadToS3("dest/folder", source, metadata);
+    verify(s3Utilities).uploadNewToS3("dest/folder", source, metadata);
   }
 
   @Test
   public void uploadFile_leadingSlashInDestPath_stripsLeadingSlash() throws IOException {
+    s3AcceptsUploads();
     File source = new File("Picture1.png");
 
     String key = client.uploadFile(source, "/dest/folder");
 
     assertEquals("dest/folder/Picture1.png", key);
-    verify(s3Utilities).uploadToS3("dest/folder", source, Collections.emptyMap());
+    verify(s3Utilities).uploadNewToS3("dest/folder", source, Collections.emptyMap());
   }
 
   @Test
   public void uploadFile_emptyDestPath_uploadsToRootAndReturnsFilename() throws IOException {
+    s3AcceptsUploads();
     File source = new File("Picture1.png");
 
     String key = client.uploadFile(source, "");
 
     assertEquals("Picture1.png", key);
-    verify(s3Utilities).uploadToS3("", source, Collections.emptyMap());
+    verify(s3Utilities).uploadNewToS3("", source, Collections.emptyMap());
   }
 
   @Test
-  public void uploadFile_destinationKeyAlreadyExists_throwsIOExceptionAndDoesNotUpload()
-      throws IOException {
-    when(s3Utilities.isFileInS3("dest/folder", "Picture1.png")).thenReturn(true);
-    File source = new File("Picture1.png");
+  public void uploadFile_s3ReportsFailure_throwsIOException() {
+    when(s3Utilities.uploadNewToS3(any(), any(), any()))
+        .thenReturn(SdkHttpResponse.builder().statusCode(500).build());
 
     IOException ex =
-        assertThrows(IOException.class, () -> client.uploadFile(source, "dest/folder"));
-    assertThat(ex.getMessage()).contains("already exists");
-    verify(s3Utilities, never()).uploadToS3(any(), any(), any());
+        assertThrows(IOException.class, () -> client.uploadFile(new File("big.bin"), "dest"));
+    assertThat(ex.getMessage()).contains("status 500");
   }
 
   @Test
-  public void uploadFilesToNfs_withAttribution_callsUploadToS3WithPerRecordMetadata() {
+  public void uploadFilesToNfs_s3ReportsFailure_marksRecordFailed() {
+    when(s3Utilities.uploadNewToS3(any(), any(), any()))
+        .thenReturn(SdkHttpResponse.builder().statusCode(500).build());
+    WriteAttribution attribution =
+        new WriteAttribution("alice", Map.of(123L, "big"), Instant.now());
+
+    ApiExternalStorageOperationResult result =
+        client.uploadFilesToNfs("dest", Map.of(123L, new File("big.bin")), attribution);
+
+    assertThat(result.getSucceededRecordIds()).isEmpty();
+    assertEquals(1, result.getFailedRecords().size());
+  }
+
+  @Test
+  public void uploadFile_destinationKeyAlreadyExists_throwsFileAlreadyExistsAndDoesNotUpload()
+      throws IOException {
+    when(s3Utilities.getObjectDetails("dest/folder/Picture1.png"))
+        .thenReturn(new S3FolderContentItem("Picture1.png", false, 10L, Instant.now()));
+    File source = new File("Picture1.png");
+
+    FileAlreadyExistsException ex =
+        assertThrows(
+            FileAlreadyExistsException.class, () -> client.uploadFile(source, "dest/folder"));
+    assertThat(ex.getMessage()).contains("already exists");
+    verify(s3Utilities, never()).uploadNewToS3(any(), any(), any());
+  }
+
+  @Test
+  public void uploadFile_folderOfThatNameExists_throwsFileAlreadyExistsAndDoesNotUpload()
+      throws IOException {
+    when(s3Utilities.getObjectDetails("dest/data"))
+        .thenReturn(new S3FolderContentItem("data", true, null, null));
+    File source = new File("data");
+
+    FileAlreadyExistsException ex =
+        assertThrows(FileAlreadyExistsException.class, () -> client.uploadFile(source, "dest"));
+    assertThat(ex.getMessage()).contains("A folder already exists");
+    verify(s3Utilities, never()).uploadNewToS3(any(), any(), any());
+  }
+
+  @ParameterizedTest
+  @ValueSource(ints = {409, 412})
+  public void uploadFile_s3RefusesAKeyTakenSinceTheCheck_throwsFileAlreadyExists(int status) {
+    // 412: the key was written meanwhile; 409: another conditional write to it is in progress
+    when(s3Utilities.uploadNewToS3(any(), any(), any()))
+        .thenThrow(S3Exception.builder().statusCode(status).build());
+    File source = new File("Picture1.png");
+
+    FileAlreadyExistsException ex =
+        assertThrows(
+            FileAlreadyExistsException.class, () -> client.uploadFile(source, "dest/folder"));
+    assertThat(ex.getMessage()).contains("dest/folder/Picture1.png");
+  }
+
+  @Test
+  public void uploadFile_otherS3Error_isNotTreatedAsATakenName() {
+    S3Exception denied = (S3Exception) S3Exception.builder().statusCode(403).build();
+    when(s3Utilities.uploadNewToS3(any(), any(), any())).thenThrow(denied);
+    File source = new File("Picture1.png");
+
+    assertSame(denied, assertThrows(S3Exception.class, () -> client.uploadFile(source, "dest")));
+  }
+
+  @Test
+  public void uploadFilesToNfs_withAttribution_uploadsWithPerRecordMetadata() {
+    s3AcceptsUploads();
     File f1 = new File("file1.png");
     File f2 = new File("file2.png");
     WriteAttribution attribution =
@@ -136,8 +215,8 @@ public class S3NfsClientTest {
 
     client.uploadFilesToNfs("dest", Map.of(123L, f1, 456L, f2), attribution);
 
-    verify(s3Utilities).uploadToS3("dest", f1, attribution.metadataForRecord(123L));
-    verify(s3Utilities).uploadToS3("dest", f2, attribution.metadataForRecord(456L));
+    verify(s3Utilities).uploadNewToS3("dest", f1, attribution.metadataForRecord(123L));
+    verify(s3Utilities).uploadNewToS3("dest", f2, attribution.metadataForRecord(456L));
   }
 
   @Test

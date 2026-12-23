@@ -24,20 +24,30 @@ import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.BaseRecordManager;
 import com.researchspace.service.ExternalStorageManager;
 import com.researchspace.service.FilestoreAclChecker;
+import com.researchspace.service.FilestoreItemExistsException;
 import com.researchspace.service.FilestoreOperationForbiddenException;
 import com.researchspace.service.FilestoreWriteManager;
+import com.researchspace.service.MediaContentMismatchException;
+import com.researchspace.service.MediaFileContentValidator;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsManager;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectRetrievalFailureException;
@@ -51,6 +61,8 @@ import org.springframework.validation.ObjectError;
 @Slf4j
 @Service("filestoreWriteManager")
 public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
+
+  private static final int MAX_NUMBERED_NAMES = 100;
 
   @Autowired @Setter private NfsManager nfsManager;
   @Autowired @Setter private NfsFactory nfsFactory;
@@ -311,6 +323,95 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
   }
 
   @Override
+  public String uploadLocalFileToFilestore(
+      Long filestoreId,
+      String folderPath,
+      String fileName,
+      InputStream content,
+      BindingResult errors,
+      User user)
+      throws BindException, MediaContentMismatchException {
+    if (!isValidFileName(fileName)) {
+      addError(errors, "fileName", "netFileStores.write.fileName.invalid");
+    }
+    if (folderPath != null
+        && Arrays.stream(folderPath.split("/")).anyMatch(s -> s.equals(".") || s.equals(".."))) {
+      addError(errors, "path", "netFileStores.write.path.invalid");
+    }
+    throwBindExceptionIfErrors(errors);
+    NfsFileStore filestore = getFilestoreOrThrow(filestoreId, errors);
+    if (filestore.isDeleted() || !user.getUsername().equals(filestore.getUser().getUsername())) {
+      addError(errors, "nfsFileStore", "netFileStores.write.filestore.notFound", filestoreId);
+      throw new BindException(errors);
+    }
+    NfsFileSystem fileSystem = filestore.getFileSystem();
+    aclChecker.assertCanWrite(user, fileSystem);
+    if (!fileSystem.directUploadEnabled()) {
+      throw new FilestoreOperationForbiddenException(
+          messages.getMessage("netFileStores.write.directUpload.disabled"));
+    }
+    WritableNfsClient client = resolveWritableClient(user, filestore, null, errors);
+
+    WriteAttribution attribution =
+        new WriteAttribution(user.getUsername(), null, Instant.now(clock));
+    Path tempDir = null;
+    try {
+      // the backend takes the remote name from the local file, so it must carry the user's name
+      tempDir = Files.createTempDirectory("filestore-upload");
+      Path localFile = tempDir.resolve(fileName);
+      Files.copy(
+          MediaFileContentValidator.verifyContentMatchesExtension(content, fileName), localFile);
+      String destination = resolveAbsolute(filestore, folderPath);
+      Map<String, String> metadata = attribution.metadataForRecord(null);
+      for (int n = 1; ; n++) {
+        try {
+          return toFilestoreRelative(
+              filestore, client.uploadFile(localFile.toFile(), destination, metadata));
+        } catch (FileAlreadyExistsException e) {
+          String numbered = numberedFileName(fileName, n);
+          if (n > MAX_NUMBERED_NAMES || !isValidFileName(numbered)) {
+            throw new FilestoreItemExistsException(
+                messages.getMessage("netFileStores.write.fileName.exists"));
+          }
+          localFile = Files.move(localFile, tempDir.resolve(numbered));
+        }
+      }
+    } catch (MediaContentMismatchException e) {
+      // keep its 422 instead of the generic failed-upload 400
+      throw e;
+    } catch (IOException e) {
+      log.error("Error uploading local file to filestore: ", e);
+      errors.addError(new ObjectError("file", e.getMessage()));
+      throw new BindException(errors);
+    } finally {
+      if (tempDir != null) {
+        FileUtils.deleteQuietly(tempDir.toFile());
+      }
+    }
+  }
+
+  /**
+   * {@code report.pdf} becomes {@code report (n).pdf}; a leading dot does not start an extension.
+   */
+  private static String numberedFileName(String name, int n) {
+    int dot = name.lastIndexOf('.');
+    return dot <= 0
+        ? name + " (" + n + ")"
+        : name.substring(0, dot) + " (" + n + ")" + name.substring(dot);
+  }
+
+  private static boolean isValidFileName(String name) {
+    // the name becomes a local temp file name, and most file systems cap those at 255 bytes
+    return StringUtils.isNotBlank(name)
+        && name.getBytes(StandardCharsets.UTF_8).length <= 255
+        && name.equals(name.strip())
+        && !StringUtils.containsAny(name, '/', '\\')
+        && !name.equals(".")
+        && !name.equals("..")
+        && name.chars().noneMatch(Character::isISOControl);
+  }
+
+  @Override
   public String moveWithinFilestore(
       Long filestoreId, String sourcePath, String destFolderPath, BindingResult errors, User user)
       throws BindException {
@@ -338,11 +439,13 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
 
   /** Strips the filestore's configured root prefix, so returned paths are filestore-relative. */
   private String toFilestoreRelative(NfsFileStore filestore, String absolutePath) {
-    String root = resolveAbsoluteFilestorePath(filestore);
+    // roots are saved with a leading slash, but S3 keys have none
+    String root = StringUtils.strip(resolveAbsoluteFilestorePath(filestore), "/");
+    String path = StringUtils.stripStart(absolutePath, "/");
     if (StringUtils.isBlank(root)) {
-      return absolutePath;
+      return path;
     }
-    return StringUtils.stripStart(StringUtils.removeStart(absolutePath, root), "/");
+    return path.equals(root) ? "" : StringUtils.removeStart(path, root + "/");
   }
 
   /**

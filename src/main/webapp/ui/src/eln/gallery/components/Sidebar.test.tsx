@@ -10,6 +10,7 @@ import allIntegrationsAreDisabled from "../../apps/__tests__/allIntegrationsAreD
 import {
   DefaultSidebar,
   FilestoresOnlySidebar,
+  FilestoresSectionSidebar,
   queryClient,
   S3_FILESTORE_ID,
   S3FilestoreSidebar,
@@ -145,6 +146,83 @@ describe("Sidebar", () => {
       await screen.findByRole("button", { name: "common:actions.create" });
       // the nine sections other than Filestores, which this deployment has switched off
       expect(within(screen.getByRole("navigation")).getAllByRole("button")).toHaveLength(9);
+    });
+  });
+
+  describe("Upload Files", () => {
+    test("Inside an S3 filestore with direct upload, uploads the chosen files to the filestore", async () => {
+      mockAxios.onPost(`/api/v1/gallery/filestores/${S3_FILESTORE_ID}/upload`).reply(201, {});
+      // the input's accept="*" is not a pattern user-event understands
+      const user = userEvent.setup({ applyAccept: false });
+      render(<S3FilestoreSidebar directUploadEnabled />);
+
+      await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
+      const item = await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ });
+      expect(item).not.toHaveAttribute("aria-disabled", "true");
+      await user.upload(
+        screen.getByLabelText("gallery:sidebar.uploadFiles", { selector: "input" }),
+        new File(["x"], "data.csv"),
+      );
+
+      await waitFor(() => {
+        const req = mockAxios.history.post.find((r) => r.url?.includes(`filestores/${S3_FILESTORE_ID}/upload`));
+        if (!req) throw new Error("No upload request");
+        expect((req.data as FormData).get("path")).toBe("");
+      });
+      expect(mockAxios.history.post.some((r) => r.baseURL === "/api/v1/files")).toBe(false);
+    });
+
+    test("In a Gallery folder, uploads the chosen files into that folder", async () => {
+      mockAxios.onPost("/").reply(200, {});
+      const user = userEvent.setup({ applyAccept: false });
+      render(<DefaultSidebar />);
+
+      await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
+      const item = await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ });
+      expect(item).not.toHaveAttribute("aria-disabled", "true");
+      await user.upload(
+        screen.getByLabelText("gallery:sidebar.uploadFiles", { selector: "input" }),
+        new File(["x"], "data.csv"),
+      );
+
+      await waitFor(() => {
+        const req = mockAxios.history.post.find((r) => r.baseURL === "/api/v1/files");
+        if (!req) throw new Error("No Gallery upload request");
+        expect((req.data as FormData).get("folderId")).not.toBeNull();
+      });
+      expect(mockAxios.history.post.some((r) => r.url?.includes("filestores/"))).toBe(false);
+    });
+
+    test("Inside an S3 filestore without direct upload, the upload item is disabled", async () => {
+      const user = userEvent.setup();
+      render(<S3FilestoreSidebar />);
+
+      await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
+      expect(await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    });
+
+    test("In the Filestores section's list of filestores, the upload item is disabled", async () => {
+      const user = userEvent.setup();
+      render(<FilestoresSectionSidebar />);
+
+      await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
+      expect(await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    });
+
+    test("With direct upload but no write access, the upload item is disabled and says why", async () => {
+      const user = userEvent.setup();
+      render(<S3FilestoreSidebar directUploadEnabled canWrite={false} />);
+
+      await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
+      const item = await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ });
+      expect(item).toHaveAttribute("aria-disabled", "true");
+      expect(within(item).getByText("gallery:sidebar.noWriteAccess")).toBeVisible();
     });
   });
 

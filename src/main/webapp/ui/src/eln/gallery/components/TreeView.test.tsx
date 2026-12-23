@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import "@/__tests__/__mocks__/matchMedia";
 import "@/__tests__/__mocks__/useOauthToken";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import { expectAccessible } from "@/__tests__/accessibility";
 import axios from "@/common/axios";
+import { Filestore, RemoteFile } from "../useGalleryListing";
 import {
   TreeViewFoldersOnly,
   TreeViewLoading,
@@ -265,5 +266,42 @@ describe("TreeView", () => {
       const allItems = screen.getAllByRole("treeitem");
       expect(allItems.length).toBeGreaterThan(0);
     });
+  });
+});
+
+describe("dropping files from the computer", () => {
+  test("onto a folder of a direct-upload S3 filestore uploads them into that folder", async () => {
+    mockAxios.onPost("filestores/42/upload").reply(201, { fileInfoDetails: [{ fileName: "docs/a.txt" }] });
+    const filestore = new Filestore({
+      id: 42,
+      name: "My Filestore",
+      filesystemId: 10,
+      filesystemName: "My S3 Filesystem",
+      filesystemType: "S3",
+      canWrite: true,
+      directUploadEnabled: true,
+      ownerName: "gallery:unknownOwner",
+    });
+    const folder = new RemoteFile({
+      nfsId: null,
+      name: "docs",
+      folder: true,
+      fileSize: 0,
+      modificationDate: new Date(),
+      path: [filestore],
+      logicPath: "42:/docs",
+      token: "",
+      ownerName: "gallery:unknownOwner",
+    });
+    render(<TreeViewWithFiles files={[folder]} />);
+
+    fireEvent.drop(await screen.findByRole("treeitem", { name: /docs/ }), {
+      dataTransfer: { files: [new File(["a"], "a.txt")] },
+    });
+
+    await waitFor(() => expect(mockAxios.history.post).toHaveLength(1));
+    const [request] = mockAxios.history.post;
+    expect(request.url).toBe("filestores/42/upload");
+    expect((request.data as FormData).get("path")).toBe("/docs");
   });
 });

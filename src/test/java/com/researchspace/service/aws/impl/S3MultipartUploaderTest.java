@@ -1,14 +1,18 @@
 package com.researchspace.service.aws.impl;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.testutils.RSpaceTestUtils;
 import java.io.File;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -16,6 +20,7 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.AbortMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.AbortMultipartUploadResponse;
 import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadRequest;
 import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadResponse;
 import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
@@ -57,6 +62,42 @@ public class S3MultipartUploaderTest {
     final int expectedChunkCount = 2;
     assertUploadAttemptCount(expectedChunkCount);
     assertAbortNotCalled();
+  }
+
+  @Test
+  public void newOnlyUpload_asksS3ToRefuseATakenKeyWhenCompleting() {
+    uploader = new S3MultipartChunkedUploader(client, "MyBucket", "archivePath", 5, Map.of(), true);
+    createMultiPartUploadRequest();
+    when(client.uploadPart(Mockito.any(UploadPartRequest.class), Mockito.any(RequestBody.class)))
+        .thenReturn(createSuccessfulPartUploadResponse());
+    setUpUploadCompletionSuccess();
+
+    uploader.apply(largeS3Upload);
+
+    ArgumentCaptor<CompleteMultipartUploadRequest> request =
+        ArgumentCaptor.forClass(CompleteMultipartUploadRequest.class);
+    verify(client).completeMultipartUpload(request.capture());
+    assertEquals("*", request.getValue().ifNoneMatch());
+  }
+
+  @Test
+  public void newOnlyUpload_keyTaken_abortsAndRethrowsTheRefusal() {
+    uploader = new S3MultipartChunkedUploader(client, "MyBucket", "archivePath", 5, Map.of(), true);
+    createMultiPartUploadRequest();
+    when(client.uploadPart(Mockito.any(UploadPartRequest.class), Mockito.any(RequestBody.class)))
+        .thenReturn(createSuccessfulPartUploadResponse());
+    S3Exception refused = (S3Exception) S3Exception.builder().statusCode(412).build();
+    when(client.completeMultipartUpload(Mockito.any(CompleteMultipartUploadRequest.class)))
+        .thenThrow(refused);
+    when(client.abortMultipartUpload(Mockito.any(AbortMultipartUploadRequest.class)))
+        .thenReturn(
+            (AbortMultipartUploadResponse)
+                AbortMultipartUploadResponse.builder()
+                    .sdkHttpResponse(SdkHttpResponse.builder().statusCode(204).build())
+                    .build());
+
+    assertSame(refused, assertThrows(S3Exception.class, () -> uploader.apply(largeS3Upload)));
+    verify(client).abortMultipartUpload(Mockito.any(AbortMultipartUploadRequest.class));
   }
 
   private void setUpUploadCompletionSuccess() {

@@ -14,7 +14,7 @@ import { DisableDragAndDropByDefault } from "@/hooks/ui/useFileImportDragAndDrop
 import { incrementForever, take } from "@/util/iterators";
 import { Optional } from "@/util/optional";
 import { ACCENT_COLOR } from "../../../assets/branding/rspace/gallery";
-import { Description, LocalGalleryFile } from "../useGalleryListing";
+import { Description, Filestore, LocalGalleryFile } from "../useGalleryListing";
 import { GallerySelection } from "../useGallerySelection";
 import MainPanel from "./MainPanel";
 import OpenFolderProvider from "./OpenFolderProvider";
@@ -284,5 +284,61 @@ export function NestedFoldersWithImageFile(): React.ReactNode {
         </ErrorBoundary>
       </QueryClientProvider>
     </React.StrictMode>
+  );
+}
+
+/**
+ * The empty root of an S3 filestore, while the folder id is still that of the Gallery folder browsed
+ * before.
+ */
+export function EmptyS3FilestoreRoot({ directUploadEnabled }: { directUploadEnabled: boolean }): React.ReactNode {
+  const filestore = new Filestore({
+    id: 42,
+    name: "My Filestore",
+    filesystemId: 10,
+    filesystemName: "My S3 Filesystem",
+    filesystemType: "S3",
+    canWrite: true,
+    directUploadEnabled,
+    ownerName: "user1",
+  });
+  return (
+    <QueryClientProvider client={queryClient}>
+      <BrowserRouter>
+        <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+          <Analytics>
+            <UiPreferences>
+              <DisableDragAndDropByDefault>
+                <Alerts>
+                  <LandmarksProvider>
+                    <GallerySelection>
+                      <OpenFolderProvider setPath={() => {}}>
+                        <MainPanel
+                          selectedSection="NetworkFiles"
+                          path={[filestore]}
+                          setSelectedSection={() => {}}
+                          galleryListing={{
+                            tag: "success",
+                            value: { tag: "empty", reason: "This folder is empty.", refreshing: false },
+                          }}
+                          folderId={{ tag: "success", value: -1 }}
+                          refreshListing={async () => {}}
+                          sortOrder="ASC"
+                          orderBy="name"
+                          setSortOrder={() => {}}
+                          setOrderBy={() => {}}
+                          appliedSearchTerm=""
+                          setAppliedSearchTerm={() => {}}
+                        />
+                      </OpenFolderProvider>
+                    </GallerySelection>
+                  </LandmarksProvider>
+                </Alerts>
+              </DisableDragAndDropByDefault>
+            </UiPreferences>
+          </Analytics>
+        </ThemeProvider>
+      </BrowserRouter>
+    </QueryClientProvider>
   );
 }

@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Map.Entry;
 import lombok.Setter;
+import org.apache.commons.lang3.StringUtils;
 import org.hibernate.annotations.CacheConcurrencyStrategy;
 
 /** Entity class storing external net file system details */
@@ -125,6 +126,25 @@ public class NfsFileSystem implements Serializable {
   @Transient
   public String getClientOption(NfsFileSystemOption option) {
     return clientOptions.get(option.toString());
+  }
+
+  /**
+   * Whether users may upload files from their computer into this file system's filestores. S3 only:
+   * the numbered-name retry needs a backend that refuses a taken name instead of overwriting it.
+   */
+  public boolean directUploadEnabled() {
+    return !isDisabled()
+        && getClientType() == NfsClientType.S3
+        && "true".equals(getClientOption(NfsFileSystemOption.S3_DIRECT_UPLOAD_ENABLED));
+  }
+
+  /**
+   * Whether uploads may ask S3 to refuse a name that is already taken. AWS always honours this;
+   * some S3-compatible stores reject the request, so their sysadmin can turn it off.
+   */
+  public boolean s3ConditionalWritesEnabled() {
+    return StringUtils.startsWith(getUrl(), "aws::")
+        || !"false".equals(getClientOption(NfsFileSystemOption.S3_CONDITIONAL_WRITES_ENABLED));
   }
 
   public void setClientOption(NfsFileSystemOption option, String value) {

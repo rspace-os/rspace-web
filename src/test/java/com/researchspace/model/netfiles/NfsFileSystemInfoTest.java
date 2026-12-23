@@ -1,9 +1,12 @@
 package com.researchspace.model.netfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 public class NfsFileSystemInfoTest {
 
@@ -37,6 +40,26 @@ public class NfsFileSystemInfoTest {
     NfsFileSystemInfo testee = new NfsFileSystemInfo(fileSystem);
     assertEquals("my-test-bucket", testee.getOptions().get("S3_BUCKET_NAME"));
     assertEquals("S3", testee.getClientType());
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "S3, true, false, true",
+    "S3, false, false, false",
+    "S3, , false, false",
+    "S3, true, true, false",
+    "SFTP, true, false, false"
+  })
+  public void directUploadEnabledOnlyForAnEnabledS3FileSystemWithTheOptionTrue(
+      NfsClientType type, String option, boolean disabled, boolean expected) {
+    NfsFileSystem fileSystem = new NfsFileSystem();
+    fileSystem.setClientOptions(option == null ? "" : "S3_DIRECT_UPLOAD_ENABLED=" + option);
+    fileSystem.setClientType(type);
+    fileSystem.setAuthType(NfsAuthenticationType.NONE);
+    fileSystem.setDisabled(disabled);
+    NfsFileSystemInfo testee = new NfsFileSystemInfo(fileSystem);
+    assertEquals(expected, testee.isDirectUploadEnabled());
+    assertFalse(testee.getOptions().containsKey("S3_DIRECT_UPLOAD_ENABLED"));
   }
 
   @Test

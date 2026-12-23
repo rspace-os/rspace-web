@@ -32,6 +32,14 @@ export class GalleryFilestoresClient extends BaseApiClient {
     });
   }
 
+  /** Deletes a file inside the filestore; only its creator may, shortly after creating it. */
+  async deleteItem(id: number, path: string): Promise<void> {
+    await this.requestVoid("post", `/api/v1/gallery/filestores/${id}/delete`, {
+      data: { path },
+      action: "deleteFromFilestore",
+    });
+  }
+
   async delete(id: number): Promise<void> {
     await this.requestVoid("delete", `/api/v1/gallery/filestores/${id}`, { action: "deleteFilestore" });
   }

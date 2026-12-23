@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.services.s3.model.DeleteObjectResponse;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 /** Interface for utility class that interacts with S3 code in AWS SDK. */
 public interface S3Utilities {
@@ -36,6 +37,21 @@ public interface S3Utilities {
    * (translated to {@code x-amz-meta-*} headers on the wire). Pass an empty map for no metadata.
    */
   SdkHttpResponse uploadToS3(String folderPath, File file, Map<String, String> metadata);
+
+  /**
+   * Variant of {@link #uploadToS3(String, File, Map)} for a new object: where the file system has
+   * conditional writes on, S3 refuses to replace an object already stored under the key, and this
+   * throws an {@link S3Exception} for which {@link #isConditionalWriteRefused} is true.
+   */
+  SdkHttpResponse uploadNewToS3(String folderPath, File file, Map<String, String> metadata);
+
+  /**
+   * Whether S3 refused a conditional write: 412 when the key is taken, 409 when another conditional
+   * write to it is in progress.
+   */
+  static boolean isConditionalWriteRefused(S3Exception e) {
+    return e.statusCode() == 412 || e.statusCode() == 409;
+  }
 
   /**
    * Downloads a file from S3 to a local file.
