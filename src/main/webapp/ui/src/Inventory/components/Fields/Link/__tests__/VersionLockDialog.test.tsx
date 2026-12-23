@@ -21,11 +21,11 @@ import VersionLockDialog from "../VersionLockDialog";
 
 // Request paths the dialog fetches from, one per target kind. The inventory path carries a
 // trailing slash because ApiServiceBase.get builds `${resource}/${slug}` with an empty slug.
-const INVENTORY_REVISIONS_PATH = "/api/inventory/v1/:recordType/:id/revisions/";
+const INVENTORY_REVISIONS_PATH = "/api/inventory/v1/versionHistory/:globalId/";
 const ELN_REVISIONS_PATH = "/workspace/revisionHistory/ajax/:id/versions";
 const GALLERY_REVISIONS_PATH = "/gallery/ajax/versionHistory/:id";
 
-// The inventory /revisions endpoint returns Envers audit rows. Each carries the audit
+// The inventory versionHistory endpoint returns Envers audit rows. Each carries the audit
 // `revisionId` AND the user-facing `record.version`. Non-version-bumping edits create several
 // revisions sharing one version (here revisions 10 and 11 are both version 1), so the picker
 // must collapse to one row per user-facing version and pin the version, not the revisionId.
@@ -199,7 +199,7 @@ describe("VersionLockDialog", () => {
     expect(screen.getAllByRole("radio").filter((radio) => radio.getAttribute("value") === "10")).toHaveLength(0);
     expect(screen.getAllByRole("radio").filter((radio) => radio.getAttribute("value") === "11")).toHaveLength(0);
     expect(screen.getAllByRole("radio").filter((radio) => radio.getAttribute("value") === "22")).toHaveLength(0);
-    expect(new URL(requests[0].url).pathname).toBe("/api/inventory/v1/samples/42/revisions/");
+    expect(new URL(requests[0].url).pathname).toBe("/api/inventory/v1/versionHistory/SA42/");
   });
 
   it("fetches instrument revisions for an instrument link target", async () => {
@@ -210,7 +210,7 @@ describe("VersionLockDialog", () => {
     await waitFor(() => {
       expect(getVersionRadio("1")).toBeInTheDocument();
     });
-    expect(new URL(requests[0].url).pathname).toBe("/api/inventory/v1/instruments/42/revisions/");
+    expect(new URL(requests[0].url).pathname).toBe("/api/inventory/v1/versionHistory/IN42/");
   });
 
   it("calls onConfirm with the chosen user-facing version, not the audit revisionId", async () => {
