@@ -301,16 +301,20 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
   }
 
   @Override
-  public <T> List<AuditedEntity<T>> getRevisionsForInventoryRecordVersion(
+  public <T> Number getNewestRevisionNumberForInventoryRecordVersion(
       Class<T> cls, Long recordId, Number version) {
-    AuditReader ar = getAuditReader();
     AuditQuery q =
-        ar.createQuery()
-            .forRevisionsOfEntity(cls, false, false)
+        getAuditReader()
+            .createQuery()
+            // selectEntitiesOnly=true: with a projection this skips the revision-entity join
+            .forRevisionsOfEntity(cls, true, false)
+            .addProjection(AuditEntity.revisionNumber())
             .add(AuditEntity.id().eq(recordId))
             .add(AuditEntity.property("version").eq(version))
-            .addOrder(AuditEntity.revisionNumber().desc());
-    return processGenericResults(q.getResultList(), cls);
+            .addOrder(AuditEntity.revisionNumber().desc())
+            .setMaxResults(1);
+    List<Number> revisions = typedAuditResults(q, Number.class);
+    return revisions.isEmpty() ? null : revisions.get(0);
   }
 
   private List<AuditedRecord> logAndReturnEmptyList(Exception e) {
