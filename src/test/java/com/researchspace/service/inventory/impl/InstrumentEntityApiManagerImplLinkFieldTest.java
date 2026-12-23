@@ -52,6 +52,7 @@ import com.researchspace.service.inventory.ApiExtraFieldsHelper;
 import com.researchspace.service.inventory.InventoryLinkManager;
 import com.researchspace.service.inventory.InventoryMoveHelper;
 import com.researchspace.service.inventory.InventoryPermissionUtils;
+import com.researchspace.service.inventory.WorkbenchAppendContext;
 import com.researchspace.testutils.GalleryFilestoreTestUtils;
 import com.researchspace.testutils.TestFactory;
 import java.util.List;
@@ -112,6 +113,8 @@ class InstrumentEntityApiManagerImplLinkFieldTest {
     ReflectionTestUtils.setField(manager, "extraFieldHelper", extraFieldHelper);
     ReflectionTestUtils.setField(manager, "inventoryMoveHelper", inventoryMoveHelper);
     ReflectionTestUtils.setField(manager, "messages", messages);
+    // no transaction binds an append holder here, so creates take the loading path
+    ReflectionTestUtils.setField(manager, "workbenchAppendContext", new WorkbenchAppendContext());
     // the real factory is stateless, so the template-create path is exercised end to end
     ReflectionTestUtils.setField(
         manager, "apiFieldToModelFieldFactory", new ApiFieldToModelFieldFactory());
