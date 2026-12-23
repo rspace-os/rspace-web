@@ -64,6 +64,7 @@ import org.springframework.stereotype.Component;
 public class RichTextUpdater {
 
   public static final String REVISION_DATA_ATTR = "data-rsrevision";
+  static final String BOND_STRENGTHS_FOR_ATTR = "data-bond-strengths-for";
 
   static final String DUMMY_ICON_PATH = "/formIcons/ELISA32.png";
   static final String SDOC_URL_PATH = "/workspace/editor/structuredDocument";
@@ -560,6 +561,16 @@ public class RichTextUpdater {
           Map<String, String> newAttributes = makeChemImageAttributes("" + replacement);
           updateIdAndSrcAttributes(newAttributes, el);
         }
+      }
+    }
+    // A bond strengths result names its chemical, so the copy's result follows the copied one.
+    for (Element result : d.select("div[" + BOND_STRENGTHS_FOR_ATTR + "]")) {
+      Long replacement =
+          oldKey2NewKey.get(
+              org.apache.commons.lang3.math.NumberUtils.toLong(
+                  result.attr(BOND_STRENGTHS_FOR_ATTR)));
+      if (replacement != null) {
+        result.attr(BOND_STRENGTHS_FOR_ATTR, replacement.toString());
       }
     }
     return d.body().html();

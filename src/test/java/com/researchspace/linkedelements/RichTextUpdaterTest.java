@@ -445,6 +445,19 @@ public class RichTextUpdaterTest extends SpringTransactionalTest {
   }
 
   @Test
+  public void copiedBondStrengthsResultNamesTheCopiedChemical() {
+    String original =
+        "<img id=\"123\" class=\"chem\" src=\"/chemical/getImageChem/123/1\">"
+            + "<div data-bond-strengths-for=\"123\"><table></table></div>"
+            + "<div data-bond-strengths-for=\"999\"><table></table></div>";
+
+    Document updated = Jsoup.parse(updater.updateChemIdsInCopy(Map.of(123L, 124L), original));
+
+    assertThat(updated.select("div[data-bond-strengths-for]").eachAttr("data-bond-strengths-for"))
+        .containsExactly("124", "999");
+  }
+
+  @Test
   public void testUpdateMathId() {
     String original =
         "<div/>" + updater.generateURLStringForRSMathLink(2L, "x^2", "1ex", "1ex") + "<p/>";
