@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Collectors;
+import org.hibernate.FlushMode;
 import org.hibernate.query.Query;
 import org.hibernate.type.StandardBasicTypes;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -142,20 +143,28 @@ public class ContainerDaoHibernateImpl extends InventoryDaoHibernate<Container, 
 
   @Override
   public Container getWorkbenchForUser(User user) {
+    // Called once per created item in bulk operations. Skip the auto-flush: once a workbench row
+    // exists, pending changes cannot alter the result, as a workbench is never deleted and never
+    // changes owner or type. Revisit if workbenches can ever be transferred.
     Container workbench =
-        (Container)
-            sessionFactory
-                .getCurrentSession()
-                .createQuery("from Container where containerType = 'WORKBENCH' and owner=:owner")
-                .setParameter("owner", user)
-                .uniqueResult();
-
+        workbenchQuery(user).setHibernateFlushMode(FlushMode.COMMIT).uniqueResult();
     if (workbench == null) {
-      Container newWorkbench = recordFactory.createWorkbench(user);
-      save(newWorkbench);
-      workbench = getWorkbenchForUser(user);
+      // a workbench saved earlier in this transaction is only visible after a flush, so keep the
+      // session's flush mode here
+      workbench = workbenchQuery(user).uniqueResult();
+    }
+    if (workbench == null) {
+      workbench = save(recordFactory.createWorkbench(user));
     }
     return workbench;
+  }
+
+  private Query<Container> workbenchQuery(User user) {
+    return sessionFactory
+        .getCurrentSession()
+        .createQuery(
+            "from Container where containerType = 'WORKBENCH' and owner=:owner", Container.class)
+        .setParameter("owner", user);
   }
 
   @Override
