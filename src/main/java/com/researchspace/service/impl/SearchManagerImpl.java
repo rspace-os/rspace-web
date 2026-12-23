@@ -251,7 +251,7 @@ public class SearchManagerImpl implements SearchManager {
     if (parentOid != null) {
       if (GlobalIdPrefix.BA.equals(parentOid.getPrefix())) {
         List<String> basketContentIds =
-            basketApiManager.getBasketById(parentOid.getDbId(), user).getContentGlobalIds();
+            basketApiManager.getBasketContentGlobalIds(parentOid.getDbId(), user);
         searchConfig.setLimitResultsToGlobalIds(basketContentIds);
       } else {
         searchConfig.setParentOid(parentOid);
