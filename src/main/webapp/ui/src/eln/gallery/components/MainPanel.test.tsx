@@ -1,22 +1,25 @@
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test } from "vitest";
 import "@/__tests__/__mocks__/matchMedia";
 import "@/__tests__/__mocks__/useOauthToken";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import MockAdapter from "axios-mock-adapter";
-import axios from "@/common/axios";
+import { HttpResponse, http } from "msw/http";
+import { galleryAppShellHandlers } from "@/__tests__/mocks/galleryMocks";
+import { appShellHandlers } from "@/__tests__/mswAppShellHandlers";
+import { server } from "@/__tests__/mswServer";
 import { EmptyS3FilestoreRoot } from "./MainPanel.story";
 
-const mockAxios = new MockAdapter(axios);
+let posts: Array<{ url: string; body: FormData }>;
 
 beforeEach(() => {
-  mockAxios.onGet("/public/analyticsProperties").reply(200, { analyticsEnabled: false });
-  mockAxios.onGet("/deploymentproperties/ajax/property").reply(200, false);
-  mockAxios.onGet("/collaboraOnline/supportedExts").reply(200, {});
-  mockAxios.onGet("/officeOnline/supportedExts").reply(200, {});
-});
-
-afterEach(() => {
-  mockAxios.reset();
+  posts = [];
+  server.use(
+    ...appShellHandlers(),
+    ...galleryAppShellHandlers(),
+    http.post("*", async ({ request }) => {
+      posts.push({ url: new URL(request.url).pathname, body: await request.formData() });
+      return HttpResponse.json({ fileInfoDetails: [{ fileName: "a.txt" }] }, { status: 201 });
+    }),
+  );
 });
 
 describe("dropping files from the computer onto the panel", () => {
@@ -28,20 +31,18 @@ describe("dropping files from the computer onto the panel", () => {
     });
 
     expect(await screen.findByText("gallery:mainPanel.cannotDropFiles")).toBeVisible();
-    expect(mockAxios.history.post).toHaveLength(0);
+    expect(posts).toHaveLength(0);
   });
 
   test("inside a filestore with direct upload uploads them into the open folder", async () => {
-    mockAxios.onPost("filestores/42/upload").reply(201, { fileInfoDetails: [{ fileName: "a.txt" }] });
     render(<EmptyS3FilestoreRoot directUploadEnabled />);
 
     fireEvent.drop(await screen.findByText("This folder is empty."), {
       dataTransfer: { files: [new File(["a"], "a.txt")] },
     });
 
-    await waitFor(() => expect(mockAxios.history.post).toHaveLength(1));
-    const [request] = mockAxios.history.post;
-    expect(request.url).toBe("filestores/42/upload");
-    expect((request.data as FormData).get("path")).toBe("");
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].url).toBe("/api/v1/gallery/filestores/42/upload");
+    expect(posts[0].body.get("path")).toBe("");
   });
 });

@@ -109,6 +109,7 @@ const UploadMenuItem = ({
       {upload && (
         <input
           ref={inputRef}
+          aria-label={t("sidebar.uploadFiles")}
           accept="*"
           hidden
           multiple

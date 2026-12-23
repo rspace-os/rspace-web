@@ -154,14 +154,15 @@ describe("Sidebar", () => {
       mockAxios.onPost(`/api/v1/gallery/filestores/${S3_FILESTORE_ID}/upload`).reply(201, {});
       // the input's accept="*" is not a pattern user-event understands
       const user = userEvent.setup({ applyAccept: false });
-      const { baseElement } = render(<S3FilestoreSidebar directUploadEnabled />);
+      render(<S3FilestoreSidebar directUploadEnabled />);
 
       await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
       const item = await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ });
       expect(item).not.toHaveAttribute("aria-disabled", "true");
-      const input = baseElement.querySelector<HTMLInputElement>('input[type="file"]');
-      if (!input) throw new Error("No file input");
-      await user.upload(input, new File(["x"], "data.csv"));
+      await user.upload(
+        screen.getByLabelText("gallery:sidebar.uploadFiles", { selector: "input" }),
+        new File(["x"], "data.csv"),
+      );
 
       await waitFor(() => {
         const req = mockAxios.history.post.find((r) => r.url?.includes(`filestores/${S3_FILESTORE_ID}/upload`));
@@ -174,14 +175,15 @@ describe("Sidebar", () => {
     test("In a Gallery folder, uploads the chosen files into that folder", async () => {
       mockAxios.onPost("/").reply(200, {});
       const user = userEvent.setup({ applyAccept: false });
-      const { baseElement } = render(<DefaultSidebar />);
+      render(<DefaultSidebar />);
 
       await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
       const item = await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ });
       expect(item).not.toHaveAttribute("aria-disabled", "true");
-      const input = baseElement.querySelector<HTMLInputElement>('input[type="file"]');
-      if (!input) throw new Error("No file input");
-      await user.upload(input, new File(["x"], "data.csv"));
+      await user.upload(
+        screen.getByLabelText("gallery:sidebar.uploadFiles", { selector: "input" }),
+        new File(["x"], "data.csv"),
+      );
 
       await waitFor(() => {
         const req = mockAxios.history.post.find((r) => r.baseURL === "/api/v1/files");
