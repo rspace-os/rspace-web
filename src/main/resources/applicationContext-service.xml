@@ -82,6 +82,11 @@
                  InventoryOperationTransactionRuleTest pins this to the interface. -->
             <tx:method name="performOperation"
                 rollback-for="org.springframework.validation.BindException"/>
+            <!-- A bulk transfer checks each record's permission with a plain read before it locks
+                 the rows it may transfer. Under REPEATABLE READ that read fixes the snapshot, and
+                 rows a transfer reads after its locks, such as a subsample added meanwhile, come
+                 from it. READ COMMITTED reads them as committed when read. -->
+            <tx:method name="runBulkOperation" isolation="READ_COMMITTED"/>
             <tx:method name="*"/>
         </tx:attributes>
     </tx:advice>

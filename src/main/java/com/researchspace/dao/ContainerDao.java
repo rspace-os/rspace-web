@@ -73,4 +73,16 @@ public interface ContainerDao extends GenericDao<Container, Long> {
    * page's containers, so that a barcode batch does not also load off-page containers.
    */
   void loadBarcodes(Collection<Container> containers);
+
+  /**
+   * Reloads the record's current state under its row lock, keeping the session's instance; see
+   * {@code InventoryDaoHibernate#refreshForUpdate}.
+   */
+  void refreshForUpdate(Container record);
+
+  /**
+   * Locks the rows of these records, in id order, until the transaction ends; see {@code
+   * InventoryDaoHibernate#lockRowsInIdOrder}.
+   */
+  void lockRowsInIdOrder(Collection<Long> ids);
 }
