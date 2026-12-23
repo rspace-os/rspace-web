@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.w3c.dom.Element;
@@ -32,14 +31,11 @@ class HtmlImageResolverTest {
   @Mock private LayoutContext layoutContext;
   @Mock private BlockBox blockBox;
 
-  @InjectMocks private HtmlImageResolver resolver;
-
   // RSDEV-1014: chemistry images exported with width="90%" overflowed the PDF page
   @Test
   void scalesRetrievedImageToCssWidthKeepingAspectRatio() throws Exception {
     ExportToFileConfig config = new ExportToFileConfig();
-    resolver.setExportConfig(config);
-    resolver.setDotsPerPixel(1);
+    HtmlImageResolver resolver = new HtmlImageResolver(imageRetrieverHelper, null, 1, config);
     when(blockBox.getElement()).thenReturn(img(SRC));
     when(imageRetrieverHelper.retrieveImage(SRC, config))
         .thenReturn(new RetrievedImage(png(400, 200), false));
@@ -67,8 +63,8 @@ class HtmlImageResolverTest {
       throws IOException, ParserConfigurationException {
     String src = "/image/getAnnotation/5/1";
     ExportToFileConfig config = new ExportToFileConfig();
-    resolver.setExportConfig(config);
-    resolver.setDotsPerPixel(DOTS_PER_PIXEL);
+    HtmlImageResolver resolver =
+        new HtmlImageResolver(imageRetrieverHelper, null, DOTS_PER_PIXEL, config);
     when(blockBox.getElement()).thenReturn(img(src));
     when(imageRetrieverHelper.retrieveImage(src, config))
         .thenReturn(
