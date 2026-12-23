@@ -7,7 +7,7 @@
 		$("#"+fielID).select2();
 	});
 </script>
-<tr id="field_${field.id}" name="picklist" class="field">
+<tr id="field_${field.id}" name="picklist" class="field"<%@ include file="fieldDisplayAttributes.jspf" %>>
 	<td class="field-value">
 		<div id="theRadio" style="position:relative;">
 			<table>
@@ -27,7 +27,11 @@
 				</tr>
 				<tr>
 					<td class="field-value-inner" style="font-size: 100%">
-						<select id="${field.id}" class="formPickList ${field.id}" style="width: 80%" name="items" onchange="checkAndMarkField(this)" >
+						<%-- Unless the stored answer is one of the options (it may be empty, or an option since removed), the select shows an empty placeholder, not the first option: no option looks chosen while display rules still read the stored answer, and picking the first option fires a change. select2 reads data-placeholder and leaves the placeholder out of the dropdown. Both sides of eq are escaped alike, as for the selected option below. --%>
+						<c:set var="storedAnswerIsOption" value="${false}"/>
+						<c:forEach var="radioItem" items="${field.radioOptionAsList}"><c:if test="${field.fieldData eq radioItem}"><c:set var="storedAnswerIsOption" value="${true}"/></c:if></c:forEach>
+						<select id="${field.id}" class="formPickList ${field.id}" style="width: 80%" name="items" onchange="checkAndMarkField(this)"<c:if test="${not storedAnswerIsOption}"> data-placeholder="<spring:message code='form.field.picklistPlaceholder' htmlEscape='true'/>"</c:if>>
+							<c:if test="${not storedAnswerIsOption}"><option value="" selected></option></c:if>
 							<c:forEach var="radioItem" items="${field.radioOptionAsList}">
 								<option class= 'radioLi ${field.id}'
 								value="${radioItem}"
