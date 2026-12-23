@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.core.util.ISearchResults;
+import com.researchspace.core.util.SortOrder;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.EcatImage;
 import com.researchspace.model.PaginationCriteria;
@@ -16,21 +17,29 @@ import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.IllegalAddChildOperation;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.RecordFactory;
+import com.researchspace.model.record.RecordToFolder;
 import com.researchspace.model.record.StructuredDocument;
+import com.researchspace.model.sort.DeletedRecordSort;
+import com.researchspace.service.AuditManager;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.hibernate.Session;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.orm.hibernate5.SessionHolder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.DefaultTransactionDefinition;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * This test class is outside of the Spring tests transaction environment. This is because auditing
@@ -48,6 +57,7 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
   private @Autowired AuditDao dao;
   private @Autowired FormDao formDao;
   private @Autowired RecordDao recordDao;
+  private @Autowired AuditManager auditMgr;
 
   private RecordFactory recordFactory = new RecordFactory();
   private User user;
@@ -72,6 +82,7 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
 
     openTransaction();
     int initDocs = dao.getRecordsToArchive(1).size();
+    int initDocsBeyondTwo = dao.getRecordsToArchive(2).size();
     commitTransaction();
 
     StructuredDocument[] sdocs = createNDocuments(4);
@@ -81,7 +92,8 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
         () -> {
           Collection<BaseRecord> test1 = dao.getRecordsToArchive(2);
           assertTrue(test1.size() > 0);
-          assertEquals(8, test1.size()); // 4 records * 2 modifications to archive
+          // 4 records * 2 modifications to archive
+          assertEquals(initDocsBeyondTwo + 8, test1.size());
 
           Collection<BaseRecord> test2 = dao.getRecordsToArchive(1);
           assertEquals(
@@ -332,5 +344,246 @@ public class AuditDaoIT extends RealTransactionSpringTestBase {
   public static TransactionStatus openTransaction(PlatformTransactionManager txMgr) {
     return txMgr.getTransaction(
         new DefaultTransactionDefinition(TransactionDefinition.PROPAGATION_REQUIRED));
+  }
+
+  @Test
+  public void trashExcludesContentsOfDeletedFoldersIncludingNested() throws Exception {
+    Folder root = getRootFolderForUser(user);
+    Folder folderA = createSubFolder(root, "A", user);
+    recordMgr.createBasicDocument(folderA.getId(), user);
+    Folder folderB = createSubFolder(folderA, "B", user);
+    recordMgr.createBasicDocument(folderB.getId(), user);
+    StructuredDocument topLevelDoc = recordMgr.createBasicDocument(root.getId(), user);
+
+    recordDeletionMgr.deleteFolder(root.getId(), folderA.getId(), user);
+    recordDeletionMgr.deleteRecord(root.getId(), topLevelDoc.getId(), user);
+
+    doInTransaction(
+        () -> {
+          ISearchResults<AuditedRecord> trash =
+              dao.getRestorableDeletedRecords(user, null, createDefaultPagCrit());
+          assertEquals(2, trash.getTotalHits().intValue());
+          assertEquals(Set.of(folderA.getId(), topLevelDoc.getId()), recordIds(trash));
+        });
+  }
+
+  @Test
+  public void trashAfterRestoringFolderListsLaterDeletedChild() throws Exception {
+    Folder root = getRootFolderForUser(user);
+    Folder folderA = createSubFolder(root, "A", user);
+    StructuredDocument childDoc = recordMgr.createBasicDocument(folderA.getId(), user);
+
+    recordDeletionMgr.deleteFolder(root.getId(), folderA.getId(), user);
+    auditMgr.fullRestore(folderA.getId(), user);
+    recordDeletionMgr.deleteRecord(folderA.getId(), childDoc.getId(), user);
+
+    doInTransaction(
+        () -> {
+          ISearchResults<AuditedRecord> trash =
+              dao.getRestorableDeletedRecords(user, "", createDefaultPagCrit());
+          assertEquals(1, trash.getTotalHits().intValue());
+          assertEquals(Set.of(childDoc.getId()), recordIds(trash));
+        });
+  }
+
+  @Test
+  public void trashKeepsDeletedEdgeInFolderDeletedByAnotherOwner() throws Exception {
+    StructuredDocument doc =
+        recordMgr.createBasicDocument(getRootFolderForUser(user).getId(), user);
+    User otherOwner = createInitAndLoginAnyUser();
+    Folder foreignFolder = createSubFolder(getRootFolderForUser(otherOwner), "foreign", otherOwner);
+    doInTransaction(
+        () -> {
+          Folder folder = folderDao.get(foreignFolder.getId());
+          RecordToFolder edge = folder.addChild(recordDao.get(doc.getId()), user);
+          edge.markRecordInFolderDeleted(true);
+          folder.setRecordDeleted(true);
+          folderDao.save(folder);
+        });
+
+    // only folders the listing user owns hide their contents
+    doInTransaction(
+        () -> {
+          ISearchResults<AuditedRecord> trash =
+              dao.getRestorableDeletedRecords(user, "", createDefaultPagCrit());
+          assertEquals(1, trash.getTotalHits().intValue());
+          assertEquals(Set.of(doc.getId()), recordIds(trash));
+        });
+  }
+
+  @Test
+  public void trashPagesSortedByNameContainEveryRecordOnce() throws Exception {
+    Folder root = getRootFolderForUser(user);
+    List<Long> expectedIdsByNameDesc = new ArrayList<>();
+    for (int i = 0; i < 25; i++) {
+      StructuredDocument doc = recordMgr.createBasicDocument(root.getId(), user);
+      recordMgr.renameRecord(String.format("page-doc-%02d", i), doc.getId(), user);
+      recordDeletionMgr.deleteRecord(root.getId(), doc.getId(), user);
+      expectedIdsByNameDesc.add(0, doc.getId());
+    }
+
+    List<Long> listedIds = new ArrayList<>();
+    doInTransaction(
+        () -> {
+          for (int page = 0; page < 3; page++) {
+            PaginationCriteria<AuditedRecord> pgCrit = createDefaultPagCrit();
+            pgCrit.setResultsPerPage(10);
+            pgCrit.setPageNumber((long) page);
+            pgCrit.setOrderBy("name");
+            pgCrit.setSortOrder(SortOrder.DESC);
+            ISearchResults<AuditedRecord> trash =
+                dao.getRestorableDeletedRecords(user, "page-doc", pgCrit);
+            assertEquals(25, trash.getTotalHits().intValue());
+            trash.getResults().forEach(r -> listedIds.add(r.getRecord().getId()));
+          }
+        });
+    assertEquals(expectedIdsByNameDesc, listedIds);
+  }
+
+  @Test
+  public void trashZeroSizedPageReturnsNoRowsAndTheExactTotal() throws Exception {
+    Folder root = getRootFolderForUser(user);
+    for (int i = 0; i < 3; i++) {
+      StructuredDocument doc = recordMgr.createBasicDocument(root.getId(), user);
+      recordDeletionMgr.deleteRecord(root.getId(), doc.getId(), user);
+    }
+
+    doInTransaction(
+        () -> {
+          PaginationCriteria<AuditedRecord> pgCrit = createDefaultPagCrit();
+          pgCrit.setResultsPerPage(0);
+          ISearchResults<AuditedRecord> trash = dao.getRestorableDeletedRecords(user, "", pgCrit);
+          assertThat(trash.getResults()).isEmpty();
+          assertEquals(3, trash.getTotalHits().intValue());
+        });
+  }
+
+  @Test
+  public void trashListsWithEverySortKey() throws Exception {
+    Folder root = getRootFolderForUser(user);
+    StructuredDocument doc = recordMgr.createBasicDocument(root.getId(), user);
+    recordDeletionMgr.deleteRecord(root.getId(), doc.getId(), user);
+
+    doInTransaction(
+        () -> {
+          for (DeletedRecordSort sort : DeletedRecordSort.values()) {
+            PaginationCriteria<AuditedRecord> pgCrit = createDefaultPagCrit();
+            pgCrit.setOrderBy(sort.key());
+            assertEquals(
+                Set.of(doc.getId()),
+                recordIds(dao.getRestorableDeletedRecords(user, "", pgCrit)),
+                sort.name());
+          }
+        });
+  }
+
+  @Test
+  public void trashSearchMatchesBackslashLiterally() throws Exception {
+    Folder root = getRootFolderForUser(user);
+    StructuredDocument doc = recordMgr.createBasicDocument(root.getId(), user);
+    recordMgr.renameRecord("slashless-ab", doc.getId(), user);
+    recordDeletionMgr.deleteRecord(root.getId(), doc.getId(), user);
+
+    doInTransaction(
+        () -> {
+          PaginationCriteria<AuditedRecord> pgCrit = createDefaultPagCrit();
+          assertEquals(
+              1, dao.getRestorableDeletedRecords(user, "ab", pgCrit).getTotalHits().intValue());
+          assertEquals(
+              0, dao.getRestorableDeletedRecords(user, "a\\b", pgCrit).getTotalHits().intValue());
+        });
+  }
+
+  @Test
+  public void trashListingStaysBoundedAsDeletedHistoryGrows() throws Exception {
+    Folder root = getRootFolderForUser(user);
+    deleteFolderWithNDocuments(root, "history1", 30);
+    List<String> after30 = captureTrashPageSql(10L);
+    deleteFolderWithNDocuments(root, "history2", 30);
+    List<String> after60 = captureTrashPageSql(10L);
+    List<String> firstPage = captureTrashPageSql(0L);
+
+    // a page past the end runs only the page query and the fallback count
+    for (List<String> pastTheEnd : List.of(after30, after60)) {
+      assertThat(pastTheEnd).hasSize(2).allMatch(AuditDaoIT::isListingSql);
+      assertThat(pastTheEnd.get(0)).contains("COUNT(*) OVER ()");
+      assertThat(pastTheEnd.get(1)).contains("SELECT COUNT(rtf.id)");
+      assertThat(maxBoundParameters(pastTheEnd)).isLessThanOrEqualTo(6);
+    }
+    assertEquals(totalBoundParameters(after30), totalBoundParameters(after60));
+    // a non-empty page runs one listing statement; the rest are per-row revision fetches
+    List<String> firstPageListing =
+        firstPage.stream().filter(AuditDaoIT::isListingSql).collect(Collectors.toList());
+    assertThat(firstPageListing).hasSize(1);
+    assertThat(maxBoundParameters(firstPageListing)).isLessThanOrEqualTo(6);
+    // the exclusion must start from folder revisions, not from all of the user's audit rows
+    assertThat(firstPageListing.get(0))
+        .contains("SELECT 1 FROM Folder_AUD f STRAIGHT_JOIN BaseRecord_AUD fa");
+  }
+
+  private void deleteFolderWithNDocuments(Folder parent, String name, int n) {
+    Folder folder = createSubFolder(parent, name, user);
+    for (int i = 0; i < n; i++) {
+      recordMgr.createBasicDocument(folder.getId(), user);
+    }
+    recordDeletionMgr.deleteFolder(parent.getId(), folder.getId(), user);
+  }
+
+  /* Lists one trash page (page size 10) and returns every statement the session ran. */
+  private List<String> captureTrashPageSql(long pageNumber) throws Exception {
+    List<String> statements = new ArrayList<>();
+    Session session =
+        sessionFactory
+            .withOptions()
+            .statementInspector(
+                sql -> {
+                  statements.add(sql);
+                  return sql;
+                })
+            .openSession();
+    TransactionSynchronizationManager.bindResource(sessionFactory, new SessionHolder(session));
+    ISearchResults<AuditedRecord> trash;
+    try {
+      trash =
+          doInTransaction(
+              () -> {
+                PaginationCriteria<AuditedRecord> pgCrit = createDefaultPagCrit();
+                pgCrit.setResultsPerPage(10);
+                pgCrit.setPageNumber(pageNumber);
+                return dao.getRestorableDeletedRecords(user, "", pgCrit);
+              });
+    } finally {
+      TransactionSynchronizationManager.unbindResource(sessionFactory);
+      session.close();
+    }
+    if (pageNumber == 0) {
+      assertThat(trash.getResults()).isNotEmpty();
+    } else {
+      assertThat(trash.getResults()).isEmpty();
+    }
+    assertThat(trash.getTotalHits()).isPositive();
+    return statements;
+  }
+
+  private static boolean isListingSql(String sql) {
+    return sql.contains("FROM RecordToFolder rtf");
+  }
+
+  private static long boundParameters(String sql) {
+    return sql.chars().filter(c -> c == '?').count();
+  }
+
+  private static long maxBoundParameters(List<String> statements) {
+    return statements.stream().mapToLong(AuditDaoIT::boundParameters).max().orElse(0);
+  }
+
+  private static long totalBoundParameters(List<String> statements) {
+    return statements.stream().mapToLong(AuditDaoIT::boundParameters).sum();
+  }
+
+  private static Set<Long> recordIds(ISearchResults<AuditedRecord> results) {
+    return results.getResults().stream()
+        .map(r -> r.getRecord().getId())
+        .collect(Collectors.toSet());
   }
 }
