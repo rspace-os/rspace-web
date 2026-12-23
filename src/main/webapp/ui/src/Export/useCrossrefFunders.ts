@@ -32,6 +32,7 @@ export default function useCrossrefFunders(): {
       }>("https://api.crossref.org/funders", {
         params: searchParams,
       });
+      // Only the local suggestion list changes, so a late response cannot write into an export opened after this one.
       setCrossrefFunders(data.message.items);
     } catch (error) {
       console.error("Error retrieving funders from crossref API:", error);
