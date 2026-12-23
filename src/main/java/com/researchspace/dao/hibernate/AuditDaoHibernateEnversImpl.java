@@ -466,6 +466,7 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
             .forRevisionsOfEntity(clazz, false, false)
             .add(AuditEntity.id().eq(objectId))
             .addOrder(AuditEntity.revisionNumber().desc())
+            .setMaxResults(1)
             .getResultList();
 
     List<AuditedEntity<T>> processed = processGenericResults(results, clazz);
