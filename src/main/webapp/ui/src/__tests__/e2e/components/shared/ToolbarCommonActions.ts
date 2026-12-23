@@ -10,8 +10,9 @@ export class ToolbarCommonActions {
     this.closeLink = page
       .getByRole("link", { name: "Close", exact: true })
       .or(page.getByRole("link", { name: "Back", exact: true }));
-    this.deleteButton = page.getByRole("button", { name: "Delete" });
-    this.exportButton = page.getByRole("button", { name: "Export" });
-    this.printButton = page.getByRole("button", { name: "Print" });
+    // Exact names: notebook ribbon cards are buttons named after their entries.
+    this.deleteButton = page.getByRole("button", { name: "Delete", exact: true });
+    this.exportButton = page.getByRole("button", { name: "Export", exact: true });
+    this.printButton = page.getByRole("button", { name: "Print", exact: true });
   }
 }
