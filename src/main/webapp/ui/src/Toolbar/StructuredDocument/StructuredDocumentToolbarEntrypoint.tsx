@@ -1,8 +1,12 @@
 import Skeleton from "@mui/material/Skeleton";
 import { createRoot, type Root } from "react-dom/client";
+import { onDomReady } from "@/util/domReady";
 import I18nRoot from "../../modules/common/i18n/I18nRoot";
+import { toolbarReady } from "../toolbarReady";
 import type { ToolbarUpdate } from "../types";
 import StructuredDocumentToolbar, { type StructuredDocumentToolbarProps } from "./Toolbar";
+
+const NAMESPACES = ["common"] as const;
 
 let rootNode: Root | null = null;
 let domContainer: HTMLElement | null = null;
@@ -43,20 +47,20 @@ window.renderToolbar = (newProps?: ToolbarUpdate) => {
   };
   rootNode.render(
     // content() uses i18n.t() directly, not the hook, so I18nRoot must gate this whole render or labels freeze as raw keys.
-    <I18nRoot namespaces={["common"]} fallback={<Skeleton variant="rectangular" height={64} />}>
+    <I18nRoot namespaces={NAMESPACES} fallback={<Skeleton variant="rectangular" height={64} />}>
       <StructuredDocumentToolbar domContainer={domContainer} {...prevProps} canSign={prevProps.canSign} />
     </I18nRoot>,
   );
 };
 
 /*
- * By waiting on window load event, we give the jQuery parts of the code an
- * opportunity to set up event handlers for the ReactToolbarMounted event
- * dispatched in the toolbar's componentDidMount.
+ * Mounting at DOM ready, after the jQuery ready handlers have registered their
+ * ReactToolbarMounted listeners (see domReady), rather than waiting for every
+ * image to load.
  */
-window.addEventListener("load", () => {
+onDomReady(() => {
   const domContainer = document.getElementById("toolbar2");
   window.renderToolbar({
     canSign: domContainer?.getAttribute("data-can-sign") === "true",
   });
-});
+}, toolbarReady(NAMESPACES));
