@@ -14,7 +14,6 @@ import com.researchspace.archive.ArchiveUtils;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.service.inventory.InventoryExportManager;
-import com.researchspace.service.inventory.csvexport.CsvContentToExport;
 import com.researchspace.service.inventory.csvexport.CsvExportMode;
 import com.researchspace.service.inventory.csvexport.InventoryExportFileCreator;
 import com.researchspace.webapp.config.WebConfig;
@@ -25,12 +24,12 @@ import java.io.IOException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map.Entry;
 import java.util.stream.Collectors;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.io.FileUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.JobExecution;
@@ -113,7 +112,6 @@ public class InventoryExportApiController extends BaseApiInventoryController
     inputValidator.validate(settings, exportPostValidator, errors);
     throwBindExceptionIfErrors(errors);
 
-    CsvContentToExport csvContent = null;
     CsvExportMode exportMode = CsvExportMode.FULL;
     if (StringUtils.isNotBlank(settings.getExportMode())) {
       exportMode = CsvExportMode.valueOf(settings.getExportMode());
@@ -121,23 +119,50 @@ public class InventoryExportApiController extends BaseApiInventoryController
     boolean includeSampleContent = settings.isIncludeSubsamplesInSample();
     boolean includeContainerContent = settings.isIncludeContainerContent();
 
-    List<String> globalIdStrings = settings.getGlobalIds();
-    if (globalIdStrings != null && !globalIdStrings.isEmpty()) {
-      List<GlobalIdentifier> globalIds =
-          globalIdStrings.stream().map(GlobalIdentifier::new).collect(Collectors.toList());
-      csvContent =
-          exportManager.exportSelectedItemsAsCsvContent(
-              globalIds, exportMode, includeSampleContent, includeContainerContent, user);
-    }
+    String currentIsoDate =
+        Instant.now().truncatedTo(ChronoUnit.SECONDS).toString().replace(":", "-");
+    String filenamePrefix = "rsinventory_export_" + currentIsoDate;
 
-    List<String> usernamesToExport = settings.getUsernamesToExport();
-    if (usernamesToExport != null && !usernamesToExport.isEmpty()) {
-      csvContent =
-          exportManager.exportUserItemsAsCsvContent(
-              usernamesToExport, exportMode, includeContainerContent, user);
-    }
+    // section files are staged per request and removed once the result file is assembled
+    File assemblyFolder = exportFileCreator.createCsvArchiveAssemblyFolder();
+    File exportedFile;
+    try {
+      List<File> sections = List.of();
+      List<String> globalIdStrings = settings.getGlobalIds();
+      if (globalIdStrings != null && !globalIdStrings.isEmpty()) {
+        List<GlobalIdentifier> globalIds =
+            globalIdStrings.stream().map(GlobalIdentifier::new).collect(Collectors.toList());
+        sections =
+            exportManager.exportSelectedItemsToCsvFiles(
+                globalIds,
+                exportMode,
+                includeSampleContent,
+                includeContainerContent,
+                assemblyFolder,
+                filenamePrefix,
+                user);
+      }
 
-    File exportedFile = prepareExportFile(csvContent, settings.getResultFileType());
+      List<String> usernamesToExport = settings.getUsernamesToExport();
+      if (usernamesToExport != null && !usernamesToExport.isEmpty()) {
+        sections =
+            exportManager.exportUserItemsToCsvFiles(
+                usernamesToExport,
+                exportMode,
+                includeContainerContent,
+                assemblyFolder,
+                filenamePrefix,
+                user);
+      }
+
+      if ("SINGLE_CSV".equals(settings.getResultFileType())) {
+        exportedFile = exportFileCreator.joinSectionsIntoSingleCsv(sections);
+      } else {
+        exportedFile = exportFileCreator.zipAssemblyFolder(assemblyFolder);
+      }
+    } finally {
+      deleteAssemblyFolder(assemblyFolder);
+    }
     String exportedFileName = exportedFile.getName();
     log.info("saved exported csv to: " + exportedFile.getAbsolutePath());
 
@@ -160,27 +185,15 @@ public class InventoryExportApiController extends BaseApiInventoryController
     return job;
   }
 
-  private File prepareExportFile(CsvContentToExport csvContent, String resultFileType)
-      throws IOException {
-    if ("SINGLE_CSV".equals(resultFileType)) {
-      return exportFileCreator.saveCsvContentIntoExportFolder(
-          csvContent.getCombinedContent(), null, null);
+  private void deleteAssemblyFolder(File assemblyFolder) {
+    try {
+      FileUtils.deleteDirectory(assemblyFolder);
+    } catch (IOException e) {
+      log.warn(
+          "Could not delete inventory export assembly folder {}",
+          assemblyFolder.getAbsolutePath(),
+          e);
     }
-    return exportAndZipCsvContent(csvContent);
-  }
-
-  private File exportAndZipCsvContent(CsvContentToExport csvContent) throws IOException {
-
-    String currentIsoDate =
-        Instant.now().truncatedTo(ChronoUnit.SECONDS).toString().replace(":", "-");
-    String filenamePrefix = "rsinventory_export_" + currentIsoDate;
-
-    File assemblyFolder = exportFileCreator.createCsvArchiveAssemblyFolder();
-    for (Entry<String, String> entry : csvContent.getNamesAndContentMap().entrySet()) {
-      exportFileCreator.saveCsvContentIntoExportFolder(
-          entry.getValue(), filenamePrefix + "_" + entry.getKey() + ".csv", assemblyFolder);
-    }
-    return exportFileCreator.zipAssemblyFolder(assemblyFolder);
   }
 
   private ApiExportJobResult getApiExportJobResult(ApiJob job, String fileName, String csumId) {

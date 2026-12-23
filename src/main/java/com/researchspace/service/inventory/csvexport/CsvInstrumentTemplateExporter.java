@@ -27,9 +27,14 @@ public class CsvInstrumentTemplateExporter extends CsvInstrumentExporter {
     return String.format("%s (%s)", sf.getName(), sf.getType());
   }
 
-  public OutputStream getCsvCommentFragmentForInstrumentTemplates(
-      ExportScope selection, CsvExportMode exportMode, User user) throws IOException {
-    return getCsvCommentFragment(
-        ExportedContentType.INSTRUMENT_TEMPLATES.toString(), selection, exportMode, user);
+  public void writeCsvCommentFragmentForInstrumentTemplates(
+      ExportScope selection, CsvExportMode exportMode, User user, OutputStream outputStream)
+      throws IOException {
+    writeCsvCommentFragment(
+        ExportedContentType.INSTRUMENT_TEMPLATES.toString(),
+        selection,
+        exportMode,
+        user,
+        outputStream);
   }
 }

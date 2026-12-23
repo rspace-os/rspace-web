@@ -14,10 +14,16 @@ import com.researchspace.model.units.QuantityInfo;
 import com.researchspace.model.units.RSUnitDef;
 import com.researchspace.testutils.SpringTransactionalTest;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -26,6 +32,31 @@ public class CsvSubSampleExporterTest extends SpringTransactionalTest {
   @Autowired private CsvSubSampleExporter subSampleExporter;
 
   private User testUser = new User("testUser");
+
+  @TempDir private Path tempDir;
+
+  /**
+   * Each CSV line is written through its own unclosed {@code SequenceWriter}, so the last row only
+   * reaches a file if every write flushes through to the stream.
+   */
+  @Test
+  public void lineSurvivesStreamClose() throws IOException {
+    SubSample first = new SubSample();
+    first.setId(7L);
+    first.setName("first row");
+    SubSample last = new SubSample();
+    last.setId(8L);
+    last.setName("last row");
+    File file = tempDir.resolve("subSamples.csv").toFile();
+
+    try (OutputStream out = InventoryExportFileCreator.openCsvOutputStream(file)) {
+      subSampleExporter.writeCsvFragmentForSubSamples(
+          List.of(first, last), CsvExportMode.COMPACT, out);
+    }
+
+    String written = Files.readString(file.toPath(), StandardCharsets.UTF_8);
+    assertThat(written).endsWith("SS8,last row,,,,,,,\n");
+  }
 
   @Test
   public void exportSubSamplesToCsv() throws IOException {
@@ -95,10 +126,12 @@ public class CsvSubSampleExporterTest extends SpringTransactionalTest {
         "SS6,testName2,,testOwner2,,,,25 g,,#N/A,#N/A,test data 2,313.13\n";
     assertEquals(expectedSubSample2Line, csvLineForSubSample);
 
+    CsvExportMode fullMode = exportMode;
     String csvFragmentForSubSamples =
-        subSampleExporter
-            .getCsvFragmentForSubSamples(List.of(testSubSample, testSubSample2), exportMode)
-            .toString();
+        CsvTestOutput.write(
+            out ->
+                subSampleExporter.writeCsvFragmentForSubSamples(
+                    List.of(testSubSample, testSubSample2), fullMode, out));
     assertEquals(
         expectedColumnNamesLine + expectedSubSampleLine + expectedSubSample2Line,
         csvFragmentForSubSamples);
@@ -130,10 +163,12 @@ public class CsvSubSampleExporterTest extends SpringTransactionalTest {
     expectedSubSample2Line = "SS6,testName2,,testOwner2,,,,25 g,\n";
     assertEquals(expectedSubSample2Line, csvLineForSubSample);
 
+    CsvExportMode compactMode = exportMode;
     csvFragmentForSubSamples =
-        subSampleExporter
-            .getCsvFragmentForSubSamples(List.of(testSubSample, testSubSample2), exportMode)
-            .toString();
+        CsvTestOutput.write(
+            out ->
+                subSampleExporter.writeCsvFragmentForSubSamples(
+                    List.of(testSubSample, testSubSample2), compactMode, out));
     assertEquals(
         expectedColumnNamesLine + expectedSubSampleLine + expectedSubSample2Line,
         csvFragmentForSubSamples);
@@ -174,9 +209,10 @@ public class CsvSubSampleExporterTest extends SpringTransactionalTest {
   @Test
   public void checkSubSampleExportComment() throws IOException {
     String csvComment =
-        subSampleExporter
-            .getCsvCommentFragmentForSubSamples(ExportScope.SELECTION, CsvExportMode.FULL, testUser)
-            .toString();
+        CsvTestOutput.write(
+            out ->
+                subSampleExporter.writeCsvCommentFragmentForSubSamples(
+                    ExportScope.SELECTION, CsvExportMode.FULL, testUser, out));
     assertThat(csvComment)
         .as(csvComment)
         .startsWith("# " + subSampleExporter.getCsvCommentHeader());

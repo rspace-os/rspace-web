@@ -5,7 +5,6 @@ import com.researchspace.archive.ExportScope;
 import com.researchspace.model.User;
 import com.researchspace.model.elninventory.ListOfMaterials;
 import com.researchspace.model.elninventory.MaterialUsage;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -88,10 +87,9 @@ public class CsvListOfMaterialsExporter extends InventoryItemCsvExporter {
     }
   }
 
-  public OutputStream getCsvFragmentForListsOfMaterials(List<ListOfMaterials> loms)
-      throws IOException {
+  public void writeCsvFragmentForListsOfMaterials(
+      List<ListOfMaterials> loms, OutputStream outputStream) throws IOException {
     CsvMapper mapper = getCsvMapper();
-    OutputStream outputStream = new ByteArrayOutputStream();
     if (!loms.isEmpty()) {
       writeLomCsvHeaderIntoOutput(mapper, outputStream);
       for (ListOfMaterials lom : loms) {
@@ -100,12 +98,16 @@ public class CsvListOfMaterialsExporter extends InventoryItemCsvExporter {
         }
       }
     }
-    return outputStream;
   }
 
-  public OutputStream getCsvCommentFragmentForLom(
-      ExportScope selection, CsvExportMode exportMode, User user) throws IOException {
-    return getCsvCommentFragment(
-        ExportedContentType.LIST_OF_MATERIALS.toString(), selection, exportMode, user);
+  public void writeCsvCommentFragmentForLom(
+      ExportScope selection, CsvExportMode exportMode, User user, OutputStream outputStream)
+      throws IOException {
+    writeCsvCommentFragment(
+        ExportedContentType.LIST_OF_MATERIALS.toString(),
+        selection,
+        exportMode,
+        user,
+        outputStream);
   }
 }

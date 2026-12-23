@@ -82,7 +82,8 @@ public class CsvListOfMaterialsExporterTest extends SpringTransactionalTest {
     assertEquals(expectedMaterialUsageLine2, csvLineForMaterialUsage);
 
     String csvFragmentForListOfMaterials =
-        lomExporter.getCsvFragmentForListsOfMaterials(List.of(testLom)).toString();
+        CsvTestOutput.write(
+            out -> lomExporter.writeCsvFragmentForListsOfMaterials(List.of(testLom), out));
     assertEquals(
         expectedColumnNamesLine + expectedMaterialUsageLine + expectedMaterialUsageLine2,
         csvFragmentForListOfMaterials);
@@ -92,9 +93,10 @@ public class CsvListOfMaterialsExporterTest extends SpringTransactionalTest {
   public void checkLomExportComment() throws IOException {
     User user = TestFactory.createAnyUser("testExportUser");
     String csvComment =
-        lomExporter
-            .getCsvCommentFragmentForLom(ExportScope.SELECTION, CsvExportMode.COMPACT, user)
-            .toString();
+        CsvTestOutput.write(
+            out ->
+                lomExporter.writeCsvCommentFragmentForLom(
+                    ExportScope.SELECTION, CsvExportMode.COMPACT, user, out));
     assertThat(csvComment).as(csvComment).startsWith("# " + lomExporter.getCsvCommentHeader());
     assertThat(csvComment).as(csvComment).contains("# Exported content: LIST_OF_MATERIALS");
     assertThat(csvComment).as(csvComment).contains("# Export scope: SELECTION");
