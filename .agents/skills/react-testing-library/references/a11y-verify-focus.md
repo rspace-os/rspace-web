@@ -16,7 +16,7 @@ test('focuses first input when modal opens', async () => {
   const user = userEvent.setup()
   render(<ModalTrigger />)
 
-  await user.click(screen.getByRole('button', { name: /open form/i }))
+  await user.click(screen.getByRole('button', { name: 'Open form' }))
 
   expect(screen.getByLabelText('Name')).toHaveFocus()
 })
@@ -50,7 +50,7 @@ test('returns focus to trigger when modal closes', async () => {
   const user = userEvent.setup()
   render(<ModalWithTrigger />)
 
-  const trigger = screen.getByRole('button', { name: /open/i })
+  const trigger = screen.getByRole('button', { name: 'Open' })
   await user.click(trigger)
   await user.keyboard('{Escape}')
 

@@ -53,7 +53,7 @@ export class ComponentPage {
   readonly table: Locator = page.getByRole("grid");
 
   get submit(): Locator {
-    return page.getByRole("button", { name: /submit/i });
+    return page.getByRole("button", { name: "Submit" });
   }
 
   async submitForm(): Promise<void> {
@@ -121,7 +121,7 @@ document/page divs, the TinyMCE contenteditable iframe body.
   `<svg role="img"><title>...</title></svg>`) and query `getByRole("img", {
   name })`. This is a real component fix, not just a test change.
 - **MUI `Select` inside `FormField`.** Give it an accessible name through
-  `SelectDisplayProps`; query by role and name, as required by `AGENTS.md`.
+  `SelectDisplayProps`; query by role and name.
 - **MUI DataGrid ARIA.** Data rows contain `gridcell`s, the header row contains
   `columnheader`s; select data rows with
   `getByRole("row").filter({ has: page.getByRole("gridcell") })`. A cell's

@@ -1,6 +1,6 @@
 package com.researchspace.api.v1.model;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.researchspace.api.v1.model.ApiSearchTerm.QueryTypeEnum;
 import org.junit.jupiter.api.Test;

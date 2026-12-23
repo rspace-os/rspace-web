@@ -91,7 +91,7 @@ For Java debugging, attach to the JDWP port from `ps`; see README "Debugging".
 
 ## Verify in the browser
 
-Use the URL from `ps`. Follow `AGENTS.md` runtime verification requirements:
+Use the URL from `ps`. Runtime verification requirements:
 Playwright MCP for repeatable flows and accessibility snapshots, Chrome DevTools
 MCP for console/network errors, layout/reflow, performance, and Lighthouse.
 Cover happy paths and likely regressions, including accessibility and responsive

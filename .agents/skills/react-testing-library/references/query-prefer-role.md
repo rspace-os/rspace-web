@@ -23,7 +23,7 @@ const button = screen.getByTestId('submit-button')
 ```tsx
 render(<button className="submit-btn">Submit</button>)
 
-const button = screen.getByRole('button', { name: /submit/i })
+const button = screen.getByRole('button', { name: 'Submit' })
 // Tests what users actually see and interact with
 ```
 

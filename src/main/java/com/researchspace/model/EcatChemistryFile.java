@@ -3,9 +3,11 @@ package com.researchspace.model;
 import com.researchspace.model.record.DOCUMENT_CATEGORIES;
 import com.researchspace.model.record.ImportOverride;
 import com.researchspace.model.record.RecordInformation;
-import jakarta.persistence.*;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Lob;
+import jakarta.persistence.Transient;
 import java.io.Serializable;
-import lombok.*;
+import lombok.NoArgsConstructor;
 import org.hibernate.envers.Audited;
 import org.hibernate.search.mapper.pojo.mapping.definition.annotation.Indexed;
 

@@ -26,10 +26,42 @@
       "lineWidth": 120
     }
   },
+  "plugins": [
+    {
+      "path": "./biome-plugins/e2e-locators.grit",
+      "includes": [
+        "src/__tests__/e2e/**/*.ts",
+        "!src/__tests__/e2e/mockServer.ts",
+        "src/**/*.e2e.ts",
+        "src/modules/**/__tests__/pageObjects/**/*.ts"
+      ]
+    },
+    {
+      "path": "./biome-plugins/playwright-spec-suffix.grit",
+      // Last match wins: e2e-tree *.spec files are run by neither Vitest nor Playwright.
+      "includes": [
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "!src/**/*.test.ts",
+        "!src/**/*.test.tsx",
+        "!src/**/*.spec.ts",
+        "!src/**/*.spec.tsx",
+        "src/__tests__/e2e/**/*.spec.ts",
+        "src/__tests__/e2e/**/*.spec.tsx",
+        "!src/**/*.e2e.ts",
+        "!src/**/*.api.spec.ts",
+        "!src/__tests__/e2e/auth.setup.ts"
+      ]
+    }
+  ],
   "linter": {
     "enabled": true,
     "rules": {
       "preset": "recommended",
+      "performance": {
+        "noBarrelFile": "error",
+        "noReExportAll": "error"
+      },
       "style": {
         "noJsxLiterals": "error",
         "noRestrictedImports": {

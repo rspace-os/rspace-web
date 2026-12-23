@@ -4,7 +4,8 @@ import { useState } from "react";
 import { describe, expect, test } from "vitest";
 import i18n from "@/modules/common/i18n";
 import type { Secret } from "@/util/secret";
-import SecretField, { secretAfterSave } from "../SecretField";
+import { secretAfterSave } from "@/util/secret";
+import SecretField from "../SecretField";
 
 function Harness({ initial, clearable }: { initial: Secret; clearable?: boolean }) {
   const [value, setValue] = useState<Secret>(initial);
