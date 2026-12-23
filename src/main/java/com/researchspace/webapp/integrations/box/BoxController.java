@@ -14,16 +14,16 @@ import com.researchspace.webapp.integrations.helper.OauthAuthorizationError;
 import com.researchspace.webapp.integrations.helper.OauthAuthorizationError.OauthAuthorizationErrorBuilder;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.OutputStream;
-import java.util.Collection;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -131,7 +131,10 @@ public class BoxController {
     return new AjaxReturnObject<>(boxFileInfo, null);
   }
 
-  /** downloads file version from box server and redirects stream to response. */
+  /**
+   * Streams the requested Box file version to the response. Bytes and Content-Length come from the
+   * same resolved version, so a newer upload between the two Box calls cannot mix them.
+   */
   @GetMapping("/downloadBoxFile")
   @ResponseBody
   public void downloadBoxFile(
@@ -148,46 +151,73 @@ public class BoxController {
       return;
     }
 
-    ByteArrayOutputStream stream = new ByteArrayOutputStream();
+    BoxFileVersion version;
+    long size;
     try {
       Info info = boxConnector.getBoxFileInfo(apiConnection, boxId);
-
       if (info.getVersion().getID().equals(boxVersionID)) {
-        info.getResource().download(stream);
+        version = info.getVersion();
+        // the file_version field of a file's info has no size; the file's size is that version's
+        size = info.getSize();
       } else {
-        Collection<BoxFileVersion> versions =
-            boxConnector.getBoxFileVersionHistory(info.getResource());
-        BoxFileVersion versionToDownload = null;
-        for (BoxFileVersion ver : versions) {
-          if (ver.getVersionID().equals(boxVersionID)) {
-            versionToDownload = ver;
-            break;
-          }
-        }
-        if (versionToDownload == null) {
-          log.warn("no file found with id: %s and versionID: %s", boxId, boxVersionID);
+        version = findVersion(info, boxVersionID);
+        if (version == null) {
+          log.warn("No Box file found with id {} and version id {}", boxId, boxVersionID);
+          response.getWriter().print(messages.getMessage("apps.box.errors.download"));
           return;
         }
-        versionToDownload.download(stream);
+        size = version.getSize();
       }
     } catch (BoxAPIException bae) {
-      log.warn("exception on file download attempt", bae);
-    } finally {
-      stream.close();
-    }
-
-    if (stream.size() == 0) {
-      response.getWriter().print(messages.getMessage("apps.box.errors.download"));
-      resetBoxApiConnection(session);
+      log.warn("Could not resolve Box file {} version {} for download", boxId, boxVersionID, bae);
+      printDownloadErrorAndResetConnection(session, response);
       return;
     }
 
-    byte[] byteArray = stream.toByteArray();
     ResponseHeaders.setContentTypeAndPreventSniffing(response, "application/octet-stream");
-    response.setContentLength((int) byteArray.length);
-    response.setHeader("Content-Disposition", String.format("attachment; filename=\"%s\"", name));
-    OutputStream outStream = response.getOutputStream();
-    outStream.write(byteArray);
+    response.setContentLengthLong(size);
+    response.setHeader(
+        HttpHeaders.CONTENT_DISPOSITION,
+        ContentDisposition.attachment().filename(name, StandardCharsets.UTF_8).build().toString());
+    try {
+      boxConnector.downloadFileVersion(version, response.getOutputStream());
+    } catch (BoxConnector.FileNotReadyException notReady) {
+      // nothing was written, and the Box session is fine; the message asks the user to try again
+      log.warn("Box file {} version {} is not ready for download yet", boxId, boxVersionID);
+      response.reset();
+      if (notReady.getRetryAfter() != null) {
+        response.setHeader(HttpHeaders.RETRY_AFTER, notReady.getRetryAfter());
+      }
+      response.getWriter().print(messages.getMessage("apps.box.errors.download"));
+    } catch (BoxAPIException bae) {
+      if (response.isCommitted()) {
+        // also reached when the client aborts, which says nothing about the Box session
+        log.warn(
+            "Box download of file {} version {} failed after the response was committed",
+            boxId,
+            boxVersionID,
+            bae);
+        return;
+      }
+      log.warn("Box download of file {} version {} failed", boxId, boxVersionID, bae);
+      response.reset();
+      printDownloadErrorAndResetConnection(session, response);
+    }
+  }
+
+  private BoxFileVersion findVersion(Info info, String boxVersionID) {
+    for (BoxFileVersion ver : boxConnector.getBoxFileVersionHistory(info.getResource())) {
+      if (ver.getVersionID().equals(boxVersionID)) {
+        return ver;
+      }
+    }
+    return null;
+  }
+
+  private void printDownloadErrorAndResetConnection(
+      HttpSession session, HttpServletResponse response) throws IOException {
+    response.getWriter().print(messages.getMessage("apps.box.errors.download"));
+    resetBoxApiConnection(session);
   }
 
   @RequestMapping(value = "/redirect_uri", method = RequestMethod.GET)
