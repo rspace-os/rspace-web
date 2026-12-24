@@ -8,7 +8,6 @@ import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.dmps.DMPSource;
-import com.researchspace.model.dmps.DMPUser;
 import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.model.dmps.argos.ArgosDMP;
 import com.researchspace.model.dmps.argos.ArgosDMPListing;
@@ -161,15 +160,10 @@ public class ArgosDMPProvider {
 
     DmpDto dmpDto =
         new DmpDto(planId.toString(), dmpDetails.getLabel(), DMPSource.ARGOS, null, null);
-    DMPUser dmpUser =
-        dmpManager.findByDmpId(dmpDto.getDmpId(), user).orElse(new DMPUser(user, dmpDto));
-    dmpUser.adoptSourceIfUnknown(DMPSource.ARGOS);
-    if (file != null) {
-      dmpUser.setDmpDownloadFile(file);
-    } else {
+    if (file == null) {
       log.warn("Unexpected null DMP File - did download work?");
     }
-    dmpManager.save(dmpUser);
+    dmpManager.saveImportedPlan(user, dmpDto, file);
 
     return Boolean.TRUE;
   }
