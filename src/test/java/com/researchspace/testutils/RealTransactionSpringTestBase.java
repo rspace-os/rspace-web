@@ -100,6 +100,8 @@ import org.springframework.test.context.jdbc.SqlScriptsTestExecutionListener;
 import org.springframework.test.context.support.DependencyInjectionTestExecutionListener;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.ui.ExtendedModelMap;
 import org.springframework.ui.Model;
 import org.springframework.web.multipart.MultipartFile;
@@ -1200,8 +1202,16 @@ public class RealTransactionSpringTestBase extends BaseManagerTestCaseBase
    * Runs one SQL write through JDBC and commits it. Pooled connections do not autocommit, so a bare
    * JdbcTemplate write outside a transaction is rolled back when its connection returns.
    */
-  protected int jdbcUpdateInTransaction(String sql, Object... args) throws Exception {
-    return doInTransaction(() -> new JdbcTemplate(dataSource).update(sql, args));
+  protected int jdbcUpdateInTransaction(String sql, Object... args) {
+    return inJdbcTransaction(status -> new JdbcTemplate(dataSource).update(sql, args));
+  }
+
+  /**
+   * Runs JDBC work in a transaction that commits, or rolls back and releases its connection if the
+   * work throws.
+   */
+  protected <T> T inJdbcTransaction(TransactionCallback<T> work) {
+    return new TransactionTemplate(getTxMger()).execute(work);
   }
 
   /**

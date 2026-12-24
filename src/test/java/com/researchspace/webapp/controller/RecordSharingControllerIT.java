@@ -58,7 +58,7 @@ public class RecordSharingControllerIT extends RealTransactionSpringTestBase {
   @AfterEach
   public void tearDown() throws Exception {
     super.tearDown();
-    doInTransaction(() -> JdbcTestUtils.deleteFromTables(jdbcTemplate, "RecordGroupSharing"));
+    inJdbcTransaction(status -> JdbcTestUtils.deleteFromTables(jdbcTemplate, "RecordGroupSharing"));
   }
 
   @Test
