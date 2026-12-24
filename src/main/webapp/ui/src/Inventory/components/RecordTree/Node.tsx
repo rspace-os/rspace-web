@@ -11,6 +11,7 @@ import RecordTypeIcon from "../../../components/RecordTypeIcon";
 import SearchContext from "../../../stores/contexts/Search";
 import type { InventoryRecord } from "../../../stores/definitions/InventoryRecord";
 import { match } from "../../../util/Util";
+import { useShowRightPanel } from "../Layout/Layout2x1";
 import NameWithBadge from "../NameWithBadge";
 import NavigateToNode from "./NavigateToNode";
 
@@ -21,6 +22,7 @@ type TreeNodeArgs = {
 export default function TreeNode({ node }: TreeNodeArgs): React.ReactNode {
   const { t } = useTranslation("inventory");
   const { search } = useContext(SearchContext);
+  const showRightPanel = useShowRightPanel();
   const theme = useTheme();
 
   useEffect(() => {
@@ -63,9 +65,14 @@ export default function TreeNode({ node }: TreeNodeArgs): React.ReactNode {
           itemId={node.globalId || ""}
           disableSelection={search.alwaysFilterOut(node)}
           onKeyDown={(event) => {
-            // The tree ignores Space on a selection-disabled row, so the browser would scroll the panel.
-            if (event.key === " " && event.target === event.currentTarget && search.alwaysFilterOut(node)) {
-              event.preventDefault();
+            if (event.target !== event.currentTarget) return;
+            if (search.alwaysFilterOut(node)) {
+              // The tree ignores Space on a selection-disabled row, so the browser would scroll the panel.
+              if (event.key === " ") event.preventDefault();
+              return;
+            }
+            if ((event.key === " " || event.key === "Enter") && node.globalId === search.tree.selected) {
+              showRightPanel();
             }
           }}
           label={
