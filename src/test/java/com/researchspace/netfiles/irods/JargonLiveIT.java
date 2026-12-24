@@ -37,7 +37,7 @@ import org.junit.jupiter.api.io.TempDir;
  * only when given the zone's host, so never in CI:
  *
  * <pre>
- * mvn test -Dtest=JargonLiveIT -Dfast=true -Djava-version=17 -Dirods.jargon.host=... \
+ * ./gradlew integrationTest -Dtest=JargonLiveIT -Djava-version=17 -Dirods.jargon.host=... \
  *   -Dirods.jargon.port=... -Dirods.jargon.zone=... -Dirods.jargon.user=... \
  *   -Dirods.jargon.password=... -Dirods.jargon.home=...
  * </pre>
