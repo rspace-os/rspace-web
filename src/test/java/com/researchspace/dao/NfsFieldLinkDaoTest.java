@@ -172,7 +172,7 @@ public class NfsFieldLinkDaoTest extends SpringTransactionalTest {
     NfsFileStore share = GalleryFilestoreTestUtils.createFileStore("share", u, fs);
     share.setPath("/share");
     nfsDao.saveNfsFileStore(share);
-    // SMBJ reads a first folder named like the share as the share, unless two slashes precede it
+    // a client may read a path after two slashes apart from the same path after none or one
     StructuredDocument viaRoot = documentLinking(u, root, "/share/report.txt");
     StructuredDocument viaShare = documentLinking(u, share, "/report.txt");
     List<String> path = List.of("share/report.txt");
