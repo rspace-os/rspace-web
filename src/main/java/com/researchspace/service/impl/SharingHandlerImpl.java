@@ -4,6 +4,7 @@ import com.researchspace.core.util.ListFormatUtils;
 import com.researchspace.model.AbstractUserOrGroupImpl;
 import com.researchspace.model.Group;
 import com.researchspace.model.RecordGroupSharing;
+import com.researchspace.model.Role;
 import com.researchspace.model.User;
 import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.model.audittrail.AuditTrailService;
@@ -30,6 +31,8 @@ import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.RecordManager;
 import com.researchspace.service.RecordSharingManager;
 import com.researchspace.service.SharingHandler;
+import com.researchspace.service.SystemPropertyName;
+import com.researchspace.service.SystemPropertyPermissionManager;
 import com.researchspace.service.UserManager;
 import java.util.Arrays;
 import java.util.Collections;
@@ -55,6 +58,7 @@ public class SharingHandlerImpl implements SharingHandler {
   private @Autowired RecordManager recordManager;
   private @Autowired IPermissionUtils permissionUtils;
   private @Autowired MessageSourceUtils messages;
+  private @Autowired SystemPropertyPermissionManager systemPropertyPermissionManager;
 
   @Override
   public ServiceOperationResultCollection<RecordGroupSharing, RecordGroupSharing> shareRecords(
@@ -62,6 +66,14 @@ public class SharingHandlerImpl implements SharingHandler {
 
     ServiceOperationResultCollection<RecordGroupSharing, RecordGroupSharing> rc =
         new ServiceOperationResultCollection<>();
+    // any share with the anonymous user is a publication, whether or not the request says so
+    if (sharesWithAnonymousUser(shareConfig.getValues())
+        && !systemPropertyPermissionManager.isPropertyAllowed(
+            sharer, SystemPropertyName.PUBLIC_SHARING)) {
+      rc.addException(
+          new AuthorizationException(messages.getMessage("publishIsDisabled.disabledNotice")));
+      return rc;
+    }
     for (Long id : shareConfig.getIdsToShare()) {
       try {
         ServiceOperationResult<List<RecordGroupSharing>> sharingResult =
@@ -97,6 +109,13 @@ public class SharingHandlerImpl implements SharingHandler {
       permissionUtils.notifyUserOrGroupToRefreshCache(userORGroup);
     }
     return rc;
+  }
+
+  private boolean sharesWithAnonymousUser(ShareConfigElement[] values) {
+    return Arrays.stream(values)
+        .map(ShareConfigElement::getUserId)
+        .filter(Objects::nonNull)
+        .anyMatch(userId -> userManager.get(userId).hasRole(Role.ANONYMOUS_ROLE));
   }
 
   public List<RecordGroupSharing> shareIntoSharedFolderOrNotebook(
