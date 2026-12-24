@@ -18,9 +18,15 @@ export class FakeStompClient {
   onConnect: () => void = () => {};
   onStompError: (frame: unknown) => void = () => {};
   onWebSocketClose: () => void = () => {};
+  /** Every subscription made, including those of earlier connections. */
   subscriptions: Array<Subscription> = [];
+  /** The current connection's subscriptions; a closed connection receives nothing. */
+  liveSubscriptions: Array<Subscription> = [];
   activate = vi.fn();
-  deactivate = vi.fn(() => Promise.resolve());
+  deactivate = vi.fn(() => {
+    this.liveSubscriptions = [];
+    return Promise.resolve();
+  });
 
   constructor(readonly config: { webSocketFactory: () => unknown }) {
     FakeStompClient.instances.push(this);
@@ -28,6 +34,7 @@ export class FakeStompClient {
 
   subscribe(destination: string, callback: Subscription["callback"]) {
     this.subscriptions.push({ destination, callback });
+    this.liveSubscriptions.push({ destination, callback });
     return { unsubscribe: () => {} };
   }
 
@@ -36,10 +43,11 @@ export class FakeStompClient {
   }
 
   drop() {
+    this.liveSubscriptions = [];
     this.onWebSocketClose();
   }
 
   push(body: unknown) {
-    for (const subscription of this.subscriptions) subscription.callback({ body: JSON.stringify(body) });
+    for (const subscription of this.liveSubscriptions) subscription.callback({ body: JSON.stringify(body) });
   }
 }

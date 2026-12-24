@@ -160,7 +160,9 @@ describe("notification counts store", () => {
     expect(pollRequests).toBe(0);
   });
 
-  it("subscribes again after a reconnect and takes the counts pushed then", () => {
+  it("subscribes again after a reconnect and takes the counts pushed then, once per push", () => {
+    const events = vi.fn();
+    window.addEventListener(NOTIFICATION_COUNTS_EVENT, events);
     connectNotificationCounts("7");
     const client = onlyClient();
     client.connect();
@@ -172,6 +174,74 @@ describe("notification counts store", () => {
 
     expect(client.subscriptions).toHaveLength(2);
     expect(counts()).toEqual(PUSHED);
+    expect(events).toHaveBeenCalledTimes(2);
+    window.removeEventListener(NOTIFICATION_COUNTS_EVENT, events);
+  });
+
+  it("ignores a late frame from an earlier connection of the same client", async () => {
+    const events = vi.fn();
+    connectNotificationCounts("7");
+    const client = onlyClient();
+    client.connect();
+    const staleCallback = client.subscriptions[0].callback;
+    client.drop();
+    client.connect();
+    window.addEventListener(NOTIFICATION_COUNTS_EVENT, events);
+
+    staleCallback({ body: JSON.stringify(PUSHED) });
+
+    expect(counts()).toEqual(ZERO);
+    expect(events).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_COUNTS_TIMEOUT_MS);
+    expect(pollRequests).toBe(1);
+    expect(counts()).toEqual(POLLED);
+    window.removeEventListener(NOTIFICATION_COUNTS_EVENT, events);
+  });
+
+  it("clears the counts for a new user and ignores a late frame from the replaced client", async () => {
+    const events = vi.fn();
+    connectNotificationCounts("7");
+    const oldClient = onlyClient();
+    connectWithCounts(oldClient);
+    const staleCallback = oldClient.subscriptions[0].callback;
+
+    connectNotificationCounts("8");
+    const newClient = FakeStompClient.instances[1];
+    expect(counts()).toEqual(ZERO);
+    newClient.connect();
+    window.addEventListener(NOTIFICATION_COUNTS_EVENT, events);
+
+    staleCallback({ body: JSON.stringify(PUSHED) });
+
+    expect(counts()).toEqual(ZERO);
+    expect(events).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(SUBSCRIBE_COUNTS_TIMEOUT_MS);
+    expect(pollRequests).toBe(1);
+    expect(counts()).toEqual(POLLED);
+    window.removeEventListener(NOTIFICATION_COUNTS_EVENT, events);
+  });
+
+  it("polls while the first connection never completes and stops once it does", async () => {
+    connectNotificationCounts("7");
+    const client = onlyClient();
+
+    await vi.advanceTimersByTimeAsync(FALLBACK_POLL_INTERVAL_MS);
+    expect(pollRequests).toBe(1);
+    expect(counts()).toEqual(POLLED);
+
+    connectWithCounts(client);
+    await vi.advanceTimersByTimeAsync(10 * FALLBACK_POLL_INTERVAL_MS);
+    expect(pollRequests).toBe(1);
+    expect(counts()).toEqual(PUSHED);
+  });
+
+  it("stops polling for a connection that never completed once the store is released", async () => {
+    const release = connectNotificationCounts("7");
+
+    release();
+    await vi.advanceTimersByTimeAsync(3 * FALLBACK_POLL_INTERVAL_MS);
+
+    expect(pollRequests).toBe(0);
   });
 
   it("ignores a fallback response that arrives after the socket reconnects", async () => {

@@ -6,8 +6,8 @@ import axios from "@/common/axios";
  * One page-wide store for the current user's notification, message and special-message counts.
  *
  * Counts arrive over one STOMP subscription: the server pushes the current counts when the page
- * subscribes (including after a reconnect) and after every change. While the socket is down a
- * single fallback poller asks the server once a minute. Pages that used to poll (Workspace,
+ * subscribes (including after a reconnect) and after every change. Until the first connection
+ * completes and while the socket is down, a single fallback poller asks the server once a minute. Pages that used to poll (Workspace,
  * documents, notebooks) also enable a slow keep-alive so idle tabs stay logged in.
  *
  * Every counts update is also dispatched on `window` as {@link NOTIFICATION_COUNTS_EVENT}, which the
@@ -43,6 +43,8 @@ const listeners = new Set<() => void>();
 
 let client: Client | null = null;
 let connectedUserId: string | null = null;
+// The user whose counts the snapshot holds.
+let countsUserId: string | null = null;
 let connectionUsers = 0;
 // Incremented on every connect and disconnect, so a poll response sent before either can be ignored.
 let connectionGeneration = 0;
@@ -180,6 +182,11 @@ export function connectNotificationCounts(userId: string): () => void {
   if (client === null || connectedUserId !== userId) {
     disconnect();
     connectedUserId = userId;
+    if (countsUserId !== userId) {
+      countsUserId = userId;
+      countsVersion++;
+      setSnapshot({ ...ZERO_COUNTS, connectionStatus: snapshot.connectionStatus });
+    }
     const newClient = new Client({
       // A SockJS instance cannot be reopened, so every connection attempt needs a new one.
       webSocketFactory: () => new SockJS("/ws"),
@@ -190,10 +197,15 @@ export function connectNotificationCounts(userId: string): () => void {
     });
     newClient.onConnect = () => {
       connectionGeneration++;
+      const generation = connectionGeneration;
       stopFallbackPoller();
       setConnectionStatus("connected");
       // The server replies to the subscription with the current counts.
-      newClient.subscribe(`/topic/notifications/${userId}`, handleMessage);
+      newClient.subscribe(`/topic/notifications/${userId}`, (message) => {
+        // A frame for an earlier connection or a replaced client can arrive late.
+        if (client !== newClient || generation !== connectionGeneration) return;
+        handleMessage(message);
+      });
       startSubscribeCountsTimer();
     };
     newClient.onStompError = (frame) => {
@@ -210,6 +222,8 @@ export function connectNotificationCounts(userId: string): () => void {
     client = newClient;
     setConnectionStatus("connecting");
     newClient.activate();
+    // A transport that opens but never completes the STOMP handshake neither connects nor closes.
+    startFallbackPoller();
   }
   let released = false;
   return () => {
@@ -255,6 +269,7 @@ export function resetNotificationCountsForTests(): void {
   connectionUsers = 0;
   connectionGeneration = 0;
   countsVersion = 0;
+  countsUserId = null;
   if (keepAliveTimer !== null) clearTimeout(keepAliveTimer);
   keepAliveTimer = null;
   keepAliveEnabled = false;
