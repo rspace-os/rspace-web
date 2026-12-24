@@ -15,6 +15,7 @@ $(document).ready(function() {
     $.get(createURL("/dashboard/ajax/allMessages"), function (data) {
       $(dashboardContainer).html(data);
       renderMessageListHtml();
+      syncMessagingBadge($(dashboardContainer));
     });
   });
   
@@ -25,6 +26,7 @@ $(document).ready(function() {
     $.get(createURL("/dashboard/ajax/listNotifications"), function(data){
       $(dashboardContainer).html(data);
       unescapeMessageContent();
+      syncMessagingBadge($(dashboardContainer));
     });  
   });
    
@@ -35,6 +37,7 @@ $(document).ready(function() {
     $.get(createURL(createURL("/dashboard/ajax/listMyRequests?orderBy=creationTime&sortOrder=DESC")), function(data){
       $(dashboardContainer).html(data);
       unescapeMessageContent();
+      syncMessagingBadge($(dashboardContainer));
     });  
   });
    
