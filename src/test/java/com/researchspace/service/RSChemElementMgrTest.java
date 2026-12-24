@@ -23,6 +23,8 @@ import com.researchspace.model.FileProperty;
 import com.researchspace.model.RSChemElement;
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.chemistry.ChemicalDataDTO;
+import com.researchspace.model.dtos.chemistry.ChemicalExportFormat;
+import com.researchspace.model.dtos.chemistry.ChemicalExportType;
 import com.researchspace.model.dtos.chemistry.ChemicalImageDTO;
 import com.researchspace.model.dtos.chemistry.ChemicalSearchResultsDTO;
 import com.researchspace.model.field.Field;
@@ -122,6 +124,26 @@ public class RSChemElementMgrTest {
     assertSame(image, withPreview.getImageFileProperty());
     verify(chemistryProvider, times(1)).save(saved);
     verify(chemDao, times(3)).save(saved);
+  }
+
+  @Test
+  public void updateChemImagesSavesEachElementOnce() throws Exception {
+    EcatChemistryFile chemFile = createMockChemFile();
+    RSChemElement chemElement = TestFactory.createChemElement(null, 1L);
+    byte[] image = {1, 2, 3};
+    ChemicalExportFormat format = new ChemicalExportFormat(ChemicalExportType.PNG, 10, 10, null);
+    when(chemistryProvider.exportToImage("mockChemString", "mol", format)).thenReturn(image);
+    when(chemDao.save(chemElement)).thenReturn(chemElement);
+    when(chemistryProvider.save(chemElement)).thenReturn(chemElement);
+    FileProperty imageFile = new FileProperty();
+    when(filestore.createAndSaveFileProperty(eq("chemImages"), eq(user), eq("chem_1.png"), any()))
+        .thenReturn(imageFile);
+
+    chemElementManager.updateChemImages(chemFile, List.of(chemElement), format, user);
+
+    assertSame(image, chemElement.getDataImage());
+    assertSame(imageFile, chemElement.getImageFileProperty());
+    verify(chemistryProvider, times(1)).save(chemElement);
   }
 
   @Test
