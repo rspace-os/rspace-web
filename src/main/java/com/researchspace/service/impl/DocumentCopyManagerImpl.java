@@ -11,6 +11,7 @@ import com.researchspace.files.service.FileStore;
 import com.researchspace.linkedelements.FieldContents;
 import com.researchspace.linkedelements.FieldParser;
 import com.researchspace.linkedelements.RichTextUpdater;
+import com.researchspace.model.EcatChemistryFile;
 import com.researchspace.model.EcatComment;
 import com.researchspace.model.EcatImageAnnotation;
 import com.researchspace.model.EcatMediaFile;
@@ -43,8 +44,10 @@ import com.researchspace.service.RequiresActiveLicense;
 import com.researchspace.service.StoichiometryManager;
 import com.researchspace.service.ThumbnailManager;
 import com.researchspace.service.exceptions.RecordCopyException;
+import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -60,6 +63,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @Service
 public class DocumentCopyManagerImpl implements DocumentCopyManager {
@@ -458,7 +463,8 @@ public class DocumentCopyManagerImpl implements DocumentCopyManager {
       Optional<FileInputStream> fis = fileStore.retrieve(sourceFileProperty);
       if (fis.isPresent()) {
         try {
-          fileStore.save(copyFileProperty, fis.get(), fileName, FileDuplicateStrategy.AS_NEW);
+          removeOnRollback(
+              fileStore.save(copyFileProperty, fis.get(), fileName, FileDuplicateStrategy.AS_NEW));
         } catch (IOException e) {
           log.error(
               "Could not perform copy as IOException occurred while saving FileProperty {}",
@@ -470,6 +476,9 @@ public class DocumentCopyManagerImpl implements DocumentCopyManager {
         ecatMediaFileCopy.setFileProperty(copyFileProperty);
         ecatMediaFileCopy.setSize(Long.parseLong(sourceFileProperty.getFileSize()));
         copy = recordDao.save(ecatMediaFileCopy);
+        if (copy instanceof EcatChemistryFile) {
+          copyGalleryChemElement(original.getId(), copy.getId(), user);
+        }
       } else {
         log.error(
             "Could not perform copy as could not retrieve original fileproperty {}",
@@ -479,6 +488,42 @@ public class DocumentCopyManagerImpl implements DocumentCopyManager {
       }
     }
     return copy;
+  }
+
+  /**
+   * A later failure, such as the chemistry service rejecting the copy's index entry or a later item
+   * of a folder copy failing, rolls back the copy's database rows; its stored file must go too.
+   */
+  private void removeOnRollback(URI savedFile) {
+    if (savedFile == null || !TransactionSynchronizationManager.isSynchronizationActive()) {
+      return;
+    }
+    File file = new File(savedFile);
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCompletion(int status) {
+            if (status == STATUS_ROLLED_BACK) {
+              fileStore.removeUserFilestoreFiles(List.of(file));
+            }
+          }
+        });
+  }
+
+  // the Gallery preview and Chemical Search of a chemistry file use the element linked to its id
+  private void copyGalleryChemElement(Long originalId, Long copyId, User user) {
+    List<RSChemElement> originalElements =
+        rsChemElementManager.getRSChemElementsLinkedToFile(originalId, user);
+    if (originalElements.isEmpty()) {
+      return;
+    }
+    RSChemElement copyChem = originalElements.get(0).shallowCopy();
+    copyChem.setEcatChemFileId(copyId);
+    try {
+      rsChemElementManager.save(copyChem, user);
+    } catch (IOException e) {
+      log.error("Problem saving chemical for copied chemistry file with id {}.", copyId, e);
+    }
   }
 
   private String createNewFileName(FileProperty sourceFileProperty) {
