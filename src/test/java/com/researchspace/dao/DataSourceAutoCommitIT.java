@@ -13,6 +13,7 @@ import org.apache.commons.dbcp2.BasicDataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -72,10 +73,42 @@ class DataSourceAutoCommitIT extends RealTransactionSpringTestBase {
 
   @Test
   void writeOutsideATransactionIsRolledBackWhenTheConnectionReturns() throws SQLException {
-    jdbc.update("INSERT INTO " + TABLE + " VALUES (1)");
+    long writerId =
+        jdbc.execute(
+            (ConnectionCallback<Long>)
+                connection -> {
+                  try (Statement statement = connection.createStatement()) {
+                    statement.executeUpdate("INSERT INTO " + TABLE + " VALUES (1)");
+                  }
+                  return connectionId(connection);
+                });
     assertEquals(0, countOnFreshConnection());
-    // LIFO pool: this reuses the connection that wrote, which sees the row unless rolled back
-    assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM " + TABLE, Integer.class));
+    try (Connection connection = dataSource.getConnection()) {
+      try {
+        // LIFO pool: the writer's connection sees its own row unless it was rolled back
+        assertEquals(writerId, connectionId(connection));
+        assertEquals(0, count(connection));
+      } finally {
+        // releases the probe table's metadata lock if the rollback on return regresses
+        connection.rollback();
+      }
+    }
+  }
+
+  private static long connectionId(Connection connection) throws SQLException {
+    try (Statement statement = connection.createStatement();
+        ResultSet rs = statement.executeQuery("SELECT CONNECTION_ID()")) {
+      rs.next();
+      return rs.getLong(1);
+    }
+  }
+
+  private static int count(Connection connection) throws SQLException {
+    try (Statement statement = connection.createStatement();
+        ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM " + TABLE)) {
+      rs.next();
+      return rs.getInt(1);
+    }
   }
 
   private static int serverAutoCommit(Connection connection) throws SQLException {
@@ -93,17 +126,16 @@ class DataSourceAutoCommitIT extends RealTransactionSpringTestBase {
   }
 
   private int countOnFreshConnection() throws SQLException {
-    try (Connection connection = freshConnection();
-        Statement statement = connection.createStatement();
-        ResultSet rs = statement.executeQuery("SELECT COUNT(*) FROM " + TABLE)) {
-      rs.next();
-      return rs.getInt(1);
+    try (Connection connection = freshConnection()) {
+      return count(connection);
     }
   }
 
+  /** Waits at most a few seconds for a metadata lock that a leaked pooled transaction holds. */
   private void executeOnFreshConnection(String sql) throws SQLException {
     try (Connection connection = freshConnection();
         Statement statement = connection.createStatement()) {
+      statement.execute("SET SESSION lock_wait_timeout = 5");
       statement.execute(sql);
     }
   }
