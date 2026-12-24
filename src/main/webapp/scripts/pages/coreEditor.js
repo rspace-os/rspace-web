@@ -2076,9 +2076,7 @@ function insertChemElement(ecatChemFileId, fieldId, fileName) {
         // the template is inserted into the active editor, which must still be the requested field,
         // both now and when the template arrives
         var isDestinationActive = function () {
-          var activeEditor = tinyMCE.activeEditor;
-          return !!activeEditor && !activeEditor.removed
-              && String(getFieldIdFromTextFieldId(activeEditor.id)) === String(fieldId);
+          return isFieldEditorActive(fieldId);
         };
         if (!isDestinationActive()) {
           handleChemistryInsertionFailure(fileName, result);
@@ -2105,6 +2103,16 @@ function insertChemElement(ecatChemFileId, fieldId, fileName) {
       result.reject(error);
     });
   return result;
+}
+
+/*
+ * Templates are inserted into the active editor, so an insertion for a field goes ahead only while
+ * that field's editor is still the active one.
+ */
+function isFieldEditorActive(fieldId) {
+  var activeEditor = tinyMCE.activeEditor;
+  return !!activeEditor && !activeEditor.removed
+      && String(getFieldIdFromTextFieldId(activeEditor.id)) === String(fieldId);
 }
 
 function handleChemistryInsertionFailure(fileName, result) {
