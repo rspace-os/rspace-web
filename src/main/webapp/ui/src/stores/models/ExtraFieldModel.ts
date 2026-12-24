@@ -17,8 +17,7 @@ export default class ExtraFieldModel implements ExtraField {
   type: ExtraFieldType;
   // @ts-expect-error Set by the call to setAttributes
   name: string;
-  // @ts-expect-error Set by the call to setAttributes
-  content: string;
+  content = "";
   // @ts-expect-error Set by the call to setAttributes
   editable: boolean;
   // @ts-expect-error Set by the call to setAttributes
@@ -38,8 +37,11 @@ export default class ExtraFieldModel implements ExtraField {
   fromTemplate = false;
   // Not observable: nothing renders it, and it never changes for the life of a field.
   operationFieldKey?: string | null;
+  // Not observable: fixed at load. The API omits or nulls content it has not stored.
+  readonly loadedWithoutContent: boolean;
 
   constructor(attrs: ExtraFieldAttrs, owner: InventoryBaseRecord) {
+    this.loadedWithoutContent = attrs.content == null;
     makeObservable(this, {
       type: observable,
       name: observable,
@@ -77,6 +79,7 @@ export default class ExtraFieldModel implements ExtraField {
 
   setAttributes(attrs: Record<string, unknown>) {
     Object.assign(this, attrs);
+    this.content ??= "";
   }
 
   setEditing(editing: boolean) {
@@ -126,6 +129,14 @@ export default class ExtraFieldModel implements ExtraField {
       return IsValid();
     }
     return IsInvalid(i18n.t("inventory:fields.extraFields.validation.invalidFieldType"));
+  }
+
+  /**
+   * Null leaves the stored content alone. An untouched field that loaded without content must not
+   * overwrite a value saved elsewhere, or change the field's modification details.
+   */
+  get contentForBackend(): string | null {
+    return this.loadedWithoutContent && this.content === "" ? null : this.content;
   }
 
   get hasContent(): boolean {

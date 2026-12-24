@@ -28,7 +28,7 @@ export type ExtraFieldAttrs = {
   name: string;
   lastModified: string | null;
   type: "text" | "number" | "link";
-  content: string;
+  content?: string | null;
   parentGlobalId: GlobalId | null;
   editable?: boolean;
   editing?: boolean;
@@ -99,5 +99,7 @@ export interface ExtraField {
   setInvalidInput(invalidInput: boolean): void;
 
   readonly hasContent: boolean;
+  // Content to save; null leaves the stored value unchanged.
+  readonly contentForBackend: string | null;
   readonly isValid: ValidationResult;
 }
