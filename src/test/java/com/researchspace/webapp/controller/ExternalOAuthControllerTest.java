@@ -165,10 +165,17 @@ public class ExternalOAuthControllerTest {
 
   @Test
   public void testExternalSignupUnverifiedTokenReturnsError() throws UserExistsException {
+    when(properties.isCloud()).thenReturn(true);
     when(verifier.verify(clientId, token)).thenReturn(Optional.empty());
-    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, new MockHttpServletRequest());
+    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, consentingRequest());
     assertNotNull(rc.getError());
     assertNoSignup();
+  }
+
+  private MockHttpServletRequest consentingRequest() {
+    MockHttpServletRequest request = new MockHttpServletRequest();
+    request.addParameter("termsAccepted", "true");
+    return request;
   }
 
   private void assertNoSignup() throws UserExistsException {
@@ -178,22 +185,24 @@ public class ExternalOAuthControllerTest {
 
   @Test
   public void testExternalSignupHappyCase() throws UserExistsException {
+    when(properties.isCloud()).thenReturn(true);
     ExternalProfile profile = createEXternalPRofile();
     when(verifier.verify(clientId, token)).thenReturn(Optional.of(profile));
     when(signup.getRedirect(Mockito.any(User.class))).thenReturn("redirect:/workspace");
     when(policy.saveUser(Mockito.any(User.class), Mockito.any(MockHttpServletRequest.class)))
         .thenReturn(TestFactory.createAnyUser("any"));
-    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, new MockHttpServletRequest());
+    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, consentingRequest());
     assertNotNull(rc.getData());
     verify(userEnablementUtils, times(1)).checkLicenseForUserInRole(anyInt(), any());
   }
 
   @Test
   public void externalSignupWithNoFreeEncodePermitReturnsBusyWithoutSaving() throws Exception {
+    when(properties.isCloud()).thenReturn(true);
     when(verifier.verify(clientId, token)).thenReturn(Optional.of(createEXternalPRofile()));
     assertTrue(encodeGate.tryAcquire());
 
-    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, new MockHttpServletRequest());
+    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, consentingRequest());
 
     assertNotNull(rc.getError());
     assertEquals(
@@ -206,11 +215,12 @@ public class ExternalOAuthControllerTest {
     when(signup.getRedirect(any(User.class))).thenReturn("redirect:/workspace");
     when(policy.saveUser(any(User.class), any(MockHttpServletRequest.class)))
         .thenReturn(TestFactory.createAnyUser("any"));
-    assertNotNull(signupCtrller.externalSignup(token, new MockHttpServletRequest()).getData());
+    assertNotNull(signupCtrller.externalSignup(token, consentingRequest()).getData());
   }
 
   @Test
   public void busyPostSignupLoginKeepsTheAccountAndSendsTheUserToTheLoginPage() throws Exception {
+    when(properties.isCloud()).thenReturn(true);
     when(verifier.verify(clientId, token)).thenReturn(Optional.of(createEXternalPRofile()));
     User saved = TestFactory.createAnyUser("any");
     when(policy.saveUser(any(User.class), any(MockHttpServletRequest.class))).thenReturn(saved);
@@ -218,7 +228,7 @@ public class ExternalOAuthControllerTest {
         .when(signup)
         .postUserCreate(any(), any(), any());
 
-    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, new MockHttpServletRequest());
+    AjaxReturnObject<String> rc = signupCtrller.externalSignup(token, consentingRequest());
 
     assertEquals("/login?" + SignupController.ACCOUNT_CREATED_LOGIN_BUSY_PARAM, rc.getData());
     assertNull(rc.getError());
@@ -226,16 +236,17 @@ public class ExternalOAuthControllerTest {
     verify(signup, never()).getRedirect(any());
 
     doThrow(new IllegalStateException("other")).when(signup).postUserCreate(any(), any(), any());
-    MockHttpServletRequest request = new MockHttpServletRequest();
+    MockHttpServletRequest request = consentingRequest();
     assertThrows(IllegalStateException.class, () -> signupCtrller.externalSignup(token, request));
   }
 
   @Test
   public void existingUserReleasesTheEncodePermit() throws Exception {
+    when(properties.isCloud()).thenReturn(true);
     when(verifier.verify(clientId, token)).thenReturn(Optional.of(createEXternalPRofile()));
     when(policy.saveUser(any(User.class), any(MockHttpServletRequest.class)))
         .thenThrow(new UserExistsException("exists"));
-    MockHttpServletRequest request = new MockHttpServletRequest();
+    MockHttpServletRequest request = consentingRequest();
 
     assertThrows(UserExistsException.class, () -> signupCtrller.externalSignup(token, request));
 
@@ -244,8 +255,9 @@ public class ExternalOAuthControllerTest {
 
   @Test
   public void unverifiedTokenDoesNotTakeAnEncodePermit() throws Exception {
+    when(properties.isCloud()).thenReturn(true);
     when(verifier.verify(clientId, token)).thenReturn(Optional.empty());
-    signupCtrller.externalSignup(token, new MockHttpServletRequest());
+    signupCtrller.externalSignup(token, consentingRequest());
 
     assertTrue(encodeGate.tryAcquire());
   }
