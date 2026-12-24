@@ -377,9 +377,17 @@ public abstract class InventoryRecord {
     return activeExtraFields;
   }
 
+  /**
+   * Rebuilds the cached active extra fields. A collection Hibernate has not loaded yet is left to
+   * {@link #initializeActiveListsAfterLoad()}, so the extra fields of records loaded together load
+   * in batches. Envers revision entities never run that hook and their collections report as not
+   * loaded, so on them the list is built on first read.
+   */
   public void refreshActiveExtraFields() {
     activeExtraFields = null;
-    getActiveExtraFields();
+    if (Hibernate.isInitialized(getExtraFields())) {
+      getActiveExtraFields();
+    }
   }
 
   /**
@@ -526,12 +534,15 @@ public abstract class InventoryRecord {
   }
 
   /**
-   * Builds the active attachment, barcode and identifier lists once Hibernate has loaded all
-   * records of a query, so their collections load in batches and stay readable after the session
-   * closes.
+   * Builds the active extra field, attachment, barcode and identifier lists once Hibernate has
+   * loaded all records of a query, so their collections load in batches and stay readable after the
+   * session closes.
    */
   @PostLoad
   private void initializeActiveListsAfterLoad() {
+    if (buildsActiveExtraFieldsOnLoad()) {
+      getActiveExtraFields();
+    }
     getAttachedFiles();
     if (buildsActiveBarcodesOnLoad()) {
       getActiveBarcodes();
@@ -545,6 +556,11 @@ public abstract class InventoryRecord {
    * candidate for sorting or paging leaves the barcodes of off-page records unloaded.
    */
   protected boolean buildsActiveBarcodesOnLoad() {
+    return true;
+  }
+
+  /** Whether {@link #initializeActiveListsAfterLoad()} builds the active extra fields. */
+  protected boolean buildsActiveExtraFieldsOnLoad() {
     return true;
   }
 

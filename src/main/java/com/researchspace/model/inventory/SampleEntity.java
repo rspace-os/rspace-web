@@ -273,8 +273,14 @@ public abstract class SampleEntity extends InventoryRecord
     return subSamples;
   }
 
-  public void setSubSamples(List<SubSample> subSamples) {
+  protected void setSubSamples(List<SubSample> subSamples) {
     this.subSamples = subSamples;
+    activeSubSamples = null;
+  }
+
+  /** Replaces the subsamples on an application write and updates the stored active count. */
+  public void replaceSubSamples(List<SubSample> subSamples) {
+    setSubSamples(subSamples);
     refreshActiveSubSamples();
   }
 
@@ -523,9 +529,13 @@ public abstract class SampleEntity extends InventoryRecord
 
   protected void setExtraFields(List<ExtraField> extraFields) {
     this.extraFields = extraFields;
-    // Unlike Container, SubSample and InstrumentEntity, don't refresh here: that would load the bag
-    // per sample during hydration, before all samples are available for batch fetching.
     clearActiveExtraFieldsCache();
+  }
+
+  /** Sample listings prefetch extra fields themselves, only for the samples they show. */
+  @Override
+  protected boolean buildsActiveExtraFieldsOnLoad() {
+    return false;
   }
 
   /**
