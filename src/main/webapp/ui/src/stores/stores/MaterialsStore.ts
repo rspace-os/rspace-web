@@ -190,7 +190,8 @@ export default class MaterialsStore {
     const fl = this.fieldLists.get(fieldId);
     if (!fl) return;
     const i = fl.findIndex((l) => l.id === list.id);
-    fl.splice(i, 1, list);
+    if (i === -1) fl.push(list);
+    else fl.splice(i, 1, list);
     this.fieldLists.set(fieldId, fl);
   }
 
