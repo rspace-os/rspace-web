@@ -639,9 +639,9 @@ public class SampleApiManagerTest extends SpringTransactionalTest {
     // create a sample with two subsamples
     ApiSampleWithFullSubSamples newSample = createBasicSampleForUser(testUser);
     assertNotNull(newSample);
-    assertFalse(newSample.isDeleted());
+    assertFalse(newSample.getDeleted());
     ApiSubSample newSubSample = newSample.getSubSamples().get(0);
-    assertFalse(newSubSample.isDeleted());
+    assertFalse(newSubSample.getDeleted());
     subSampleApiMgr.split(SubSampleDuplicateConfig.simpleDuplicate(newSubSample.getId()), testUser);
     Mockito.verify(mockPublisher, Mockito.times(3))
         .publishEvent(Mockito.any(InventoryCreationEvent.class));
@@ -661,7 +661,7 @@ public class SampleApiManagerTest extends SpringTransactionalTest {
     // try deleting without forceDelete flag
     ApiSample apiSample = sampleApiMgr.markSampleAsDeleted(newSample.getId(), false, testUser);
     assertFalse(apiSample.getCanBeDeleted());
-    assertTrue(apiSample.getSubSamples().get(0).isStoredInContainer());
+    assertTrue(apiSample.getSubSamples().get(0).getStoredInContainer());
     listContainer = containerApiMgr.getApiContainerById(listContainer.getId(), testUser);
     assertEquals(1, listContainer.getContentSummary().getTotalCount());
     Mockito.verify(mockPublisher, Mockito.never())
@@ -673,18 +673,18 @@ public class SampleApiManagerTest extends SpringTransactionalTest {
         .publishEvent(Mockito.any(InventoryDeleteEvent.class));
 
     ApiSample deletedSample = sampleApiMgr.getApiSampleById(newSample.getId(), testUser);
-    assertTrue(deletedSample.isDeleted());
+    assertTrue(deletedSample.getDeleted());
     Mockito.verify(mockPublisher).publishEvent(Mockito.any(InventoryAccessEvent.class));
     /* deleted sample lists subsample that were active pre-deletion */
     assertThat(deletedSample.getSubSamples()).hasSize(2);
     assertEquals(2, deletedSample.getSubSamplesCount());
-    assertTrue(deletedSample.getSubSamples().get(1).isDeleted());
-    assertTrue(deletedSample.getSubSamples().get(1).isDeleted());
+    assertTrue(deletedSample.getSubSamples().get(1).getDeleted());
+    assertTrue(deletedSample.getSubSamples().get(1).getDeleted());
 
     ApiSubSample subSampleOfDeletedSample =
         subSampleApiMgr.getApiSubSampleById(newSubSample.getId(), testUser);
-    assertTrue(subSampleOfDeletedSample.isDeleted());
-    assertTrue(subSampleOfDeletedSample.isDeletedOnSampleDeletion());
+    assertTrue(subSampleOfDeletedSample.getDeleted());
+    assertTrue(subSampleOfDeletedSample.getDeletedOnSampleDeletion());
     assertNull(subSampleOfDeletedSample.getParentContainer());
     Mockito.verify(mockPublisher, Mockito.times(2))
         .publishEvent(Mockito.any(InventoryAccessEvent.class));
@@ -698,14 +698,14 @@ public class SampleApiManagerTest extends SpringTransactionalTest {
 
     // restore the sample with subsamples
     ApiSample restoredSample = sampleApiMgr.restoreDeletedSample(newSample.getId(), testUser, true);
-    assertFalse(restoredSample.isDeleted());
+    assertFalse(restoredSample.getDeleted());
     Mockito.verify(mockPublisher, Mockito.times(3))
         .publishEvent(Mockito.any(InventoryRestoreEvent.class));
 
     // subsample moved to workbench as a part of sample restore
     ApiSubSampleInfo subSampleOfRestoredSample = restoredSample.getSubSamples().get(0);
-    assertFalse(subSampleOfRestoredSample.isDeleted());
-    assertFalse(subSampleOfRestoredSample.isDeletedOnSampleDeletion());
+    assertFalse(subSampleOfRestoredSample.getDeleted());
+    assertFalse(subSampleOfRestoredSample.getDeletedOnSampleDeletion());
     assertNotNull(subSampleOfRestoredSample.getParentContainer());
     assertTrue(subSampleOfRestoredSample.getParentContainer().isWorkbench());
 

@@ -139,7 +139,7 @@ public class InventoryImportApiControllerMVCIT extends API_MVC_InventoryTestBase
     assertNotNull(parseResult);
     ApiSampleTemplatePost templateInfo = parseResult.getTemplateInfo();
     assertEquals("antibody_import_real_data", templateInfo.getName());
-    assertTrue(templateInfo.isTemplate());
+    assertTrue(templateInfo.getTemplate());
     assertThat(templateInfo.getFields()).hasSize(17);
     assertEquals(ApiFieldType.STRING, templateInfo.getFields().get(0).getType());
     assertEquals("_Name", templateInfo.getFields().get(0).getName());
@@ -258,7 +258,7 @@ public class InventoryImportApiControllerMVCIT extends API_MVC_InventoryTestBase
     assertNotNull(parseResult);
     ApiSampleTemplatePost templateInfo = parseResult.getTemplateInfo();
     assertEquals("antibody_import_all_columns", templateInfo.getName());
-    assertTrue(templateInfo.isTemplate());
+    assertTrue(templateInfo.getTemplate());
     assertThat(templateInfo.getFields()).hasSize(12);
     assertEquals(ApiFieldType.STRING, templateInfo.getFields().get(0).getType());
     assertEquals("_Name", templateInfo.getFields().get(0).getName());
