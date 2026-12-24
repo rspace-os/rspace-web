@@ -24,6 +24,7 @@ import com.researchspace.archive.ArchiveUtils;
 import com.researchspace.archive.IArchiveModel;
 import com.researchspace.core.util.FieldParserConstants;
 import com.researchspace.core.util.InvalidArchiveException;
+import com.researchspace.core.util.LoggingUtils;
 import com.researchspace.core.util.imageutils.ImageProcessingFailureException;
 import com.researchspace.core.util.progress.ProgressMonitor;
 import com.researchspace.dao.FolderDao;
@@ -46,6 +47,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.Version;
 import com.researchspace.model.core.RecordType;
 import com.researchspace.model.field.Field;
+import com.researchspace.model.field.LocalizedException;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.ImportOverride;
 import com.researchspace.model.record.RSForm;
@@ -56,7 +58,6 @@ import com.researchspace.service.EcatCommentManager;
 import com.researchspace.service.ExternalWorkFlowDataManager;
 import com.researchspace.service.FieldManager;
 import com.researchspace.service.FormManager;
-import com.researchspace.service.MediaContentMismatchException;
 import com.researchspace.service.MediaManager;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NfsFieldLinkManager;
@@ -64,12 +65,15 @@ import com.researchspace.service.RSChemElementManager;
 import com.researchspace.service.RecordContext;
 import com.researchspace.service.RecordManager;
 import com.researchspace.service.StoichiometryService;
+import com.researchspace.service.UserManager;
 import com.researchspace.service.archive.export.StoichiometryReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URISyntaxException;
+import java.sql.SQLDataException;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
@@ -84,13 +88,17 @@ import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FilenameUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.hibernate.exception.DataException;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.transaction.PlatformTransactionManager;
 
 /*
  * Helper class for importer implementations
@@ -115,10 +123,19 @@ abstract class AbstractImporterStrategyImpl {
   @Autowired FieldParser fieldParser;
   @Autowired IPropertyHolder properties;
   @Autowired NfsFieldLinkManager nfsFieldLinkManager;
+  @Autowired UserManager userManager;
+  @Autowired PlatformTransactionManager transactionManager;
 
   @Value("${import.allowCreationDateAfterModificationDate}")
   private boolean allowCreationDateAfterModificationDate;
 
+  /**
+   * Imports the folder tree, each Gallery item and then each document. Run without an enclosing
+   * transaction (an import from the Import page), the setup is one transaction and each Gallery
+   * item and document its own, so an item that fails, even with a database error, is reported and
+   * rolled back alone while the others are kept. Run inside a caller's transaction (example content
+   * for a new user), every step runs in it, so a database error still rolls back the whole import.
+   */
   void insertRecordsToDatabase(
       User importingUser,
       IArchiveModel archive,
@@ -126,21 +143,37 @@ abstract class AbstractImporterStrategyImpl {
       ArchivalLinkRecord linkRecord,
       ImportArchiveReport report,
       RecordContext context,
-      ProgressMonitor monitor)
-      throws IOException {
+      ProgressMonitor monitor) {
     Map<Long, Long> formMap = new HashMap<>();
-    Map<Long, Folder> oldIdToNewFolder =
-        folderTreeImporter.createFolderTree(
-            archive.getFolderTree(), context, iconfig, archive, report);
-    for (Entry<Long, Folder> oldToNewId : oldIdToNewFolder.entrySet()) {
-      linkRecord.addOldIdToNewIdMapping(oldToNewId.getKey(), oldToNewId.getValue().getId());
-    }
+    Map<Long, Folder> oldIdToNewFolder = new HashMap<>();
+    Map<String, EcatMediaFile> oldIdToNewGalleryItem = new LinkedHashMap<>();
     List<ArchivalGalleryMetaDataParserRef> galleryMetaData = archive.getMediaDocs();
     int numElements = archive.getCurrentVersions().size() + 1 + galleryMetaData.size(); // avoid / 0
-    Map<String, EcatMediaFile> oldIdToNewGalleryItem =
-        importGalleryItems(
-            galleryMetaData, oldIdToNewFolder, monitor, numElements, report, importingUser);
-    updateImportedGalleryItemSelfReferences(galleryMetaData, oldIdToNewGalleryItem, importingUser);
+    ImportTransactions.inOwnTransactionWithoutResult(
+        transactionManager,
+        () -> {
+          importUsers(archive, iconfig, reload(importingUser), report);
+          oldIdToNewFolder.putAll(
+              folderTreeImporter.createFolderTree(
+                  archive.getFolderTree(), context, iconfig, archive, report));
+          for (Entry<Long, Folder> oldToNewId : oldIdToNewFolder.entrySet()) {
+            linkRecord.addOldIdToNewIdMapping(oldToNewId.getKey(), oldToNewId.getValue().getId());
+          }
+        });
+
+    importGalleryItems(
+        galleryMetaData,
+        oldIdToNewFolder,
+        oldIdToNewGalleryItem,
+        monitor,
+        numElements,
+        report,
+        importingUser);
+    ImportTransactions.inOwnTransactionWithoutResult(
+        transactionManager,
+        () ->
+            updateImportedGalleryItemSelfReferences(
+                galleryMetaData, oldIdToNewGalleryItem, reload(importingUser)));
 
     List<ArchivalDocumentParserRef> refs = archive.getCurrentVersions();
     // preserve order of creation, see RSPAC-1313
@@ -152,102 +185,207 @@ abstract class AbstractImporterStrategyImpl {
           ref.getArchivalDocument().getName());
       monitor.setDescription(
           messages.getMessage("archiveImport.progress.document", new Object[] {ref.getName()}));
+      // a rolled-back document must not leave ids that later documents would link to
+      Map<Long, Long> formsBefore = new HashMap<>(formMap);
+      Map<String, EcatMediaFile> galleryBefore = new LinkedHashMap<>(oldIdToNewGalleryItem);
+      ArchivalLinkRecord linksBefore = linkRecord.copy();
       try {
-        insertToDatabase(
-            ref,
-            importingUser,
-            formMap,
-            linkRecord,
-            oldIdToNewFolder,
-            report,
-            context,
-            oldIdToNewGalleryItem,
-            iconfig);
+        StructuredDocument imported =
+            ImportTransactions.inOwnTransaction(
+                transactionManager,
+                () ->
+                    insertToDatabaseUnchecked(
+                        ref,
+                        reload(importingUser),
+                        formMap,
+                        linkRecord,
+                        oldIdToNewFolder,
+                        report,
+                        context,
+                        oldIdToNewGalleryItem,
+                        iconfig));
+        if (imported != null) {
+          report.addImportedRecord(imported);
+        }
         // handle general exceptions here as we're parsing an archive
         // file that may be modified or inconsistent
       } catch (Exception e) {
-        String errMsg =
-            messages.getMessage(
-                "archiveImport.errors.itemFailed",
-                new Object[] {ref.getName(), messages.getExceptionChainMessage(e)});
-        report.getErrorList().addErrorMsg(errMsg);
-        log.error(errMsg, e);
+        formMap.clear();
+        formMap.putAll(formsBefore);
+        oldIdToNewGalleryItem.clear();
+        oldIdToNewGalleryItem.putAll(galleryBefore);
+        linkRecord.restore(linksBefore);
+        reportFailedItem(report, ref.getName(), e);
       } finally {
         monitor.worked((monitor.getTotalWorkUnits() / numElements));
       }
     }
   }
 
-  private Map<String, EcatMediaFile> importGalleryItems(
+  private void reportFailedItem(ImportArchiveReport report, String itemName, Exception e) {
+    String errorId = LoggingUtils.generateLogId();
+    String errMsg =
+        messages.getMessage(
+            "archiveImport.errors.itemFailed",
+            new Object[] {itemName, itemFailureReason(e), errorId});
+    report.getErrorList().addErrorMsg(errMsg);
+    report.addFailedItem();
+    log.error(errMsg, e);
+  }
+
+  /** Imports archive users before any records; only the strategy that imports users does so. */
+  void importUsers(
+      IArchiveModel archive,
+      ArchivalImportConfig iconfig,
+      User importingUser,
+      ImportArchiveReport report) {}
+
+  // entities loaded in an earlier transaction are detached, so each transaction loads its own
+  private User reload(User importingUser) {
+    return userManager.getUserByUsername(importingUser.getUsername());
+  }
+
+  private StructuredDocument insertToDatabaseUnchecked(
+      ArchivalDocumentParserRef ref,
+      User importingUser,
+      Map<Long, Long> formMap,
+      ArchivalLinkRecord linkRecord,
+      Map<Long, Folder> oldIdToNewFolder,
+      ImportArchiveReport report,
+      RecordContext context,
+      Map<String, EcatMediaFile> oldIdToNewGalleryItem,
+      ArchivalImportConfig iconfig) {
+    try {
+      return insertToDatabase(
+          ref,
+          importingUser,
+          formMap,
+          linkRecord,
+          oldIdToNewFolder,
+          report,
+          context,
+          oldIdToNewGalleryItem,
+          iconfig);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    } catch (URISyntaxException e) {
+      throw new IllegalArgumentException(e);
+    }
+  }
+
+  /**
+   * A reason for the import report that names no database or server internals: the message of a
+   * coded exception in the cause chain, or a general category. The full exception goes to the log.
+   */
+  String itemFailureReason(Exception e) {
+    for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+      if (cause instanceof LocalizedException || cause instanceof MessageSourceResolvable) {
+        return messages.getExceptionMessage(cause);
+      }
+    }
+    if (ExceptionUtils.indexOfType(e, DataException.class) >= 0
+        || ExceptionUtils.indexOfType(e, SQLDataException.class) >= 0) {
+      return messages.getMessage("archiveImport.errors.itemFailedReason.invalidData");
+    }
+    return messages.getMessage("archiveImport.errors.itemFailedReason.unexpected");
+  }
+
+  /**
+   * Imports each Gallery item in its own transaction (see {@link ImportTransactions}). An item's id
+   * mapping is published only once the item is saved, so documents never link to a rolled-back
+   * item; an item that fails is reported with a reason and an error ID.
+   */
+  private void importGalleryItems(
       List<ArchivalGalleryMetaDataParserRef> galleryMetaData,
       Map<Long, Folder> oldIdToNewFolder,
+      Map<String, EcatMediaFile> oldIdToNewGalleryItem,
       ProgressMonitor monitor,
       int numElements,
       ImportArchiveReport report,
-      User importingUser)
-      throws IOException {
-
-    Map<String, EcatMediaFile> oldId2MediaFile = new LinkedHashMap<>();
+      User importingUser) {
     log.info("Importing {} media records...", galleryMetaData.size());
     monitor.setDescription(messages.getMessage("archiveImport.progress.galleryDocuments"));
     for (ArchivalGalleryMetaDataParserRef galleryRef : galleryMetaData) {
       ArchivalGalleryMetadata galleryMeta = galleryRef.getGalleryXML();
-      ImportOverride importOverride = getGalleryMetaImportOverride(galleryMeta);
-      Long oldFolderId = galleryMeta.getParentGalleryFolderId();
-      File galleryFileToImport = getFileToImport(galleryRef);
-
-      log.info("Attempting to import file {}", galleryFileToImport.getAbsolutePath());
-      try (FileInputStream fis = new FileInputStream(galleryFileToImport)) {
-        String galleryMetaFileName = galleryMeta.getFileName();
-
-        log.debug(
-            "saving [{}] with name [{}] and type [{}] to folder [{}] ",
-            galleryFileToImport.getName(),
-            galleryMetaFileName,
-            extractFileType(galleryMeta.getExtension()),
-            oldIdToNewFolder.get(oldFolderId) != null
-                ? oldIdToNewFolder.get(oldFolderId).getName()
-                : "null, using top-level gallery folder");
-        try {
-          String displayName =
-              StringUtils.isBlank(galleryMeta.getName())
-                  ? galleryMetaFileName
-                  : galleryMeta.getName();
-          EcatMediaFile media =
-              mediaManager.saveMediaFile(
-                  fis,
-                  null,
-                  displayName,
-                  galleryMetaFileName,
-                  null,
-                  oldIdToNewFolder.get(oldFolderId),
-                  galleryMeta.getDescription(),
-                  importingUser,
-                  importOverride);
-          putIntoIdToMediaFileMap(
-              oldId2MediaFile, galleryMeta.getId(), galleryMeta.getModificationDate(), media);
-        } catch (ImageProcessingFailureException e) {
-          // RSPAC-1085
-          log.warn(
-              "Error processing image {}: {} - continuing with import",
-              galleryMetaFileName,
-              e.getMessage());
-          report
-              .getInfoList()
-              .addErrorMsg(
-                  messages.getMessage(
-                      "archiveImport.info.importingGalleryItem", new Object[] {e.getMessage()}));
-        } catch (MediaContentMismatchException e) {
-          log.warn(
-              "Rejected Gallery item {} during import: {} - continuing with import",
-              galleryMetaFileName,
-              e.getMessage());
-          report.getInfoList().addErrorMsg(messages.getExceptionMessage(e));
-        }
+      try {
+        Optional<EcatMediaFile> media =
+            ImportTransactions.inOwnTransaction(
+                transactionManager,
+                () ->
+                    importGalleryItem(galleryRef, oldIdToNewFolder, report, reload(importingUser)));
+        media.ifPresent(
+            saved ->
+                putIntoIdToMediaFileMap(
+                    oldIdToNewGalleryItem,
+                    galleryMeta.getId(),
+                    galleryMeta.getModificationDate(),
+                    saved));
+      } catch (Exception e) {
+        reportFailedItem(report, galleryMeta.getFileName(), e);
+      } finally {
+        monitor.worked((monitor.getTotalWorkUnits() / numElements));
       }
-      monitor.worked((monitor.getTotalWorkUnits() / numElements));
     }
-    return oldId2MediaFile;
+  }
+
+  private Optional<EcatMediaFile> importGalleryItem(
+      ArchivalGalleryMetaDataParserRef galleryRef,
+      Map<Long, Folder> oldIdToNewFolder,
+      ImportArchiveReport report,
+      User importingUser) {
+    ArchivalGalleryMetadata galleryMeta = galleryRef.getGalleryXML();
+    ImportOverride importOverride = getGalleryMetaImportOverride(galleryMeta);
+    // the folder tree was saved in an earlier transaction, so load the target into this one
+    Folder targetFolder =
+        Optional.ofNullable(oldIdToNewFolder.get(galleryMeta.getParentGalleryFolderId()))
+            .map(folder -> folderDao.get(folder.getId()))
+            .orElse(null);
+    File galleryFileToImport = getFileToImport(galleryRef);
+
+    log.info("Attempting to import file {}", galleryFileToImport.getAbsolutePath());
+    try (FileInputStream fis = new FileInputStream(galleryFileToImport)) {
+      String galleryMetaFileName = galleryMeta.getFileName();
+
+      log.debug(
+          "saving [{}] with name [{}] and type [{}] to folder [{}] ",
+          galleryFileToImport.getName(),
+          galleryMetaFileName,
+          extractFileType(galleryMeta.getExtension()),
+          targetFolder != null ? targetFolder.getName() : "null, using top-level gallery folder");
+      try {
+        String displayName =
+            StringUtils.isBlank(galleryMeta.getName())
+                ? galleryMetaFileName
+                : galleryMeta.getName();
+        return Optional.of(
+            mediaManager.saveMediaFile(
+                fis,
+                null,
+                displayName,
+                galleryMetaFileName,
+                null,
+                targetFolder,
+                galleryMeta.getDescription(),
+                importingUser,
+                importOverride));
+      } catch (ImageProcessingFailureException e) {
+        // RSPAC-1085
+        log.warn(
+            "Error processing image {}: {} - continuing with import",
+            galleryMetaFileName,
+            e.getMessage());
+        report
+            .getInfoList()
+            .addErrorMsg(
+                messages.getMessage(
+                    "archiveImport.info.importingGalleryItem", new Object[] {e.getMessage()}));
+      }
+      // a MediaContentMismatchException (rejected content) reaches the item-failure handler
+      // through this catch, so the item is counted as failed with its localized reason
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    return Optional.empty();
   }
 
   private ImportOverride getGalleryMetaImportOverride(ArchivalGalleryMetadata galleryMeta) {
@@ -273,8 +411,10 @@ abstract class AbstractImporterStrategyImpl {
             && importedMedia.isImage()
             && importedOriginalMedia != null
             && importedOriginalMedia.isImage()) {
-          EcatImage importedImage = (EcatImage) importedMedia;
-          importedImage.setOriginalImage((EcatImage) importedOriginalMedia);
+          // each item was saved in its own transaction, so load both into this one
+          EcatImage importedImage = (EcatImage) recordManager.get(importedMedia.getId());
+          importedImage.setOriginalImage(
+              (EcatImage) recordManager.get(importedOriginalMedia.getId()));
           recordManager.save(importedImage, importingUser);
         }
       }
@@ -309,7 +449,7 @@ abstract class AbstractImporterStrategyImpl {
     return map.get(id + "-null");
   }
 
-  private void insertToDatabase(
+  private StructuredDocument insertToDatabase(
       ArchivalDocumentParserRef ref,
       User importingUser,
       Map<Long, Long> formMap,
@@ -370,7 +510,6 @@ abstract class AbstractImporterStrategyImpl {
       setUpFieldAttachmentLinks(newDoc, importingUser, report);
       setUpNfsLinks(newDoc);
       importExternalWorkFlows(newDoc, ref, oldIdToNewGalleryItem);
-      report.addImportedRecord(newDoc);
     } else {
       String msg =
           messages.getMessage(
@@ -378,6 +517,7 @@ abstract class AbstractImporterStrategyImpl {
       report.getErrorList().addErrorMsg(msg);
       log.warn(msg);
     }
+    return newDoc;
   }
 
   private void importExternalWorkFlows(
