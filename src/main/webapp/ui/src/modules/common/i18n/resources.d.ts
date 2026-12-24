@@ -10272,7 +10272,8 @@ export default interface Resources {
         "notFound": "Form with id [{0}] could not be retrieved - possibly it has been deleted, does not exist, or you do not have permission to access it.",
         "publishUnauthorized": "Unauthorised attempt to publish form: {0}",
         "systemFormUnpublish": "Attempted to unpublish a system form",
-        "unknownFieldType": "Unknown field type [{0}]"
+        "unknownFieldType": "Unknown field type [{0}]",
+        "versionSuperseded": "Form {0} has been replaced by a newer version. Get the current version and edit that instead."
       },
       "experiment": {
         "conclusionFieldName": "Conclusion",
