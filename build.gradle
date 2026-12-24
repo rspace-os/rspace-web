@@ -430,7 +430,7 @@ dependencies {
   implementation 'org.apache.logging.log4j:log4j-1.2-api:2.25.5'
   implementation 'org.apache.logging.log4j:log4j-slf4j2-impl:2.25.5'
   implementation 'io.vavr:vavr:0.10.2'
-  implementation('org.irods.jargon:jargon-core:4.3.4.0-RELEASE') {
+  implementation('org.irods.jargon:jargon-core:4.3.7.0-RELEASE') {
     exclude group: 'log4j', module: 'log4j'
     exclude group: 'org.slf4j', module: 'slf4j-log4j12'
     exclude group: 'org.apache.logging.log4j', module: 'log4j-core'
