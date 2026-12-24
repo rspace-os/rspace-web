@@ -2646,6 +2646,11 @@ paths:
       summary: Get details of current user
       description: |
         Retrieves basic information about the current user.
+        The response also has `licenseActive`, which is `false` when the RSpace
+        license has expired. Inventory is then read-only: requests other than
+        GET, CSV export and edit lock release are rejected with status 403.
+        `licenseActive` is omitted when the license status is unknown, for
+        example because the license server can't be reached.
       tags:
         - User Details
       responses:
@@ -3339,6 +3344,16 @@ paths:
                   message:
                     type: string
                     example: Unauthorized
+        "403":
+          description: Inventory is read-only because the RSpace license has expired
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Inventory is read-only as the license has expired
         "500":
           description: Unexpected server error
           content:
