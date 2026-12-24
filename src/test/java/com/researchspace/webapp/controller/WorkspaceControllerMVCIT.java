@@ -8,6 +8,7 @@ import static com.researchspace.testutils.SearchTestUtils.createSimpleNameSearch
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -2467,8 +2468,14 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
     assertEquals(25, pref.getValueAsNumber().intValue());
   }
 
-  @Test
-  public void testSearchSurvivesRepeatedWorkspaceSettingsSaves() throws Exception {
+  // "*abc" fails input validation; the form ID passes it but fails when the search runs.
+  @ParameterizedTest
+  @CsvSource({
+    "*abc, java.lang.IllegalArgumentException",
+    "FM425346143, org.apache.shiro.authz.AuthorizationException"
+  })
+  public void testSearchSurvivesRepeatedWorkspaceSettingsSaves(
+      String rejectedTerm, Class<? extends Exception> rejection) throws Exception {
     User user = createInitAndLoginAnyUser();
     MockPrincipal principal = new MockPrincipal(user.getUsername());
     String searchTerm = getRandomName(25);
@@ -2483,6 +2490,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
                     .session(session)
                     .principal(principal)
                     .param("currentViewMode", WorkspaceViewMode.LIST_VIEW.toString())
+                    .param("resultsPerPage", "15")
                     .param("options[]", SearchConstants.NAME_SEARCH_OPTION)
                     .param("terms[]", searchTerm))
             .andExpect(status().isOk())
@@ -2498,8 +2506,8 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
                     .principal(principal)
                     .param("settingsKey", settingsKey)
                     .param("options[]", ALL_SEARCH_OPTION)
-                    .param("terms[]", "*abc"))
-            .andExpect(status().isInternalServerError());
+                    .param("terms[]", rejectedTerm))
+            .andExpect(result -> assertInstanceOf(rejection, result.getResolvedException()));
         for (WorkspaceViewMode mode :
             new WorkspaceViewMode[] {WorkspaceViewMode.TREE_VIEW, WorkspaceViewMode.LIST_VIEW}) {
           mockMvc
@@ -2512,7 +2520,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
                       .param("currentViewMode", mode.toString())
                       .param("resultsPerPage", "50")
                       .param("options[]", ALL_SEARCH_OPTION)
-                      .param("terms[]", "*abc"))
+                      .param("terms[]", rejectedTerm))
               .andExpect(status().isOk())
               .andExpect(result -> assertNull(result.getResolvedException()));
           assertEquals(
@@ -2557,6 +2565,15 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
           mapper.readTree(
               (String) restored.getModelAndView().getModel().get("workspaceConfigJson"));
       assertEquals(searchTerm, configJson.get("terms").get(0).asText());
+      if (returnNumber == 2) {
+        assertEquals(50, configJson.get("resultsPerPage").asInt());
+        assertEquals(
+            50,
+            userMgr
+                .getPreferenceForUser(user, Preference.WORKSPACE_RESULTS_PER_PAGE)
+                .getValueAsNumber()
+                .intValue());
+      }
       mockMvc
           .perform(
               post("/workspace/ajax/saveWorkspaceSettings")
@@ -2565,6 +2582,7 @@ public class WorkspaceControllerMVCIT extends MVCTestBase {
                   .param("settingsKey", settingsKey)
                   .param("parentFolderId", configJson.get("parentFolderId").asText())
                   .param("currentViewMode", configJson.get("currentViewMode").asText())
+                  .param("resultsPerPage", configJson.get("resultsPerPage").asText())
                   .param("options[]", SearchConstants.NAME_SEARCH_OPTION)
                   .param("terms[]", searchTerm))
           .andExpect(status().isOk())
