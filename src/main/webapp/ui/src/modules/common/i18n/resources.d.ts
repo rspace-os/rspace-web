@@ -8339,8 +8339,12 @@ export default interface Resources {
         "netFileSystem": {
           "confirmDeleteFileSystem": "Delete File System ''{0}''?",
           "deleting": "Deleting...",
-          "fileSystemDeleteFailed": "The File System ''{0}'' can''t be deleted because users have created filestores on it. RSpace keeps a filestore after its owner removes it from the Gallery, so that links to its files keep working.<br><br>To stop users from adding filestores on it, logging in to it, or opening its files from documents, open its Details and set its Status to Disabled.",
+          "disableAction": "Disable",
+          "disableInsteadOfDelete": "To stop users from adding filestores on it, logging in to it, or opening its files from documents, disable it instead.",
+          "disablingFileSystemAction": "Couldn't disable File System",
+          "fileSystemDeleteFailed": "The File System ''{0}'' can''t be deleted because users have created filestores on it. RSpace keeps a filestore after its owner removes it from the Gallery, so that links to its files keep working.",
           "fileSystemDeleted": "File System deleted",
+          "fileSystemDisabled": "File System disabled",
           "fileSystemSaved": "File System saved",
           "gettingFileSystemsPageAction": "Getting File Systems page",
           "irodsHostLabel": "iRODS Host",
