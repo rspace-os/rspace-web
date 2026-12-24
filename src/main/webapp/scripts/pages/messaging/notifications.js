@@ -53,11 +53,7 @@ $(document).ready(function() {
 			} else if (action === 'reject') {
 				RS.defaultConfirm(RS.msg("legacyjs.messaging.requestDeclined"));
 			}
-			_displayedSpecialMessagesCount--;
 			_specialMessagesChanged();
-			if (_showCommunicationUpdates) {
-				_checkSpecialMessages();
-			}
 		} );
 		jqxhr.fail(function (){
 			RS.ajaxFailed(RS.msg("legacyjs.messaging.actionChangingMessageStatus"), false, jqxhr);
@@ -222,32 +218,39 @@ function unescapeMessageContent(){
 	});
 }
 
-var _displayedSpecialMessagesCount = 0;
+// The server pushes a new special-message count before the transaction that creates or dismisses
+// the message commits, so a read made straight away can be out of date. Each change (a different
+// pushed count, or a dismissal here) reads now and again after a delay; a later change replaces that
+// delayed read with its own. A reply to a read started before the latest change is dropped. A failed
+// read with no delayed read pending is retried, at most twice per change.
+var SPECIAL_MESSAGES_RECHECK_DELAY_MS = 3000;
+var SPECIAL_MESSAGES_TIMEOUT_MS = 20000;
+var SPECIAL_MESSAGES_MAX_RETRIES = 2;
 var _cachedSpecialMessagesHtmlResponse;
-
-// The server pushes a new special-message count before the creating or dismissing transaction
-// commits. A read started before such a change can list a dismissed message or miss a new one,
-// even when its length matches the count, so its list is dropped and the messages read again.
+var _lastSpecialMessageCount = 0;
 var _specialMessagesEpoch = 0;
-var _specialMessagesReads = 0;
-// Epoch of the newest read while it is in flight, otherwise null.
-var _specialMessagesReadEpoch = null;
-var _specialMessagesNeedRead = false;
-
-function _needsSpecialMessagesRead() {
-	return _specialMessagesNeedRead
-		|| _latestCommunicationCounts.specialMessageCount != _displayedSpecialMessagesCount;
-}
+var _specialMessagesRetriesLeft = 0;
+var _specialMessagesTimer = null;
 
 function _specialMessagesChanged() {
 	_specialMessagesEpoch++;
-	_resetSpecialMessagesRechecks();
+	_specialMessagesRetriesLeft = SPECIAL_MESSAGES_MAX_RETRIES;
+	if (_showCommunicationUpdates) {
+		_readSpecialMessagesLater();
+		_readSpecialMessages();
+	}
 }
 
-function _displaySpecialMessages() {
+function _readSpecialMessagesLater() {
+	clearTimeout(_specialMessagesTimer);
+	_specialMessagesTimer = setTimeout(function () {
+		_specialMessagesTimer = null;
+		_readSpecialMessages();
+	}, SPECIAL_MESSAGES_RECHECK_DELAY_MS);
+}
+
+function _readSpecialMessages() {
 	var epoch = _specialMessagesEpoch;
-	var read = ++_specialMessagesReads;
-	_specialMessagesReadEpoch = epoch;
 
 	// html for special messages, may be already cached on the page
 	var specialMessagesHtmlRequest;
@@ -255,24 +258,18 @@ function _displaySpecialMessages() {
 		specialMessagesHtmlRequest = $.Deferred();
 		specialMessagesHtmlRequest.resolve(_cachedSpecialMessagesHtmlResponse);
 	} else {
-		specialMessagesHtmlRequest = $.get('/scripts/templates/specialMessages.html');
+		specialMessagesHtmlRequest = $.ajax({ url: '/scripts/templates/specialMessages.html', timeout: SPECIAL_MESSAGES_TIMEOUT_MS });
 	}
 
 	// retrieve actual messages
-	var messagesRequest = $.get("/dashboard/ajax/specialMessages");
+	var messagesRequest = $.ajax({ url: '/dashboard/ajax/specialMessages', timeout: SPECIAL_MESSAGES_TIMEOUT_MS });
 
 	var requestsPromise = $.when(messagesRequest, specialMessagesHtmlRequest);
 	requestsPromise.done(function (messagesDataResponse, specialMessagesHtmlResponse) {
 		_cachedSpecialMessagesHtmlResponse = specialMessagesHtmlResponse;
-
 		if (epoch !== _specialMessagesEpoch) {
-			// A newer read, if any, decides what to show.
-			if (read === _specialMessagesReads) {
-				_specialMessagesNeedRead = true;
-			}
 			return;
 		}
-		_specialMessagesNeedRead = false;
 		var messagesData = messagesDataResponse[0];
 		var htmlTemplates = specialMessagesHtmlResponse[0];
 		$.each(messagesData.data, function (i) {
@@ -312,54 +309,14 @@ function _displaySpecialMessages() {
 				}
 			}
 		});
-		_displayedSpecialMessagesCount = messagesData.data.length;
 	});
 	requestsPromise.fail(function (){
 		RS.ajaxFailed(RS.msg("legacyjs.messaging.actionGettingSpecialMessages"), false, requestsPromise);
-	});
-	requestsPromise.always(function () {
-		if (read === _specialMessagesReads) {
-			_specialMessagesReadEpoch = null;
-			_scheduleSpecialMessagesRecheck();
+		if (epoch === _specialMessagesEpoch && _specialMessagesTimer === null && _specialMessagesRetriesLeft > 0) {
+			_specialMessagesRetriesLeft--;
+			_readSpecialMessagesLater();
 		}
 	});
-}
-
-// A read made before the change has committed can still be out of date. A read that fails, is
-// dropped, or ends with the list and the count still apart is repeated a few times after a short wait.
-var SPECIAL_MESSAGES_RECHECK_DELAY_MS = 3000;
-var SPECIAL_MESSAGES_MAX_RECHECKS = 2;
-var _specialMessagesRechecksLeft = 0;
-var _specialMessagesRecheckTimer = null;
-
-function _resetSpecialMessagesRechecks() {
-	clearTimeout(_specialMessagesRecheckTimer);
-	_specialMessagesRecheckTimer = null;
-	_specialMessagesRechecksLeft = SPECIAL_MESSAGES_MAX_RECHECKS;
-}
-
-function _checkSpecialMessages() {
-	// A read of the current state already in flight checks again when it ends.
-	if (_specialMessagesReadEpoch === _specialMessagesEpoch) {
-		return;
-	}
-	if (_needsSpecialMessagesRead()) {
-		_displaySpecialMessages();
-	}
-}
-
-function _scheduleSpecialMessagesRecheck() {
-	if (_specialMessagesRecheckTimer !== null || _specialMessagesRechecksLeft <= 0) {
-		return;
-	}
-	if (!_needsSpecialMessagesRead()) {
-		return;
-	}
-	_specialMessagesRechecksLeft--;
-	_specialMessagesRecheckTimer = setTimeout(function () {
-		_specialMessagesRecheckTimer = null;
-		_checkSpecialMessages();
-	}, SPECIAL_MESSAGES_RECHECK_DELAY_MS);
 }
 
 function _displayCommunicationStateInNonWorkspace(pollResult) {
@@ -400,22 +357,17 @@ function _updateCommunicationState() {
 	if (!onWorkspacePage) {
 		_displayCommunicationStateInNonWorkspace(pollResult);
 	}
-
-	// Each counts update gets its own rechecks; a pending one is replaced by this update's check.
-	_resetSpecialMessagesRechecks();
-	// special messages should be displayed straight away
-	_checkSpecialMessages();
 }
 
 // Counts come from the page's notification counts store (ui/src/hooks/websockets/notificationCounts.ts).
 window.addEventListener('rspace:notification-counts', function (event) {
-	if (!_latestCommunicationCounts
-			|| _latestCommunicationCounts.specialMessageCount !== event.detail.specialMessageCount) {
-		_specialMessagesEpoch++;
-	}
 	_latestCommunicationCounts = event.detail;
 	if (_showCommunicationUpdates) {
 		_updateCommunicationState();
+	}
+	if (event.detail.specialMessageCount !== _lastSpecialMessageCount) {
+		_lastSpecialMessageCount = event.detail.specialMessageCount;
+		_specialMessagesChanged();
 	}
 });
 
@@ -427,6 +379,9 @@ function showCommunicationUpdates() {
 	_showCommunicationUpdates = true;
 	if (_latestCommunicationCounts) {
 		_updateCommunicationState();
+	}
+	if (_lastSpecialMessageCount !== 0) {
+		_specialMessagesChanged();
 	}
 }
 

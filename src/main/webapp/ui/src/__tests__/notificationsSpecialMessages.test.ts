@@ -15,20 +15,24 @@ type LegacyGlobals = typeof globalThis & {
   RS: { msg: (key: string) => string; ajaxFailed: () => void; defaultConfirm: () => void };
   showCommunicationUpdates: () => void;
   _showCommunicationUpdates: boolean;
-  _displayedSpecialMessagesCount: number;
+  _specialMessagesEpoch: number;
+  _specialMessagesTimer: ReturnType<typeof setTimeout> | null;
   SPECIAL_MESSAGES_RECHECK_DELAY_MS: number;
+  SPECIAL_MESSAGES_TIMEOUT_MS: number;
 };
 
 const legacy = globalThis as LegacyGlobals;
 const TEMPLATES =
   '<div id="REQUEST_SHARE_RECORD-template"><form class="specialMsgUpdate"><input name="messageOrRequestId" value="{{id}}"></form></div>';
-const RECHECK_DELAY_MS = 50;
+const RECHECK_DELAY_MS = 100;
+const TIMEOUT_MS = 30;
 
 type SpecialMessages = Array<{ id: number }>;
+type Reply = SpecialMessages | "error";
 /** What the server lists once the queued replies are used up. */
 let specialMessages: SpecialMessages = [];
 /** Replies given first, in order: a list, "error" for a failed request, or a reply the test releases later. */
-let queuedReplies: Array<SpecialMessages | "error" | Promise<SpecialMessages>> = [];
+let queuedReplies: Array<Reply | Promise<Reply>> = [];
 let specialMessageRequests = 0;
 
 function loadScript(path: string) {
@@ -51,11 +55,16 @@ function shownMessageIds(): Array<string> {
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-/** Queues a reply that is sent only when the test calls the returned function with the list to send. */
-function holdNextReply(): (messages: SpecialMessages) => void {
-  let release: (messages: SpecialMessages) => void = () => {};
+/** Queues a reply that is sent only when the test calls the returned function with the reply to send. */
+function holdNextReply(): (reply: Reply) => void {
+  let release: (reply: Reply) => void = () => {};
   queuedReplies.push(new Promise((resolve) => (release = resolve)));
-  return (messages) => release(messages);
+  return (reply) => release(reply);
+}
+
+/** Queues a reply that is never sent. */
+function stallNextReply() {
+  queuedReplies.push(new Promise(() => {}));
 }
 
 /** Clicks the dismiss button of a shown special message; the dismissal request succeeds. */
@@ -77,11 +86,12 @@ describe("special messages from notification counts", () => {
     loadScript("pages/messaging/notifications.js");
     legacy.$.fn.ready = ready;
     legacy.SPECIAL_MESSAGES_RECHECK_DELAY_MS = RECHECK_DELAY_MS;
+    legacy.SPECIAL_MESSAGES_TIMEOUT_MS = TIMEOUT_MS;
     legacy.$.fn.toastmessage = (_command: string, options: { text: string }) =>
       legacy.$(".toast-container").append(`<div class="toast-item">${options.text}</div>`);
   });
 
-  beforeEach(async () => {
+  beforeEach(() => {
     document.body.innerHTML = '<div class="toast-container"></div>';
     specialMessages = [];
     queuedReplies = [];
@@ -90,19 +100,32 @@ describe("special messages from notification counts", () => {
       http.get("/dashboard/ajax/specialMessages", () => {
         specialMessageRequests++;
         const reply = queuedReplies.shift() ?? specialMessages;
-        if (reply === "error") return new HttpResponse(null, { status: 500 });
-        const toJson = (messages: SpecialMessages) =>
-          HttpResponse.json({ data: messages.map((m) => ({ ...m, messageType: "REQUEST_SHARE_RECORD" })) });
-        return reply instanceof Promise ? reply.then(toJson) : toJson(reply);
+        const respond = (sent: Reply) =>
+          sent === "error"
+            ? new HttpResponse(null, { status: 500 })
+            : HttpResponse.json({ data: sent.map((m) => ({ ...m, messageType: "REQUEST_SHARE_RECORD" })) });
+        return reply instanceof Promise ? reply.then(respond) : respond(reply);
       }),
       http.post("/dashboard/ajax/messageStatus", () => HttpResponse.json({ data: true })),
     );
-    // The script keeps its state between tests: start each one with nothing pushed or shown.
-    pushCounts(0);
-    await vi.waitFor(() => expect(legacy._displayedSpecialMessagesCount).toBe(0));
+    // The script keeps its state between tests: start each one with nothing pushed, pending or shown.
     legacy._showCommunicationUpdates = false;
+    pushCounts(0);
+    if (legacy._specialMessagesTimer !== null) clearTimeout(legacy._specialMessagesTimer);
+    legacy._specialMessagesTimer = null;
+    legacy._specialMessagesEpoch++;
     specialMessageRequests = 0;
   });
+
+  /** Shows special message 1 and waits out the delayed read, so it cannot take a later reply. */
+  async function showFirstMessage() {
+    legacy.showCommunicationUpdates();
+    specialMessages = [{ id: 1 }];
+    pushCounts(1);
+    await vi.waitFor(() => expect(shownMessageIds()).toEqual(["1"]));
+    await pause(RECHECK_DELAY_MS * 1.5);
+    specialMessageRequests = 0;
+  }
 
   it("shows each special message once, including a new one after the count returns to its old value", async () => {
     legacy.showCommunicationUpdates();
@@ -114,16 +137,19 @@ describe("special messages from notification counts", () => {
 
     specialMessages = [];
     pushCounts(0);
-    await vi.waitFor(() => expect(legacy._displayedSpecialMessagesCount).toBe(0));
+    await vi.waitFor(() => expect(specialMessageRequests).toBe(2));
     specialMessages = [{ id: 2 }];
     pushCounts(1);
     await vi.waitFor(() => expect(shownMessageIds()).toEqual(["1", "2"]));
 
-    expect(specialMessageRequests).toBe(3);
+    await pause(RECHECK_DELAY_MS * 3);
+    expect(shownMessageIds()).toEqual(["1", "2"]);
+    // Each of the three changes reads at most twice.
+    expect(specialMessageRequests).toBeLessThanOrEqual(6);
   });
 
   // The count is pushed before the sender's transaction commits, so the first fetch can miss the message.
-  it("fetches again when the list does not yet hold a message the count includes", async () => {
+  it("reads again after a delay, which finds a message the first read missed", async () => {
     legacy.showCommunicationUpdates();
     queuedReplies = [[]];
     specialMessages = [{ id: 1 }];
@@ -131,8 +157,18 @@ describe("special messages from notification counts", () => {
     pushCounts(1);
 
     await vi.waitFor(() => expect(shownMessageIds()).toEqual(["1"]));
-    await pause(RECHECK_DELAY_MS * 4);
+    await pause(RECHECK_DELAY_MS * 3);
     expect(shownMessageIds()).toEqual(["1"]);
+    expect(specialMessageRequests).toBe(2);
+  });
+
+  it("reads twice per change and then stops, even when the list and the count stay apart", async () => {
+    legacy.showCommunicationUpdates();
+
+    pushCounts(1);
+
+    await vi.waitFor(() => expect(specialMessageRequests).toBe(2));
+    await pause(RECHECK_DELAY_MS * 3);
     expect(specialMessageRequests).toBe(2);
   });
 
@@ -147,67 +183,123 @@ describe("special messages from notification counts", () => {
     expect(specialMessageRequests).toBe(2);
   });
 
-  it("gives up after two more fetches when the list and the count stay apart", async () => {
+  it("retries a failing delayed read at most twice", async () => {
     legacy.showCommunicationUpdates();
+    queuedReplies = ["error", "error", "error", "error", "error"];
 
     pushCounts(1);
 
-    await vi.waitFor(() => expect(specialMessageRequests).toBe(3));
-    await pause(RECHECK_DELAY_MS * 4);
+    await vi.waitFor(() => expect(specialMessageRequests).toBe(4), { timeout: RECHECK_DELAY_MS * 6 });
+    await pause(RECHECK_DELAY_MS * 3);
+    expect(specialMessageRequests).toBe(4);
+  });
+
+  it("times out a stalled read and recovers on the retry", async () => {
+    legacy.showCommunicationUpdates();
+    queuedReplies = [[]];
+    stallNextReply();
+    specialMessages = [{ id: 1 }];
+
+    pushCounts(1);
+
+    await vi.waitFor(() => expect(shownMessageIds()).toEqual(["1"]), { timeout: RECHECK_DELAY_MS * 5 });
     expect(specialMessageRequests).toBe(3);
+  });
+
+  it("stops after the retries when every read stalls", async () => {
+    legacy.showCommunicationUpdates();
+    for (let i = 0; i < 5; i++) stallNextReply();
+
+    pushCounts(1);
+
+    await vi.waitFor(() => expect(specialMessageRequests).toBe(4), { timeout: RECHECK_DELAY_MS * 6 });
+    await pause(RECHECK_DELAY_MS * 3);
+    expect(specialMessageRequests).toBe(4);
+    expect(shownMessageIds()).toEqual([]);
   });
 
   // Creation and dismissal publish the new count before their transactions commit.
   it("shows only the new message when a read that started before a dismissal and a new message returns late", async () => {
-    legacy.showCommunicationUpdates();
-    specialMessages = [{ id: 1 }];
-    pushCounts(1);
-    await vi.waitFor(() => expect(shownMessageIds()).toEqual(["1"]));
+    await showFirstMessage();
 
     const answerStaleRead = holdNextReply();
+    specialMessages = [];
     pushCounts(0);
-    await vi.waitFor(() => expect(specialMessageRequests).toBe(2));
+    await vi.waitFor(() => expect(specialMessageRequests).toBe(1));
     dismiss(1);
-    await vi.waitFor(() => expect(shownMessageIds()).toEqual([]));
+    await vi.waitFor(() => expect(specialMessageRequests).toBe(2));
+    expect(shownMessageIds()).toEqual([]);
     const answerNewRead = holdNextReply();
     pushCounts(1);
-    answerStaleRead([{ id: 1 }]);
-    await pause(RECHECK_DELAY_MS);
-    answerNewRead([{ id: 2 }]);
-    specialMessages = [{ id: 2 }];
-
-    await vi.waitFor(() => expect(shownMessageIds()).toEqual(["2"]));
-    await pause(RECHECK_DELAY_MS * 4);
-    expect(shownMessageIds()).toEqual(["2"]);
-    expect(specialMessageRequests).toBe(3);
-  });
-
-  it("reads again when the count changed during a read, even if the old list has the expected length", async () => {
-    legacy.showCommunicationUpdates();
-    specialMessages = [{ id: 1 }];
-    pushCounts(1);
-    await vi.waitFor(() => expect(shownMessageIds()).toEqual(["1"]));
-
-    const answerStaleRead = holdNextReply();
-    pushCounts(0);
-    await vi.waitFor(() => expect(specialMessageRequests).toBe(2));
-    pushCounts(1);
+    await vi.waitFor(() => expect(specialMessageRequests).toBe(3));
     answerStaleRead([{ id: 1 }]);
     await pause(RECHECK_DELAY_MS / 5);
     specialMessages = [{ id: 2 }];
-    dismiss(1);
+    answerNewRead([{ id: 2 }]);
 
     await vi.waitFor(() => expect(shownMessageIds()).toEqual(["2"]));
-    await pause(RECHECK_DELAY_MS * 4);
+    await pause(RECHECK_DELAY_MS * 3);
     expect(shownMessageIds()).toEqual(["2"]);
-    expect(specialMessageRequests).toBe(3);
+    expect(specialMessageRequests).toBe(4);
+  });
+
+  // Another tab dismisses message 1 and message 2 arrives. The counts are pushed before either commits.
+  // Nothing is dismissed here and no later count is pushed.
+  it("finds the new message when a stale read finished before the count returned to the shown number", async () => {
+    await showFirstMessage();
+
+    queuedReplies = [[{ id: 1 }], [{ id: 1 }]];
+    pushCounts(0);
+    await vi.waitFor(() => expect(queuedReplies).toHaveLength(1));
+    await pause(RECHECK_DELAY_MS / 5);
+    pushCounts(1);
+    await pause(RECHECK_DELAY_MS / 5);
+    specialMessages = [{ id: 2 }];
+
+    await vi.waitFor(() => expect(shownMessageIds()).toEqual(["1", "2"]));
+    await pause(RECHECK_DELAY_MS * 3);
+    expect(shownMessageIds()).toEqual(["1", "2"]);
+  });
+
+  it("finds the new message when a read fails after the count returned to the shown number", async () => {
+    await showFirstMessage();
+
+    const answerFirstRead = holdNextReply();
+    queuedReplies.push([{ id: 1 }]);
+    pushCounts(0);
+    await vi.waitFor(() => expect(specialMessageRequests).toBe(1));
+    pushCounts(1);
+    await pause(RECHECK_DELAY_MS / 5);
+    answerFirstRead("error");
+    specialMessages = [{ id: 2 }];
+
+    await vi.waitFor(() => expect(shownMessageIds()).toEqual(["1", "2"]));
+    await pause(RECHECK_DELAY_MS * 3);
+    expect(shownMessageIds()).toEqual(["1", "2"]);
+  });
+
+  it("finds the new message when a stale reply arrives after the count returned to the shown number", async () => {
+    await showFirstMessage();
+
+    const answerFirstRead = holdNextReply();
+    queuedReplies.push([{ id: 1 }]);
+    pushCounts(0);
+    await vi.waitFor(() => expect(specialMessageRequests).toBe(1));
+    pushCounts(1);
+    await pause(RECHECK_DELAY_MS / 5);
+    answerFirstRead([{ id: 1 }]);
+    specialMessages = [{ id: 2 }];
+
+    await vi.waitFor(() => expect(shownMessageIds()).toEqual(["1", "2"]));
+    await pause(RECHECK_DELAY_MS * 3);
+    expect(shownMessageIds()).toEqual(["1", "2"]);
   });
 
   // Runs after cases that enabled updates: the reset in beforeEach must turn them off again.
   it("does nothing on pages that do not show communication updates", async () => {
     specialMessages = [{ id: 1 }];
     pushCounts(1);
-    await pause(RECHECK_DELAY_MS * 4);
+    await pause(RECHECK_DELAY_MS * 3);
 
     expect(specialMessageRequests).toBe(0);
   });
