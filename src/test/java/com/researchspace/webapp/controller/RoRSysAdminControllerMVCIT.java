@@ -124,13 +124,12 @@ public class RoRSysAdminControllerMVCIT extends MVCTestBase {
 
   @Test
   public void testSearchForInValidRor() throws Exception {
-    MvcResult result =
-        mockMvc
-            .perform(get(rorSysadminUrl + "rorForID/" + validRorOne + 1))
-            .andExpect(status().is2xxSuccessful())
-            .andReturn();
-    assertThat(result.getModelAndView().getModel())
-        .containsEntry("exceptionMessage", "https://ror.org/038xqyz771 is not a valid ROR");
+    mockMvc
+        .perform(
+            get(rorSysadminUrl + "rorForID/" + validRorOne + 1)
+                .header("X-Requested-With", "XMLHttpRequest"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.detail").value("https://ror.org/038xqyz771 is not a valid ROR"));
   }
 
   @Test

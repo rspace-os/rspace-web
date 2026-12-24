@@ -1,6 +1,7 @@
 package com.researchspace.api.v1.controller;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -8,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.api.v1.controller.InventoryIdentifiersApiController.ApiInventoryIdentifierPost;
@@ -18,6 +20,7 @@ import com.researchspace.api.v1.model.ApiSample;
 import com.researchspace.model.User;
 import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.inventory.DigitalObjectIdentifier;
+import com.researchspace.model.inventory.DigitalObjectIdentifier.IdentifierType;
 import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.service.ApiAvailabilityHandler;
 import com.researchspace.service.JsonMessageSource;
@@ -74,22 +77,59 @@ class InventoryIdentifiersApiControllerTest {
   }
 
   @Test
-  void testPidinstConnectionTestsPidinstClient() {
+  void testPidinstConnectionWithoutProviderTestsDataCiteWhenB2instNotEnabled() {
+    when(mockDataCiteConnector.isDataCiteConfiguredAndEnabled(InventorySettingType.PIDINST))
+        .thenReturn(true);
     when(mockDataCiteConnector.testDataCiteConnection(InventorySettingType.PIDINST))
         .thenReturn(true);
 
-    assertTrue(controller.testPidinstConnection(user));
-    verify(mockDataCiteConnector).testDataCiteConnection(InventorySettingType.PIDINST);
+    assertTrue(controller.testPidinstConnection(null, user));
+    verify(mockB2instConnector, never()).testConnection();
   }
 
   @Test
-  void testPidinstConnectionRoutesToB2instWhenB2instEnabled() {
+  void testPidinstConnectionWithoutProviderRoutesToB2instWhenB2instEnabled() {
     when(mockB2instConnector.isConfiguredAndEnabled()).thenReturn(true);
     when(mockB2instConnector.testConnection()).thenReturn(true);
 
-    assertTrue(controller.testPidinstConnection(user));
-    verify(mockB2instConnector).testConnection();
+    assertTrue(controller.testPidinstConnection(null, user));
     verify(mockDataCiteConnector, never()).testDataCiteConnection(InventorySettingType.PIDINST);
+  }
+
+  @Test
+  void testB2instConnectionIsFalseWithoutFallingBackToDataCiteWhenB2instNotEnabled() {
+    when(mockB2instConnector.isConfiguredAndEnabled()).thenReturn(false);
+
+    assertFalse(controller.testPidinstConnection(IdentifierType.PIDINST_B2INST, user));
+    verify(mockB2instConnector, never()).testConnection();
+    verifyNoInteractions(mockDataCiteConnector);
+  }
+
+  @Test
+  void testDataCitePidinstConnectionTestsDataCiteEvenWhenB2instEnabled() {
+    when(mockDataCiteConnector.isDataCiteConfiguredAndEnabled(InventorySettingType.PIDINST))
+        .thenReturn(true);
+    when(mockDataCiteConnector.testDataCiteConnection(InventorySettingType.PIDINST))
+        .thenReturn(true);
+
+    assertTrue(controller.testPidinstConnection(IdentifierType.PIDINST_DATACITE, user));
+    verifyNoInteractions(mockB2instConnector);
+  }
+
+  @Test
+  void testDataCitePidinstConnectionIsFalseWhenDataCiteNotConfigured() {
+    when(mockDataCiteConnector.isDataCiteConfiguredAndEnabled(InventorySettingType.PIDINST))
+        .thenReturn(false);
+
+    assertFalse(controller.testPidinstConnection(IdentifierType.PIDINST_DATACITE, user));
+    verify(mockDataCiteConnector, never()).testDataCiteConnection(InventorySettingType.PIDINST);
+  }
+
+  @Test
+  void testPidinstConnectionRejectsIgsnProvider() {
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> controller.testPidinstConnection(IdentifierType.IGSN_DATACITE, user));
   }
 
   private ApiInventoryRecordInfo recordWithOneIdentifier() {
