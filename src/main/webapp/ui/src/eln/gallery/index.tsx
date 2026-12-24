@@ -424,6 +424,9 @@ type FileResolution =
  */
 function GalleryFileInFolder() {
   const { fileId: fileIdParam, version: versionParam } = useParams();
+  /* snippet links carry the ST global ID, as snippets are not served by the files API */
+  const snippetId = /^ST(\d+)$/.exec(fileIdParam ?? "")?.[1];
+  const itemId = snippetId ?? fileIdParam;
   const { t } = useTranslation("gallery");
   const { useNavigate } = React.useContext(NavigateContext);
   const navigate = useNavigate();
@@ -444,14 +447,18 @@ function GalleryFileInFolder() {
   async function fetchFileDetails(hasBeenSuperseded: () => boolean) {
     try {
       const token = await getToken();
-      const { data } = await axios.get<unknown>(`/api/v1/files/${fileIdParam}`, {
+      const { data } = await axios.get<unknown>(`/api/v1/${snippetId ? "snippets" : "files"}/${itemId}`, {
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
       if (hasBeenSuperseded()) return;
       setFileName(Parsers.objectPath(["name"], data).flatMap(Parsers.isString).orElse(null));
-      const folderId = Parsers.objectPath(["parentFolderId"], data).flatMap(Parsers.isNumber).elseThrow();
+      /* a snippet's is null when no folder holding it is readable by this user */
+      const folderId = Parsers.objectPath(["parentFolderId"], data)
+        .flatMap(Parsers.isNumber)
+        .mapError(() => new Error(t("landingPage.notInGallery")))
+        .elseThrow();
 
       if (typeof versionParam === "undefined") {
         setResolution({ tag: "success", value: { tag: "live", folderId } });
@@ -472,7 +479,7 @@ function GalleryFileInFolder() {
         return;
       }
 
-      const versions = await fetchVersionHistory(String(fileIdParam), t("actionsMenu.versionHistory.loadFailed"));
+      const versions = await fetchVersionHistory(String(itemId), t("actionsMenu.versionHistory.loadFailed"));
       const pinned = versions.find(({ version }) => version === requestedVersion);
       if (!pinned) throw new Error(t("pinnedVersion.notFound", { version: requestedVersion }));
       if (hasBeenSuperseded()) return;
@@ -505,15 +512,15 @@ function GalleryFileInFolder() {
     return () => {
       superseded = true;
     };
-  }, [fileIdParam, versionParam]);
+  }, [itemId, snippetId, versionParam]);
 
   const autoSelect = React.useMemo(
     () =>
-      Parsers.isNotBottom(fileIdParam)
+      Parsers.isNotBottom(itemId)
         .flatMap(Parsers.parseInteger)
         .map((fileId) => [fileId])
         .orElse([]),
-    [fileIdParam],
+    [itemId],
   );
 
   /*
@@ -534,7 +541,7 @@ function GalleryFileInFolder() {
     loading: () => t("landingPage.loading"),
     error: (error) => t("landingPage.error", { error }),
     success: (resolved) => {
-      if (resolved.tag === "redirectToLive") return <Navigate to={galleryItemHref(String(fileIdParam))} replace />;
+      if (resolved.tag === "redirectToLive") return <Navigate to={galleryItemHref(String(itemId))} replace />;
       return (
         <WholePage
           listingOf={{ tag: "folder", folderId: resolved.folderId }}
