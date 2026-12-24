@@ -24,6 +24,7 @@ import com.researchspace.document.importer.ExternalFileImporter;
 import com.researchspace.linkedelements.RichTextUpdater;
 import com.researchspace.model.EcatComment;
 import com.researchspace.model.EcatCommentItem;
+import com.researchspace.model.EditStatus;
 import com.researchspace.model.SignatureInfo;
 import com.researchspace.model.User;
 import com.researchspace.model.audit.AuditedRecord;
@@ -350,6 +351,46 @@ public class StructuredDocumentControllerTest {
     assertEquals(List.of(busyText()), result.getErrorMsg().getErrorMessages());
     verify(signingManager, never())
         .updateWitness(anyLong(), Mockito.any(), Mockito.anyBoolean(), Mockito.any());
+  }
+
+  @Test
+  public void openDocumentTellsPendingWitnessWhyAnUnsharedDocumentCannotOpen() {
+    RecordSigningManager signingManager = Mockito.mock(RecordSigningManager.class);
+    ReflectionTestUtils.setField(strucDocCtrller, "signingManager", signingManager);
+    givenSignedDocumentNoLongerReadableBy(3L);
+    when(signingManager.hasPendingWitnessRequest(3L, user)).thenReturn(true);
+
+    RecordAccessDeniedException e =
+        assertThrows(RecordAccessDeniedException.class, () -> openDocument(3L));
+
+    assertEquals(
+        new MessageSourceUtils(new JsonMessageSource())
+            .getMessage("document.witness.errors.noAccess"),
+        e.getMessage());
+    assertThat(e.getMessage()).contains("no longer have access");
+  }
+
+  @Test
+  public void openDocumentKeepsGenericDenialForUserWithoutAPendingWitnessRequest() {
+    RecordSigningManager signingManager = Mockito.mock(RecordSigningManager.class);
+    ReflectionTestUtils.setField(strucDocCtrller, "signingManager", signingManager);
+    AuthorizationException denial = givenSignedDocumentNoLongerReadableBy(3L);
+    when(signingManager.hasPendingWitnessRequest(3L, user)).thenReturn(false);
+
+    assertSame(denial, assertThrows(AuthorizationException.class, () -> openDocument(3L)));
+  }
+
+  private AuthorizationException givenSignedDocumentNoLongerReadableBy(long recordId) {
+    AuthorizationException denial = new AuthorizationException("Attempt to load record");
+    when(userMgr.getUserByUsername(user.getUsername(), true)).thenReturn(user);
+    when(recordMgr.requestRecordView(recordId, user)).thenReturn(EditStatus.CAN_NEVER_EDIT);
+    when(recordMgr.getRecordWithFields(recordId, user)).thenThrow(denial);
+    return denial;
+  }
+
+  private void openDocument(long recordId) throws RecordAccessDeniedException {
+    strucDocCtrller.openDocument(
+        recordId, null, false, false, null, new ExtendedModelMap(), session, mockPrincipal);
   }
 
   private static String busyText() {
