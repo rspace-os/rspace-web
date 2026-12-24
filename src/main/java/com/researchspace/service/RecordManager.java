@@ -140,10 +140,18 @@ public interface RecordManager {
    * @param data
    * @return
    * @throws AuthorizationException if {@code user} can't write to the field's document
+   * @throws DocumentAlreadyEditedException if another user holds the document's edit lock
    */
-  StructuredDocument saveTemporaryDocument(Field field, User user, String data);
+  StructuredDocument saveTemporaryDocument(Field field, User user, String data)
+      throws DocumentAlreadyEditedException;
 
-  StructuredDocument saveTemporaryDocument(Long fieldId, User user, String data);
+  /**
+   * As {@link #saveTemporaryDocument(Field, User, String)}, loading the field by its ID.
+   *
+   * @throws DocumentAlreadyEditedException if another user holds the document's edit lock
+   */
+  StructuredDocument saveTemporaryDocument(Long fieldId, User user, String data)
+      throws DocumentAlreadyEditedException;
 
   /**
    * Makes an independent, deep copy of a Record, including comments and image annotations, into a

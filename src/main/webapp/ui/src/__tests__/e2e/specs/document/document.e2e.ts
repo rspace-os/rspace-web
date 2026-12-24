@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 import { createDynamicUser } from "@/__tests__/e2e/createDynamicUser";
 import { dynamicUserTest } from "@/__tests__/e2e/fixtures/dynamicUser";
 import { test } from "@/__tests__/e2e/fixtures/flows";
@@ -6,6 +6,53 @@ import type { WorkspacePage } from "@/__tests__/e2e/pageObjects/workspace/Worksp
 import { alphaNumericUnique, uniqueName } from "@/__tests__/e2e/testData";
 
 const MULTI_FIELD_FORM = "Experiment";
+
+/** Holds every field autosave sent between arm() and disarm() until the test takes its request and answers it. */
+function holdAutosaves(page: Page) {
+  let armed = false;
+  const held: Array<{ route: Route; fieldId: string; dataValue: string }> = [];
+  const waiting: Array<() => void> = [];
+  return {
+    install: () =>
+      page.route("**/ajax/autosaveField", async (route) => {
+        if (!armed) {
+          await route.continue();
+          return;
+        }
+        const sent = new URLSearchParams(route.request().postData() ?? "");
+        held.push({ route, fieldId: sent.get("fieldId") ?? "", dataValue: sent.get("dataValue") ?? "" });
+        for (const notify of waiting.splice(0)) notify();
+      }),
+    arm: () => {
+      armed = true;
+    },
+    disarm: () => {
+      armed = false;
+    },
+    /** The held request of this field ("" for any field), optionally the one whose sent value contains the given text. */
+    async take(fieldId: string, valueContaining = "") {
+      const matches = (r: (typeof held)[number]) =>
+        (fieldId === "" || r.fieldId === fieldId) && r.dataValue.includes(valueContaining);
+      while (!held.some(matches)) {
+        await new Promise<void>((resolve) => waiting.push(resolve));
+      }
+      const { route } = held.splice(held.findIndex(matches), 1)[0];
+      return {
+        /** Answers the request and waits until the page has received the answer. */
+        async answer(response: Parameters<Route["fulfill"]>[0]): Promise<void> {
+          const received = page.waitForResponse((r) => r.request() === route.request());
+          await route.fulfill(response);
+          await received;
+        },
+      };
+    },
+  };
+}
+
+const AUTOSAVE_REFUSED = {
+  status: 409,
+  json: { data: null, errorMsg: { errorMessages: ["Already edited by another user"] } },
+};
 
 /** Deletes the named record and verifies it's gone from the listing and no longer searchable by content. */
 async function deleteAndVerifyGone(
@@ -231,6 +278,298 @@ test.describe("Document CRUD and editing", () => {
       await pageDocumentEditor.editToolbar.cancelAndStay();
       expect(await field.getText()).toBe(otherContent);
     });
+  });
+
+  test("As a user whose autosave is refused because another user took the lock, I can copy everything I typed since", async ({
+    page,
+    pageWorkspace,
+  }) => {
+    const sentObjective = uniqueName("e2e-objective-sent");
+    const typedLater = "-typed-later";
+    const methodText = uniqueName("e2e-method-typed-later");
+
+    // Hold the autosave in flight, as when another user takes the lock while it is being sent.
+    const held = holdAutosaves(page);
+    await held.install();
+    held.arm();
+
+    await pageWorkspace.open();
+    const doc = await pageWorkspace.createDocumentFromForm(MULTI_FIELD_FORM);
+    const objective = await doc.editField("Objective", 0);
+    await objective.fill(sentObjective);
+    const objectiveRequest = await held.take("", sentObjective);
+
+    await test.step("While that autosave is in flight, I type more in the field and in another field", async () => {
+      await objective.body.pressSequentially(typedLater);
+      const method = await doc.editField("Method", 0);
+      await method.fill(methodText);
+    });
+
+    await objectiveRequest.answer(AUTOSAVE_REFUSED);
+
+    const unsavedText = page.getByRole("textbox", { name: "Unsaved text" });
+    await expect(unsavedText).toBeVisible();
+    const copied = await unsavedText.inputValue();
+    expect(copied).toContain(`Objective\n${sentObjective}${typedLater}`);
+    expect(copied).toContain(`Method\n${methodText}`);
+  });
+
+  test("As a user whose autosave is refused, the copy box holds every unsaved value of the batch: a number I am still typing, a rejected value and one still in flight", async ({
+    page,
+    clientForms,
+    clientDocuments,
+    pageWorkspace,
+    componentDocumentFields,
+  }) => {
+    const form = await clientForms.create({
+      name: uniqueName("AutosaveRefusalForm"),
+      fields: [
+        { name: "Notes", type: "Text" },
+        { name: "Amount", type: "Number" },
+        { name: "Label", type: "String" },
+        { name: "Count", type: "Number" },
+      ],
+    });
+    const document = await clientDocuments.create({
+      name: uniqueName("AutosaveRefusalDocument"),
+      form: { id: form.id },
+    });
+    const fieldId = (name: string) => String(document.fields.find((f) => f.name === name)?.id);
+    const notesText = uniqueName("e2e-notes-sent");
+    const labelText = uniqueName("e2e-label-rejected");
+    const held = holdAutosaves(page);
+    await held.install();
+
+    const doc = await pageWorkspace.openDocument(document.id);
+    const notes = await doc.editField("Notes", 0);
+    // Autosave runs every 10 s; editing right after one completes puts these fields in the next batch.
+    const firstAutosave = page.waitForResponse("**/ajax/autosaveField");
+    await notes.fill(uniqueName("e2e-notes-saved"));
+    await firstAutosave;
+    held.arm();
+    await notes.fill(notesText);
+    const amount = await componentDocumentFields.openInput("Amount");
+    await amount.fill("7");
+    await amount.press("Tab");
+    const label = await componentDocumentFields.openInput("Label");
+    await label.fill(labelText);
+    await label.press("Tab");
+    const notesRequest = await held.take(fieldId("Notes"));
+    const amountRequest = await held.take(fieldId("Amount"));
+    const labelRequest = await held.take(fieldId("Label"));
+
+    await test.step("Label's autosave comes back as a validation error before the refusal", async () => {
+      await labelRequest.answer({ json: { data: null, errorMsg: { errorMessages: ["Rejected by validation"] } } });
+      await page.getByRole("button", { name: "Ok", exact: true }).click();
+    });
+
+    await test.step("While Notes and Amount are in flight, I type a number and keep the field focused", async () => {
+      const count = await componentDocumentFields.openInput("Count");
+      await count.click();
+      await count.pressSequentially("42");
+      await expect(count).toBeFocused();
+    });
+
+    await notesRequest.answer(AUTOSAVE_REFUSED);
+    const unsavedText = page.getByRole("textbox", { name: "Unsaved text" });
+    await expect(unsavedText).toBeVisible();
+    const expectAllValues = async () => {
+      const copied = await unsavedText.inputValue();
+      expect(copied).toContain(`Notes\n${notesText}`);
+      expect(copied).toContain("Amount\n7");
+      expect(copied).toContain(`Label\n${labelText}`);
+      expect(copied).toContain("Count\n42");
+    };
+    // Amount's response has not arrived yet, so the box must already hold it when it first opens.
+    await expectAllValues();
+
+    await amountRequest.answer({ status: 500, body: "" });
+    await expectAllValues();
+  });
+
+  test("As a user whose autosave is refused, the copy box holds a newer value whose autosave is still in flight after an older one was saved", async ({
+    page,
+    clientForms,
+    clientDocuments,
+    pageWorkspace,
+    componentDocumentFields,
+  }) => {
+    const form = await clientForms.create({
+      name: uniqueName("AutosaveOverlapForm"),
+      fields: [
+        { name: "Notes", type: "Text" },
+        { name: "Amount", type: "Number" },
+        { name: "Label", type: "String" },
+      ],
+    });
+    const document = await clientDocuments.create({
+      name: uniqueName("AutosaveOverlapDocument"),
+      form: { id: form.id },
+    });
+    const fieldId = (name: string) => String(document.fields.find((f) => f.name === name)?.id);
+    const notesText = uniqueName("e2e-notes-sent");
+    const held = holdAutosaves(page);
+    await held.install();
+
+    const doc = await pageWorkspace.openDocument(document.id);
+    const notes = await doc.editField("Notes", 0);
+    // Autosave runs every 10 s; editing right after one completes puts these fields in the next batch.
+    const firstAutosave = page.waitForResponse("**/ajax/autosaveField");
+    await notes.fill(uniqueName("e2e-notes-saved"));
+    await firstAutosave;
+    held.arm();
+    await notes.fill(notesText);
+    const amount = await componentDocumentFields.openInput("Amount");
+    await amount.fill("7");
+    await amount.press("Tab");
+    const label = await componentDocumentFields.openInput("Label");
+    await label.fill(uniqueName("e2e-label"));
+    await label.press("Tab");
+    const notesRequest = await held.take(fieldId("Notes"));
+    const amount7 = await held.take(fieldId("Amount"), "7");
+
+    // A failed request ends its batch early, so the next batch starts while Notes and Amount 7 are pending.
+    await (await held.take(fieldId("Label"))).answer({ status: 500, body: "" });
+    await page.getByRole("button", { name: "Ok", exact: true }).click();
+    const amountAgain = await componentDocumentFields.openInput("Amount");
+    await amountAgain.fill("8");
+    await amountAgain.press("Tab");
+    const amount8 = await held.take(fieldId("Amount"), "8");
+
+    await amount7.answer({ json: { data: true } });
+    await notesRequest.answer(AUTOSAVE_REFUSED);
+
+    const unsavedText = page.getByRole("textbox", { name: "Unsaved text" });
+    await expect(unsavedText).toBeVisible();
+    // The request for 8 has not been answered yet, so the box must already hold it.
+    expect(await unsavedText.inputValue()).toContain("Amount\n8");
+    expect(await unsavedText.inputValue()).toContain(`Notes\n${notesText}`);
+    await amount8.answer({ status: 500, body: "" });
+    await expect(unsavedText).toHaveValue(/Amount\n8/);
+  });
+
+  for (const firstRequest of ["still in flight", "already saved"] as const) {
+    test(`As a user whose autosave is refused, the copy box holds text I edited again after closing the field, with its first autosave ${firstRequest}`, async ({
+      page,
+      clientForms,
+      clientDocuments,
+      pageWorkspace,
+      componentDocumentFields,
+    }) => {
+      const form = await clientForms.create({
+        name: uniqueName("AutosaveReeditForm"),
+        fields: [
+          { name: "Notes", type: "Text" },
+          { name: "Amount", type: "Number" },
+        ],
+      });
+      const document = await clientDocuments.create({
+        name: uniqueName("AutosaveReeditDocument"),
+        form: { id: form.id },
+      });
+      const fieldId = (name: string) => String(document.fields.find((f) => f.name === name)?.id);
+      const firstText = uniqueName("e2e-notes-first");
+      const secondText = uniqueName("e2e-notes-second");
+      const held = holdAutosaves(page);
+      await held.install();
+
+      const doc = await pageWorkspace.openDocument(document.id);
+      const notes = await doc.editField("Notes", 0);
+      // Autosave runs every 10 s; editing right after one completes puts these fields in the next batch.
+      const firstAutosave = page.waitForResponse("**/ajax/autosaveField");
+      await notes.fill(uniqueName("e2e-notes-saved"));
+      await firstAutosave;
+      held.arm();
+      await notes.fill(firstText);
+      // opening another field closes the text editor and keeps its text as unsaved data
+      const amount = await componentDocumentFields.openInput("Amount");
+      await amount.fill("7");
+      await amount.press("Tab");
+      const notesFirst = await held.take(fieldId("Notes"), firstText);
+      const amountRequest = await held.take(fieldId("Amount"));
+
+      const notesAgain = await doc.editField("Notes", 0);
+      await notesAgain.fill(secondText);
+      await componentDocumentFields.openInput("Amount");
+      if (firstRequest === "already saved") {
+        await notesFirst.answer({ json: { data: true } });
+      }
+      await amountRequest.answer(AUTOSAVE_REFUSED);
+
+      const unsavedText = page.getByRole("textbox", { name: "Unsaved text" });
+      await expect(unsavedText).toBeVisible();
+      expect(await unsavedText.inputValue()).toContain(`Notes\n${secondText}`);
+    });
+  }
+
+  test("As a user, text I edit again after closing the field is autosaved last, also when its first autosave is saved in between", async ({
+    page,
+    clientForms,
+    clientDocuments,
+    pageWorkspace,
+    componentDocumentFields,
+  }) => {
+    const form = await clientForms.create({
+      name: uniqueName("AutosaveReeditOrderForm"),
+      fields: [
+        { name: "Notes", type: "Text" },
+        { name: "Amount", type: "Number" },
+      ],
+    });
+    const document = await clientDocuments.create({
+      name: uniqueName("AutosaveReeditOrderDocument"),
+      form: { id: form.id },
+    });
+    const fieldId = (name: string) => String(document.fields.find((f) => f.name === name)?.id);
+    const firstText = uniqueName("e2e-notes-first");
+    const secondText = uniqueName("e2e-notes-second");
+    const notesSent: string[] = [];
+    page.on("request", (request) => {
+      if (!request.url().includes("/ajax/autosaveField")) return;
+      const sent = new URLSearchParams(request.postData() ?? "");
+      if (sent.get("fieldId") === fieldId("Notes")) notesSent.push(sent.get("dataValue") ?? "");
+    });
+    const held = holdAutosaves(page);
+    await held.install();
+
+    const doc = await pageWorkspace.openDocument(document.id);
+    const notes = await doc.editField("Notes", 0);
+    // Autosave runs every 10 s; editing right after one completes puts these fields in the next batch.
+    const firstAutosave = page.waitForResponse("**/ajax/autosaveField");
+    await notes.fill(uniqueName("e2e-notes-saved"));
+    await firstAutosave;
+    held.arm();
+    await notes.fill(firstText);
+    // opening another field closes the text editor and keeps its text as unsaved data
+    const amount = await componentDocumentFields.openInput("Amount");
+    await amount.fill("7");
+    await amount.press("Tab");
+    const notesFirst = await held.take(fieldId("Notes"), firstText);
+    const amountRequest = await held.take(fieldId("Amount"));
+
+    const notesAgain = await doc.editField("Notes", 0);
+    await notesAgain.fill(secondText);
+    await componentDocumentFields.openInput("Amount");
+    held.disarm();
+    await notesFirst.answer({ json: { data: true } });
+    await amountRequest.answer({ json: { data: true } });
+
+    // later autosaves reach the server; one more Amount change marks a batch after the second text was sent
+    await expect.poll(() => notesSent.some((value) => value.includes(secondText))).toBe(true);
+    const amountAgain = await componentDocumentFields.openInput("Amount");
+    const amount9Saved = page.waitForResponse(
+      (response) =>
+        response.url().includes("/ajax/autosaveField") &&
+        response.request().postData()?.includes("dataValue=9") === true,
+    );
+    await amountAgain.fill("9");
+    await amountAgain.press("Tab");
+    await amount9Saved;
+    const afterSecond = notesSent.slice(notesSent.findIndex((value) => value.includes(secondText)) + 1);
+    expect(
+      afterSecond.filter((value) => value.includes(firstText)),
+      "the older text must not be autosaved last",
+    ).toEqual([]);
   });
 
   test("As a user, I can save and read back non-UTF characters and symbols in a field", async ({
