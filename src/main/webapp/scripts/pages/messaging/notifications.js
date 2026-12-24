@@ -54,6 +54,10 @@ $(document).ready(function() {
 				RS.defaultConfirm(RS.msg("legacyjs.messaging.requestDeclined"));
 			}
 			_displayedSpecialMessagesCount--;
+			_specialMessagesChanged();
+			if (_showCommunicationUpdates) {
+				_checkSpecialMessages();
+			}
 		} );
 		jqxhr.fail(function (){
 			RS.ajaxFailed(RS.msg("legacyjs.messaging.actionChangingMessageStatus"), false, jqxhr);
@@ -218,14 +222,33 @@ function unescapeMessageContent(){
 	});
 }
 
-function _hasUnseenSpecialMessages(pollResult) {
-	return pollResult.data.specialMessageCount != _displayedSpecialMessagesCount;
-}
-
 var _displayedSpecialMessagesCount = 0;
 var _cachedSpecialMessagesHtmlResponse;
 
+// The server pushes a new special-message count before the creating or dismissing transaction
+// commits. A read started before such a change can list a dismissed message or miss a new one,
+// even when its length matches the count, so its list is dropped and the messages read again.
+var _specialMessagesEpoch = 0;
+var _specialMessagesReads = 0;
+// Epoch of the newest read while it is in flight, otherwise null.
+var _specialMessagesReadEpoch = null;
+var _specialMessagesNeedRead = false;
+
+function _needsSpecialMessagesRead() {
+	return _specialMessagesNeedRead
+		|| _latestCommunicationCounts.specialMessageCount != _displayedSpecialMessagesCount;
+}
+
+function _specialMessagesChanged() {
+	_specialMessagesEpoch++;
+	_resetSpecialMessagesRechecks();
+}
+
 function _displaySpecialMessages() {
+	var epoch = _specialMessagesEpoch;
+	var read = ++_specialMessagesReads;
+	_specialMessagesReadEpoch = epoch;
+
 	// html for special messages, may be already cached on the page
 	var specialMessagesHtmlRequest;
 	if (_cachedSpecialMessagesHtmlResponse) {
@@ -242,6 +265,14 @@ function _displaySpecialMessages() {
 	requestsPromise.done(function (messagesDataResponse, specialMessagesHtmlResponse) {
 		_cachedSpecialMessagesHtmlResponse = specialMessagesHtmlResponse;
 
+		if (epoch !== _specialMessagesEpoch) {
+			// A newer read, if any, decides what to show.
+			if (read === _specialMessagesReads) {
+				_specialMessagesNeedRead = true;
+			}
+			return;
+		}
+		_specialMessagesNeedRead = false;
 		var messagesData = messagesDataResponse[0];
 		var htmlTemplates = specialMessagesHtmlResponse[0];
 		$.each(messagesData.data, function (i) {
@@ -286,19 +317,33 @@ function _displaySpecialMessages() {
 	requestsPromise.fail(function (){
 		RS.ajaxFailed(RS.msg("legacyjs.messaging.actionGettingSpecialMessages"), false, requestsPromise);
 	});
-	requestsPromise.always(_scheduleSpecialMessagesRecheck);
+	requestsPromise.always(function () {
+		if (read === _specialMessagesReads) {
+			_specialMessagesReadEpoch = null;
+			_scheduleSpecialMessagesRecheck();
+		}
+	});
 }
 
-// The server pushes a new count before the sender's transaction commits, so a fetch made at once
-// can miss the new message. A fetch that fails, or that ends with the list and the count still
-// apart, is repeated a few times after a short wait.
+// A read made before the change has committed can still be out of date. A read that fails, is
+// dropped, or ends with the list and the count still apart is repeated a few times after a short wait.
 var SPECIAL_MESSAGES_RECHECK_DELAY_MS = 3000;
 var SPECIAL_MESSAGES_MAX_RECHECKS = 2;
 var _specialMessagesRechecksLeft = 0;
 var _specialMessagesRecheckTimer = null;
 
+function _resetSpecialMessagesRechecks() {
+	clearTimeout(_specialMessagesRecheckTimer);
+	_specialMessagesRecheckTimer = null;
+	_specialMessagesRechecksLeft = SPECIAL_MESSAGES_MAX_RECHECKS;
+}
+
 function _checkSpecialMessages() {
-	if (_hasUnseenSpecialMessages({ data: _latestCommunicationCounts })) {
+	// A read of the current state already in flight checks again when it ends.
+	if (_specialMessagesReadEpoch === _specialMessagesEpoch) {
+		return;
+	}
+	if (_needsSpecialMessagesRead()) {
 		_displaySpecialMessages();
 	}
 }
@@ -307,7 +352,7 @@ function _scheduleSpecialMessagesRecheck() {
 	if (_specialMessagesRecheckTimer !== null || _specialMessagesRechecksLeft <= 0) {
 		return;
 	}
-	if (!_hasUnseenSpecialMessages({ data: _latestCommunicationCounts })) {
+	if (!_needsSpecialMessagesRead()) {
 		return;
 	}
 	_specialMessagesRechecksLeft--;
@@ -357,15 +402,17 @@ function _updateCommunicationState() {
 	}
 
 	// Each counts update gets its own rechecks; a pending one is replaced by this update's check.
-	clearTimeout(_specialMessagesRecheckTimer);
-	_specialMessagesRecheckTimer = null;
-	_specialMessagesRechecksLeft = SPECIAL_MESSAGES_MAX_RECHECKS;
+	_resetSpecialMessagesRechecks();
 	// special messages should be displayed straight away
 	_checkSpecialMessages();
 }
 
 // Counts come from the page's notification counts store (ui/src/hooks/websockets/notificationCounts.ts).
 window.addEventListener('rspace:notification-counts', function (event) {
+	if (!_latestCommunicationCounts
+			|| _latestCommunicationCounts.specialMessageCount !== event.detail.specialMessageCount) {
+		_specialMessagesEpoch++;
+	}
 	_latestCommunicationCounts = event.detail;
 	if (_showCommunicationUpdates) {
 		_updateCommunicationState();
