@@ -52,9 +52,11 @@ public class UserRoleHandlerImpl implements UserRoleHandler {
 
   @Override
   public Group promoteUserToPiWithGroup(User admin, User newPI, UserRoleChangeCmnd commd) {
-    assertAuthorizationAndInitUser(admin, newPI, "errors.authorization.failure.promoteUserToPi");
+    User initialisedPI =
+        assertAuthorizationAndInitUser(
+            admin, newPI, "errors.authorization.failure.promoteUserToPi");
     // we're ok to proceed. move user from existing group
-    newPI = groupManager.promoteUserToPi(newPI, admin);
+    newPI = groupManager.promoteUserToPi(initialisedPI, admin);
     // now create new LabGroup for new PI
     Group newLabGroup = grpStrategy.createAndSaveGroup(newPI, admin, GroupType.LAB_GROUP, newPI);
     notifyByEmailOfPIpromotion(newPI, newLabGroup, admin);
@@ -81,8 +83,10 @@ public class UserRoleHandlerImpl implements UserRoleHandler {
   }
 
   public User grantGlobalPiRoleToUser(User admin, User newPi) {
-    assertAuthorizationAndInitUser(admin, newPi, "errors.authorization.failure.grantGlobalPiRole");
-    return doGrantGlobalPiRoleToUser(newPi);
+    User initialisedPi =
+        assertAuthorizationAndInitUser(
+            admin, newPi, "errors.authorization.failure.grantGlobalPiRole");
+    return doGrantGlobalPiRoleToUser(initialisedPi);
   }
 
   @Override
@@ -108,9 +112,10 @@ public class UserRoleHandlerImpl implements UserRoleHandler {
 
   @Override
   public User revokeGlobalPiRoleFromUser(User admin, User piToDemote) {
-    assertAuthorizationAndInitUser(
-        admin, piToDemote, "errors.authorization.failure.revokeGlobalPiRole");
-    return doRevokeGlobalPiRoleFromUser(piToDemote);
+    User initialisedPi =
+        assertAuthorizationAndInitUser(
+            admin, piToDemote, "errors.authorization.failure.revokeGlobalPiRole");
+    return doRevokeGlobalPiRoleFromUser(initialisedPi);
   }
 
   @Override
@@ -147,9 +152,13 @@ public class UserRoleHandlerImpl implements UserRoleHandler {
     emailer.sendEmail(content, List.of(user.getEmail()), null);
   }
 
-  private void assertAuthorizationAndInitUser(User admin, User newPI, String authFailureMsg) {
+  /**
+   * Content initialisation saves the user in its own transaction, so callers must continue with the
+   * returned user: saving the instance they passed in fails its optimistic lock check.
+   */
+  private User assertAuthorizationAndInitUser(User admin, User newPI, String authFailureMsg) {
     userPermissionUtils.assertHasPermissionsOnTargetUser(admin, newPI, authFailureMsg);
-    initializeUserIfNew(newPI);
+    return initializeUserIfNew(newPI);
   }
 
   private User initializeUserIfNew(User newPI) {

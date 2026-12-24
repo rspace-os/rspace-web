@@ -432,6 +432,11 @@ public class GroupManagerImpl implements GroupManager {
   }
 
   @Override
+  public List<Long> listIdsOfGroupsMissingSharedFolders() {
+    return groupDao.getIdsOfGroupsMissingSharedFolders();
+  }
+
+  @Override
   public ISearchResults<Group> list(User subject, PaginationCriteria<Group> pgCrit) {
     FilterCriteria searchCrit = pgCrit.getSearchCriteria();
     if (searchCrit != null && !(searchCrit instanceof GroupSearchCriteria)) {
