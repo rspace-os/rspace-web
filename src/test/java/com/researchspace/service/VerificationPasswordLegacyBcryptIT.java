@@ -102,8 +102,8 @@ class VerificationPasswordLegacyBcryptIT extends RealTransactionSpringTestBase {
     return change;
   }
 
-  private void store(User u, String verificationPassword) {
-    jdbc.update(
+  private void store(User u, String verificationPassword) throws Exception {
+    jdbcUpdateInTransaction(
         "update User set verificationPassword = ? where id = ?", verificationPassword, u.getId());
   }
 

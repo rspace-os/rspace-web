@@ -138,14 +138,16 @@ class LegacyPasswordLoginIT extends RealTransactionSpringTestBase {
     assertNull(storedSalt(u));
   }
 
-  private String storeWrapped(User u, String hex, String salt) {
+  private String storeWrapped(User u, String hex, String salt) throws Exception {
     String wrapped = passwordEncoder.wrapLegacySha256(hex, salt);
-    jdbc.update("update User set password = ?, salt = null where id = ?", wrapped, u.getId());
+    jdbcUpdateInTransaction(
+        "update User set password = ?, salt = null where id = ?", wrapped, u.getId());
     return wrapped;
   }
 
-  private void storeRaw(User u, String hex, String salt) {
-    jdbc.update("update User set password = ?, salt = ? where id = ?", hex, salt, u.getId());
+  private void storeRaw(User u, String hex, String salt) throws Exception {
+    jdbcUpdateInTransaction(
+        "update User set password = ?, salt = ? where id = ?", hex, salt, u.getId());
   }
 
   // execute() opens and commits its own transaction, as when Liquibase runs it

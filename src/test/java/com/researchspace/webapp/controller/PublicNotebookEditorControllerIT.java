@@ -65,7 +65,7 @@ public class PublicNotebookEditorControllerIT extends RealTransactionSpringTestB
   @AfterEach
   public void tearDown() throws Exception {
     super.tearDown();
-    JdbcTestUtils.deleteFromTables(jdbcTemplate, "RecordGroupSharing");
+    inJdbcTransaction(status -> JdbcTestUtils.deleteFromTables(jdbcTemplate, "RecordGroupSharing"));
   }
 
   protected UserSessionTracker getCurrentActiveUsers() {

@@ -963,7 +963,7 @@ public class UserDeletionManagerTestIT extends RealTransactionSpringTestBase {
     formMgr.save(newVersion);
 
     // Set originalForm as previousVersion for newVersion
-    jdbcTemplate.update(
+    jdbcUpdateInTransaction(
         "UPDATE RSForm SET previousVersion_id = ? WHERE id = ?",
         originalForm.getId(),
         newVersion.getId());
@@ -998,7 +998,7 @@ public class UserDeletionManagerTestIT extends RealTransactionSpringTestBase {
             form2.getId());
 
     // set up the temp field reference between the two forms
-    jdbcTemplate.update(
+    jdbcUpdateInTransaction(
         "UPDATE FieldForm SET tempFieldForm_id = ? WHERE id = ?", fieldIds.get(0), fieldIds.get(1));
 
     User sysadmin = logoutAndLoginAsSysAdmin();
@@ -1025,7 +1025,7 @@ public class UserDeletionManagerTestIT extends RealTransactionSpringTestBase {
     formVersion1.publish();
     formMgr.save(formVersion1);
 
-    jdbcTemplate.update(
+    jdbcUpdateInTransaction(
         "UPDATE RSForm SET previousVersion_id = ? WHERE id = ?",
         formVersion0.getId(),
         formVersion1.getId());
@@ -1042,7 +1042,7 @@ public class UserDeletionManagerTestIT extends RealTransactionSpringTestBase {
     formVersion2.publish();
     formMgr.save(formVersion2);
 
-    jdbcTemplate.update(
+    jdbcUpdateInTransaction(
         "UPDATE RSForm SET previousVersion_id = ? WHERE id = ?",
         formVersion1.getId(),
         formVersion2.getId());

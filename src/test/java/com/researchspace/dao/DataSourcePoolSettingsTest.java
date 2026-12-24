@@ -1,6 +1,7 @@
 package com.researchspace.dao;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -58,5 +59,13 @@ class DataSourcePoolSettingsTest {
   void capsThePreparedStatementCachePerConnection() {
     assertTrue(dataSource.isPoolPreparedStatements());
     assertTrue(dataSource.getMaxOpenPreparedStatements() > 0, "unbounded by default");
+  }
+
+  @Test
+  void handsOutConnectionsWithAutoCommitOff() {
+    assertFalse(dataSource.getDefaultAutoCommit());
+    assertFalse(dataSource.getAutoCommitOnReturn(), "otherwise every return sends SET autocommit");
+    assertTrue(
+        dataSource.getRollbackOnReturn(), "uncommitted work must not reach the next borrower");
   }
 }

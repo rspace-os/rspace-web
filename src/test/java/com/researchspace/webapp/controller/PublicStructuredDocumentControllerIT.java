@@ -82,7 +82,7 @@ public class PublicStructuredDocumentControllerIT extends MVCTestBase {
   @AfterEach
   public void tearDown() throws Exception {
     super.tearDown();
-    JdbcTestUtils.deleteFromTables(jdbcTemplate, "RecordGroupSharing");
+    inJdbcTransaction(status -> JdbcTestUtils.deleteFromTables(jdbcTemplate, "RecordGroupSharing"));
   }
 
   protected UserSessionTracker getCurrentActiveUsers() {

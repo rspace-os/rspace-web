@@ -54,7 +54,12 @@
 		<property name="connectionProperties" value="${jdbc.connectionProperties}"/>
 		<property name="poolPreparedStatements" value="true" />
 		<property name="maxOpenPreparedStatements" value="100" /><!-- per connection -->
-		<property name="defaultAutoCommit" value="true" />
+		<!-- Connections stay in manual-commit mode, so a transaction sends no SET autocommit
+		 pair; JDBC work outside a Spring transaction must commit explicitly or it is rolled back
+		 when the connection returns to the pool (rollbackOnReturn, the DBCP default) -->
+		<property name="defaultAutoCommit" value="false" />
+		<property name="autoCommitOnReturn" value="false" />
+		<property name="rollbackOnReturn" value="true" />
 	</bean>
 	
 

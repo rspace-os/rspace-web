@@ -37,7 +37,8 @@ class RestoreDeleteOnRepairedMediaAcls_RSDEV1438IT extends RealTransactionSpring
             u + "=RECORD:FOLDER_RECEIVE:",
             u + "=RECORD:RENAME:",
             u + "=RECORD:COPY:");
-    jdbc.update("UPDATE BaseRecord SET acl = ? WHERE id = ?", updaterAcl, repaired.getId());
+    jdbcUpdateInTransaction(
+        "UPDATE BaseRecord SET acl = ? WHERE id = ?", updaterAcl, repaired.getId());
     String controlAcl = aclOf(jdbc, control.getId());
 
     assertThrows(
