@@ -3,8 +3,9 @@ import AlertTitle from "@mui/material/AlertTitle";
 import Box from "@mui/material/Box";
 import Link from "@mui/material/Link";
 import { observer } from "mobx-react-lite";
-import React, { useContext, useEffect } from "react";
+import React, { useContext, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigationType } from "react-router";
 import { UiPreferences } from "../../hooks/api/useUiPreference";
 import { mkAlert } from "../../stores/contexts/Alert";
 import NavigateContext, { type UseLocation } from "../../stores/contexts/Navigate";
@@ -36,25 +37,28 @@ const SearchRouter = observer(({ paramsOverride }: SearchRouterArgs) => {
   const navigate = useNavigate();
   const location: UseLocation = useLocation();
   const invalidType = paramsOverride ? null : invalidResultType(new URLSearchParams(location.search));
+  const navigationType = useNavigationType();
+
+  const searchFor = async (params: CoreFetcherArgs) => {
+    try {
+      await search.setupAndPerformInitialSearch(params);
+    } catch (error) {
+      console.error(error);
+      uiStore.addAlert(
+        mkAlert({
+          title: t("search.errors.searchFailed"),
+          message: getErrorMessage(error, t("errors.unknownReason")),
+          variant: "error",
+          isInfinite: true,
+        }),
+      );
+    }
+  };
 
   useEffect(() => {
     void (async () => {
       if (invalidType !== null) return;
-      const params = paramsOverride ?? parseCoreFetcherArgsFromUrl(new URLSearchParams(location.search));
-
-      try {
-        await search.setupAndPerformInitialSearch(params);
-      } catch (error) {
-        console.error(error);
-        uiStore.addAlert(
-          mkAlert({
-            title: t("search.errors.searchFailed"),
-            message: getErrorMessage(error, t("errors.unknownReason")),
-            variant: "error",
-            isInfinite: true,
-          }),
-        );
-      }
+      await searchFor(paramsOverride ?? parseCoreFetcherArgsFromUrl(new URLSearchParams(location.search)));
 
       if (paramsOverride?.permalink) {
         try {
@@ -67,6 +71,20 @@ const SearchRouter = observer(({ paramsOverride }: SearchRouterArgs) => {
       }
     })();
   }, [paramsOverride]);
+
+  // The query string already searched for, so that the first render does not search twice.
+  const searchedQueryString = useRef(location.search);
+  useEffect(() => {
+    if (location.search === searchedQueryString.current) return;
+    searchedQueryString.current = location.search;
+    /*
+     * In-app navigation searches through MainSearchNavigationContext before
+     * it changes the URL. Back and Forward change the URL without it, so the
+     * search for the restored URL runs here.
+     */
+    if (paramsOverride || navigationType !== "POP" || invalidType !== null) return;
+    void searchFor(parseCoreFetcherArgsFromUrl(new URLSearchParams(location.search)));
+  }, [location.search]);
 
   useEffect(() => {
     search.overrideSearchOnFilter = (args: CoreFetcherArgs) => {

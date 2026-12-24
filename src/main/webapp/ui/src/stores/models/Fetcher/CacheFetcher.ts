@@ -59,9 +59,10 @@ export default class CacheFetcher extends CoreFetcher implements CacheFetcherInt
         this.cachedPageSize = this.cachedPageSize || this.pageSize;
       });
 
+      // Size every filtered request by the unfiltered results, not by the previous filter's results.
       return super.performInitialSearch({
         ...params,
-        pageSize: this.results.length || this.pageSize,
+        pageSize: this.cachedResults.length || this.cachedPageSize || this.pageSize,
       });
     }
     /*
