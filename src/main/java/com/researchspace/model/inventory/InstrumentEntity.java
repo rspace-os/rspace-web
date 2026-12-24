@@ -147,6 +147,7 @@ public abstract class InstrumentEntity extends MovableInventoryRecord
 
   @OneToMany(mappedBy = "instrumentEntity", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy(value = "id")
+  @BatchSize(size = 20)
   public List<ExtraField> getExtraFields() {
     return extraFields;
   }
