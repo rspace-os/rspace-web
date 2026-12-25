@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { act, screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
@@ -182,5 +182,37 @@ describe("BookingSettingsPage", () => {
 
     expect(await screen.findByText("booking:settings.errors.stale")).toBeVisible();
     expect(screen.getByRole("button", { name: "common:actions.save" })).toBeEnabled();
+  });
+
+  it("keeps the saved values and their version when settings cannot be read again", async () => {
+    const user = userEvent.setup();
+    const ifMatch: (string | null)[] = [];
+    server.use(
+      http.get("/api/v2/booking-settings/admin", () =>
+        ifMatch.length > 0
+          ? new HttpResponse(null, { status: 503 })
+          : HttpResponse.json(bookingSettingsFixture, { headers: { ETag: '"0"' } }),
+      ),
+      http.patch("/api/v2/booking-settings/admin", async ({ request }) => {
+        ifMatch.push(request.headers.get("If-Match"));
+        const body = (await request.json()) as object;
+        return HttpResponse.json(
+          { ...bookingSettingsFixture, ...body, configurationVersion: ifMatch.length },
+          { headers: { ETag: `"${ifMatch.length}"` } },
+        );
+      }),
+    );
+    renderBookingSettingsPage();
+    const doubleBooking = await screen.findByRole("checkbox", { name: "booking:settings.fields.allowDoubleBooking" });
+    await user.click(doubleBooking);
+    await user.click(screen.getByRole("button", { name: "common:actions.save" }));
+    expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
+    // Saving remounts the fields.
+    const saved = screen.getByRole("checkbox", { name: "booking:settings.fields.allowDoubleBooking" });
+    expect(saved).toBeChecked();
+
+    await user.click(saved);
+    await user.click(await screen.findByRole("button", { name: "common:actions.save" }));
+    await waitFor(() => expect(ifMatch).toEqual(['"0"', '"1"']));
   });
 });

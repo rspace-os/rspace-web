@@ -23,7 +23,7 @@ import {
 } from "@/modules/booking/domain/bookingDisplayPreferences";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
-  invalidateGetAdminBookingSettings,
+  getGetAdminBookingSettingsQueryKey,
   invalidateGetBookingSettings,
 } from "@/modules/common/api/v2/generated/booking-settings/booking-settings";
 import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
@@ -93,9 +93,10 @@ function BookingSettingsForm() {
         settings.etag,
       ),
     onSuccess: async (saved) => {
-      await invalidateGetAdminBookingSettings(queryClient);
+      // The saved document goes into the cache first, so a failed refetch cannot bring back the values it replaced.
+      queryClient.setQueryData(getGetAdminBookingSettingsQueryKey(), saved.response);
+      adoptSettings(saved.settings);
       await invalidateGetBookingSettings(queryClient);
-      adoptSettings(saved);
       await invalidateGetMyBookingPreferences(queryClient);
     },
   });
