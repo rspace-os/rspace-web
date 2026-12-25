@@ -5,6 +5,7 @@ import { tabbable } from "tabbable";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { currentWallClock } from "@/modules/booking/domain/bookingTime";
 import { tabbableOptions } from "@/modules/common/focus/tabbableOptions";
+import { randomToken } from "@/modules/common/utils/randomToken";
 import type { useCalendarEvents } from "./calendarEvents";
 import type { CalendarLayout, CalendarView } from "./calendarLayoutUtils";
 
@@ -314,7 +315,7 @@ export function calendarEventFocusHref({
   search.set("date", currentWallClock(start, timeZone).date);
   search.set("target", targetGlobalId);
   search.set("focus", String(id));
-  search.set("focusRequest", crypto.randomUUID());
+  search.set("focusRequest", randomToken());
 
   for (const key of ["calendar-resources.where", "calendar-resources.q", "calendar-events.where"]) {
     search.delete(key);
