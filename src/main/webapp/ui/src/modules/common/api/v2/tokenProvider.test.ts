@@ -9,6 +9,7 @@ import {
 import {
   ApiV2IdentityChangedError,
   defaultApiV2SessionHandlers,
+  ensureApiV2TokenProvider,
   getApiV2TokenProvider,
   SessionTokenProvider,
   setApiV2TokenProvider,
@@ -278,4 +279,29 @@ it("fails fast until an entry point installs a provider, and restores the previo
   expect(getApiV2TokenProvider()).toBe(installed);
   restore();
   expect(() => getApiV2TokenProvider()).toThrow(/setApiV2TokenProvider/);
+});
+
+describe("ensureApiV2TokenProvider", () => {
+  it("keeps a provider an entry point already installed", () => {
+    const installed = provider();
+    const restore = setApiV2TokenProvider(installed);
+    try {
+      ensureApiV2TokenProvider();
+      expect(getApiV2TokenProvider()).toBe(installed);
+    } finally {
+      restore();
+    }
+  });
+
+  it("installs a session provider when none is installed", async () => {
+    // A fresh module, so the provider it installs cannot leak into other tests.
+    vi.resetModules();
+    const fresh = await import("./tokenProvider");
+    expect(() => fresh.getApiV2TokenProvider()).toThrow(/setApiV2TokenProvider/);
+    fresh.ensureApiV2TokenProvider();
+    const installed = fresh.getApiV2TokenProvider();
+    expect(installed).toBeInstanceOf(fresh.SessionTokenProvider);
+    fresh.ensureApiV2TokenProvider();
+    expect(fresh.getApiV2TokenProvider()).toBe(installed);
+  });
 });

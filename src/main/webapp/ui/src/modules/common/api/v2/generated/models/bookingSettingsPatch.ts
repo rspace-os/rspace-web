@@ -36,7 +36,6 @@ export interface BookingSettingsPatch {
    */
   bufferBeforeMinutes?: number | null;
   /**
-   * When supplied, an IANA region ID that browsers support (not SystemV/* or EST5EDT-style IDs). Omit it to keep the stored zone.
    * @minLength 0
    * @maxLength 255
    * @nullable
