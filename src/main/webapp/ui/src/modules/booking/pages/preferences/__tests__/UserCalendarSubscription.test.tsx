@@ -91,3 +91,33 @@ describe("UserCalendarSubscription", () => {
     );
   });
 });
+
+it("clears a failed disconnect once the link is replaced", async () => {
+  const user = userEvent.setup();
+  const path = "/api/v2/users/me/booking-calendar-subscription";
+  const url = (c: string) => `https://rspace.example/public/booking/calendars/feed.ics?token=${c.repeat(43)}`;
+  const updatedAt = "2026-08-27T12:00:00.000Z";
+  let token = "a";
+  server.use(
+    http.get(path, () =>
+      HttpResponse.json({ active: true, updatedAt, subscriptionUrl: url(token) }, { headers: { ETag: `"${token}"` } }),
+    ),
+    http.delete(path, () => new HttpResponse(null, { status: 503 })),
+    http.post(`${path}/rotate`, () => {
+      token = "b";
+      return HttpResponse.json({ active: true, updatedAt, subscriptionUrl: url("b") }, { headers: { ETag: '"b"' } });
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <UserCalendarSubscription />
+    </QueryClientProvider>,
+  );
+  const p = "booking:preferences.calendarSubscription";
+  await user.click(await screen.findByRole("button", { name: `${p}.revoke` }));
+  expect(await screen.findByText(`${p}.changeError`)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: `${p}.replace` }));
+  await user.click(await screen.findByRole("button", { name: `${p}.replaceDialog.confirm` }));
+  expect(await screen.findByDisplayValue(url("b"))).toBeVisible();
+  expect(screen.queryByText(`${p}.changeError`)).not.toBeInTheDocument();
+});
