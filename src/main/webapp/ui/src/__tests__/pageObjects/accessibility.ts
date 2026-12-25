@@ -2,37 +2,91 @@ import axe from "axe-core";
 import { expect } from "vitest";
 import { cdp, server } from "vitest/browser";
 
+type AriaAttrStandards = ReturnType<typeof axe.utils.getStandards>["ariaAttrs"];
+
+/*
+ * axe 4.14 resolves IDREF and IDREFS attributes through the reflected element
+ * properties (`ariaLabelledByElements`, `ariaActiveDescendantElement` and the
+ * like) before the attributes. Playwright's Firefox crashes the page when one of
+ * those getters is read for an element that Playwright has just resolved by its
+ * accessible name, for example a checkbox clicked by role right before a scan.
+ * Upstream: https://bugzilla.mozilla.org/show_bug.cgi?id=2090055 (reading
+ * element-reflection properties from two JavaScript contexts crashes Firefox).
+ *
+ * So, in Firefox and only for the duration of a scan, axe reads those
+ * references from their attributes; every other ARIA property keeps its
+ * reflection. Components set references only through attributes, so the checks
+ * are unchanged. Remove this once that bug is fixed in the Firefox build
+ * Playwright ships and the browser specs pass in Firefox without it.
+ */
+function elementReflectionStandards(): AriaAttrStandards {
+  return Object.fromEntries(
+    Object.entries(axe.utils.getStandards().ariaAttrs).filter(
+      ([, standard]) => standard.type === "idref" || standard.type === "idrefs",
+    ),
+  );
+}
+
+async function withoutElementReflection<T>(scan: () => Promise<T>): Promise<T> {
+  if (server.browser !== "firefox") return scan();
+  const original = elementReflectionStandards();
+  axe.configure({
+    standards: {
+      ariaAttrs: Object.fromEntries(
+        Object.entries(original).map(([name, standard]) => [name, { ...standard, prop: undefined }]),
+      ),
+    },
+  });
+  try {
+    return await scan();
+  } finally {
+    axe.configure({ standards: { ariaAttrs: original } });
+  }
+}
+
+/*
+ * Firefox reports aria-required-children on MUI DataGrid's role=grid element
+ * because its virtual scroller has role=presentation but is focusable
+ * (tabindex=-1), so the presentational role is ignored. That markup comes from
+ * MUI, so this exception covers violations whose nodes are all DataGrid grids;
+ * any other aria-required-children violation is reported.
+ */
+function isDataGridOnly(violation: axe.Result): boolean {
+  return violation.nodes.every((node) => node.html.includes("MuiDataGrid-main"));
+}
+
+/** The violations a component test reports, after the exceptions listed below. */
+export function reportedViolations(violations: readonly axe.Result[]): axe.Result[] {
+  return violations.filter((v) => {
+    /*
+     * These violations are expected in component tests as we're not rendering
+     * a complete page with proper document structure:
+     *
+     * 1. Component tests don't have main landmarks as they're isolated components
+     * 2. Component tests typically don't have h1 headings as they're not full pages
+     * 3. Content not in landmarks is expected in component testing context
+     * 4. Dialogs that don't include a DialogTitle (e.g. PDF preview, which uses
+     *    the document URL as its implicit title) trigger aria-dialog-name in
+     *    component tests, where no page-level label is available to assign.
+     * 5. TinyMCE renders its editable area inside an <iframe> without a title
+     *    attribute; this is a known upstream limitation — the component-test
+     *    wrapper has no page-level label to assign, and fixing it would require
+     *    patching the TinyMCE init config in every consumer.
+     */
+    return (
+      !(v.id === "aria-required-children" && isDataGridOnly(v)) &&
+      v.id !== "landmark-one-main" &&
+      v.id !== "page-has-heading-one" &&
+      v.id !== "region" &&
+      v.id !== "aria-dialog-name" &&
+      v.id !== "frame-title"
+    );
+  });
+}
+
 export async function expectNoAxeViolations(): Promise<void> {
-  const results = await axe.run(document);
-  expect(
-    results.violations.filter((v) => {
-      /*
-       * These violations are expected in component tests as we're not rendering
-       * a complete page with proper document structure:
-       *
-       * 1. MUI DataGrid renders its immediate children with role=presentation,
-       *    which Firefox considers to be a violation
-       * 2. Component tests don't have main landmarks as they're isolated components
-       * 3. Component tests typically don't have h1 headings as they're not full pages
-       * 4. Content not in landmarks is expected in component testing context
-       * 5. Dialogs that don't include a DialogTitle (e.g. PDF preview, which uses
-       *    the document URL as its implicit title) trigger aria-dialog-name in
-       *    component tests, where no page-level label is available to assign.
-       * 6. TinyMCE renders its editable area inside an <iframe> without a title
-       *    attribute; this is a known upstream limitation — the component-test
-       *    wrapper has no page-level label to assign, and fixing it would require
-       *    patching the TinyMCE init config in every consumer.
-       */
-      return (
-        v.description !== "Ensure elements with an ARIA role that require child roles contain them" &&
-        v.id !== "landmark-one-main" &&
-        v.id !== "page-has-heading-one" &&
-        v.id !== "region" &&
-        v.id !== "aria-dialog-name" &&
-        v.id !== "frame-title"
-      );
-    }),
-  ).toEqual([]);
+  const results = await withoutElementReflection(() => axe.run(document));
+  expect(reportedViolations(results.violations)).toEqual([]);
 }
 
 /*
