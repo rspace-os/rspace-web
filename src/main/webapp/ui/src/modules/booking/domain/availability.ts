@@ -1,7 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { pick } from "es-toolkit";
 import type { DayTimelineRange } from "@/modules/booking/components/DayTimelineEvent";
-import type { Booking } from "@/modules/booking/domain/booking";
+import type { Booking, BookingListDocument } from "@/modules/booking/domain/booking";
 import {
   type OpeningHoursEntry,
   type OpeningSchedule,
@@ -255,12 +255,14 @@ function clipInterval<T extends AvailabilityInterval>(candidate: T, interval: Ab
   return Temporal.Instant.compare(endsAt, startsAt) > 0 ? { ...candidate, startsAt, endsAt } : undefined;
 }
 
+type AvailabilityBooking = Booking | BookingListDocument;
+
 function sourcedInterval(
   kind: AvailabilityInterval["kind"],
   id: string,
   startsAt: Temporal.Instant | string,
   endsAt: Temporal.Instant | string,
-  booking?: Booking,
+  booking?: AvailabilityBooking,
 ): SourcedAvailabilityInterval {
   const sourceStartsAt = Temporal.Instant.from(startsAt);
   const sourceEndsAt = Temporal.Instant.from(endsAt);
@@ -325,14 +327,33 @@ function closedIntervals(row: ClosureSchedule, interval: AbsoluteDisplayInterval
 export function closedDayRanges(row: ClosureSchedule, date: string, timezone: string): DayTimelineRange[] {
   const interval = displayInterval(date, timezone, "00:00", "24:00");
   if (interval.elapsedMinutes === 0) return [];
-  return closedIntervals(row, interval).map((closed) => ({
-    startMinute: instantToDayMinute(instantToWire(closed.startsAt), date, timezone),
-    endMinute: instantToDayMinute(instantToWire(closed.endsAt), date, timezone),
+  return dayRanges(closedIntervals(row, interval), interval);
+}
+
+function dayRanges(
+  intervals: readonly AvailabilityInterval[],
+  { date, timeZone }: AbsoluteDisplayInterval,
+): DayTimelineRange[] {
+  return intervals.map(({ startsAt, endsAt }) => ({
+    startMinute: instantToDayMinute(startsAt, date, timeZone),
+    endMinute: instantToDayMinute(endsAt, date, timeZone),
   }));
 }
 
+/** Everything on `date` that a new booking must avoid, by the rules the server applies, as `closedDayRanges`. */
+export function unavailableDayRanges(
+  row: CalendarAvailabilityRow,
+  date: string,
+  timezone: string,
+  bookings: readonly AvailabilityBooking[],
+): DayTimelineRange[] {
+  const interval = displayInterval(date, timezone, "00:00", "24:00");
+  if (interval.elapsedMinutes === 0) return [];
+  return dayRanges(rowAvailabilityIntervals(row, interval, bookings), interval);
+}
+
 function bookingInterval(
-  booking: Booking,
+  booking: AvailabilityBooking,
   row: CalendarAvailabilityRow,
   interval: AbsoluteDisplayInterval,
 ): SourcedAvailabilityInterval | undefined {
@@ -373,7 +394,7 @@ function bookingInterval(
 export function rowAvailabilityIntervals(
   row: CalendarAvailabilityRow,
   interval: AbsoluteDisplayInterval,
-  bookings: readonly Booking[],
+  bookings: readonly AvailabilityBooking[],
 ): SourcedAvailabilityInterval[] {
   const intervals = closedIntervals(row, interval);
   for (const booking of bookings) {

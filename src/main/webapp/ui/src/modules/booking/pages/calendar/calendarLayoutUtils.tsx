@@ -12,6 +12,7 @@ import {
   wallClockToDayMinute,
   zonedDayBounds,
 } from "@/modules/booking/domain/bookingTime";
+import { elapsedNowMinute } from "@/modules/booking/domain/useBookingNow";
 import { firstDayOfWeek } from "@/modules/common/i18n/localeFormat";
 import { epochMillisecondsOf } from "@/modules/common/time/instant";
 import { BookingActions } from "./BookingEventActions";
@@ -78,16 +79,18 @@ export function periodDates(date: string, view: CalendarView): readonly string[]
  * The first free proposal starts at the first whole minute in a gap, with a whole number of increments.
  */
 export function nextFreeRange(
-  events: readonly BookingListDocument[],
   date: string,
   timezone: string,
   startWindow: number,
   endWindow: number,
   policy: TimelinePolicy,
-  // Day-minute ranges, such as closed hours, that a proposal must also avoid.
-  unavailable: readonly { startMinute: number; endMinute: number }[] = [],
+  // Day-minute ranges a proposal must avoid: closed hours, and bookings with their buffers.
+  unavailable: readonly { startMinute: number; endMinute: number }[],
+  now: Temporal.Instant,
 ): { startMinute: number; endMinute: number } | undefined {
-  startWindow = wallClockToDayMinute(date, timezone, startWindow);
+  // A booking must start after the current minute.
+  const earliestStart = Math.floor(elapsedNowMinute(now, date, timezone)) + 1;
+  startWindow = Math.max(wallClockToDayMinute(date, timezone, startWindow), earliestStart);
   endWindow = wallClockToDayMinute(date, timezone, endWindow);
   if (endWindow <= startWindow) return undefined;
   if (!Number.isFinite(policy.slotGranularityMinutes) || policy.slotGranularityMinutes <= 0) return undefined;
@@ -95,14 +98,13 @@ export function nextFreeRange(
   const dayMinutes = zonedDayBounds(date, timezone).elapsedMinutes;
   if (rule.kind === "days" || rule.minutes > dayMinutes) {
     const nominal = rule.kind === "days" ? rule.days * 1440 : rule.minutes;
-    return proposeDayRange({ startMinute: startWindow, endMinute: startWindow + nominal }, date, timezone, policy);
+    const range = { startMinute: startWindow, endMinute: startWindow + nominal };
+    const proposal = proposeDayRange(range, date, timezone, policy);
+    return proposal && proposal.startMinute >= earliestStart ? proposal : undefined;
   }
   const preferredDuration = Math.ceil(Math.min(60, endWindow - startWindow) / rule.minutes) * rule.minutes;
   const maximumDuration = policy.maxBookingDurationMinutes > 0 ? policy.maxBookingDurationMinutes : Infinity;
-  const occupied = [
-    ...events.map((event) => sliceAcrossZonedDay(event.start, event.end, date, timezone)),
-    ...unavailable,
-  ].toSorted((left, right) => left.startMinute - right.startMinute);
+  const occupied = unavailable.toSorted((left, right) => left.startMinute - right.startMinute);
   // The first free minute in a gap leaves the most room for whole increments.
   const gaps: Array<{ from: number; to: number }> = [];
   let cursor = Math.ceil(startWindow);

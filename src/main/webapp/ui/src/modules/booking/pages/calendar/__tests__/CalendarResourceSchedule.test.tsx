@@ -1,7 +1,7 @@
 import { createMemoryHistory, createRootRoute, createRouter, RouterContextProvider } from "@tanstack/react-router";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BookableItemOption } from "@/modules/booking/creation/bookableItemOption";
 import { ALWAYS_OPEN } from "@/modules/booking/domain/bookingOpeningHours";
 import { CalendarResourceSchedule } from "../CalendarResourceSchedule";
@@ -35,6 +35,11 @@ const twoDayConfiguration = {
 } satisfies BookableItemOption;
 
 describe("CalendarResourceSchedule", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-08-17T00:00:00Z") });
+  });
+  afterEach(() => vi.useRealTimers());
+
   it("offers a cross-day Add draft for an always-open resource with a two-day increment", async () => {
     const user = userEvent.setup();
     const onResourceRangeSelect = vi.fn();
