@@ -316,6 +316,11 @@ class PermissionSourceGateIT extends RealTransactionSpringTestBase {
     user.setVersion(saved.getVersion());
   }
 
+  /** A lock only suspends the feed, so its link stays for when the account is unlocked. */
+  private static int linksLeft(Path path) {
+    return path == Path.LOCK ? 1 : 0;
+  }
+
   @ParameterizedTest
   @EnumSource(Path.class)
   void sourceBeforeSubscriptionDeniesAndRevokesAfterCommit(Path path) throws Exception {
@@ -360,7 +365,7 @@ class PermissionSourceGateIT extends RealTransactionSpringTestBase {
                     || denied.getCause() instanceof AuthorizationException
                     || denied.getCause() instanceof ObjectRetrievalFailureException,
                 () -> denied.getCause().toString());
-            assertEquals(0, linkCount(f));
+            assertEquals(linksLeft(path), linkCount(f));
             if (path == Path.DELETE) {
               instrumentApiMgr.restoreDeletedInstrument(f.instrumentId(), f.owner());
               assertEquals(0, linkCount(f));
@@ -400,7 +405,7 @@ class PermissionSourceGateIT extends RealTransactionSpringTestBase {
             commit.countDown();
             subscription.get(15, TimeUnit.SECONDS);
             source.get(15, TimeUnit.SECONDS);
-            assertEquals(0, linkCount(f));
+            assertEquals(linksLeft(path), linkCount(f));
           } finally {
             commit.countDown();
             pool.shutdownNow();
