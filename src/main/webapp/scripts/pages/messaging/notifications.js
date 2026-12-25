@@ -221,19 +221,23 @@ function unescapeMessageContent(){
 // The server pushes a new special-message count before the transaction that creates or dismisses
 // the message commits, so a read made straight away can be out of date. Each change (a different
 // pushed count, or a dismissal here) reads now and again after a delay; a later change replaces that
-// delayed read with its own. A reply to a read started before the latest change is dropped. A failed
-// read with no delayed read pending is retried, at most twice per change.
+// delayed read with its own. A reply is dropped once a newer change has started or a newer read has
+// succeeded. A failed read with no delayed read pending is retried, at most twice per change; if the
+// retries fail too, the pushed count is forgotten so that the next counts update starts a change.
+// Toasts closed with their close button stay closed until the pushed count changes.
 var SPECIAL_MESSAGES_RECHECK_DELAY_MS = 3000;
 var SPECIAL_MESSAGES_TIMEOUT_MS = 20000;
 var SPECIAL_MESSAGES_MAX_RETRIES = 2;
 var _cachedSpecialMessagesHtmlResponse;
 var _lastSpecialMessageCount = 0;
-var _specialMessagesEpoch = 0;
+var _specialMessagesReads = 0;
+var _firstCurrentSpecialMessagesRead = 0;
 var _specialMessagesRetriesLeft = 0;
 var _specialMessagesTimer = null;
+var _closedSpecialMessageIds = {};
 
 function _specialMessagesChanged() {
-	_specialMessagesEpoch++;
+	_firstCurrentSpecialMessagesRead = _specialMessagesReads + 1;
 	_specialMessagesRetriesLeft = SPECIAL_MESSAGES_MAX_RETRIES;
 	if (_showCommunicationUpdates) {
 		_readSpecialMessagesLater();
@@ -250,7 +254,7 @@ function _readSpecialMessagesLater() {
 }
 
 function _readSpecialMessages() {
-	var epoch = _specialMessagesEpoch;
+	var read = ++_specialMessagesReads;
 
 	// html for special messages, may be already cached on the page
 	var specialMessagesHtmlRequest;
@@ -267,16 +271,17 @@ function _readSpecialMessages() {
 	var requestsPromise = $.when(messagesRequest, specialMessagesHtmlRequest);
 	requestsPromise.done(function (messagesDataResponse, specialMessagesHtmlResponse) {
 		_cachedSpecialMessagesHtmlResponse = specialMessagesHtmlResponse;
-		if (epoch !== _specialMessagesEpoch) {
+		if (read < _firstCurrentSpecialMessagesRead) {
 			return;
 		}
+		_firstCurrentSpecialMessagesRead = read + 1;
 		var messagesData = messagesDataResponse[0];
 		var htmlTemplates = specialMessagesHtmlResponse[0];
 		$.each(messagesData.data, function (i) {
 			var msg = messagesData.data[i];
 			var toastCount = $('.toast-container').find("input[name='messageOrRequestId'][value='" + msg.id +"']").size();
 			var found = toastCount > 0;
-			if (!found) {
+			if (!found && !_closedSpecialMessageIds[msg.id]) {
 				var templateName = msg.messageType;
 				if (msg.messageType == 'REQUEST_JOIN_LAB_GROUP' && msg.groupType == 'PROJECT_GROUP') {
 					templateName = 'REQUEST_JOIN_PROJECT_GROUP'; // special UI variant for Project Groups
@@ -300,7 +305,8 @@ function _readSpecialMessages() {
 					toastDiv = $().toastmessage('showToast', {
 						text: html,
 						sticky: true,
-						type: 'notice'
+						type: 'notice',
+						close: function () { _closedSpecialMessageIds[msg.id] = true; }
 					});
 					$('.toast-position-top-right').css('top', '35px');
 					$('.toast-type-notice').css('padding-top', '35px');
@@ -311,10 +317,18 @@ function _readSpecialMessages() {
 		});
 	});
 	requestsPromise.fail(function (){
+		if (read < _firstCurrentSpecialMessagesRead) {
+			return;
+		}
 		RS.ajaxFailed(RS.msg("legacyjs.messaging.actionGettingSpecialMessages"), false, requestsPromise);
-		if (epoch === _specialMessagesEpoch && _specialMessagesTimer === null && _specialMessagesRetriesLeft > 0) {
+		if (_specialMessagesTimer !== null) {
+			return;
+		}
+		if (_specialMessagesRetriesLeft > 0) {
 			_specialMessagesRetriesLeft--;
 			_readSpecialMessagesLater();
+		} else {
+			_lastSpecialMessageCount = null;
 		}
 	});
 }
@@ -367,6 +381,7 @@ window.addEventListener('rspace:notification-counts', function (event) {
 	}
 	if (event.detail.specialMessageCount !== _lastSpecialMessageCount) {
 		_lastSpecialMessageCount = event.detail.specialMessageCount;
+		_closedSpecialMessageIds = {};
 		_specialMessagesChanged();
 	}
 });
