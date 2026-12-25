@@ -22,7 +22,6 @@ export type BookingSummaryItem = {
 export type BookingSummaryAccordionProps = {
   accordionName: string;
   heading: string;
-  summaryLabel?: string;
   period: string;
   periodTooltip?: Omit<BookingInstrumentTimeTooltipProps, "children" | "trigger">;
   purpose: string | null;
@@ -36,7 +35,6 @@ export type BookingSummaryAccordionProps = {
 export function BookingSummaryAccordion({
   accordionName,
   heading,
-  summaryLabel,
   period,
   periodTooltip,
   purpose,
@@ -57,7 +55,7 @@ export function BookingSummaryAccordion({
     <>
       <BookingKindIcon maintenance={maintenance} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-xs font-medium">{summaryLabel ?? heading}</span>
+        <span className="block truncate text-xs font-medium">{heading}</span>{" "}
         <span className="block truncate text-[11px] text-muted-foreground">{period}</span>
       </span>
       <ChevronRightIcon
