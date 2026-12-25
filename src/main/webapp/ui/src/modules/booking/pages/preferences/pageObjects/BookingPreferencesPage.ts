@@ -8,4 +8,6 @@ export class BookingPreferencesPage {
   readonly customTimezone: Locator = page.getByRole("combobox", { name: "Custom timezone" });
   readonly save: Locator = page.getByRole("button", { name: "Save" });
   readonly saved: Locator = page.getByRole("button", { name: "Saved" });
+  readonly reset: Locator = page.getByRole("button", { name: "Reset to global defaults" });
+  readonly resetComplete: Locator = page.getByText("Global Booking defaults restored.");
 }

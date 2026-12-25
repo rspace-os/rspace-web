@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type ShouldBlockFn, useNavigate, useSearch } from "@tanstack/react-router";
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { getSearchBookingCatalogueQueryKey } from "@/modules/common/api/v2/generated/booking-catalogue/booking-catalogue";
 import {
   invalidateGetBookingCalendarSubscription,
   invalidateListBookingConfigurations,
@@ -102,7 +103,10 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       updateOperation.mutateAsync({ id: configuration.id, data: input, headers: { "If-Match": `"${version}"` } }),
     onMutate: () => setSaveAnnouncement(null),
     onSuccess: async () => {
-      await invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false });
+      await Promise.all([
+        invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
+        queryClient.invalidateQueries({ queryKey: getSearchBookingCatalogueQueryKey() }, { cancelRefetch: false }),
+      ]);
       setSaveAnnouncement("saved");
       setStaleEdit(false);
       leaveEdit();
@@ -129,6 +133,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
         invalidateListBookings(queryClient, undefined, { cancelRefetch: false }),
+        queryClient.invalidateQueries({ queryKey: getSearchBookingCatalogueQueryKey() }, { cancelRefetch: false }),
         invalidateGetBookingCalendarSubscription(queryClient, configuration.id, { cancelRefetch: false }),
       ]);
       setArchiveOpen(false);
@@ -149,6 +154,7 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
         invalidateListBookings(queryClient, undefined, { cancelRefetch: false }),
+        queryClient.invalidateQueries({ queryKey: getSearchBookingCatalogueQueryKey() }, { cancelRefetch: false }),
         invalidateGetBookingCalendarSubscription(queryClient, configuration.id, { cancelRefetch: false }),
       ]);
       setSaveAnnouncement("restored");
@@ -174,7 +180,10 @@ export function useLoadedBookableItemPageActions({ configuration, globalId }: Lo
   const leaveMutation = useMutation({
     mutationFn: () => leaveOperation.mutateAsync({ id: configuration.id }),
     onSuccess: async () => {
-      await invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false });
+      await Promise.all([
+        invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
+        queryClient.invalidateQueries({ queryKey: getSearchBookingCatalogueQueryKey() }, { cancelRefetch: false }),
+      ]);
       setLeaveOpen(false);
       if (!releaseRulesDraft()) void navigate({ to: "/booking" });
     },

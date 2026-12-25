@@ -6,11 +6,10 @@ import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import {
   type BookingDisplayPreferencesDocument,
+  BookingDisplayPreferencesFormSchema,
   bookingDisplayPreferencesQueryOptions,
   browserTimeZone,
   displayPreferenceReplacementFieldNames,
-  isValidTimeZone,
-  minuteOfDay,
 } from "@/modules/booking/domain/bookingDisplayPreferences";
 import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
 import {
@@ -18,7 +17,6 @@ import {
   resetMyBookingPreferences,
   useReplaceMyBookingPreferences,
 } from "@/modules/common/api/v2/generated/users/users";
-import { BookingDisplayPreferencesReplacementSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
 import { SettingsLayout } from "@/modules/common/settings/SettingsLayout";
 import { SubmitOnEnter, useSettingsDraft } from "@/modules/common/settings/settingsDrafts";
@@ -109,12 +107,7 @@ function BookingDisplayPreferencesForm() {
   });
   const browserZone = browserTimeZone() ?? document.institutionTimezone;
 
-  const valid =
-    v.safeParse(BookingDisplayPreferencesReplacementSchema, input).success &&
-    minuteOfDay(input.availabilityWindowStart) < minuteOfDay(input.availabilityWindowEnd) &&
-    (input.timezoneMode === "CUSTOM"
-      ? Boolean(input.customTimezone && isValidTimeZone(input.customTimezone))
-      : input.customTimezone == null);
+  const valid = v.is(BookingDisplayPreferencesFormSchema, input);
   const dirty = draft !== undefined;
   const pending = replace.isPending || reset.isPending;
 
@@ -139,12 +132,17 @@ function BookingDisplayPreferencesForm() {
         className="space-y-6"
         onSubmit={(event) => {
           event.preventDefault();
-          if (valid && dirty && !pending) replace.mutate({ data: input }, { onSuccess: () => setDraft(undefined) });
+          if (valid && dirty && !pending) {
+            reset.reset();
+            replace.mutate({ data: input }, { onSuccess: () => setDraft(undefined) });
+          }
         }}
       >
         <BookingDisplaySettingsFields
           value={input}
           onChange={(value) => {
+            replace.reset();
+            reset.reset();
             setDraft((current) => {
               const baseline = current?.baseline ?? inputFrom(document);
               return isEqual(value, baseline) ? undefined : { baseline, input: value };
@@ -154,11 +152,6 @@ function BookingDisplayPreferencesForm() {
           institutionTimezone={document.institutionTimezone}
           disabled={pending}
         />
-        {!valid ? (
-          <p role="alert" className="text-sm text-destructive">
-            {t("preferences.errors.invalid")}
-          </p>
-        ) : null}
         {replace.isError || reset.isError ? (
           <p role="alert" className="text-sm text-destructive">
             {t("preferences.errors.save")}
@@ -171,7 +164,10 @@ function BookingDisplayPreferencesForm() {
             variant="outline"
             disabled={pending || (!document.overridden && !dirty)}
             aria-busy={reset.isPending}
-            onClick={() => reset.mutate()}
+            onClick={() => {
+              replace.reset();
+              reset.mutate();
+            }}
           >
             {t("preferences.actions.reset")}
           </Button>
