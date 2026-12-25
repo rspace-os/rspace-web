@@ -57,7 +57,7 @@ export function CalendarWeekTimeGrid({
   const editorPositions = React.useContext(BookingEditorsContext)?.positions;
   const columns = dates.map((day) => ({
     day,
-    ...collapseWeekGridLanes(layoutWeekGridDay(events, day, timezone, editorPositions)),
+    ...collapseWeekGridLanes(layoutWeekGridDay(events, day, timezone, editorPositions), editorPositions),
   }));
   const windowStart = clampToDay(availabilityStartMinute);
   const windowEnd = Math.max(windowStart, clampToDay(availabilityEndMinute));

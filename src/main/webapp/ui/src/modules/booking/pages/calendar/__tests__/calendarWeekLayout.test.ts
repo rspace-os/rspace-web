@@ -2,7 +2,12 @@ import { Temporal } from "@js-temporal/polyfill";
 import { describe, expect, it } from "vitest";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { ownBooking } from "../../mocks/bookingCalendarFixtures";
-import { layoutWeekGridDay, WEEK_GRID_MINIMUM_VISUAL_MINUTES, weekGridEventBox } from "../calendarWeekLayout";
+import {
+  collapseWeekGridLanes,
+  layoutWeekGridDay,
+  WEEK_GRID_MINIMUM_VISUAL_MINUTES,
+  weekGridEventBox,
+} from "../calendarWeekLayout";
 
 function booking(id: number, start: string, end: string): BookingListDocument {
   return { ...ownBooking, id, start: Temporal.Instant.from(start), end: Temporal.Instant.from(end) };
@@ -110,5 +115,22 @@ describe("layoutWeekGridDay", () => {
 
   it("omits bookings outside the displayed day", () => {
     expect(layoutSummary([booking(1, "2026-08-18T10:00:00Z", "2026-08-18T11:00:00Z")], "2026-08-17")).toEqual([]);
+  });
+});
+
+describe("collapseWeekGridLanes", () => {
+  const crowded = layoutWeekGridDay(
+    [1, 2, 3].map((id) => booking(id, `2026-08-17T0${id + 6}:00:00Z`, "2026-08-17T12:00:00Z")),
+    "2026-08-17",
+    "UTC",
+  );
+
+  it.each([
+    ["nothing", [], [1]],
+    ["the booking in the lane that stays", [1], [1]],
+    ["a booking that would be hidden", [2], [1, 2, 3]],
+  ])("while editing %s, bookings %j shows %j", (_name, editing, visible) => {
+    const result = collapseWeekGridLanes(crowded, new Map(editing.map((id) => [id, null])));
+    expect(result.visible.map(({ booking: { id } }) => id)).toEqual(visible);
   });
 });
