@@ -1,10 +1,11 @@
 import { Form, isDirty, reset, useField, useForm } from "@formisch/react";
-import { useSuspenseQuery } from "@tanstack/react-query";
+import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { type Ref, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import {
   bookingNotificationPreferencesQuery,
+  invalidateBookingNotificationSubscriptions,
   useReplaceBookingNotificationPreferences,
 } from "@/modules/booking/domain/bookingNotificationSubscriptions";
 import type { BookingNotificationPreferences } from "@/modules/common/api/v2/generated/models/bookingNotificationPreferences";
@@ -109,12 +110,14 @@ function BookingNotificationPreferencesForUser() {
   const notifyOnCreated = useField(form, { path: ["notifyOnCreated"] });
   const notifyOnCancelled = useField(form, { path: ["notifyOnCancelled"] });
   const replace = useReplaceBookingNotificationPreferences();
+  const queryClient = useQueryClient();
   const [unsubscribeCount, setUnsubscribeCount] = useState<number>();
   const unsubscribeAll = useUnsubscribeMyBookingNotifications({
     mutation: {
       onSuccess: (result) => {
         if (result.updatedCount === undefined) throw new Error("Unsubscribe count is unavailable");
         setUnsubscribeCount(result.updatedCount);
+        void invalidateBookingNotificationSubscriptions(queryClient);
       },
     },
   });
