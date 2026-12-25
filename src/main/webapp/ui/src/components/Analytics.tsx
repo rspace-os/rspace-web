@@ -3,6 +3,7 @@ import posthog from "posthog-js";
 import { PostHogProvider, usePostHog } from "posthog-js/react";
 import React, { useContext, useEffect } from "react";
 import axios from "@/common/axios";
+import { useTracedRequest } from "@/common/otel";
 import AnalyticsContext from "../stores/contexts/Analytics";
 
 type SegmentAnalytics = {
@@ -301,10 +302,11 @@ function setUpAnalyticsOnce(): Promise<AnalyticsSetup> {
 export default function Analytics({ children }: AnalyticsArgs): React.ReactNode {
   const [postHogEnabled, setPostHogEnable] = React.useState(false);
   const analyticsContext = useContext(AnalyticsContext);
+  const traceRequest = useTracedRequest();
 
   useEffect(() => {
     let mounted = true;
-    void setUpAnalyticsOnce()
+    void traceRequest(setUpAnalyticsOnce)
       .then((provider) => {
         if (!mounted) return;
         setPostHogEnable(provider === "posthog");
