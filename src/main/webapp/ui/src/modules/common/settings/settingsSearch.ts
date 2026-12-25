@@ -24,7 +24,10 @@ function fold(text: string): string {
     .replace(/[^\p{L}\p{M}\p{N}]+/gu, "");
 }
 
-/** The entries whose label, section title or keywords contain every typed word, with label matches first. */
+/**
+ * The entries whose label or keywords contain every typed word, with label matches first. Section titles count only
+ * when that finds nothing, so a word in a title does not list the whole section beside the setting it names.
+ */
 export function searchSettings(
   query: string,
   entries: readonly SettingsEntry[],
@@ -37,11 +40,13 @@ export function searchSettings(
     if (label.startsWith(words.join(""))) return 0;
     return words.every((word) => label.includes(word)) ? 1 : 2;
   };
-  return entries
-    .filter((entry) => {
-      const section = sections.find(({ id }) => id === entry.section)?.title ?? "";
-      const text = [entry.label, section, entry.keywords ?? ""].map(fold).join(" ");
+  const matching = (textOf: (entry: SettingsEntry) => string[]) =>
+    entries.filter((entry) => {
+      const text = textOf(entry).map(fold).join(" ");
       return words.every((word) => text.includes(word));
-    })
-    .toSorted((left, right) => rank(left) - rank(right));
+    });
+  const own = (entry: SettingsEntry) => [entry.label, entry.keywords ?? ""];
+  const found = matching(own);
+  if (found.length > 0) return found.toSorted((left, right) => rank(left) - rank(right));
+  return matching((entry) => [...own(entry), sections.find(({ id }) => id === entry.section)?.title ?? ""]);
 }

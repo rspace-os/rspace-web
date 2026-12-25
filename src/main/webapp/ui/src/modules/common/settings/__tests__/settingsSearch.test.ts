@@ -11,6 +11,7 @@ const entries: SettingsEntry[] = [
   { id: "zone", section: "display", label: "Time zone", keywords: "utc" },
   { id: "format", section: "display", label: "Preferred time format", keywords: "24-hour" },
   { id: "language", section: "display", label: "Français" },
+  { id: "always", section: "hours", label: "Opening all day" },
 ];
 const find = (query: string) => searchSettings(query, entries, sections).map(({ id }) => id);
 
@@ -19,7 +20,9 @@ test.each([
   ["24h", ["format"]],
   ["francais", ["language"]],
   ["format time", ["format"]],
-  ["opening", ["start"]],
+  ["opening", ["always"]],
+  ["hours", ["start", "always"]],
+  ["opening starts", ["start"]],
   ["nothing here", []],
   ["  ", []],
 ])("%j finds %j", (query, ids) => {
