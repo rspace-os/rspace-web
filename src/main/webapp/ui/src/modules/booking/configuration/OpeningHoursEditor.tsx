@@ -65,13 +65,15 @@ function TimeRange({
   const { t } = useTranslation("booking");
   const id = useId();
   const allDay = isOpenAllDay(hours);
-  const [showTimes, setShowTimes] = useState(() => !allDay);
+  const [typedTimes, setTypedTimes] = useState(false);
+  // Custom hours always show, whoever set them; all day shows only while its times are being typed.
+  const showTimes = typedTimes || !allDay;
 
   const change = (next: OpeningInterval, typed: boolean) => {
     const custom = customOpeningHours(next) ?? customOpeningHours(hours);
     if (custom) onRemember(custom);
     const typedAllDay = typed && isOpenAllDay(next) && !allDay;
-    setShowTimes(typed || !isOpenAllDay(next));
+    setTypedTimes(typed);
     onTypedAllDay(typedAllDay);
     onChange(next);
   };
