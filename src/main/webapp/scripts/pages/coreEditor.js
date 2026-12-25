@@ -980,7 +980,7 @@ function setUpEditorBreadcrumbs() {
     });
 }
 
-function initInlineRenameRecordForm(formSelector) {
+function initInlineRenameRecordForm(formSelector, canSubmit = function () { return isEditable; }) {
   var editorSelector = nameFeatureSelectors.editorSelector;
   var fieldSelector = nameFeatureSelectors.fieldSelector;
   var form = $(formSelector);
@@ -1004,7 +1004,7 @@ function initInlineRenameRecordForm(formSelector) {
 
   // if Name is editable, then first check new name, and if it's different and valid, try to save it
   $(document).on('submit', formSelector, function (e) {
-    if (!isEditable) return false;
+    if (!canSubmit()) return false;
 
     e.preventDefault();
     e.stopPropagation();

@@ -82,14 +82,6 @@ export class WorkspaceSelectionBar {
     await dialog.submit(newName);
   }
 
-  async renameExpectingRejection(newName: string): Promise<WorkspaceRenameDialog> {
-    await this.clickAction("Rename");
-    const dialog = new WorkspaceRenameDialog(this.page);
-    await dialog.waitUntilVisible();
-    await dialog.submitExpectingRejection(newName);
-    return dialog;
-  }
-
   async move(): Promise<MoveDialog> {
     await this.clickAction("Move");
     const dialog = new MoveDialog(this.page);

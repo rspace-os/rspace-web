@@ -525,6 +525,17 @@ public interface RecordManager {
   boolean renameRecord(String newname, Long toRenameId, User user);
 
   /**
+   * Whether {@link #renameRecord(String, Long, User)} would let {@code user} rename {@code record}:
+   * the record is neither signed nor a system folder, and the user has the RENAME permission or can
+   * edit it. Pending permission changes for the user are applied first.
+   *
+   * @param record the record or folder to rename
+   * @param user the user renaming it
+   * @return <code>true</code> if the user may rename the record
+   */
+  boolean canRename(BaseRecord record, User user);
+
+  /**
    * Retrieves the media folder of the given type for the specified user, or <code>null</code> if
    * not found. If <code>createIfNotExists</code> is <code>true</code> then the folder will be
    * created and returned
