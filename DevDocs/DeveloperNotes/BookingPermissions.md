@@ -51,9 +51,10 @@ The coordinator coalesces affected users and instruments. Before commit it
 flushes the source changes, evaluates current scalar account, role, membership,
 community, sharing and target rows with locking reads, deletes item links whose
 owners have actually lost read access, and flushes the deletions. A failed read,
-lock or deletion rolls back the whole source transaction. Configuration state
-and feature availability are reversible and do not permanently revoke a token;
-an actual loss of inherited read access does. Mixed source-to-item create or
+lock or deletion rolls back the whole source transaction. Configuration state,
+feature availability and a login lockout are reversible and do not permanently
+revoke a token; an actual loss of inherited read access or a disabled account
+does. Mixed source-to-item create or
 rotate calls remain in the same transaction and use the same current facts.
 User-wide link creation and rotation are rejected under an active or suspended
 gate because they retain their independent `READ_COMMITTED` transaction.
