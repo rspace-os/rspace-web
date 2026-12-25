@@ -12,6 +12,7 @@ import {
 } from "../src/modules/common/api/v2/tokenProvider";
 import "../src/modules/common/styles/index.css";
 import I18nRoot from "../src/modules/common/i18n/I18nRoot";
+import { TooltipProvider } from "../src/modules/common/ui/tooltip";
 import theme from "../src/theme";
 
 // Stories render components that make REST API v2 calls, so the preview installs a provider as an entry point does.
@@ -102,9 +103,11 @@ const preview: Preview = {
       return (
         <QueryClientProvider client={queryClient}>
           <I18nRoot>
-            <StoryContentContext.Provider value={content}>
-              <RouterProvider router={router} />
-            </StoryContentContext.Provider>
+            <TooltipProvider>
+              <StoryContentContext.Provider value={content}>
+                <RouterProvider router={router} />
+              </StoryContentContext.Provider>
+            </TooltipProvider>
           </I18nRoot>
         </QueryClientProvider>
       );
