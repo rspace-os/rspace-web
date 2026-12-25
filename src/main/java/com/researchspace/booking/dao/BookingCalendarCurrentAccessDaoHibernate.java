@@ -41,6 +41,10 @@ public class BookingCalendarCurrentAccessDaoHibernate implements BookingCalendar
 
   @Override
   public Access resolve(Long subjectId, Long instrumentId) {
+    return resolve(subjectId, instrumentId, false);
+  }
+
+  private Access resolve(Long subjectId, Long instrumentId, boolean ignoreAccountLock) {
     permissionGate.requireHeld(BookingCalendarPermissionGateDao.Mode.SHARED);
     try {
       session().flush();
@@ -51,7 +55,10 @@ public class BookingCalendarCurrentAccessDaoHibernate implements BookingCalendar
       Map<Long, Person> people = people(subjectId, target.ownerId);
       Person subject = people.get(subjectId);
       Person owner = people.get(target.ownerId);
-      if (subject == null || owner == null || !subject.enabled || subject.locked) {
+      if (subject == null
+          || owner == null
+          || !subject.enabled
+          || (subject.locked && !ignoreAccountLock)) {
         return Access.DENIED;
       }
       Set<String> roles = roles(subjectId);
@@ -116,7 +123,8 @@ public class BookingCalendarCurrentAccessDaoHibernate implements BookingCalendar
       for (Candidate candidate : candidates) {
         if (candidate.instrumentId == null
             || !"INSTRUMENT".equals(candidate.targetType)
-            || resolve(candidate.userId, candidate.instrumentId) == Access.DENIED) {
+            // A lockout is temporary and already suspends the feed, so it must not delete the link.
+            || resolve(candidate.userId, candidate.instrumentId, true) == Access.DENIED) {
           removed += subscriptions.deleteById(candidate.subscriptionId);
         }
       }

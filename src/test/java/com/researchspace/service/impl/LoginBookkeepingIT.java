@@ -170,12 +170,12 @@ class LoginBookkeepingIT extends RealTransactionSpringTestBase {
   }
 
   @Test
-  void newLoginLockWaitsForSharedGateAndRevokesTheItemToken() throws Exception {
+  void newLoginLockWaitsForSharedGateAndKeepsTheItemCalendarLink() throws Exception {
     withBookingEnabled(
         applicationContext,
         () -> {
           User user = createInitAndLoginAnyUser();
-          var instrument = createBasicInstrumentForUser(user, "Login lock revocation");
+          var instrument = createBasicInstrumentForUser(user, "Login lock keeps the link");
           Long configurationId =
               bookingConfigurationFor(applicationContext, instrument, user).getId();
           var calendars = applicationContext.getBean(BookingCalendarManager.class);
@@ -205,7 +205,7 @@ class LoginBookkeepingIT extends RealTransactionSpringTestBase {
             failure.get(15, TimeUnit.SECONDS);
             assertTrue(read(user).isAccountLocked());
             assertEquals(
-                0,
+                1,
                 applicationContext
                     .getBean(JdbcTemplate.class)
                     .queryForObject(
