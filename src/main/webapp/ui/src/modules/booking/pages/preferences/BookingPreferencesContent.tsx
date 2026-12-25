@@ -1,4 +1,4 @@
-import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { isEqual, pick } from "es-toolkit";
 import { ClockIcon, GlobeIcon } from "lucide-react";
 import { useState } from "react";
@@ -15,8 +15,8 @@ import {
 import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
 import {
   getGetMyBookingPreferencesQueryKey,
+  resetMyBookingPreferences,
   useReplaceMyBookingPreferences,
-  useResetMyBookingPreferences,
 } from "@/modules/common/api/v2/generated/users/users";
 import { BookingDisplayPreferencesReplacementSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
@@ -82,17 +82,19 @@ function BookingDisplayPreferencesForm() {
   }>();
   const input = draft?.input ?? inputFrom(document);
   const queryClient = useQueryClient();
-  // Save answers with the stored document, so it goes straight into the cache. Reset answers with nothing, so the
-  // generated invalidation refetches; the draft stays until that refetch lands so the form never shows the old values.
+  // Save answers with the stored document, so it goes straight into the cache. Reset answers with nothing, so it stays
+  // pending until the defaults are loaded: the form is locked meanwhile, and a failed load is reported as a failure.
   const replace = useReplaceMyBookingPreferences({
     skipInvalidation: true,
     mutation: { onSuccess: (saved) => queryClient.setQueryData(getGetMyBookingPreferencesQueryKey(), saved) },
   });
-  const reset = useResetMyBookingPreferences();
-  const adoptResetDocument = async () => {
-    await queryClient.refetchQueries({ queryKey: getGetMyBookingPreferencesQueryKey() }, { cancelRefetch: false });
-    setDraft(undefined);
-  };
+  const reset = useMutation({
+    mutationFn: async () => {
+      await resetMyBookingPreferences();
+      await queryClient.refetchQueries({ queryKey: getGetMyBookingPreferencesQueryKey() }, { throwOnError: true });
+    },
+    onSuccess: () => setDraft(undefined),
+  });
   const browserZone = browserTimeZone() ?? document.institutionTimezone;
 
   const valid =
@@ -157,7 +159,7 @@ function BookingDisplayPreferencesForm() {
             variant="outline"
             disabled={pending || (!document.overridden && !dirty)}
             aria-busy={reset.isPending}
-            onClick={() => reset.mutate(undefined, { onSuccess: adoptResetDocument })}
+            onClick={() => reset.mutate()}
           >
             {t("preferences.actions.reset")}
           </Button>
