@@ -13,9 +13,9 @@ import {
   mapBookingSettings,
 } from "./schedulingSettingsSchema";
 
-function withEtag(
-  response: Awaited<ReturnType<typeof getAdminBookingSettings>>,
-): BookingAdminSettings & { etag: string } {
+type AdminSettingsResponse = Awaited<ReturnType<typeof getAdminBookingSettings>>;
+
+function withEtag(response: AdminSettingsResponse): BookingAdminSettings & { etag: string } {
   const etag = response.headers.get("ETag");
   if (!etag) throw new Error("Booking settings response is missing ETag");
   return { ...mapBookingAdminSettings(response.body), etag };
@@ -31,9 +31,11 @@ export function bookingAdminSettingsQuery() {
     query: { select: withEtag, retry: retryUnlessClientError },
   });
 }
+/** Resolves with the saved settings, and with the response in the shape the settings query caches. */
 export async function saveBookingSettings(
   input: BookingSettingsPatch,
   expectedEtag: string,
-): Promise<BookingAdminSettings & { etag: string }> {
-  return withEtag(await patchAdminBookingSettings(input, { "If-Match": expectedEtag }));
+): Promise<{ settings: BookingAdminSettings & { etag: string }; response: AdminSettingsResponse }> {
+  const response = await patchAdminBookingSettings(input, { "If-Match": expectedEtag });
+  return { settings: withEtag(response), response };
 }
