@@ -47,7 +47,7 @@ describe("BookingSettingsPage", () => {
         queryKey: getGetAdminBookingSettingsQueryKey(),
       }),
     );
-    await user.click(screen.getByRole("button", { name: "booking:settings.actions.save" }));
+    await user.click(screen.getByRole("button", { name: "common:actions.save" }));
 
     expect(await screen.findByText("booking:settings.errors.stale")).toBeVisible();
     expect(submitted).toMatchObject({
@@ -78,7 +78,7 @@ describe("BookingSettingsPage", () => {
       "booking:settings.fields.maximumDurationDescription booking:settings.errors.maximumDuration",
     );
     expect(screen.getByText("booking:settings.errors.maximumDuration")).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "booking:settings.actions.save" }));
+    await user.click(screen.getByRole("button", { name: "common:actions.save" }));
 
     expect(patches).toBe(0);
   });
@@ -111,9 +111,9 @@ describe("BookingSettingsPage", () => {
         name: "booking:settings.fields.allowDoubleBooking",
       }),
     );
-    await user.click(screen.getByRole("button", { name: "booking:settings.actions.save" }));
+    await user.click(screen.getByRole("button", { name: "common:actions.save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("booking:settings.saved");
+    expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
     expect(body).toEqual({
       slotGranularityMinutes: 5,
       incrementUnit: "MINUTES",
@@ -146,7 +146,7 @@ describe("BookingSettingsPage", () => {
     });
     await user.clear(buffer);
     await user.type(buffer, "12");
-    await user.click(screen.getByRole("button", { name: "booking:settings.actions.save" }));
+    await user.click(screen.getByRole("button", { name: "common:actions.save" }));
 
     expect(await screen.findByRole("status")).toBeVisible();
     expect(body).toMatchObject({
@@ -178,9 +178,9 @@ describe("BookingSettingsPage", () => {
         name: "booking:settings.fields.allowDoubleBooking",
       }),
     );
-    await user.click(screen.getByRole("button", { name: "booking:settings.actions.save" }));
+    await user.click(screen.getByRole("button", { name: "common:actions.save" }));
 
     expect(await screen.findByText("booking:settings.errors.stale")).toBeVisible();
-    expect(screen.getByRole("button", { name: "booking:settings.actions.save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "common:actions.save" })).toBeEnabled();
   });
 });

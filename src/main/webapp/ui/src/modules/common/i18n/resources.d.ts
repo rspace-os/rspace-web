@@ -765,8 +765,7 @@ export default interface Resources {
     },
     "preferences": {
       "actions": {
-        "reset": "Reset to global defaults",
-        "save": "Save"
+        "reset": "Reset to global defaults"
       },
       "availabilityWindow": {
         "description": "The times shown on each day's availability bars and timelines.",
@@ -781,7 +780,13 @@ export default interface Resources {
         "save": "Booking preferences could not be saved."
       },
       "resetComplete": "Global Booking defaults restored.",
-      "saved": "Booking preferences saved.",
+      "search": {
+        "customTimezoneFirst": "Choose the custom option first",
+        "end": "close until day ends",
+        "reset": "restore clear original",
+        "start": "open from day starts",
+        "timezone": "utc gmt region local browser institution"
+      },
       "timezone": {
         "browser": "Use Browser Timezone ({timezone})",
         "custom": "Use Custom Timezone",
@@ -792,9 +797,6 @@ export default interface Resources {
       "title": "Booking preferences"
     },
     "settings": {
-      "actions": {
-        "save": "Save settings"
-      },
       "description": "These defaults are copied to new bookable items. Existing bookable items keep their own settings.",
       "displayDefaults": {
         "description": "These defaults apply to users who have not saved their own Booking preferences.",
@@ -843,7 +845,13 @@ export default interface Resources {
         "openAllDay": "Open all day",
         "openAllDaySelected": "Open all day selected."
       },
-      "saved": "Booking settings saved.",
+      "search": {
+        "buffer": "buffer break cleaning setup",
+        "doubleBooking": "overlap conflict simultaneous",
+        "increment": "slot granularity step minutes hours days",
+        "maximumDuration": "limit longest length",
+        "openingHours": "availability weekdays weekend closed all day"
+      },
       "title": "Booking Settings"
     },
     "sidebar": {
@@ -1699,6 +1707,19 @@ export default interface Resources {
       "pdfDocuments": "Exports",
       "snippets": "Snippets",
       "videos": "Videos"
+    },
+    "settingsPage": {
+      "discard": "Discard",
+      "failed": "Your changes could not be saved",
+      "invalid": "Some settings need attention",
+      "noResults": "No setting matches “{query}”. Try another word, or pick a section from the menu.",
+      "results": "{count, plural, one {# setting matches} other {# settings match}}",
+      "saved": "Saved",
+      "search": "Search settings",
+      "sectionUnsaved": "(unsaved changes)",
+      "sections": "Settings sections",
+      "show": "Show",
+      "unsaved": "Unsaved changes"
     },
     "shareDialog": {
       "addUsersOrGroups": "Add users or groups to share with",
