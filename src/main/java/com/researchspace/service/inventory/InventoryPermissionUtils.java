@@ -306,10 +306,7 @@ public class InventoryPermissionUtils {
       InventoryRecord record, User user, boolean hasCurrentGroupAuthority) {
     boolean ownsRecord = user.getUsername().equals(record.getOwner().getUsername());
     boolean hasTransferAuthority = ownsRecord || hasCurrentGroupAuthority;
-    boolean canRead = hasTransferAuthority || canUserReadInventoryRecord(record, user);
-    if (!canRead) {
-      throwNotFoundException(record.getId());
-    }
+    assertUserCanFullReadInventoryRecord(record, user);
     // can read, just can't transfer. we can show more useful message. A locked (default/system)
     // instrument template cannot be transferred by anyone (transfer does not consult
     // canUserEditInventoryRecord, so the lock is enforced explicitly here too).
