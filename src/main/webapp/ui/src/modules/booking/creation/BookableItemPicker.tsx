@@ -71,7 +71,6 @@ function pickerParameters(search: { term?: string; target?: string; page?: numbe
     q: search.term,
     target: search.target,
     capability: search.eventKind === "MAINTENANCE" ? ("CREATE_BLOCKOUT" as const) : ("CREATE_BOOKING" as const),
-    mine: false,
     page: search.page ?? 1,
     limit: 20,
   };

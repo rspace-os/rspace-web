@@ -1,5 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { useLocation, useNavigate, useSearch } from "@tanstack/react-router";
 import { isNil } from "es-toolkit";
 import { parseAsString, useQueryState } from "nuqs";
 import * as React from "react";
@@ -55,6 +55,16 @@ function andFilters<TDocument>(
   return { kind: "and", children };
 }
 
+function targetFilter(target: string | undefined) {
+  if (!target) return null;
+  return {
+    kind: "comparison",
+    field: "target",
+    operator: "equals",
+    value: target,
+  } as const;
+}
+
 function retypeFilter<TFrom, TTo>(expression: FilterExpression<TFrom>): FilterExpression<TTo> {
   if (expression.kind === "comparison") {
     return { ...expression, field: String(expression.field) as SearchSelector<TTo> };
@@ -101,8 +111,9 @@ function filterIssue<TDocument>({
 }
 
 export function useCalendarContentData() {
-  const { date } = useSearch({ from: "/booking/calendar/" });
+  const { date, target } = useSearch({ from: "/booking/calendar/" });
   const navigate = useNavigate({ from: "/booking/calendar/" });
+  const location = useLocation();
   const [calendarSearch, setCalendarSearch] = useQueryState("calendar-resources.q", calendarSearchParser);
   const [itemWhere, setItemWhere] = useQueryState("calendar-resources.where", calendarWhereParser);
   const [eventWhere, setEventWhere] = useQueryState("calendar-events.where", calendarWhereParser);
@@ -229,22 +240,28 @@ export function useCalendarContentData() {
   });
   const filtersBlocked =
     itemIssue !== undefined || eventIssue !== undefined || itemRuntimeFields.pending || eventRuntimeFields.pending;
+  const targetItemExpression = targetFilter(target);
+  const targetEventExpression = targetFilter(target);
   const calendarEventExpression = andFilters<BookingListDocument>([
     eventExpression,
+    targetEventExpression,
     itemExpression === null ? null : retypeFilter<BookingConfiguration, BookingListDocument>(itemExpression),
   ]);
-  const itemWhereParameter = itemExpression ? serializeRsqlExpression(itemExpression) : undefined;
+  const resourceItemExpression = andFilters([itemExpression, targetItemExpression]);
+  const itemWhereParameter = resourceItemExpression ? serializeRsqlExpression(resourceItemExpression) : undefined;
   const eventWhereParameter = eventExpression ? serializeRsqlExpression(eventExpression) : undefined;
   const calendarEventWhereParameter = calendarEventExpression
     ? serializeRsqlExpression(calendarEventExpression)
     : undefined;
   const filterScopeSignature = [
     calendarSearch,
+    target ?? "",
     itemWhereParameter ?? "",
     eventWhereParameter ?? "",
     start,
     end,
     mineOnly,
+    myItemsOnly,
   ].join("|");
   const previousFilterScope = React.useRef(filterScopeSignature);
   const resourceScopeReady = previousFilterScope.current === filterScopeSignature;
@@ -321,9 +338,6 @@ export function useCalendarContentData() {
     () => resourceTable.tableProps.rows.flatMap((row) => (row.target ? [row.target] : [])),
     [resourceTable.tableProps.rows],
   );
-  const onItemFiltersChange = (expression: FilterExpression<BookingConfiguration> | null) => {
-    void setItemWhere(expression ? serializeRsqlExpression(expression) : null);
-  };
   const onEventFiltersChange = (expression: FilterExpression<BookingListDocument> | null) => {
     const events = withoutPresets(expression, [eventOwnerPreset]);
     const otherItems = withoutPresets(itemExpression, [ownerPreset]);
@@ -342,7 +356,6 @@ export function useCalendarContentData() {
     navigate,
     calendarSearch,
     setCalendarSearch,
-    currentUser,
     view,
     setView,
     layout,
@@ -363,7 +376,6 @@ export function useCalendarContentData() {
     eventIssue,
     eventRuntimeFields,
     filtersBlocked,
-    itemConfig,
     itemExpression,
     itemIssue,
     itemRuntimeFields,
@@ -371,10 +383,11 @@ export function useCalendarContentData() {
     myItemsOnly,
     setMyItemsOnly,
     onEventFiltersChange,
-    onItemFiltersChange,
     onSearchChange,
     setEventWhere,
     setItemWhere,
     setMineOnly,
+    location,
+    targetItemExpression,
   };
 }
