@@ -186,14 +186,14 @@ public final class BookingSettingsController {
               nullable = true)
           Boolean allowDoubleBooking,
       @Pattern(
-              regexp = BookingOpeningHoursCodec.WALL_TIME_PATTERN,
+              regexp = BookingDisplaySettings.AVAILABILITY_WINDOW_START_PATTERN,
               message = "{errors.booking.displayPreferences.availabilityWindow.invalid}")
           @Schema(
               types = {"string", "null"},
               nullable = true)
           String availabilityWindowStart,
       @Pattern(
-              regexp = BookingOpeningHoursCodec.CLOSING_TIME_PATTERN,
+              regexp = BookingDisplaySettings.AVAILABILITY_WINDOW_END_PATTERN,
               message = "{errors.booking.displayPreferences.availabilityWindow.invalid}")
           @Schema(
               types = {"string", "null"},

@@ -15,12 +15,12 @@ export interface BookingSettingsPatch {
   allowDoubleBooking?: boolean | null;
   /**
    * @nullable
-   * @pattern (?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)
+   * @pattern ^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$
    */
   availabilityWindowEnd?: string | null;
   /**
    * @nullable
-   * @pattern (?:[01]\d|2[0-3]):[0-5]\d
+   * @pattern ^(?:[01]\d|2[0-3]):[0-5]\d$
    */
   availabilityWindowStart?: string | null;
   /**
@@ -36,6 +36,7 @@ export interface BookingSettingsPatch {
    */
   bufferBeforeMinutes?: number | null;
   /**
+   * When supplied, an IANA region ID that browsers support (not SystemV/* or EST5EDT-style IDs). Omit it to keep the stored zone.
    * @minLength 0
    * @maxLength 255
    * @nullable
