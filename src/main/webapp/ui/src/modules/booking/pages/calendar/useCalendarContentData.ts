@@ -18,7 +18,7 @@ import {
   bookingInstrumentSource,
   bookingRelationshipSources,
 } from "@/modules/booking/domain/bookingRelationshipSource";
-import { zonedDayBounds } from "@/modules/booking/domain/bookingTime";
+import { addCalendarDays, zonedDayBounds } from "@/modules/booking/domain/bookingTime";
 import { apiV2Resources } from "@/modules/common/api/v2/generated/apiV2Resources";
 import type { CollectionConfig, FieldName, SearchSelector } from "@/modules/common/collection/config";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
@@ -435,10 +435,19 @@ export function useCalendarContentData() {
     scope: { where: calendarEventWhereParameter, q: calendarSearch },
   });
   // Display filters must not change the events used to propose a free booking window.
-  // Without an event filter/Search this uses the display query's cache, avoiding a second request.
+  // Buffers reach across midnight, so the range covers them. Without buffers, an event filter or Search, this uses
+  // the display query's cache, avoiding a second request.
+  const bufferDays = Math.ceil(
+    Math.max(
+      0,
+      ...resourceConfigurations.map(
+        ({ bufferBeforeMinutes, bufferAfterMinutes }) => bufferBeforeMinutes + bufferAfterMinutes,
+      ),
+    ) / 1440,
+  );
   const blockingEvents = useCalendarEvents({
-    firstDate: dates[0],
-    lastDate: dates.at(-1) ?? dates[0],
+    firstDate: addCalendarDays(dates[0], -bufferDays),
+    lastDate: addCalendarDays(dates.at(-1) ?? dates[0], bufferDays),
     timezone: preferences.timeZone,
 
     targetGlobalIds: resourceTargetIds,

@@ -1,6 +1,7 @@
+import { Temporal } from "@js-temporal/polyfill";
 import { describe, expect, it, vi } from "vitest";
 import { toTimelineEvent } from "@/modules/booking/components/toTimelineEvent";
-import { timelinePolicy } from "@/modules/booking/creation/timelineRange";
+import { type TimelinePolicy, timelinePolicy } from "@/modules/booking/creation/timelineRange";
 import type { IncrementUnit } from "@/modules/booking/domain/bookingIncrement";
 import { ALWAYS_OPEN } from "@/modules/booking/domain/bookingOpeningHours";
 import { ownBooking } from "../../mocks/bookingCalendarFixtures";
@@ -48,12 +49,31 @@ function policy(slotGranularityMinutes: number, { timezone = "UTC", incrementUni
 }
 
 describe("nextFreeRange", () => {
+  const propose = (
+    date: string,
+    timezone: string,
+    startWindow: number,
+    endWindow: number,
+    rules: TimelinePolicy,
+    unavailable: Parameters<typeof nextFreeRange>[5] = [],
+    now = "2026-10-01T00:00:00Z",
+  ) => nextFreeRange(date, timezone, startWindow, endWindow, rules, unavailable, Temporal.Instant.from(now));
+
+  it("starts after the current minute, and never on a past day", () => {
+    const at = (now: string, rules = policy(15)) => propose("2026-10-05", "UTC", 480, 1080, rules, [], now);
+    expect(at("2026-10-05T15:00:20Z")).toEqual({ startMinute: 901, endMinute: 961 });
+    expect(at("2026-10-05T18:00:00Z")).toBeUndefined();
+    expect(at("2026-10-06T00:00:00Z")).toBeUndefined();
+    const days = policy(1440, { incrementUnit: "DAYS" });
+    expect(at("2026-10-05T15:00:00Z", days)?.startMinute ?? 901).toBeGreaterThan(900);
+  });
+
   it("fits whole increments to a 30-minute opening", () => {
     const closed = [
       { startMinute: 0, endMinute: 10 * 60 },
       { startMinute: 10 * 60 + 30, endMinute: 24 * 60 },
     ];
-    expect(nextFreeRange([], "2026-10-05", "UTC", 8 * 60, 18 * 60, policy(15), closed)).toEqual({
+    expect(propose("2026-10-05", "UTC", 8 * 60, 18 * 60, policy(15), closed)).toEqual({
       startMinute: 10 * 60,
       endMinute: 10 * 60 + 30,
     });
@@ -61,39 +81,37 @@ describe("nextFreeRange", () => {
 
   it("does not propose a slot on a wholly closed day", () => {
     expect(
-      nextFreeRange([], "2026-10-05", "UTC", 0, 24 * 60, policy(15), [{ startMinute: 0, endMinute: 24 * 60 }]),
+      propose("2026-10-05", "UTC", 0, 24 * 60, policy(15), [{ startMinute: 0, endMinute: 24 * 60 }]),
     ).toBeUndefined();
   });
 
   it("fits a short window from its first free minute and respects the item maximum", () => {
-    expect(nextFreeRange([], "2026-10-05", "UTC", 607, 640, policy(15))).toEqual({
+    expect(propose("2026-10-05", "UTC", 607, 640, policy(15))).toEqual({
       startMinute: 607,
       endMinute: 637,
     });
-    expect(nextFreeRange([], "2026-10-05", "UTC", 600, 1080, { ...policy(15), maxBookingDurationMinutes: 30 })).toEqual(
-      {
-        startMinute: 600,
-        endMinute: 630,
-      },
-    );
+    expect(propose("2026-10-05", "UTC", 600, 1080, { ...policy(15), maxBookingDurationMinutes: 30 })).toEqual({
+      startMinute: 600,
+      endMinute: 630,
+    });
   });
 
   it("proposes a whole number of increments from the first free minute", () => {
-    expect(nextFreeRange([], "2026-10-05", "UTC", 600, 1080, policy(120))).toEqual({
+    expect(propose("2026-10-05", "UTC", 600, 1080, policy(120))).toEqual({
       startMinute: 600,
       endMinute: 720,
     });
-    expect(nextFreeRange([], "2026-10-05", "UTC", 600, 1080, policy(45))).toEqual({ startMinute: 600, endMinute: 690 });
+    expect(propose("2026-10-05", "UTC", 600, 1080, policy(45))).toEqual({ startMinute: 600, endMinute: 690 });
   });
   it("starts a proposal at the window start", () => {
-    expect(nextFreeRange([], "2026-10-05", "UTC", 607, 1080, policy(45, {}))).toEqual({
+    expect(propose("2026-10-05", "UTC", 607, 1080, policy(45, {}))).toEqual({
       startMinute: 607,
       endMinute: 697,
     });
   });
   it("extends a Day proposal past the displayed day at the same local time", () => {
     // 5 October 2026 has 24 hours in UTC, so a two-day proposal is 2880 elapsed minutes.
-    expect(nextFreeRange([], "2026-10-05", "UTC", 600, 1080, policy(2880, { incrementUnit: "DAYS" }))).toEqual({
+    expect(propose("2026-10-05", "UTC", 600, 1080, policy(2880, { incrementUnit: "DAYS" }))).toEqual({
       startMinute: 600,
       endMinute: 600 + 2880,
     });
@@ -104,29 +122,13 @@ describe("nextFreeRange", () => {
       { startMinute: 16 * 60, endMinute: 24 * 60 },
     ];
     expect(
-      nextFreeRange(
-        [],
-        "2026-10-05",
-        "Europe/Berlin",
-        9 * 60,
-        19 * 60,
-        policy(15, { timezone: "Europe/Berlin" }),
-        closed,
-      ),
+      propose("2026-10-05", "Europe/Berlin", 9 * 60, 19 * 60, policy(15, { timezone: "Europe/Berlin" }), closed),
     ).toEqual({
       startMinute: 10 * 60,
       endMinute: 11 * 60,
     });
     expect(
-      nextFreeRange(
-        [],
-        "2026-10-05",
-        "Europe/Berlin",
-        17 * 60,
-        19 * 60,
-        policy(15, { timezone: "Europe/Berlin" }),
-        closed,
-      ),
+      propose("2026-10-05", "Europe/Berlin", 17 * 60, 19 * 60, policy(15, { timezone: "Europe/Berlin" }), closed),
     ).toBeUndefined();
   });
 });

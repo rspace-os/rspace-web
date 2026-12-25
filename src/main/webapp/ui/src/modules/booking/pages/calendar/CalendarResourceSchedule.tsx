@@ -9,9 +9,10 @@ import { toTimelineEvent } from "@/modules/booking/components/toTimelineEvent";
 import { useDayTimelineScrollSync } from "@/modules/booking/components/useDayTimelineScrollSync";
 import type { BookableItemOption } from "@/modules/booking/creation/bookableItemOption";
 import { proposeDragRange, timelinePolicy } from "@/modules/booking/creation/timelineRange";
-import { closedDayRanges } from "@/modules/booking/domain/availability";
+import { closedDayRanges, unavailableDayRanges } from "@/modules/booking/domain/availability";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { zonedDayBounds } from "@/modules/booking/domain/bookingTime";
+import { useBookingNow } from "@/modules/booking/domain/useBookingNow";
 import { epochMillisecondsOf } from "@/modules/common/time/instant";
 import { Button, buttonVariants } from "@/modules/common/ui/button";
 import { InventoryItem, InventoryLocationLink } from "@/modules/common/ui/inventory-item";
@@ -214,6 +215,7 @@ export function CalendarResourceSchedule({
       </Tooltip>
     );
   };
+  const now = useBookingNow();
   // Each row's Add proposal, computed when its inputs change rather than on every render.
   const proposals = React.useMemo(() => {
     const result = new Map<string, { startMinute: number; endMinute: number }>();
@@ -222,10 +224,9 @@ export function CalendarResourceSchedule({
       const configuration = configurationByTarget.get(resource.globalId);
       if (!configuration) continue;
       const policy = timelinePolicy(configuration);
-      const events = blockingEvents.filter((event) => event.target?.globalId === resource.globalId);
-      const closed = closedByTarget.get(resource.globalId);
+      const unavailable = unavailableDayRanges(configuration, date, timezone, blockingEvents);
       const propose = (startMinute: number, endMinute: number) =>
-        nextFreeRange(events, date, timezone, startMinute, endMinute, policy, closed);
+        nextFreeRange(date, timezone, startMinute, endMinute, policy, unavailable, now);
       // Items open only outside the viewer's availability window still get the first open slot that day. A
       // multi-day proposal opens a draft; the form checks the complete interval before it can be submitted.
       const proposal = propose(availabilityStartMinute, availabilityEndMinute) ?? propose(0, 24 * 60);
@@ -237,9 +238,9 @@ export function CalendarResourceSchedule({
     resourceRows,
     configurationByTarget,
     blockingEvents,
-    closedByTarget,
     date,
     timezone,
+    now,
     availabilityStartMinute,
     availabilityEndMinute,
   ]);
