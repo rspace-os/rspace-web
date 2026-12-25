@@ -441,9 +441,10 @@ test.describe("Document CRUD and editing", () => {
           const clipboardData = new win.DataTransfer();
           clipboardData.setData("text/html", html);
           clipboardData.setData("text/plain", text);
-          editor
-            .getBody()
-            .dispatchEvent(new win.ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
+          const paste = new win.ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true });
+          // Firefox empties the clipboardData of a synthetic paste. TinyMCE copies only enumerable event properties.
+          Object.defineProperty(paste, "clipboardData", { value: clipboardData, enumerable: true });
+          editor.getBody().dispatchEvent(paste);
         },
         { editorId: field.editorId, html, text: `${fileName} View Download Info` },
       );
