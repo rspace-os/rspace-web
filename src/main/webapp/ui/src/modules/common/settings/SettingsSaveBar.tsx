@@ -63,8 +63,7 @@ export function SettingsSaveBar({
   };
 
   let message: string = t("settingsPage.unsaved");
-  if (invalid) message = t("settingsPage.invalid");
-  else if (problem) message = t("settingsPage.failed");
+  if (problem) message = problem.failed ? t("settingsPage.failed") : t("settingsPage.invalid");
   else if (saved) message = t("settingsPage.saved");
 
   return (
