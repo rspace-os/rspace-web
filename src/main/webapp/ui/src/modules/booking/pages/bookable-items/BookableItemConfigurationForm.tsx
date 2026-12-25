@@ -58,6 +58,13 @@ type EditableField = (typeof editableFields)[number];
 
 type ConfigurationInput = ReturnType<typeof configurationInput>;
 
+/** An increment is its minutes and its unit together (1440 HOURS is 24 hours, 1440 DAYS is one day), so they merge as one. */
+const mergedWith = (field: EditableField): readonly EditableField[] =>
+  field === "slotGranularityMinutes" ? ["slotGranularityMinutes", "incrementUnit"] : [field];
+const mergedFields = editableFields.filter((field) => field !== "incrementUnit");
+const differs = (left: ConfigurationInput, right: ConfigurationInput, field: EditableField) =>
+  !isEqual(pick(left, mergedWith(field)), pick(right, mergedWith(field)));
+
 function configurationPatch(
   baseline: ConfigurationInput,
   draft: ConfigurationInput,
@@ -102,7 +109,6 @@ export function BookableItemConfigurationForm({
       case "allowDoubleBooking":
         return baseline[field] ? t("common:actions.yes") : t("common:actions.no");
       case "slotGranularityMinutes":
-      case "incrementUnit":
         return formatIncrement(baseline, bookingT);
       case "openingHours":
         if (baseline.openingHours.length === 0) return t("bookableItemDetails.openingHours.closed");
@@ -156,13 +162,9 @@ export function BookableItemConfigurationForm({
       return;
     const server = configurationInput(configuration);
     const draft = attempted.current;
-    const overlapping = editableFields.filter(
-      (key) =>
-        !isEqual(baseline[key], draft[key]) &&
-        !isEqual(baseline[key], server[key]) &&
-        !isEqual(draft[key], server[key]),
-    );
-    const merged = { ...server, ...configurationPatch(baseline, draft) };
+    const drafted = mergedFields.filter((field) => differs(baseline, draft, field));
+    const overlapping = drafted.filter((field) => differs(baseline, server, field) && differs(draft, server, field));
+    const merged = { ...server, ...pick(draft, drafted.flatMap(mergedWith)) };
     reset(form, { initialInput: server });
     setInput(form, { input: merged });
     setBaseline(server);
@@ -239,7 +241,7 @@ export function BookableItemConfigurationForm({
                   variant="outline"
                   disabled={pending}
                   onClick={() => {
-                    setInput(form, { path: [field], input: baseline[field] });
+                    for (const key of mergedWith(field)) setInput(form, { path: [key], input: baseline[key] });
                     setConflicts((current) => current.filter((key) => key !== field));
                   }}
                 >
