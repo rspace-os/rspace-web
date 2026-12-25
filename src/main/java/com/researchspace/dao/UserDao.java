@@ -73,6 +73,9 @@ public interface UserDao extends GenericDao<User, Long> {
   /** Atomically inserts or updates the unique preference and returns its persisted value. */
   UserPreference upsertPreference(User user, Preference preference, String value);
 
+  /** The stored preference of the user with this username, if there is a row for it. */
+  Optional<UserPreference> getPreferenceForUsername(String username, Preference preference);
+
   String getUserPassword(String username);
 
   User getUserByUsername(String username);

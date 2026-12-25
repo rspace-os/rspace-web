@@ -6741,8 +6741,7 @@ export default interface Resources {
     "header": {
       "runAs": {
         "activeBanner": "Currently operating as {0}."
-      },
-      "switchToEnglish": "{0} in English"
+      }
     },
     "mainMenu": {
       "heading": "Welcome!"
@@ -6919,6 +6918,7 @@ export default interface Resources {
         "sharedRecordsPerPage": "Number of shared items per page",
         "uiClientSettings": "UI client-side settings",
         "uiJsonSettings": "UI client-side settings, in json format",
+        "uiLanguage": "Language",
         "updateButton": {
           "label": "Update Preferences"
         },
@@ -8140,6 +8140,7 @@ export default interface Resources {
         "sortOrderRequired": "sort order cannot be null!"
       },
       "preference": {
+        "invalidLanguageTag": "[{0}] is not a language tag",
         "unknownEnumValue": "Unknown value [{0}] for [{1}]; expected one of {2}"
       },
       "quantity": {
@@ -11525,7 +11526,8 @@ export default interface Resources {
         "additionalPropertiesLink": "Additional Server Properties / Settings",
         "errors": {
           "communityWriteRequired": "Cannot change settings without community write permission",
-          "globalRequiresSysadmin": "Only a sysadmin can change a global system setting"
+          "globalRequiresSysadmin": "Only a sysadmin can change a global system setting",
+          "languagesReadOnly": "Language settings cannot be changed here"
         },
         "header": {
           "info": "Click on a setting name for additional description, or on a setting value to start editing."

@@ -1,6 +1,7 @@
 package com.researchspace.service.impl;
 
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.spy;
@@ -22,9 +23,11 @@ import com.researchspace.model.preference.Preference;
 import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.IVerificationPasswordValidator;
 import com.researchspace.service.MessageSourceUtils;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -51,11 +54,12 @@ class UserPreferenceCommitTest {
               mock(RSpacePasswordEncoder.class)));
   private final Preference preference = Preference.NOTIFICATION_DOCUMENT_SHARED_PREF;
   private UserPreference saved;
+  private User user;
 
   @BeforeEach
   void setup() {
     TransactionSynchronizationManager.initSynchronization();
-    User user = new User();
+    user = new User();
     saved = new UserPreference(preference, user, "false");
     doReturn(user).when(manager).getUserByUsername("alice", true);
     when(dao.upsertPreference(user, preference, "false")).thenReturn(saved);
@@ -67,15 +71,33 @@ class UserPreferenceCommitTest {
   }
 
   @Test
-  void evictsBothCachesOnlyAfterCommit() {
+  void replacesThePreferenceAndEvictsTheIntegrationOnlyAfterCommit() {
     when(caches.getCache(CacheNames.USER_PREFERENCE)).thenReturn(preferences);
     when(caches.getCache(CacheNames.INTEGRATION_INFO)).thenReturn(integrations);
     assertSame(saved, manager.setPreference(preference, "false", "alice"));
     verifyNoInteractions(caches);
     TransactionSynchronizationManager.getSynchronizations()
         .forEach(TransactionSynchronization::afterCommit);
-    verify(preferences).evict("alice" + preference.name());
+    verify(preferences).put("alice" + preference.name(), saved);
     verify(integrations).evict("alice" + preference.name());
+  }
+
+  @Test
+  void aSaveWhoseCommitCallbackRunsLateKeepsTheLaterSaveInTheCache() {
+    UserPreference later = new UserPreference(preference, user, "true");
+    when(dao.upsertPreference(user, preference, "true")).thenReturn(later);
+    when(caches.getCache(CacheNames.USER_PREFERENCE)).thenReturn(preferences);
+    when(caches.getCache(CacheNames.INTEGRATION_INFO)).thenReturn(integrations);
+    manager.setPreference(preference, "false", "alice");
+    manager.setPreference(preference, "true", "alice");
+    List<TransactionSynchronization> commits =
+        TransactionSynchronizationManager.getSynchronizations();
+    commits.get(1).afterCommit();
+    commits.get(0).afterCommit();
+    // UserPreference equality ignores the value, so check identity: one put, of the later save
+    ArgumentCaptor<Object> published = ArgumentCaptor.forClass(Object.class);
+    verify(preferences).put(eq("alice" + preference.name()), published.capture());
+    assertSame(later, published.getValue());
   }
 
   @Test

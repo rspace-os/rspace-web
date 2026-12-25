@@ -8,6 +8,7 @@ import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.sitemesh.config.ConfigurableSiteMeshFilter;
 
@@ -19,6 +20,9 @@ import org.sitemesh.config.ConfigurableSiteMeshFilter;
  * set. Tomcat sets it on the error-page dispatch, from the failed request; Jetty does not. Without
  * this filter the {@code sitemesh3.xml} rules for error pages would only work on Jetty, and on
  * Tomcat the {@code /error.jsp} exclude would never match.
+ *
+ * <p>It also restores {@code Content-Language} on error dispatches, which {@code sendError} clears
+ * and {@link LocaleFilter} does not see.
  */
 public class ErrorPageSiteMeshFilter extends ConfigurableSiteMeshFilter {
 
@@ -27,6 +31,9 @@ public class ErrorPageSiteMeshFilter extends ConfigurableSiteMeshFilter {
       throws IOException, ServletException {
     if (request instanceof HttpServletRequest http
         && http.getDispatcherType() == DispatcherType.ERROR) {
+      if (response instanceof HttpServletResponse httpResponse) {
+        LocaleFilter.applyContentLanguage(http, httpResponse);
+      }
       request = withoutForwardServletPath(http);
     }
     super.doFilter(request, response, chain);

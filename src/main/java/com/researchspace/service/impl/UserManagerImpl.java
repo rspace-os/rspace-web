@@ -44,8 +44,12 @@ import com.researchspace.session.SessionAttributeUtils;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.atomic.AtomicLong;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.Validate;
 import org.apache.shiro.SecurityUtils;
@@ -54,6 +58,7 @@ import org.apache.shiro.session.Session;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.Cache;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -72,6 +77,14 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   private final UserDao userDao;
 
   private final CacheManager cacheManager;
+
+  /*
+   * Orders the cache publication of preference saves. The upsert holds the preference row's lock
+   * until commit, so saves of one user's preference commit in the order they draw from this
+   * sequence; a save whose commit callback runs late must not publish over a later save's value.
+   */
+  private final AtomicLong preferenceSaveSequence = new AtomicLong();
+  private final ConcurrentMap<String, Long> publishedPreferenceSaves = new ConcurrentHashMap<>();
 
   private final CommunityDao communityDao;
   private final RoleDao roleDao;
@@ -403,12 +416,28 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
       throw validationException;
     }
     UserPreference stored = userDao.upsertPreference(subject, preference, value);
+    long save = preferenceSaveSequence.incrementAndGet();
     String key = username + preference.name();
+    String usernameKey = preferenceKeyForUsername(username, preference);
     TransactionSynchronizationManager.registerSynchronization(
         new TransactionSynchronization() {
+          // put rather than evict: reads only fill empty entries, so a read that overlapped this
+          // save cannot replace the saved value with the one it read before the commit
           @Override
           public void afterCommit() {
-            cacheManager.getCache(CacheNames.USER_PREFERENCE).evict(key);
+            publishedPreferenceSaves.compute(
+                key,
+                (ignored, published) -> {
+                  if (published != null && published > save) {
+                    return published;
+                  }
+                  Cache preferences = cacheManager.getCache(CacheNames.USER_PREFERENCE);
+                  preferences.put(key, stored);
+                  if (!usernameKey.equals(key)) {
+                    preferences.put(usernameKey, stored);
+                  }
+                  return save;
+                });
             cacheManager.getCache(CacheNames.INTEGRATION_INFO).evict(key);
           }
         });
@@ -423,6 +452,28 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   public UserPreference getPreferenceForUser(User user, Preference preference) {
     user = get(user.getId());
     return user.getValueForPreference(preference);
+  }
+
+  @Override
+  @Cacheable(
+      value = CacheNames.USER_PREFERENCE,
+      key =
+          "T(com.researchspace.service.impl.UserManagerImpl).preferenceKeyForUsername(#username,"
+              + " #preference)",
+      cacheResolver = "userPreferenceCacheResolver")
+  public UserPreference getPreferenceForUsername(String username, Preference preference) {
+    return userDao
+        .getPreferenceForUsername(username, preference)
+        .orElseGet(() -> new UserPreference(preference, null, null));
+  }
+
+  /**
+   * The {@code USER_PREFERENCE} key for a lookup by username. Usernames match case-insensitively,
+   * and a principal (SSO header, API realm) can differ in case from the stored username, so the key
+   * is lower-cased; {@link #setPreference} replaces it as well as the stored-username key.
+   */
+  public static String preferenceKeyForUsername(String username, Preference preference) {
+    return username.toLowerCase(Locale.ROOT) + preference.name();
   }
 
   @Override

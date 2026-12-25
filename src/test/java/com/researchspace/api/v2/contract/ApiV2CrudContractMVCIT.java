@@ -487,14 +487,14 @@ class ApiV2CrudContractMVCIT {
     }
 
     /**
-     * The design states the server uses the deployment locale and does not select an unavailable
-     * one from {@code Accept-Language}. Pinned because silently honouring the header would change
-     * every error message a client sees.
+     * An API key client gets the enabled language {@code Accept-Language} asks for, otherwise the
+     * default language; a language that is not enabled must not change the response language, or
+     * the error messages a client sees.
      */
     @Test
     @DisplayName("an unavailable Accept-Language does not change the response language")
     void anUnavailableAcceptLanguageDoesNotChangeTheResponseLanguage() throws Exception {
-      String deployment =
+      String withoutHeader =
           mockMvc
               .perform(get(MAINTENANCES).param("totals", "true").header("apiKey", sysadminKey))
               .andReturn()
@@ -512,7 +512,7 @@ class ApiV2CrudContractMVCIT {
               .getResponse()
               .getHeader(HttpHeaders.CONTENT_LANGUAGE);
 
-      assertEquals(deployment, requested);
+      assertEquals(withoutHeader, requested);
     }
   }
 }

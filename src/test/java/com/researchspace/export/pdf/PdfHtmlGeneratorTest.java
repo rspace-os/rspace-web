@@ -13,9 +13,9 @@ import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.UserLocaleService;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.TestFactory;
+import com.researchspace.testutils.TestUserLocales;
 import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
@@ -51,7 +51,8 @@ public class PdfHtmlGeneratorTest {
     pdfHtmlGenerator = new PdfHtmlGenerator(velocityEngine, new HTMLUnicodeFontProcesser());
     ReflectionTestUtils.setField(
         pdfHtmlGenerator, "messages", new MessageSourceUtils(new JsonMessageSource()));
-    ReflectionTestUtils.setField(pdfHtmlGenerator, "userLocaleService", new UserLocaleService());
+    ReflectionTestUtils.setField(
+        pdfHtmlGenerator, "userLocaleService", TestUserLocales.englishOnly());
     basicHtmlDoc = RSpaceTestUtils.loadTextResourceFromPdfDir("basic.html");
     User user = new User();
     user.setFirstName("Some");

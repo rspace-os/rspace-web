@@ -92,7 +92,9 @@ public class RSpaceRequestManagerImpl implements RSpaceRequestManager {
 
     BaseRecord concerning = mor.getRecord();
     // Notification notification = DEAD STORE
-    String generatedMsg = generateNotificationOfUpdateMsg(authUser, newStatus, originalStatus, mor);
+    String generatedMsg =
+        msgGenerator.generateMsgOnRequestStatusUpdate(
+            authUser, mor.getOriginator(), newStatus, originalStatus, mor);
     commMgr.doCreateNotification(
         NotificationType.NOTIFICATION_REQUEST_STATUS_CHANGE,
         username,
@@ -101,14 +103,6 @@ public class RSpaceRequestManagerImpl implements RSpaceRequestManager {
         optionalMessage,
         generatedMsg);
     return mor;
-  }
-
-  private String generateNotificationOfUpdateMsg(
-      User user,
-      CommunicationStatus newStatus,
-      CommunicationStatus originalStatus,
-      MessageOrRequest mor) {
-    return msgGenerator.generateMsgOnRequestStatusUpdate(user, newStatus, originalStatus, mor);
   }
 
   /**

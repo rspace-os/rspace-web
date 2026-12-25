@@ -13,16 +13,17 @@ import com.researchspace.integrations.galaxy.service.ExternalWorkFlowTestMother;
 import com.researchspace.model.externalWorkflows.ExternalWorkFlowData;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.UserLocaleService;
 import com.researchspace.service.archive.ArchiveExternalWorkFlowDataTestMother;
 import com.researchspace.service.archive.ArchiveExternalWorkFlowInvocationTestMother;
 import com.researchspace.testutils.RSpaceTestUtils;
+import java.util.Locale;
 import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
 public class ExternalWorkflowHtmlGeneratorTest {
+  private static final Locale EN_US = Locale.forLanguageTag("en-US");
   private ExternalWorkflowHtmlGenerator generator;
 
   @BeforeEach
@@ -35,7 +36,6 @@ public class ExternalWorkflowHtmlGeneratorTest {
         RSpaceTestUtils.setupVelocity("src/main/resources/velocityTemplates"));
     ReflectionTestUtils.setField(
         generator, "messages", new MessageSourceUtils(new JsonMessageSource()));
-    ReflectionTestUtils.setField(generator, "userLocaleService", new UserLocaleService());
   }
 
   @Test
@@ -44,7 +44,7 @@ public class ExternalWorkflowHtmlGeneratorTest {
         ExternalWorkFlowTestMother.createExternalWorkFlowDataWithInvocations(
             HISTORY_ID_1, "dataset-id", "Test History", DEFAULT_INVOCATION_STATE);
 
-    String html = generator.getHtmlForExternalWorkflowData(Set.of(data));
+    String html = generator.getHtmlForExternalWorkflowData(Set.of(data), EN_US);
 
     assertThat(html).contains("Galaxy Workflow Data");
     assertThat(html).contains("default-name");
@@ -62,7 +62,7 @@ public class ExternalWorkflowHtmlGeneratorTest {
         ExternalWorkFlowTestMother.createExternalWorkFlowDataWithNonDefaultName(
             HISTORY_ID_1, "dataset-id", "Test History", "dataset &lt;one&gt;");
 
-    String html = generator.getHtmlForExternalWorkflowData(Set.of(data));
+    String html = generator.getHtmlForExternalWorkflowData(Set.of(data), EN_US);
 
     assertThat(html).contains("dataset &amp;lt;one&amp;gt;");
     assertThat(html).contains("Test History");
@@ -79,7 +79,7 @@ public class ExternalWorkflowHtmlGeneratorTest {
     invocation.setWorkFlowMetaData(workflow);
 
     String html =
-        generator.getHtmlForArchivedExternalWorkflowData(Set.of(data), Set.of(invocation));
+        generator.getHtmlForArchivedExternalWorkflowData(Set.of(data), Set.of(invocation), EN_US);
 
     assertThat(html).contains("linkFile");
     assertThat(html).contains("extContainerName");
