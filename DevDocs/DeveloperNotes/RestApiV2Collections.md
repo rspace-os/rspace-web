@@ -839,7 +839,9 @@ V2's `ApiV2AuditStrictSearch` rejects clock gaps and malformed audit lines. Duri
 checks record, actor, action and visible text first. A matching event returns `503` only if its two
 candidate instants differ on inclusion in the requested interval. Otherwise it uses the earlier
 instant. File boundaries use the earliest first and latest last candidate so an ambiguous boundary
-cannot hide a matching event.
+cannot hide a matching event. An event that a line break in the full name or description has cut
+off returns `503` only for searches whose record, actor, action and interval it matches. The
+leftover text is not used as a file boundary.
 
 V2 scans are limited by `api.v2.audit.concurrentScans` with a default of 2; excess requests return
 `503` immediately with `Retry-After: 1` and a WARN log. `api.v2.audit.scansPerUser` defaults to 1

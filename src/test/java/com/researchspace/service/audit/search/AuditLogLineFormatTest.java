@@ -36,7 +36,8 @@ class AuditLogLineFormatTest {
         Arguments.of("a->b", "CREATE", null),
         Arguments.of("alice", "CREATE", ""),
         Arguments.of("alice", "COPY", "Legacy copy"),
-        Arguments.of("alice", "WRITE", "Removed [user9]."));
+        Arguments.of("alice", "WRITE", "Removed [user9]."),
+        Arguments.of("alice", "WRITE", "a\u2028b\u2029c\u0085d"));
   }
 
   @ParameterizedTest

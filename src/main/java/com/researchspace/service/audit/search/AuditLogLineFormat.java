@@ -8,12 +8,14 @@ import java.util.regex.Pattern;
 
 /** Shared audit line syntax; callers decide how to handle malformed lines and timestamps. */
 public final class AuditLogLineFormat {
+  private static final String START =
+      "^(.*?)- domain:(\\w+)\\s+action:(\\w+)\\s+\\[(.+)]\\s+(["
+          + Person.ALLOWED_USERNAME_CHARS
+          + ">]+)\\(";
+  // DOTALL because values can hold separators such as U+2028, which '.' excludes by default.
   private static final Pattern LINE =
-      Pattern.compile(
-          "^(.*?)- domain:(\\w+)\\s+action:(\\w+)\\s+\\[(.+)]\\s+"
-              + "(["
-              + Person.ALLOWED_USERNAME_CHARS
-              + ">]+)\\((.+)\\)\\s*(?:description:\\[(.*)])?$");
+      Pattern.compile(START + "(.+)\\)\\s*(?:description:\\[(.*)])?$", Pattern.DOTALL);
+  private static final Pattern CUT_OFF_LINE = Pattern.compile(START + ".*$", Pattern.DOTALL);
 
   private AuditLogLineFormat() {}
 
@@ -24,16 +26,28 @@ public final class AuditLogLineFormat {
       malformedLine.accept(line);
       return Optional.empty();
     }
+    return Optional.of(fields(matcher, matcher.group(6), matcher.group(7)));
+  }
+
+  /**
+   * Returns the fields before the full name, for a line that a line break inside the full name or
+   * description has cut off. The full name and description are null.
+   */
+  public static Optional<Fields> parseCutOff(String line) {
+    Matcher matcher = CUT_OFF_LINE.matcher(line);
+    return matcher.matches() ? Optional.of(fields(matcher, null, null)) : Optional.empty();
+  }
+
+  private static Fields fields(Matcher matcher, String fullName, String description) {
     String action = matcher.group(3);
-    return Optional.of(
-        new Fields(
-            matcher.group(1),
-            matcher.group(2),
-            "COPY".equalsIgnoreCase(action) ? "DUPLICATE" : action,
-            matcher.group(4),
-            matcher.group(5),
-            matcher.group(6),
-            matcher.group(7)));
+    return new Fields(
+        matcher.group(1),
+        matcher.group(2),
+        "COPY".equalsIgnoreCase(action) ? "DUPLICATE" : action,
+        matcher.group(4),
+        matcher.group(5),
+        fullName,
+        description);
   }
 
   public record Fields(
