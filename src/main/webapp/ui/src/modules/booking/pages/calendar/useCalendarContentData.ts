@@ -270,12 +270,17 @@ export function useCalendarContentData() {
     [eventConfig, eventWhere],
   );
   const itemExpression = parsedItems.expression;
+  // A filter that is still loading or could not be read has no expression, but its text must stay in the URL until it
+  // resolves or the user resets it, so nothing here may treat it as "no filter".
+  const itemFilterUnresolved = Boolean(itemWhere) && itemExpression === null && parsedItems.dropped.length === 0;
+  const eventFilterUnresolved =
+    Boolean(eventWhere) && parsedEvents.expression === null && parsedEvents.dropped.length === 0;
   const setLayout = async (next: typeof layout) => {
     replaceSearch((search) => {
       search.set("layout", next);
       if (next === "availability") search.set("view", "day");
       else if (next === "resources" && view === "month") search.set("view", "week");
-      if (layout === "availability" && next !== "availability") {
+      if (layout === "availability" && next !== "availability" && !itemFilterUnresolved) {
         const remaining = withoutPresets(
           itemExpression,
           availabilityPresets
@@ -296,12 +301,12 @@ export function useCalendarContentData() {
   const mineOnly = hasPreset(eventExpression, requesterPreset);
   const myItemsOnly = hasPreset(itemExpression, ownerPreset);
   const setMineOnly = (next: boolean) => {
-    if (next === mineOnly) return;
+    if (next === mineOnly || eventFilterUnresolved) return;
     const expression = togglePreset(eventExpression, requesterPreset);
     void setEventWhere(expression ? serializeRsqlExpression(expression) : null);
   };
   const setMyItemsOnly = (next: boolean) => {
-    if (next === myItemsOnly) return;
+    if (next === myItemsOnly || itemFilterUnresolved) return;
     const expression = togglePreset(itemExpression, ownerPreset);
     void setItemWhere(expression ? serializeRsqlExpression(expression) : null);
   };
@@ -445,10 +450,8 @@ export function useCalendarContentData() {
     const events = withoutPresets(expression, [eventOwnerPreset]);
     const otherItems = withoutPresets(itemExpression, [ownerPreset]);
     const items = hasPreset(expression, eventOwnerPreset) ? togglePreset(otherItems, ownerPreset) : otherItems;
-    void Promise.all([
-      setEventWhere(events ? serializeRsqlExpression(events) : null),
-      setItemWhere(items ? serializeRsqlExpression(items) : null),
-    ]);
+    if (events || !eventFilterUnresolved) void setEventWhere(events ? serializeRsqlExpression(events) : null);
+    if (items || !itemFilterUnresolved) void setItemWhere(items ? serializeRsqlExpression(items) : null);
   };
   const onSearchChange = (search: string) => {
     void setCalendarSearch(search || null);
@@ -482,6 +485,7 @@ export function useCalendarContentData() {
     eventRuntimeFields,
     filtersBlocked,
     itemExpression,
+    itemFilterUnresolved,
     itemIssue,
     itemRuntimeFields,
     mineOnly,

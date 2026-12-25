@@ -32,6 +32,7 @@ export function CalendarContent() {
     eventRuntimeFields,
     filtersBlocked,
     itemExpression,
+    itemFilterUnresolved,
     itemIssue,
     itemRuntimeFields,
     mineOnly,
@@ -54,7 +55,7 @@ export function CalendarContent() {
         onItemFilterChange={(expression) =>
           replaceSearch((search) => {
             if (expression) search.set("calendar-resources.where", serializeRsqlExpression(expression));
-            else search.delete("calendar-resources.where");
+            else if (!itemFilterUnresolved) search.delete("calendar-resources.where");
             if (hasAvailabilityFilter(expression)) search.delete("date");
           })
         }
@@ -133,7 +134,7 @@ export function CalendarContent() {
         onDateChange={(nextDate) =>
           replaceSearch((search) => {
             search.set("date", nextDate);
-            if (layout === "availability") {
+            if (layout === "availability" && !itemFilterUnresolved) {
               const remaining = withAvailability(itemExpression, undefined);
               if (remaining) search.set("calendar-resources.where", serializeRsqlExpression(remaining));
               else search.delete("calendar-resources.where");
