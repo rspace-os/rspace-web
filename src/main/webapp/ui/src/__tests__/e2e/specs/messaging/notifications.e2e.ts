@@ -43,9 +43,11 @@ test.describe("Notifications", () => {
 
     await session.notifications.open();
     await expect(session.notifications.row(docName)).toBeVisible();
-    const displayedIds = await session.notifications.root
-      .locator('tr.notificationRow[id^="notificnID_"]')
-      .evaluateAll((rows) => rows.map((row) => row.id.replace("notificnID_", "")));
+    // Not evaluateAll: it crashes Playwright's Firefox on this dialog.
+    const displayedRows = await session.notifications.root.locator('tr.notificationRow[id^="notificnID_"]').all();
+    const displayedIds = await Promise.all(
+      displayedRows.map(async (row) => (await row.getAttribute("id"))?.replace("notificnID_", "")),
+    );
     expect(displayedIds.length).toBeGreaterThan(0);
     const responsePromise = page.waitForResponse(
       (response) =>
