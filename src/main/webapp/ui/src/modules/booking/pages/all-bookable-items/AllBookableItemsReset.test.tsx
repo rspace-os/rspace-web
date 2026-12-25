@@ -8,7 +8,7 @@ import {
   Outlet,
   RouterProvider,
 } from "@tanstack/react-router";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { Suspense } from "react";
@@ -87,4 +87,25 @@ it("resets search, sorting and columns together, leaving none of them in the URL
   expect(screen.getByRole("textbox", { name: "common:tableList.search.label" })).toHaveValue("");
   expect(screen.queryByRole("button", { name: "common:tableList.actions.resetToDefaults" })).not.toBeInTheDocument();
   expect(document.activeElement).toHaveAttribute("data-table-list-filters");
+});
+
+it("clears the selection on a search, so a bulk action cannot reach rows that are no longer listed", async () => {
+  const [confocal, electron] = bookableItemFixtures;
+  server.use(
+    http.get("/api/v2/booking-configurations", ({ request }) => {
+      const where = new URL(request.url).searchParams.get("where") ?? "";
+      return HttpResponse.json(collectionPage(where.includes("electron") ? [electron] : [confocal, electron]));
+    }),
+  );
+  renderAllBookableItems("/booking/all-items");
+  const user = userEvent.setup();
+  await screen.findByText("Confocal microscope");
+  await user.click(within(screen.getByRole("table")).getAllByRole("checkbox")[1]);
+  const archive = { name: /archiveSelected|bulk.*archive|actions\.archive/ };
+  expect(screen.getByRole("button", archive)).toBeEnabled();
+
+  await user.type(screen.getByRole("textbox", { name: "common:tableList.search.label" }), "electron{Enter}");
+
+  await waitFor(() => expect(screen.queryByText("Confocal microscope")).not.toBeInTheDocument());
+  expect(screen.queryByRole("button", archive)).not.toBeInTheDocument();
 });
