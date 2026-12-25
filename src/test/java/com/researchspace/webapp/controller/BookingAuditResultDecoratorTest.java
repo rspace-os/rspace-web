@@ -16,7 +16,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The page strings below were captured from {@code audit.js} before the server worded booking
- * events: the same events, with the server's details standing in front of the recorded description.
+ * events, as this layer's page words them: the server's details stand in for the recorded
+ * description, and a permanently deleted configuration has no link.
  */
 class BookingAuditResultDecoratorTest {
 
@@ -33,7 +34,7 @@ class BookingAuditResultDecoratorTest {
 
     assertEquals("Cancelled", event.getDisplayAction());
     assertEquals("Bookings", event.getDisplayDomain());
-    assertEquals(details(event) + "; On behalf of alice", event.getDetails());
+    assertEquals(details(event), event.getDetails());
     assertEquals("/booking/calendar/bookings/12", event.getResourceHref());
   }
 
@@ -49,6 +50,7 @@ class BookingAuditResultDecoratorTest {
     assertEquals("Archived", event.getDisplayAction());
     assertEquals("Bookings", event.getDisplayDomain());
     assertEquals(details(event), event.getDetails());
+    assertEquals("IN5", event.getDisplayName());
     assertEquals("/booking/bookable-items/IN5/details", event.getResourceHref());
   }
 
@@ -63,8 +65,18 @@ class BookingAuditResultDecoratorTest {
 
     assertEquals("Permanently deleted", event.getDisplayAction());
     assertEquals("Bookings", event.getDisplayDomain());
-    assertEquals(details(event) + "; On behalf of bob", event.getDetails());
-    assertEquals("/booking/bookable-items/IN6/details", event.getResourceHref());
+    assertEquals(details(event), event.getDetails());
+    assertNull(event.getResourceHref());
+  }
+
+  @Test
+  void wordsOtherBookingActions() {
+    assertEquals(
+        "Created",
+        decorated(AuditAction.CREATE, "", "{\"data\":{\"id\":\"bookings:3\"}}").getDisplayAction());
+    assertEquals(
+        "Deleted",
+        decorated(AuditAction.DELETE, "", "{\"data\":{\"id\":\"bookings:3\"}}").getDisplayAction());
   }
 
   @Test
