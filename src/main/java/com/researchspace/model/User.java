@@ -1052,6 +1052,9 @@ public class User extends AbstractUserOrGroupImpl
     if (NotificationType.LAB_GROUP_STORAGE_ALERT.equals(notificationType)) {
       return true;
     }
+    if (NotificationType.NOTIFICATION_BOOKING_CHANGED.equals(notificationType)) {
+      notificationType = NotificationType.NOTIFICATION_BOOKING_CREATED;
+    }
     String type = notificationType.toString();
     type += "_PREF";
     Preference pref = Preference.valueOf(type);

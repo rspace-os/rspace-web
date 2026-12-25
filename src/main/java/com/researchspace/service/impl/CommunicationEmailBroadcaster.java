@@ -6,6 +6,7 @@ import com.researchspace.model.preference.Preference;
 import com.researchspace.service.Broadcaster;
 import com.researchspace.service.EmailBroadcast;
 import com.researchspace.service.EmailContent;
+import com.researchspace.service.NotificationContentCustomizer;
 import java.util.List;
 
 /** Renders RSpace communications and broadcasts them to recipients who opted into email. */
@@ -17,10 +18,12 @@ public class CommunicationEmailBroadcaster implements Broadcaster {
   public CommunicationEmailBroadcaster(
       EmailBroadcast emailSender,
       EmailContentGenerator emailContentGenerator,
-      String htmlDomainPrefix) {
+      String htmlDomainPrefix,
+      List<NotificationContentCustomizer> customizers) {
     this.emailSender = emailSender;
     this.contentGenerator =
-        new CommunicationEmailContentGenerator(emailContentGenerator, htmlDomainPrefix);
+        new CommunicationEmailContentGenerator(
+            emailContentGenerator, htmlDomainPrefix, customizers);
   }
 
   @Override

@@ -217,7 +217,7 @@ class BookingOpenApiSchemaTest {
     Map<String, Object> schemas = schemas(document);
     Map<String, Object> bookingProperties =
         objectMap(objectMap(schemas.get("BookingConfigurationsCreate")).get("properties"));
-    assertFalse(bookingProperties.containsKey("timezone"));
+    assertTrue(bookingProperties.containsKey("timezone"));
     assertFalse(bookingProperties.containsKey("timeZone"));
     Map<String, Object> target = objectMap(bookingProperties.get("target"));
     assertEquals("Booking target", target.get("title"));
@@ -266,6 +266,7 @@ class BookingOpenApiSchemaTest {
     Map<String, Object> bookingUpdateProperties =
         objectMap(objectMap(schemas.get("BookingConfigurationsUpdate")).get("properties"));
     assertFalse(bookingUpdateProperties.containsKey("target"));
+    assertFalse(bookingUpdateProperties.containsKey("timezone"));
   }
 
   @Test
