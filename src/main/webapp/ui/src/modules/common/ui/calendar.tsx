@@ -1,12 +1,14 @@
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import * as React from "react";
 import {
+  type CustomComponents,
   DateLib,
   type DateLibOptions,
   type DayButton,
   DayPicker,
   getDefaultClassNames,
   type Locale,
+  useDayPicker,
 } from "react-day-picker";
 import { useTranslation } from "react-i18next";
 
@@ -165,27 +167,37 @@ function Calendar({
         ...classNames,
       }}
       components={{
-        Root: ({ className, rootRef, ...rootProps }) => (
-          <div data-slot="calendar" ref={rootRef} className={cn(className)} {...rootProps} />
-        ),
-        Chevron: ({ className, orientation, ...chevronProps }) => {
-          const iconClassName = cn(orientation === "down" ? "size-4" : "cn-rtl-flip size-4", className);
-          if (orientation === "left") return <ChevronLeftIcon className={iconClassName} {...chevronProps} />;
-          if (orientation === "right") return <ChevronRightIcon className={iconClassName} {...chevronProps} />;
-          return <ChevronDownIcon className={iconClassName} {...chevronProps} />;
-        },
-        DayButton: (dayButtonProps) => <CalendarDayButton locale={locale} {...dayButtonProps} />,
-        WeekNumber: ({ children, ...weekNumberProps }) => (
-          <td {...weekNumberProps}>
-            <div className="flex size-(--cell-size) items-center justify-center text-center">{children}</div>
-          </td>
-        ),
+        ...calendarComponents,
         ...components,
       }}
       {...props}
     />
   );
 }
+
+function LocalizedDayButton(props: React.ComponentProps<typeof DayButton>) {
+  const { dayPickerProps } = useDayPicker();
+  return <CalendarDayButton locale={dayPickerProps.locale} {...props} />;
+}
+
+// Defined once: DayPicker remounts an override whose identity changes, which drops keyboard focus.
+const calendarComponents: Partial<CustomComponents> = {
+  Root: ({ className, rootRef, ...rootProps }) => (
+    <div data-slot="calendar" ref={rootRef} className={cn(className)} {...rootProps} />
+  ),
+  Chevron: ({ className, orientation, ...chevronProps }) => {
+    const iconClassName = cn(orientation === "down" ? "size-4" : "cn-rtl-flip size-4", className);
+    if (orientation === "left") return <ChevronLeftIcon className={iconClassName} {...chevronProps} />;
+    if (orientation === "right") return <ChevronRightIcon className={iconClassName} {...chevronProps} />;
+    return <ChevronDownIcon className={iconClassName} {...chevronProps} />;
+  },
+  DayButton: LocalizedDayButton,
+  WeekNumber: ({ children, ...weekNumberProps }) => (
+    <td {...weekNumberProps}>
+      <div className="flex size-(--cell-size) items-center justify-center text-center">{children}</div>
+    </td>
+  ),
+};
 
 function CalendarDayButton({
   className,
