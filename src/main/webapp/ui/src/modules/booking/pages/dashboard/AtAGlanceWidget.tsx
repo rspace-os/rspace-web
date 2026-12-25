@@ -58,45 +58,6 @@ export function AtAGlanceWidget({
   const monthDate = useMemo(() => pickerDate(month, timeZone), [month, timeZone]);
   const tooMany = query.error instanceof TooManyDashboardBookingsError;
   const retryLabel = commonT("actions.retry");
-  // Calendar creates its Root override on render. Keep the grid mounted while
-  // context updates the open day, so popovers retain dismissal and focus state.
-  const calendar = useMemo(
-    () => (
-      <Calendar
-        mode="single"
-        month={monthDate}
-        today={todayDate}
-        timeZone={timeZone}
-        noonSafe
-        onMonthChange={(nextMonth) => {
-          setOpenDayKey(null);
-          setMonth(plainDateFromPicker(nextMonth, timeZone).with({ day: 1 }));
-        }}
-        weekStartsOn={1}
-        fixedWeeks
-        className="w-full max-md:[&_.rdp-today]:bg-transparent max-md:[&_[role=gridcell]]:flex max-md:[&_[role=gridcell]]:h-8 max-md:[&_[role=gridcell]]:aspect-auto max-md:[&_[role=gridcell]]:items-center max-md:[&_[role=gridcell]]:justify-center max-md:[&_[role=gridcell]]:rounded-sm max-md:[&_button[data-day]]:h-full max-md:[&_button[data-day]]:w-full max-md:[&_button[data-day]]:aspect-auto max-md:[&_button[data-day]]:rounded-sm max-md:[&_button[data-day]]:py-0"
-        formatters={{
-          formatCaption: (captionDate) =>
-            formatDayPickerDate(plainDateFromPicker(captionDate, timeZone), displayLocale, {
-              month: "long",
-              year: "numeric",
-            }),
-          formatWeekdayName: (weekdayDate) =>
-            formatDayPickerDate(plainDateFromPicker(weekdayDate, timeZone), displayLocale, { weekday: "short" }),
-        }}
-        labels={{
-          labelDayButton: (date, modifiers) => {
-            const dateLabel = formatCalendarDate(plainDateFromPicker(date, timeZone).toString(), displayLocale);
-            return modifiers.today ? t("dashboard.calendar.todayLabel", { date: dateLabel }) : dateLabel;
-          },
-          labelNext: () => t("dashboard.calendar.nextMonth"),
-          labelPrevious: () => t("dashboard.calendar.previousMonth"),
-        }}
-        components={{ DayButton: DashboardCalendarDay }}
-      />
-    ),
-    [monthDate, todayDate, timeZone, displayLocale, t],
-  );
 
   return (
     <section aria-labelledby="booking-dashboard-glance" className="min-w-0 space-y-3">
@@ -113,7 +74,38 @@ export function AtAGlanceWidget({
           <DashboardCalendarContext.Provider
             value={{ bookingsByDay, timeZone, locale: displayLocale, openDayKey, setOpenDayKey }}
           >
-            {calendar}
+            <Calendar
+              mode="single"
+              month={monthDate}
+              today={todayDate}
+              timeZone={timeZone}
+              noonSafe
+              onMonthChange={(nextMonth) => {
+                setOpenDayKey(null);
+                setMonth(plainDateFromPicker(nextMonth, timeZone).with({ day: 1 }));
+              }}
+              weekStartsOn={1}
+              fixedWeeks
+              className="w-full max-md:[&_.rdp-today]:bg-transparent max-md:[&_[role=gridcell]]:flex max-md:[&_[role=gridcell]]:h-8 max-md:[&_[role=gridcell]]:aspect-auto max-md:[&_[role=gridcell]]:items-center max-md:[&_[role=gridcell]]:justify-center max-md:[&_[role=gridcell]]:rounded-sm max-md:[&_button[data-day]]:h-full max-md:[&_button[data-day]]:w-full max-md:[&_button[data-day]]:aspect-auto max-md:[&_button[data-day]]:rounded-sm max-md:[&_button[data-day]]:py-0"
+              formatters={{
+                formatCaption: (captionDate) =>
+                  formatDayPickerDate(plainDateFromPicker(captionDate, timeZone), displayLocale, {
+                    month: "long",
+                    year: "numeric",
+                  }),
+                formatWeekdayName: (weekdayDate) =>
+                  formatDayPickerDate(plainDateFromPicker(weekdayDate, timeZone), displayLocale, { weekday: "short" }),
+              }}
+              labels={{
+                labelDayButton: (date, modifiers) => {
+                  const dateLabel = formatCalendarDate(plainDateFromPicker(date, timeZone).toString(), displayLocale);
+                  return modifiers.today ? t("dashboard.calendar.todayLabel", { date: dateLabel }) : dateLabel;
+                },
+                labelNext: () => t("dashboard.calendar.nextMonth"),
+                labelPrevious: () => t("dashboard.calendar.previousMonth"),
+              }}
+              components={{ DayButton: DashboardCalendarDay }}
+            />
           </DashboardCalendarContext.Provider>
         </CardContent>
       </Card>
