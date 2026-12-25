@@ -386,4 +386,39 @@ describe("BookingPreferencesPage", () => {
     expect(start).toHaveValue("09:00");
     expect(screen.getByRole("button", { name: "common:actions.save" })).toBeEnabled();
   });
+
+  describe("while a reset loads the defaults", () => {
+    async function resetWith(defaults: () => Promise<Response> | Response) {
+      let reads = 0;
+      server.use(
+        http.get("/api/v2/users/me/booking-preferences", () => {
+          reads += 1;
+          return reads === 1 ? HttpResponse.json(customNewYorkBookingPreferences) : defaults();
+        }),
+        http.delete("/api/v2/users/me/booking-preferences", () => new HttpResponse(null, { status: 204 })),
+      );
+      renderPage();
+      await userEvent.click(await screen.findByRole("button", { name: "booking:preferences.actions.reset" }));
+      await waitFor(() => expect(reads).toBe(2));
+      return screen.getByLabelText("booking:preferences.availabilityWindow.start");
+    }
+
+    it("keeps the form locked and announces nothing until they arrive", async () => {
+      const defaults = Promise.withResolvers<Response>();
+      const start = await resetWith(() => defaults.promise);
+      expect(start).toBeDisabled();
+      expect(screen.queryByText("booking:preferences.resetComplete")).not.toBeInTheDocument();
+
+      defaults.resolve(HttpResponse.json(inheritedBrowserBookingPreferences));
+      expect(await screen.findByText("booking:preferences.resetComplete")).toBeInTheDocument();
+      expect(start).toBeEnabled();
+      expect(start).toHaveValue("08:00");
+    });
+
+    it("reports a failed load instead of a completed reset", async () => {
+      await resetWith(() => new HttpResponse(null, { status: 503 }));
+      expect(await screen.findByText("booking:preferences.errors.save")).toHaveAttribute("role", "alert");
+      expect(screen.queryByText("booking:preferences.resetComplete")).not.toBeInTheDocument();
+    });
+  });
 });
