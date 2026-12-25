@@ -1,5 +1,6 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQueryClient } from "@tanstack/react-query";
 import {
+  getGetMyBookingNotificationSubscriptionQueryKey,
   getGetMyBookingNotificationSubscriptionSuspenseQueryOptions,
   getMyBookingNotificationSubscription,
   replaceMyBookingNotificationSubscription,
@@ -26,7 +27,25 @@ export function useReplaceBookingNotificationPreferences() {
   const queryClient = useQueryClient();
   return useReplaceMyBookingNotificationPreferences({
     mutation: {
-      onSuccess: (data) => queryClient.setQueryData(getGetMyBookingNotificationPreferencesQueryKey(), data),
+      onSuccess: (data) => {
+        queryClient.setQueryData(getGetMyBookingNotificationPreferencesQueryKey(), data);
+        void invalidateBookingNotificationSubscriptions(queryClient);
+      },
     },
+  });
+}
+
+/** Refreshes every cached read of the item notification-subscription operation. */
+export async function invalidateBookingNotificationSubscriptions(queryClient: QueryClient): Promise<void> {
+  const marker = 2026110731;
+  const template = getGetMyBookingNotificationSubscriptionQueryKey(marker)[0];
+  const pattern = new RegExp(
+    `^${template
+      .split(String(marker))
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join("\\d+")}$`,
+  );
+  await queryClient.invalidateQueries({
+    predicate: ({ queryKey }) => typeof queryKey[0] === "string" && pattern.test(queryKey[0]),
   });
 }

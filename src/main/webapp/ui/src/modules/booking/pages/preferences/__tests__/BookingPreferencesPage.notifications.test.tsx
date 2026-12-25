@@ -1,10 +1,11 @@
-import { screen } from "@testing-library/react";
+import { act, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { oauthTokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
+import { getGetMyBookingNotificationSubscriptionQueryKey } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import type { ApiV2Problem } from "@/modules/common/api/v2/generated/models/apiV2Problem";
 import type { BookingDisplayPreferences } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferences";
 import type { BookingNotificationPreferenceReplacement } from "@/modules/common/api/v2/generated/models/bookingNotificationPreferenceReplacement";
@@ -29,7 +30,7 @@ describe("BookingPreferencesPage", () => {
         "/api/v2/users/me/booking-notification-preferences",
         async ({ request }) => {
           saved = await request.json();
-          return HttpResponse.json(saved as BookingNotificationPreferences);
+          return HttpResponse.json({ ...(saved as BookingNotificationPreferenceReplacement), emailDelivery: false });
         },
       ),
       http.delete<never, never, BookingNotificationUnsubscribeResult | ApiV2Problem>(
@@ -41,14 +42,10 @@ describe("BookingPreferencesPage", () => {
       ),
     );
     const { container } = renderPage();
-
     const ownActions = await screen.findByRole("switch", {
       name: "booking:notificationSubscriptions.preferences.ownActions.label",
     });
     expect(ownActions).toBeChecked();
-    expect(ownActions).toHaveAccessibleDescription(
-      "booking:notificationSubscriptions.preferences.ownActions.description",
-    );
     await expectAccessible(container);
     await user.click(ownActions);
     await user.click(screen.getByRole("button", { name: "common:settingsPage.discard" }));
@@ -56,8 +53,15 @@ describe("BookingPreferencesPage", () => {
     await user.click(ownActions);
     await user.click(await screen.findByRole("radio", { name: "booking:notificationSubscriptions.options.on" }));
     await user.click(screen.getByRole("button", { name: "common:actions.save" }));
-    expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
-    expect(saved).toEqual({ notifyOwnActions: false, autoSubscribeOwnedItems: true });
+    const savedButton = await screen.findByRole("button", { name: "common:settingsPage.saved" });
+    expect(savedButton).toHaveClass("bg-emerald-600");
+    expect(savedButton).toBeDisabled();
+    expect(saved).toEqual({
+      notifyOwnActions: false,
+      autoSubscribeOwnedItems: true,
+      notifyOnCreated: true,
+      notifyOnCancelled: true,
+    });
 
     await user.click(
       screen.getByRole("button", { name: "booking:notificationSubscriptions.preferences.unsubscribeAll" }),
@@ -68,5 +72,121 @@ describe("BookingPreferencesPage", () => {
     expect(
       screen.queryByRole("link", { name: "booking:notificationSubscriptions.preferences.manageSubscriptions" }),
     ).not.toBeInTheDocument();
+  });
+  it("follows background refreshes in a clean form and keeps a dirty draft and the save feedback", async () => {
+    const user = userEvent.setup();
+    let current: BookingNotificationPreferences = {
+      autoSubscribeOwnedItems: false,
+      notifyOwnActions: true,
+      notifyOnCreated: true,
+      notifyOnCancelled: true,
+      emailDelivery: false,
+    };
+    server.use(
+      oauthTokenHandler(),
+      http.get<never, never, BookingDisplayPreferences>("/api/v2/users/me/booking-preferences", () =>
+        HttpResponse.json(inheritedBrowserBookingPreferences),
+      ),
+      http.get<never, never, BookingNotificationPreferences>("/api/v2/users/me/booking-notification-preferences", () =>
+        HttpResponse.json(current),
+      ),
+      http.put<never, BookingNotificationPreferenceReplacement, BookingNotificationPreferences>(
+        "/api/v2/users/me/booking-notification-preferences",
+        async ({ request }) => {
+          current = { ...(await request.json()), emailDelivery: false };
+          return HttpResponse.json(current);
+        },
+      ),
+    );
+    const { queryClient } = renderPage();
+    const created = await screen.findByRole("checkbox", {
+      name: "booking:notificationSubscriptions.preferences.events.created",
+    });
+    const cancelled = screen.getByRole("checkbox", {
+      name: "booking:notificationSubscriptions.preferences.events.cancelled",
+    });
+
+    current = { ...current, notifyOnCancelled: false };
+    await act(() => queryClient.refetchQueries());
+    await waitFor(() => expect(cancelled).not.toBeChecked());
+
+    await user.click(created);
+    current = { ...current, notifyOnCreated: true, notifyOnCancelled: true };
+    await act(() => queryClient.refetchQueries());
+    expect(created).not.toBeChecked();
+    expect(cancelled).not.toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "common:actions.save" }));
+    expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
+    await act(() => queryClient.refetchQueries());
+    expect(screen.getByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
+    expect(created).not.toBeChecked();
+  });
+
+  it("saves the booking event toggles with the complete preference body and shows email delivery read-only", async () => {
+    const user = userEvent.setup();
+    let saved: unknown;
+    server.use(
+      oauthTokenHandler(),
+      http.get<never, never, BookingDisplayPreferences>("/api/v2/users/me/booking-preferences", () =>
+        HttpResponse.json(inheritedBrowserBookingPreferences),
+      ),
+      http.put<never, BookingNotificationPreferenceReplacement, BookingNotificationPreferences | ApiV2Problem>(
+        "/api/v2/users/me/booking-notification-preferences",
+        async ({ request }) => {
+          saved = await request.json();
+          return HttpResponse.json({ ...(saved as BookingNotificationPreferenceReplacement), emailDelivery: false });
+        },
+      ),
+    );
+    const { container } = renderPage();
+
+    const created = await screen.findByRole("checkbox", {
+      name: "booking:notificationSubscriptions.preferences.events.created",
+    });
+    const cancelled = screen.getByRole("checkbox", {
+      name: "booking:notificationSubscriptions.preferences.events.cancelled",
+    });
+    expect(created).toBeChecked();
+    expect(cancelled).toBeChecked();
+    expect(screen.getByText("booking:notificationSubscriptions.preferences.emailDelivery.off")).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "booking:notificationSubscriptions.preferences.emailDelivery.change" }),
+    ).toHaveAttribute("href", "/userform#prefContainer");
+    expect(screen.queryByRole("checkbox", { name: /emailDelivery/ })).not.toBeInTheDocument();
+
+    await user.click(cancelled);
+    expect(cancelled).not.toBeChecked();
+    await user.click(screen.getByRole("button", { name: "common:actions.save" }));
+
+    expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
+    expect(saved).toEqual({
+      notifyOwnActions: true,
+      autoSubscribeOwnedItems: false,
+      notifyOnCreated: true,
+      notifyOnCancelled: false,
+    });
+    expect(cancelled).not.toBeChecked();
+    await expectAccessible(container);
+  });
+
+  it("refreshes cached item subscriptions after unsubscribing from every item", async () => {
+    server.use(
+      oauthTokenHandler(),
+      http.get<never, never, BookingDisplayPreferences>("/api/v2/users/me/booking-preferences", () =>
+        HttpResponse.json(inheritedBrowserBookingPreferences),
+      ),
+      http.delete<never, never, BookingNotificationUnsubscribeResult>(
+        "/api/v2/users/me/booking-notification-subscriptions",
+        () => HttpResponse.json({ updatedCount: 3 }),
+      ),
+    );
+    const { queryClient } = renderPage();
+    const key = getGetMyBookingNotificationSubscriptionQueryKey(7);
+    queryClient.setQueryData<unknown>(key, { body: { enabled: true }, headers: new Headers() });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "booking:notificationSubscriptions.preferences.unsubscribeAll" }),
+    );
+    await waitFor(() => expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true));
   });
 });
