@@ -29,6 +29,7 @@ import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.testutils.SpringTransactionalTest;
+import jakarta.ws.rs.NotFoundException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -214,6 +215,10 @@ public class InventoryPermissionUtilsTest extends SpringTransactionalTest {
     assertFalse(
         invPermissionUtils.canUserReadInventoryRecord(
             sample, labAdmin)); // LA without view all cannot see
+    SampleEntity unreadable = sample;
+    assertThrows(
+        NotFoundException.class,
+        () -> invPermissionUtils.assertUserCanTransferInventoryRecord(unreadable, labAdmin));
     assertTrue(invPermissionUtils.canUserReadInventoryRecord(sample, labAdminWithViewAll));
     assertTrue(invPermissionUtils.canUserReadInventoryRecord(sample, pi1));
     assertTrue(invPermissionUtils.canUserReadInventoryRecord(sample, pi2));

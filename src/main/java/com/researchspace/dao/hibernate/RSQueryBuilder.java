@@ -4,6 +4,7 @@ import com.axiope.search.FieldNames;
 import com.axiope.search.IFullTextSearcher;
 import com.axiope.search.SearchConstants;
 import com.axiope.search.SearchQueryParseException;
+import com.axiope.search.TypedIdRestriction;
 import com.researchspace.model.dtos.SearchOperator;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.search.impl.LuceneSrchCfg;
@@ -80,7 +81,7 @@ class RSQueryBuilder {
     String srchTerm = "";
     if (cfg.getTermList().size() > 0) {
       srchTerm = cfg.getAllTerms().get(0).text();
-    } else {
+    } else if (cfg.getIdRestriction() == null) {
       throw new SearchQueryParseException(
           new Exception("A search term is missing in the search config object"));
     }
@@ -91,7 +92,10 @@ class RSQueryBuilder {
     try {
       switch (cfg.getSearchStrategy()) {
         case IFullTextSearcher.ALL_LUCENE_SEARCH_STRATEGY:
-          predicate = createShouldPredicate(f, cfg.getAllTerms());
+          predicate =
+              cfg.getTermList().isEmpty()
+                  ? f.matchAll().toPredicate()
+                  : createShouldPredicate(f, cfg.getAllTerms());
           break;
 
         case IFullTextSearcher.ADVANCED_LUCENE_SEARCH_STRATEGY:
@@ -118,11 +122,32 @@ class RSQueryBuilder {
       predicate = addUserFilterInPredicate(cfg, f, predicate);
       predicate = addRecordFilterInPredicate(cfg, f, predicate);
       predicate = addParentIdFilterInPredicate(cfg, f, predicate);
+      predicate = addIdRestrictionInPredicate(cfg, f, predicate);
     } catch (RuntimeException ex) {
       log.warn("Could not generate lucene query! : " + ex.getMessage());
       predicate = null;
     }
     return predicate;
+  }
+
+  /**
+   * Narrows an including restriction to its IDs. The index has no record type, so this keeps every
+   * type with those IDs, and an excluding restriction cannot be applied here without dropping other
+   * types that share an ID; FullTextSearcherImpl applies the typed restriction to every hit.
+   */
+  private SearchPredicate addIdRestrictionInPredicate(
+      LuceneSrchCfg cfg, SearchPredicateFactory f, SearchPredicate predicate) {
+    TypedIdRestriction restriction = cfg.getIdRestriction();
+    if (restriction == null || !restriction.include()) {
+      return predicate;
+    }
+    if (restriction.ids().isEmpty()) {
+      return f.bool().must(predicate).mustNot(f.matchAll()).toPredicate();
+    }
+    return f.bool()
+        .must(predicate)
+        .must(f.terms().field("id_sort").matchingAny(restriction.ids()))
+        .toPredicate();
   }
 
   /**
