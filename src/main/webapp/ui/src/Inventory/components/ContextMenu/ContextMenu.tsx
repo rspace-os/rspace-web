@@ -56,6 +56,8 @@ function ContextMenu({
   });
 
   const buttonList = actions("button");
+  // Hidden actions stay in the list, so its length does not show when an action appears or disappears.
+  const shownButtons = buttonList.flatMap(({ hidden }, i) => (hidden ? [] : [i])).join();
 
   useLayoutEffect(() => {
     const root = containerRef.current;
@@ -98,7 +100,7 @@ function ContextMenu({
     // biome-ignore lint/suspicious/useIterableCallbackReturn: initial biome migration
     root.querySelectorAll<HTMLElement>("[data-idx]").forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, [buttonList.length, selectedResults]);
+  }, [shownButtons, selectedResults]);
 
   const alertMessage = mixedSelectedStatus && t("contextMenu.mixedStatusWarning");
 
