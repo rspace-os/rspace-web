@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { oauthTokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
+import { getGetMyBookingNotificationSubscriptionQueryKey } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import type { ApiV2Problem } from "@/modules/common/api/v2/generated/models/apiV2Problem";
 import type { BookingDisplayPreferences } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferences";
 import type { BookingNotificationPreferenceReplacement } from "@/modules/common/api/v2/generated/models/bookingNotificationPreferenceReplacement";
@@ -167,5 +168,25 @@ describe("BookingPreferencesPage", () => {
     });
     expect(cancelled).not.toBeChecked();
     await expectAccessible(container);
+  });
+
+  it("refreshes cached item subscriptions after unsubscribing from every item", async () => {
+    server.use(
+      oauthTokenHandler(),
+      http.get<never, never, BookingDisplayPreferences>("/api/v2/users/me/booking-preferences", () =>
+        HttpResponse.json(inheritedBrowserBookingPreferences),
+      ),
+      http.delete<never, never, BookingNotificationUnsubscribeResult>(
+        "/api/v2/users/me/booking-notification-subscriptions",
+        () => HttpResponse.json({ updatedCount: 3 }),
+      ),
+    );
+    const { queryClient } = renderPage();
+    const key = getGetMyBookingNotificationSubscriptionQueryKey(7);
+    queryClient.setQueryData<unknown>(key, { body: { enabled: true }, headers: new Headers() });
+    await userEvent.click(
+      await screen.findByRole("button", { name: "booking:notificationSubscriptions.preferences.unsubscribeAll" }),
+    );
+    await waitFor(() => expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true));
   });
 });
