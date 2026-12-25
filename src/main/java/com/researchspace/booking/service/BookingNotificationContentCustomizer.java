@@ -1,23 +1,31 @@
 package com.researchspace.booking.service;
 
+import com.researchspace.booking.config.BookingTimeConfig;
+import com.researchspace.booking.service.BookingDisplayPreferencesManager.ResolvedBookingDisplayPreferences;
+import com.researchspace.model.User;
 import com.researchspace.model.comms.Notification;
 import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.comms.data.BookingNotificationData;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.NotificationContentCustomizer;
 import com.researchspace.service.NotificationTypeMessages;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import org.apache.commons.text.StringEscapeUtils;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.stereotype.Service;
 
 /**
  * Renders booking notification emails with the instrument in the subject and the send time in the
- * recipient zone saved with the notification. Booking notifications without saved booking data use
- * the default email content.
+ * recipient zone saved with the notification, and dashboard messages in the viewer's current
+ * Booking display zone. Booking notifications without saved booking data use the default email
+ * content and their stored dashboard message.
  */
 @Service
 public class BookingNotificationContentCustomizer implements NotificationContentCustomizer {
@@ -25,6 +33,19 @@ public class BookingNotificationContentCustomizer implements NotificationContent
   private static final String DEFAULT_SUBJECT_KEY = "email.notification.subject";
   private static final String HEADER_KEY =
       "email.notification.notification.generatedBookingNotificationWithType";
+
+  private final BookingNotificationMessageFormatter messageFormatter;
+  private final BookingDisplayPreferencesManager displayPreferences;
+  private final Clock institutionClock;
+
+  public BookingNotificationContentCustomizer(
+      BookingNotificationMessageFormatter messageFormatter,
+      BookingDisplayPreferencesManager displayPreferences,
+      @Qualifier(BookingTimeConfig.INSTITUTION_CLOCK) Clock institutionClock) {
+    this.messageFormatter = messageFormatter;
+    this.displayPreferences = displayPreferences;
+    this.institutionClock = institutionClock;
+  }
 
   @Override
   public boolean supports(NotificationType type) {
@@ -63,5 +84,16 @@ public class BookingNotificationContentCustomizer implements NotificationContent
             },
             locale);
     return Map.of("notificationHeader", header);
+  }
+
+  @Override
+  public Map<Long, String> dashboardMessages(
+      List<Notification> notifications, User viewer, Locale locale, ZoneId browserZone) {
+    ResolvedBookingDisplayPreferences preferences =
+        displayPreferences.getForNotificationRecipient(viewer).orElse(null);
+    ZoneId displayZone =
+        BookingNotificationMessageFormatter.zoneFor(
+            preferences, browserZone, institutionClock.getZone());
+    return messageFormatter.formatNotifications(notifications, displayZone, locale);
   }
 }

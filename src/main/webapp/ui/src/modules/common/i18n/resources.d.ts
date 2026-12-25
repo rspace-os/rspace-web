@@ -1602,9 +1602,49 @@ export default interface Resources {
       "timezone": "Times are shown in {timezone}.",
       "title": "My Bookings"
     },
+    "notificationSubscriptions": {
+      "item": {
+        "conflict": "This subscription changed elsewhere. The latest choice has been loaded; try again if needed.",
+        "description": "Receive notifications when someone else creates or cancels a booking. The corresponding booking events must also be enabled in My Profile. Its email preference controls email delivery only.",
+        "emailDisabled": "Email is off. Notifications arrive in RSpace only.",
+        "label": "Receive booking notifications",
+        "loadError": "The notification subscription could not be loaded.",
+        "newBookings": "New bookings",
+        "profileLink": "Manage My Profile preferences",
+        "retry": "Retry",
+        "rspaceOnly": "RSpace only",
+        "save": "Save",
+        "saveError": "The notification subscription could not be saved. Try again.",
+        "title": "Notifications"
+      },
+      "options": {
+        "off": "Off",
+        "on": "On"
+      },
+      "preferences": {
+        "autoSubscribe": {
+          "description": "This applies to new bookable instruments you own. It does not change existing subscriptions.",
+          "label": "Automatically subscribe to new instruments I own"
+        },
+        "existingSubscriptions": {
+          "description": "Unsubscribe from every instrument. This keeps your automatic default and My Profile settings."
+        },
+        "ownActions": {
+          "description": "Applies to instruments you are subscribed to. Your booking-created and booking-cancelled notification choices still apply.",
+          "label": "Also notify me about bookings I create or cancel myself"
+        },
+        "saveError": "Your notification preference could not be saved. The last saved choice has been restored.",
+        "title": "Booking notifications",
+        "unsubscribeAll": "Unsubscribe from all instruments",
+        "unsubscribeError": "Subscriptions could not be removed. Try again.",
+        "unsubscribed": "Unsubscribed from {count, plural, one {# instrument} other {# instruments}}. Your automatic default and My Profile settings are unchanged."
+      }
+    },
     "preferences": {
       "actions": {
-        "reset": "Reset to global defaults"
+        "reset": "Reset to global defaults",
+        "save": "Save",
+        "saved": "Saved"
       },
       "availabilityWindow": {
         "description": "The times shown on each day's availability bars and timelines.",
@@ -1649,6 +1689,7 @@ export default interface Resources {
         "calendarSubscription": "ical ics feed link google apple outlook sync",
         "customTimezoneFirst": "Choose the custom option first",
         "end": "close until day ends",
+        "notifications": "alerts messages email subscribe",
         "reset": "restore clear original",
         "start": "open from day starts",
         "timezone": "utc gmt region local browser institution"
@@ -6935,8 +6976,10 @@ export default interface Resources {
         }
       },
       "message": {
-        "bookingCancelled": "A booking on an instrument I own is cancelled",
-        "bookingCreated": "A booking is created or changed on an instrument I own",
+        "bookingAutoSubscribe": "Automatically subscribe to booking notifications for new instruments I own",
+        "bookingCancelled": "A booking on an instrument I subscribe to is cancelled",
+        "bookingCreated": "A booking is created or changed on an instrument I subscribe to",
+        "bookingOwnActions": "Notify me about my own booking changes",
         "delivery": {
           "label": "Preferred delivery method"
         },
@@ -7639,6 +7682,10 @@ export default interface Resources {
           "timeZone": {
             "invalid": "Choose Browser, Institution, or a valid custom IANA time zone."
           }
+        },
+        "notifications": {
+          "ifMatchRequired": "The current notification subscription ETag is required.",
+          "subscriptionConflict": "Your notification subscription changed. Refresh it and try again."
         },
         "timeSlotBooking": {
           "buffer": "The selected time is too close to another booking (buffer).",

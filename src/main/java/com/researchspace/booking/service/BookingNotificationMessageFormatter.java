@@ -1,6 +1,7 @@
 package com.researchspace.booking.service;
 
 import com.researchspace.booking.service.BookingDisplayPreferencesManager.ResolvedBookingDisplayPreferences;
+import com.researchspace.model.comms.Notification;
 import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.comms.data.BookingNotificationData;
 import java.time.DateTimeException;
@@ -10,15 +11,23 @@ import java.time.ZoneOffset;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import org.apache.commons.text.StringEscapeUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.MessageSource;
 import org.springframework.stereotype.Service;
 
 /** Formats booking notification intervals for the recipient's display timezone. */
 @Service
 public class BookingNotificationMessageFormatter {
+
+  private static final Logger log =
+      LoggerFactory.getLogger(BookingNotificationMessageFormatter.class);
 
   private static final String CREATED_MESSAGE_KEY = "bookingNotifications.created";
   private static final String CHANGED_MESSAGE_KEY = "bookingNotifications.changed";
@@ -64,6 +73,34 @@ public class BookingNotificationMessageFormatter {
           formatRangeEnd(data.getStartTime(), data.getEndTime(), zone, locale)
         },
         locale);
+  }
+
+  /**
+   * Formats booking notifications for the dashboard, using stored text when structured data is
+   * absent or cannot be formatted.
+   */
+  public Map<Long, String> formatNotifications(
+      List<Notification> notifications, ZoneId zone, Locale locale) {
+    Map<Long, String> messages = new HashMap<>();
+    for (Notification notification : notifications) {
+      NotificationType type = notification.getNotificationType();
+      if (!isBookingNotification(type)) {
+        continue;
+      }
+      try {
+        if (notification.getNotificationDataObject() instanceof BookingNotificationData data) {
+          messages.put(notification.getId(), format(type, data, zone, locale));
+          continue;
+        }
+      } catch (RuntimeException ex) {
+        log.warn(
+            "Could not format booking notification [{}]; using its stored message",
+            notification.getId(),
+            ex);
+      }
+      messages.put(notification.getId(), notification.getNotificationMessage());
+    }
+    return messages;
   }
 
   public static boolean isBookingNotification(NotificationType type) {
