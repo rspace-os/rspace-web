@@ -3,16 +3,18 @@ import userEvent from "@testing-library/user-event";
 import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, it } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
-import { oauthTokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
 import { getGetMyBookingNotificationSubscriptionQueryKey } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import type { ApiV2Problem } from "@/modules/common/api/v2/generated/models/apiV2Problem";
-import type { BookingDisplayPreferences } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferences";
 import type { BookingNotificationPreferenceReplacement } from "@/modules/common/api/v2/generated/models/bookingNotificationPreferenceReplacement";
 import type { BookingNotificationPreferences } from "@/modules/common/api/v2/generated/models/bookingNotificationPreferences";
 import type { BookingNotificationUnsubscribeResult } from "@/modules/common/api/v2/generated/models/bookingNotificationUnsubscribeResult";
-import { inheritedBrowserBookingPreferences } from "../bookingPreferencesFixtures";
-import { renderPage, useDefaultBookingPreferencesHandlers } from "./bookingPreferencesPageTestUtils";
+
+import {
+  expectStatusMessage,
+  renderPage,
+  useDefaultBookingPreferencesHandlers,
+} from "./bookingPreferencesPageTestUtils";
 
 describe("BookingPreferencesPage", () => {
   beforeEach(() => useDefaultBookingPreferencesHandlers());
@@ -22,10 +24,6 @@ describe("BookingPreferencesPage", () => {
     let saved: unknown;
     let deleted = 0;
     server.use(
-      oauthTokenHandler(),
-      http.get<never, never, BookingDisplayPreferences>("/api/v2/users/me/booking-preferences", () =>
-        HttpResponse.json(inheritedBrowserBookingPreferences),
-      ),
       http.put<never, BookingNotificationPreferenceReplacement, BookingNotificationPreferences | ApiV2Problem>(
         "/api/v2/users/me/booking-notification-preferences",
         async ({ request }) => {
@@ -56,6 +54,7 @@ describe("BookingPreferencesPage", () => {
     const savedButton = await screen.findByRole("button", { name: "common:settingsPage.saved" });
     expect(savedButton).toHaveClass("bg-emerald-600");
     expect(savedButton).toBeDisabled();
+    await expectStatusMessage("common:settingsPage.saved");
     expect(saved).toEqual({
       notifyOwnActions: false,
       autoSubscribeOwnedItems: true,
@@ -66,7 +65,7 @@ describe("BookingPreferencesPage", () => {
     await user.click(
       screen.getByRole("button", { name: "booking:notificationSubscriptions.preferences.unsubscribeAll" }),
     );
-    expect(await screen.findByText("booking:notificationSubscriptions.preferences.unsubscribed")).toBeVisible();
+    await expectStatusMessage("booking:notificationSubscriptions.preferences.unsubscribed");
     expect(deleted).toBe(1);
     expect(screen.getByRole("radio", { name: "booking:notificationSubscriptions.options.on" })).toBeChecked();
     expect(
@@ -83,10 +82,6 @@ describe("BookingPreferencesPage", () => {
       emailDelivery: false,
     };
     server.use(
-      oauthTokenHandler(),
-      http.get<never, never, BookingDisplayPreferences>("/api/v2/users/me/booking-preferences", () =>
-        HttpResponse.json(inheritedBrowserBookingPreferences),
-      ),
       http.get<never, never, BookingNotificationPreferences>("/api/v2/users/me/booking-notification-preferences", () =>
         HttpResponse.json(current),
       ),
@@ -127,10 +122,6 @@ describe("BookingPreferencesPage", () => {
     const user = userEvent.setup();
     let saved: unknown;
     server.use(
-      oauthTokenHandler(),
-      http.get<never, never, BookingDisplayPreferences>("/api/v2/users/me/booking-preferences", () =>
-        HttpResponse.json(inheritedBrowserBookingPreferences),
-      ),
       http.put<never, BookingNotificationPreferenceReplacement, BookingNotificationPreferences | ApiV2Problem>(
         "/api/v2/users/me/booking-notification-preferences",
         async ({ request }) => {
@@ -160,6 +151,7 @@ describe("BookingPreferencesPage", () => {
     await user.click(screen.getByRole("button", { name: "common:actions.save" }));
 
     expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
+    await expectStatusMessage("common:settingsPage.saved");
     expect(saved).toEqual({
       notifyOwnActions: true,
       autoSubscribeOwnedItems: false,
@@ -174,10 +166,6 @@ describe("BookingPreferencesPage", () => {
     const user = userEvent.setup();
     let attempts = 0;
     server.use(
-      oauthTokenHandler(),
-      http.get<never, never, BookingDisplayPreferences>("/api/v2/users/me/booking-preferences", () =>
-        HttpResponse.json(inheritedBrowserBookingPreferences),
-      ),
       http.put<never, BookingNotificationPreferenceReplacement, BookingNotificationPreferences | ApiV2Problem>(
         "/api/v2/users/me/booking-notification-preferences",
         async ({ request }) => {
@@ -196,7 +184,10 @@ describe("BookingPreferencesPage", () => {
     await user.click(on);
     const save = screen.getByRole("button", { name: "common:actions.save" });
     await user.click(save);
-    expect(await screen.findByText("booking:notificationSubscriptions.preferences.saveError")).toBeVisible();
+    expect(await screen.findByText("booking:notificationSubscriptions.preferences.saveError")).toHaveAttribute(
+      "role",
+      "alert",
+    );
     expect(on).toBeChecked();
     expect(save).toBeEnabled();
     await user.click(save);
@@ -206,10 +197,6 @@ describe("BookingPreferencesPage", () => {
 
   it("refreshes cached item subscriptions after unsubscribing from every item", async () => {
     server.use(
-      oauthTokenHandler(),
-      http.get<never, never, BookingDisplayPreferences>("/api/v2/users/me/booking-preferences", () =>
-        HttpResponse.json(inheritedBrowserBookingPreferences),
-      ),
       http.delete<never, never, BookingNotificationUnsubscribeResult>(
         "/api/v2/users/me/booking-notification-subscriptions",
         () => HttpResponse.json({ updatedCount: 3 }),

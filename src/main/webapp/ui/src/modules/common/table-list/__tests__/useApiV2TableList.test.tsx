@@ -146,10 +146,12 @@ function recordCollectionRequests(): string[] {
   server.use(
     http.get("/api/v2/instruments", ({ request }) => {
       requests.push(new URL(request.url).searchParams.get("where") ?? "");
-      return HttpResponse.json({
-        ...v2ListEnvelope([{ id: 1, name: "Centrifuge" }], new URL(request.url).searchParams.get("totals") === "true"),
-        limit: 20,
-      });
+      return HttpResponse.json(
+        v2ListEnvelope([{ id: 1, name: "Centrifuge" }], {
+          limit: 20,
+          totals: new URL(request.url).searchParams.get("totals") === "true",
+        }),
+      );
     }),
   );
   return requests;
@@ -197,13 +199,12 @@ describe("API v2 row validation", () => {
   function serveTargets() {
     server.use(
       http.get("/api/v2/instruments", ({ request }) =>
-        HttpResponse.json({
-          ...v2ListEnvelope(
-            [{ id: 1, name: "Centrifuge", target: "Lab", notes: "Calibrated" }],
-            new URL(request.url).searchParams.get("totals") === "true",
-          ),
-          limit: 20,
-        }),
+        HttpResponse.json(
+          v2ListEnvelope([{ id: 1, name: "Centrifuge", target: "Lab", notes: "Calibrated" }], {
+            limit: 20,
+            totals: new URL(request.url).searchParams.get("totals") === "true",
+          }),
+        ),
       ),
     );
   }
@@ -301,10 +302,11 @@ describe("API v2 optional totals", () => {
         requests.push(params);
         const page = Number(params.get("page") ?? 1);
         return HttpResponse.json({
-          ...v2ListEnvelope([{ id: page, name: `Instrument ${page}` }], params.get("totals") === "true"),
-          ...(params.get("totals") === "true" ? { totalDocs: total } : {}),
-          page,
-          limit: 20,
+          ...v2ListEnvelope([{ id: page, name: `Instrument ${page}` }], {
+            page,
+            limit: 20,
+            totals: params.get("totals") === "true" ? total : false,
+          }),
           hasNextPage: page === 1,
         });
       }),
@@ -395,10 +397,11 @@ describe("API v2 optional totals", () => {
         if (params.get("totals") === "true") await promise;
         const page = Number(params.get("page") ?? 1);
         return HttpResponse.json({
-          ...v2ListEnvelope([{ id: page, name: `Instrument ${page}` }], params.get("totals") === "true"),
-          ...(params.get("totals") === "true" ? { totalDocs: 21 } : {}),
-          page,
-          limit: 20,
+          ...v2ListEnvelope([{ id: page, name: `Instrument ${page}` }], {
+            page,
+            limit: 20,
+            totals: params.get("totals") === "true" ? 21 : false,
+          }),
           hasNextPage: page === 1,
         });
       }),
@@ -416,14 +419,14 @@ describe("API v2 optional totals", () => {
     {
       label: "omits totalDocs",
       answer: (_params: URLSearchParams) =>
-        HttpResponse.json({ ...v2ListEnvelope([{ id: 1, name: "Centrifuge" }], false), limit: 20 }),
+        HttpResponse.json(v2ListEnvelope([{ id: 1, name: "Centrifuge" }], { limit: 20 })),
     },
     {
       label: "fails",
       answer: (params: URLSearchParams) =>
         params.has("totals")
           ? new HttpResponse(null, { status: 500 })
-          : HttpResponse.json({ ...v2ListEnvelope([{ id: 1, name: "Centrifuge" }], false), limit: 20 }),
+          : HttpResponse.json(v2ListEnvelope([{ id: 1, name: "Centrifuge" }], { limit: 20 })),
     },
   ])("keeps the rows and an unknown total when the count $label", async ({ answer }) => {
     const counted = vi.fn();
@@ -480,10 +483,9 @@ describe("API v2 saved views", () => {
       http.get("/api/v2/instruments", ({ request }) => {
         const params = new URL(request.url).searchParams;
         requests.push(params);
-        return HttpResponse.json({
-          ...v2ListEnvelope([{ id: 1, name: "Centrifuge" }], params.has("totals")),
-          limit: 20,
-        });
+        return HttpResponse.json(
+          v2ListEnvelope([{ id: 1, name: "Centrifuge" }], { limit: 20, totals: params.has("totals") }),
+        );
       }),
     );
     renderHarness("instruments.sort=target", { tableOptions: { features: { sorting: false } } });
@@ -540,6 +542,32 @@ describe("API v2 saved views", () => {
     expect(requests.every((request) => request === where)).toBe(true);
   });
 
+  it.each([
+    ["URL", true],
+    ["local-storage", false],
+  ])("collapses duplicate picker values in a %s view before the first request", async (_, fromUrl) => {
+    const requests = recordCollectionRequests();
+    const duplicates = "target=in=(in9,IN0009,IN2,IN9)";
+    if (!fromUrl) {
+      window.localStorage.setItem(
+        storageKey,
+        JSON.stringify({ v: 1, search: null, where: duplicates, columns: null, sort: null }),
+      );
+    }
+    renderHarness(fromUrl ? params(duplicates) : "");
+    await screen.findByRole("cell", { name: "Centrifuge" });
+    expect(requests.length).toBeGreaterThan(0);
+    expect(requests.every((request) => request === "target=in=(IN9,IN2)")).toBe(true);
+  });
+
+  it.each(["target==in0009", 'target==" in0009 "'])("sends the canonical identity for %s", async (rule) => {
+    const requests = recordCollectionRequests();
+    renderHarness(params(rule));
+    await screen.findByRole("cell", { name: "Centrifuge" });
+    expect(requests.length).toBeGreaterThan(0);
+    expect(requests.every((request) => request === "target==IN9")).toBe(true);
+  });
+
   it("waits for runtime definitions before requesting the filtered collection", async () => {
     const requests = recordCollectionRequests();
     const { promise: pending, resolve: finish } = Promise.withResolvers<void>();
@@ -562,9 +590,11 @@ describe("API v2 saved views", () => {
   const invalidList = "target=in=(IN42,XX43)";
   const tooManyPatterns = Array.from({ length: 11 }, (_, index) => `name=contains=a${index}`).join(";");
   const unknownColumns = JSON.stringify({ fields: ["name", "nope"] });
+  const quotedComma = 'target=in=("IN9,IN2")';
   it.each<{ label: string; searchParams: string; rule?: string; stored?: string; emptyCatalog?: boolean }>([
     { label: "a missing saved field", searchParams: params(where), rule: where, emptyCatalog: true },
     { label: "an invalid URL picker identity", searchParams: params(invalidTarget), rule: invalidTarget },
+    { label: "a URL picker operand holding a comma", searchParams: params(quotedComma), rule: quotedComma },
     { label: "a URL view over a filter limit", searchParams: params(tooManyPatterns), rule: tooManyPatterns },
     { label: "an unsortable URL sort", searchParams: "instruments.sort=target" },
     {
@@ -692,10 +722,9 @@ describe("API v2 saved views", () => {
       http.get("/api/v2/instruments", ({ request }) => {
         requests.push(new URL(request.url).searchParams.get("where") ?? "");
         const totals = new URL(request.url).searchParams.get("totals") === "true";
-        return HttpResponse.json({
-          ...v2ListEnvelope([{ id: 1, name: "Centrifuge", target: "Shelf" }], totals),
-          limit: 20,
-        });
+        return HttpResponse.json(
+          v2ListEnvelope([{ id: 1, name: "Centrifuge", target: "Shelf" }], { limit: 20, totals }),
+        );
       }),
       http.get("/api/v2/instruments/fields/customFields", () => catalog()),
     );
@@ -881,13 +910,12 @@ it("does not validate a previous page against newly selected columns", async () 
         started.resolve();
         await continueRequest.promise;
       }
-      return HttpResponse.json({
-        ...v2ListEnvelope(
-          [{ id: 1, name: "Centrifuge", ...(hasTarget ? { target: "Shelf" } : {}) }],
-          params.get("totals") === "true",
-        ),
-        limit: 20,
-      });
+      return HttpResponse.json(
+        v2ListEnvelope([{ id: 1, name: "Centrifuge", ...(hasTarget ? { target: "Shelf" } : {}) }], {
+          limit: 20,
+          totals: params.get("totals") === "true",
+        }),
+      );
     }),
   );
   const { result } = renderHook(

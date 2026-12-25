@@ -78,7 +78,7 @@ class DashboardBookingNotificationMessagesTest {
     other.setId(3L);
     other.setNotificationType(NotificationType.PROCESS_COMPLETED);
 
-    when(preferences.getForNotificationRecipient(recipient))
+    when(preferences.findWhereAvailable(recipient))
         .thenReturn(
             Optional.of(
                 new BookingDisplayPreferencesManager.ResolvedBookingDisplayPreferences(
@@ -97,12 +97,12 @@ class DashboardBookingNotificationMessagesTest {
             List.of(structured, other), "recipient", session, null);
 
     assertEquals("Stored email text", structured.getNotificationMessage());
-    assertTrue(messages.get(1L).contains("Jan 1, 2026, 7:04 PM (America/Los_Angeles, UTC-08:00)"));
+    assertTrue(messages.get(1L).contains("Jan 1, 2026, 7:04 PM PST (America/Los_Angeles)"));
     assertTrue(
         messages.get(1L).startsWith("Booking <a href=\"/booking/calendar/bookings/42\">42</a>"),
         messages.get(1L));
     assertFalse(messages.containsKey(3L));
-    verify(preferences).getForNotificationRecipient(recipient);
+    verify(preferences).findWhereAvailable(recipient);
   }
 
   @Test
@@ -113,7 +113,7 @@ class DashboardBookingNotificationMessagesTest {
     Notification cancelled = bookingNotification(9L, "Stored message", data);
     cancelled.setNotificationType(NotificationType.NOTIFICATION_BOOKING_CANCELLED);
 
-    when(preferences.getForNotificationRecipient(recipient)).thenReturn(Optional.empty());
+    when(preferences.findWhereAvailable(recipient)).thenReturn(Optional.empty());
 
     Map<Long, String> messages =
         controller.customNotificationMessages(List.of(cancelled), "recipient", session, null);
@@ -130,7 +130,7 @@ class DashboardBookingNotificationMessagesTest {
         bookingNotification(
             5L, "Stored email text", data("2026-10-08T04:00:00Z", "2026-10-08T05:00:00Z"));
 
-    when(preferences.getForNotificationRecipient(recipient)).thenReturn(Optional.empty());
+    when(preferences.findWhereAvailable(recipient)).thenReturn(Optional.empty());
 
     Map<Long, String> british =
         controller.customNotificationMessages(
@@ -143,21 +143,21 @@ class DashboardBookingNotificationMessagesTest {
             List.of(structured), "recipient", mock(HttpSession.class), "en-US,en;q=0.9");
 
     assertTrue(
-        british.get(5L).contains("Oct 8, 2026, 06:00 (Europe/Berlin, UTC+02:00)"), british.get(5L));
+        british.get(5L).contains("Oct 8, 2026, 06:00 CEST (Europe/Berlin)"), british.get(5L));
     assertTrue(british.get(5L).startsWith("Booking <a href="), british.get(5L));
     // ICU writes a narrow no-break space before the day period, as browsers do.
     assertTrue(
         american
             .get(5L)
             .replace('\u202f', ' ')
-            .contains("Oct 8, 2026, 6:00 AM (Europe/Berlin, UTC+02:00)"),
+            .contains("Oct 8, 2026, 6:00 AM CEST (Europe/Berlin)"),
         american.get(5L));
     assertFalse(american.get(5L).contains("06:00"), american.get(5L));
   }
 
   @Test
   void jspRendersBookingLinksWithoutUnescapingUserMarkup() throws Exception {
-    when(preferences.getForNotificationRecipient(recipient)).thenReturn(Optional.empty());
+    when(preferences.findWhereAvailable(recipient)).thenReturn(Optional.empty());
     BookingNotificationData data = data("2026-01-02T03:04:05Z", "2026-01-02T04:04:05Z");
     data.setInstrumentName("<img src=x onerror=alert(1)>");
     Notification notification = bookingNotification(1L, "Stored message", data);
@@ -187,7 +187,7 @@ class DashboardBookingNotificationMessagesTest {
         bookingNotification(
             7L, "Stored email text", data("2026-10-08T04:00:00Z", "2026-10-08T05:00:00Z"));
 
-    when(preferences.getForNotificationRecipient(recipient))
+    when(preferences.findWhereAvailable(recipient))
         .thenReturn(
             Optional.of(
                 new BookingDisplayPreferencesManager.ResolvedBookingDisplayPreferences(
@@ -204,8 +204,7 @@ class DashboardBookingNotificationMessagesTest {
             List.of(structured), "recipient", session, "en-US,en;q=0.9");
 
     assertTrue(
-        messages.get(7L).contains("Oct 8, 2026, 06:00 (Europe/Berlin, UTC+02:00)"),
-        messages.get(7L));
+        messages.get(7L).contains("Oct 8, 2026, 06:00 CEST (Europe/Berlin)"), messages.get(7L));
     assertFalse(messages.get(7L).contains("AM"), messages.get(7L));
   }
 

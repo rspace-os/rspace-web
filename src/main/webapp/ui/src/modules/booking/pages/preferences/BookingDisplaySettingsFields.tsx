@@ -1,4 +1,6 @@
-import { useId, useMemo, useRef } from "react";
+import { Temporal } from "@js-temporal/polyfill";
+import { pick } from "es-toolkit";
+import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import {
@@ -14,6 +16,7 @@ import {
 import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
 import type { BookingTimezoneMode } from "@/modules/common/api/v2/generated/models/bookingTimezoneMode";
 import type { SettingsEntry } from "@/modules/common/settings/settingsSearch";
+import { Checkbox } from "@/modules/common/ui/checkbox";
 import { Input } from "@/modules/common/ui/input";
 import { Label } from "@/modules/common/ui/label";
 
@@ -44,9 +47,17 @@ function RadioList<Value extends string>({
   ));
 }
 
-/** An afternoon time written with `format`'s clock, so each Time format option shows what it looks like. */
+/**
+ * An afternoon time written with `format`'s clock, so each Time format option shows what it looks like. The
+ * 12-hour example drops the leading zero of the hour, as people usually write it.
+ */
 function timeFormatExample(format: BookingTimeFormat): string {
-  return formatWallClockTime("14:30", bookingDateTimeLocale(format));
+  return format === "H12"
+    ? Temporal.PlainTime.from("14:30").toLocaleString(bookingDateTimeLocale(format), {
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : formatWallClockTime("14:30", bookingDateTimeLocale(format));
 }
 
 /** The search entries for these fields, for a `SettingsLayout` whose sections are the fieldsets or one `section`. */
@@ -54,16 +65,24 @@ export function useBookingDisplaySettingsEntries(section?: string): SettingsEntr
   const { t } = useTranslation("booking");
   return [
     {
+      id: "all-day",
+      section: section ?? "availability-window",
+      label: t("preferences.availabilityWindow.allDay"),
+      keywords: t("preferences.search.allDay"),
+    },
+    {
       id: "window-start",
       section: section ?? "availability-window",
       label: t("preferences.availabilityWindow.start"),
       keywords: t("preferences.search.start"),
+      requires: { setting: "all-day", hint: t("preferences.search.allDayFirst") },
     },
     {
       id: "window-end",
       section: section ?? "availability-window",
       label: t("preferences.availabilityWindow.end"),
       keywords: t("preferences.search.end"),
+      requires: { setting: "all-day", hint: t("preferences.search.allDayFirst") },
     },
     {
       id: "time-zone",
@@ -113,7 +132,24 @@ export function BookingDisplaySettingsFields({
     () => bookingTimeZoneOptions(browserTimezone, institutionTimezone, value.customTimezone),
     [browserTimezone, institutionTimezone, value.customTimezone],
   );
+  const allDay = value.availabilityWindowStart === "00:00" && value.availabilityWindowEnd === "24:00";
+  // Typing can pass through the all-day window, so only the checkbox disables the time inputs.
+  const [typedAllDay, setTypedAllDay] = useState(false);
+  const timesDisabled = disabled || (allDay && !typedAllDay);
+  const previousWindow = useRef({ availabilityWindowStart: "08:00", availabilityWindowEnd: "18:00" });
   const patch = (next: Partial<BookingDisplayPreferencesReplacement>) => onChange({ ...value, ...next });
+  /** Keeps the last window that was not all day, so clearing the checkbox restores it. */
+  const rememberWindow = () => {
+    if (allDay || errors?.availabilityWindowStart || errors?.availabilityWindowEnd) return;
+    previousWindow.current = pick(value, ["availabilityWindowStart", "availabilityWindowEnd"]);
+  };
+  const typeWindow = (
+    next: Partial<Pick<BookingDisplayPreferencesReplacement, "availabilityWindowStart" | "availabilityWindowEnd">>,
+  ) => {
+    rememberWindow();
+    setTypedAllDay(true);
+    patch(next);
+  };
   const timezoneModeOptions = [
     ["BROWSER", t("preferences.timezone.browser", { timezone: browserTimezone })],
     ["INSTITUTION", t("preferences.timezone.institution", { timezone: institutionTimezone })],
@@ -135,17 +171,33 @@ export function BookingDisplaySettingsFields({
       <fieldset className="space-y-3" disabled={disabled} data-settings-section="availability-window">
         <legend className="font-medium">{t("preferences.availabilityWindow.legend")}</legend>
         <p className="text-sm text-muted-foreground">{t("preferences.availabilityWindow.description")}</p>
+        <Label className="flex w-fit items-center gap-2" htmlFor={`${id}-all-day`} data-setting="all-day">
+          <Checkbox
+            id={`${id}-all-day`}
+            checked={allDay}
+            disabled={disabled}
+            onCheckedChange={(checked) => {
+              setTypedAllDay(false);
+              if (checked) {
+                rememberWindow();
+                patch({ availabilityWindowStart: "00:00", availabilityWindowEnd: "24:00" });
+              } else patch(previousWindow.current);
+            }}
+          />
+          {t("preferences.availabilityWindow.allDay")}
+        </Label>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2" data-setting="window-start">
             <Label htmlFor={`${id}-start`}>{t("preferences.availabilityWindow.start")}</Label>
             <Input
               id={`${id}-start`}
               type="time"
+              disabled={timesDisabled}
               required
               aria-invalid={Boolean(errors?.availabilityWindowStart)}
               aria-describedby={errors?.availabilityWindowStart ? errorId : undefined}
               value={value.availabilityWindowStart}
-              onChange={(event) => patch({ availabilityWindowStart: event.currentTarget.value })}
+              onChange={(event) => typeWindow({ availabilityWindowStart: event.currentTarget.value })}
             />
           </div>
           <div className="space-y-2" data-setting="window-end">
@@ -153,12 +205,13 @@ export function BookingDisplaySettingsFields({
             <Input
               id={`${id}-end`}
               type="time"
+              disabled={timesDisabled}
               required
               aria-invalid={Boolean(errors?.availabilityWindowEnd)}
               aria-describedby={`${endTimeDescriptionId}${errors?.availabilityWindowEnd ? ` ${errorId}` : ""}`}
               value={value.availabilityWindowEnd === "24:00" ? "00:00" : value.availabilityWindowEnd}
               onChange={(event) =>
-                patch({
+                typeWindow({
                   availabilityWindowEnd: event.currentTarget.value === "00:00" ? "24:00" : event.currentTarget.value,
                 })
               }

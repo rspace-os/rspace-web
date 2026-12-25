@@ -1,5 +1,6 @@
 package com.researchspace.booking.service;
 
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.collection.AccessContext;
 import com.researchspace.model.collection.AccessDocumentation;
 import com.researchspace.model.collection.AccessFunction;
@@ -25,9 +26,7 @@ public final class BookingEventReadAccess implements AccessFunction {
   @Override
   public AccessResult check(AccessContext context) {
     if (!context.isAuthenticated()
-        || context.user() == null
-        || !context.user().isEnabled()
-        || context.user().isAccountLocked()
+        || !BookingSubjects.isActive(context.user())
         || context.user().getId() == null) {
       return AccessResult.denied(AccessPolicy.AUTHENTICATION_REQUIRED);
     }

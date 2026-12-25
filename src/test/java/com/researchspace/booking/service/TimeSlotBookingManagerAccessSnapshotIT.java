@@ -1,7 +1,7 @@
 package com.researchspace.booking.service;
 
 import static com.researchspace.booking.service.TimeSlotBookingManagerIT.sevenDaysFromNow;
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
+import static com.researchspace.testutils.ConcurrencyTestSupport.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -23,8 +23,11 @@ import com.researchspace.model.inventory.InventoryRecord;
 import com.researchspace.service.FeatureFlagManager;
 import com.researchspace.service.resourceaccess.ProtectedResourceAccess;
 import com.researchspace.service.resourceaccess.ResourceAccessManager;
+import com.researchspace.testutils.BookingFlagScope;
+import com.researchspace.testutils.ConcurrencyTestSupport;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.net.URI;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
@@ -37,7 +40,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -82,25 +84,17 @@ public class TimeSlotBookingManagerAccessSnapshotIT extends RealTransactionSprin
     this.featureFlags = featureFlags;
   }
 
-  private boolean originalBookingBaseline;
+  private BookingFlagScope bookingFlag;
 
   @BeforeEach
   public void enableBooking() {
     User sysadmin = getSysAdminUser();
-    originalBookingBaseline =
-        featureFlags.getFeatureFlag(BOOKING_ENABLED, sysadmin).orElseThrow().isBaselineValue();
-    featureFlags.updateFeatureFlag(
-        BOOKING_ENABLED, new FeatureFlagManager.Patch(true, false, null), sysadmin, sysadmin);
+    bookingFlag = BookingFlagScope.enable(featureFlags, sysadmin);
   }
 
   @AfterEach
   public void restoreBookingBaseline() {
-    User sysadmin = getSysAdminUser();
-    featureFlags.updateFeatureFlag(
-        BOOKING_ENABLED,
-        new FeatureFlagManager.Patch(originalBookingBaseline, false, null),
-        sysadmin,
-        sysadmin);
+    bookingFlag.close();
   }
 
   @ParameterizedTest(name = "{0}")
@@ -300,8 +294,9 @@ public class TimeSlotBookingManagerAccessSnapshotIT extends RealTransactionSprin
                 staleBooker,
                 staleBooker)
             .isEmpty());
+    // Without READ, a create fails exactly as for a missing configuration.
     assertThrows(
-        AuthorizationException.class,
+        BookingTargetUnavailableException.class,
         () -> bookingManager.createBooking(create, staleBooker, staleBooker));
     grpMgr.addUserToGroup(booker.getUsername(), group.getId(), RoleInGroup.DEFAULT);
     assertInstanceOf(
@@ -485,8 +480,7 @@ public class TimeSlotBookingManagerAccessSnapshotIT extends RealTransactionSprin
           calendarManager.feed(rawToken, Locale.UK, new Date()));
     } finally {
       releaseLegacyFence.countDown();
-      pool.shutdownNow();
-      assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+      ConcurrencyTestSupport.shutdown(pool, Duration.ofSeconds(10));
     }
   }
 
@@ -520,9 +514,5 @@ public class TimeSlotBookingManagerAccessSnapshotIT extends RealTransactionSprin
     ApiInstrument update = instrumentApiMgr.getApiInstrumentById(instrumentId, owner);
     update.setSharingMode(sharingMode);
     instrumentApiMgr.updateApiInstrument(update, owner);
-  }
-
-  private static void await(CountDownLatch latch) {
-    TimeSlotBookingManagerConcurrencyIT.await(latch);
   }
 }

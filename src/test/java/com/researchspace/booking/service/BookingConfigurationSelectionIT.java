@@ -15,7 +15,9 @@ import com.researchspace.dao.query.CollectionQueryExecutor;
 import com.researchspace.model.User;
 import com.researchspace.model.booking.*;
 import com.researchspace.model.collection.*;
+import com.researchspace.testutils.ConcurrencyTestSupport;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.*;
 import org.hibernate.Hibernate;
@@ -123,8 +125,7 @@ class BookingConfigurationSelectionIT extends RealTransactionSpringTestBase {
       }
     } finally {
       release.countDown();
-      executor.shutdownNow();
-      assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
+      ConcurrencyTestSupport.shutdown(executor, Duration.ofSeconds(10));
       ReflectionTestUtils.setField(target, "collectionQuery", original);
     }
   }

@@ -24,6 +24,7 @@ function bodyStateFor(status: TableListStatus, rowCount: number, rowsWhenEmpty: 
 
 type TableListDataTableProps<TDocument extends Record<string, unknown>> = Pick<
   TableListProps<TDocument>,
+  | "stickyActions"
   | "config"
   | "rows"
   | "getRowId"
@@ -45,6 +46,7 @@ type TableListDataTableProps<TDocument extends Record<string, unknown>> = Pick<
 
 export function TableListDataTable<TDocument extends Record<string, unknown>>({
   config,
+  stickyActions = "always",
   rows,
   getRowId,
   features,
@@ -70,7 +72,7 @@ export function TableListDataTable<TDocument extends Record<string, unknown>>({
     throw new Error("TableList must enable at least one presentation");
   }
   const { t } = useTranslation<Namespace>("common");
-  const { table, rowModel, visibleRows, visibleRowIds } = useTableListTable({
+  const { table, rowModel, visibleRows, visibleRowIds, sizing } = useTableListTable({
     config,
     rows,
     getRowId,
@@ -123,6 +125,8 @@ export function TableListDataTable<TDocument extends Record<string, unknown>>({
         <TableListTableView
           table={table}
           rowModel={rowModel}
+          sizing={sizing}
+          stickyActions={stickyActions}
           presentation={tablePresentation}
           label={viewLabel}
           busy={busy}

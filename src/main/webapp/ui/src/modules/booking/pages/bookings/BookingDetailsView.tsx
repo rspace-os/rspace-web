@@ -3,10 +3,11 @@ import { PencilIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { BookingInstrumentTimeTooltip } from "@/modules/booking/components/BookingInstrumentTimeTooltip";
+import { ClockChangeWarning } from "@/modules/booking/components/ClockChangeWarning";
 import { useBookingTimeFormat } from "@/modules/booking/domain/bookingDisplayPreferences";
-import { formatBookingDateTime } from "@/modules/booking/domain/bookingTime";
-import TransRichText from "@/modules/common/i18n/TransRichText";
+import { formatBookingDateTime, formatDurationMinutes } from "@/modules/booking/domain/bookingTime";
 import { InlineFieldGroup, inlineFieldRowClassName } from "@/modules/common/collection-form/InlineFieldGroup";
+import TransRichText from "@/modules/common/i18n/TransRichText";
 import { buttonVariants } from "@/modules/common/ui/button";
 import { UserBadge } from "@/modules/common/ui/user-badge";
 import { Panel, useBookingEvent } from "./BookingEventContext";
@@ -14,7 +15,7 @@ import { Panel, useBookingEvent } from "./BookingEventContext";
 type BookingFact = [label: string, value: ReactNode];
 
 export function BookingDetailsView() {
-  const { t, i18n } = useTranslation("booking");
+  const { t } = useTranslation("booking");
   const timeFormat = useBookingTimeFormat();
   const { booking, displayTimeZone, editButtonRef } = useBookingEvent();
   const durationMinutes = Math.max(
@@ -28,9 +29,9 @@ export function BookingDetailsView() {
         <TransRichText
           i18nKey="booking:bookings.details.periodWithDuration"
           values={{
-            start: formatBookingDateTime(booking.start, displayTimeZone, i18n.language, timeFormat),
-            end: formatBookingDateTime(booking.end, displayTimeZone, i18n.language, timeFormat),
-            duration: t("bookableItemDetails.minutes", { count: durationMinutes }),
+            start: formatBookingDateTime(booking.start, displayTimeZone, undefined, timeFormat),
+            end: formatBookingDateTime(booking.end, displayTimeZone, undefined, timeFormat),
+            duration: formatDurationMinutes(durationMinutes),
           }}
           components={{
             period: (
@@ -97,14 +98,18 @@ export function BookingDetailsView() {
         ) : null
       }
     >
-      <InlineFieldGroup render={<dl />}>
-        {facts.map(([label, value]) => (
-          <div className={inlineFieldRowClassName} key={label}>
-            <dt className="font-medium">{label}</dt>
-            <dd className="min-w-0">{value}</dd>
-          </div>
-        ))}
-      </InlineFieldGroup>
+      <div className="space-y-4">
+        {/* Derived from the event's instants and its visible scheduling timezone; a restricted event shows none. */}
+        <ClockChangeWarning start={booking.start} end={booking.end} timezone={booking.timezone} kind={booking.kind} />
+        <InlineFieldGroup render={<dl />}>
+          {facts.map(([label, value]) => (
+            <div className={inlineFieldRowClassName} key={label}>
+              <dt className="font-medium">{label}</dt>
+              <dd className="min-w-0">{value}</dd>
+            </div>
+          ))}
+        </InlineFieldGroup>
+      </div>
     </Panel>
   );
 }

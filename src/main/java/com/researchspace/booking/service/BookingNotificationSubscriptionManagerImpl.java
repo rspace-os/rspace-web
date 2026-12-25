@@ -5,7 +5,6 @@ import com.researchspace.booking.dao.BookingCalendarPermissionGateDao;
 import com.researchspace.booking.dao.BookingConfigurationDao;
 import com.researchspace.booking.dao.BookingNotificationSubscriptionDao;
 import com.researchspace.dao.InstrumentDao;
-import com.researchspace.featureflags.FeatureFlags;
 import com.researchspace.model.User;
 import com.researchspace.model.UserPreference;
 import com.researchspace.model.booking.BookableItemNotificationSubscription;
@@ -27,7 +26,6 @@ import java.util.Objects;
 import java.util.TreeSet;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
-import org.apache.shiro.authz.AuthorizationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -306,17 +304,8 @@ public class BookingNotificationSubscriptionManagerImpl
   }
 
   private void requireAccess(User subject, User actor) {
-    if (subject == null
-        || actor == null
-        || !subject.isEnabled()
-        || !actor.isEnabled()
-        || subject.isAccountLocked()
-        || actor.isAccountLocked()) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
-    }
-    if (!featureFlags.isFeatureFlagEnabled(FeatureFlags.BOOKING_ENABLED, subject)) {
-      throw new NotFoundException();
-    }
+    BookingAccessGuards.requireActive(subject, actor);
+    BookingAccessGuards.requireEnabled(featureFlags, subject, NotFoundException::new);
   }
 
   private record ResolvedItem(BookingConfiguration configuration, Instrument instrument) {}

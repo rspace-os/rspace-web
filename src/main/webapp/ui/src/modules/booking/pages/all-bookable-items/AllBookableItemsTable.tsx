@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { CalendarPlusIcon, EyeIcon, PackageCheckIcon, PlusIcon, SettingsIcon } from "lucide-react";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import type { TableListAlertsStore } from "@/modules/common/stores/tableListAlertsStore";
 import { hasPreset, togglePreset } from "@/modules/common/table-list/presets";
 import { serializeRsqlExpression } from "@/modules/common/table-list/rsql";
 import {
@@ -16,6 +17,7 @@ import { TooltipIconLink } from "@/modules/common/ui/tooltip-icon-link";
 import { cn } from "@/modules/common/utils/cn";
 import { ArchiveBookableItemDialog } from "../bookable-items/ArchiveBookableItemDialog";
 import { BookableItemActionTriggers } from "../bookable-items/BookableItemActionTriggers";
+import { bookableItemLifecycleNotice } from "../bookable-items/bookableItemFeedback";
 import type {
   BookableItemsPageRow as AllBookableItem,
   BookingConfigurationRow,
@@ -36,12 +38,9 @@ type AllBookableItemsTableProps = {
   tableProps: TableListProps<AllBookableItem>;
   resetView: () => void;
   setFilters: (next: FilterState<AllBookableItem>) => void;
-  onLifecycleChanged: (
-    ids: readonly number[],
-    permanent?: boolean,
-    options?: import("@tanstack/react-query").InvalidateOptions,
-  ) => Promise<void>;
+  onLifecycleChanged: (ids: readonly number[]) => Promise<void>;
   onRestore: (row: BookingConfigurationRow) => Promise<void>;
+  alertsStore: TableListAlertsStore;
 };
 
 export function AllBookableItemsTable({
@@ -54,6 +53,7 @@ export function AllBookableItemsTable({
   resetView,
   setFilters,
   onLifecycleChanged,
+  alertsStore,
 }: AllBookableItemsTableProps) {
   const { t } = useTranslation("booking");
   const rowActions = useMemo<TableListRowActions<AllBookableItem>>(
@@ -128,7 +128,8 @@ export function AllBookableItemsTable({
                 close={close}
                 onArchive={(id, version) => archiveBookingConfiguration(id, version)}
                 onArchived={async (id) => {
-                  await onLifecycleChanged([id], false, { cancelRefetch: false });
+                  alertsStore.getState().push(bookableItemLifecycleNotice("archived", row, t));
+                  await onLifecycleChanged([id]);
                 }}
               />
             );
@@ -139,7 +140,8 @@ export function AllBookableItemsTable({
                 close={close}
                 onDelete={(id, version) => permanentlyDeleteBookingConfiguration(id, version)}
                 onDeleted={async () => {
-                  await onLifecycleChanged([row.id], true, { cancelRefetch: false });
+                  alertsStore.getState().push(bookableItemLifecycleNotice("deleted", row, t));
+                  await onLifecycleChanged([row.id]);
                 }}
               />
             );
@@ -148,7 +150,7 @@ export function AllBookableItemsTable({
         }
       },
     }),
-    [directSysadmin, onLifecycleChanged, onRestore, t],
+    [alertsStore, directSysadmin, onLifecycleChanged, onRestore, t],
   );
 
   const quickFilters: TableListFilterButtons = {
@@ -180,6 +182,8 @@ export function AllBookableItemsTable({
       ) : null}
       <TableList
         {...tableProps}
+        alertsStore={alertsStore}
+        stickyActions="when-fitted"
         headingClassName="text-2xl font-semibold"
         onReset={resetView}
         filterButtons={quickFilters}

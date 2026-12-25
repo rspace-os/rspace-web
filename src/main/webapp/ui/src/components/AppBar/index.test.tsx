@@ -116,15 +116,15 @@ describe("App Bar", () => {
     expect(heading).toHaveTextContent("Test Page");
   });
 
-  test("account name includes the visible initial and the user's full name", async () => {
+  test("account name includes the visible initials and the user's full name", async () => {
     const i18n = await createTestI18n({ common }, "common");
     render(
       <I18nextProvider i18n={i18n}>
         <SimplePageWithAppBar variant="page" />
       </I18nextProvider>,
     );
-    const account = await screen.findByRole("button", { name: "Account Menu user user (u)" });
-    expect(account).toHaveTextContent("u");
+    const account = await screen.findByRole("button", { name: "Account Menu user user (UU)" });
+    expect(account).toHaveTextContent("UU");
   });
 
   test("account name omits the initial when the avatar shows a profile photo", async () => {
@@ -172,8 +172,8 @@ describe("App Bar", () => {
           <SimplePageWithAppBar variant="page" />
         </I18nextProvider>,
       );
-      const account = await screen.findByRole("button", { name: "Account Menu user user (u)" });
-      expect(account).toHaveTextContent("u");
+      const account = await screen.findByRole("button", { name: "Account Menu user user (UU)" });
+      expect(account).toHaveTextContent("UU");
     } finally {
       vi.unstubAllGlobals();
     }
@@ -207,7 +207,7 @@ describe("App Bar", () => {
           <SimplePageWithAppBar variant="page" />
         </I18nextProvider>,
       );
-      const account = await screen.findByRole("button", { name: "Account Menu user user (u)" });
+      const account = await screen.findByRole("button", { name: "Account Menu user user (UU)" });
 
       failing = false;
       await user.click(account);

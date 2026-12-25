@@ -303,7 +303,7 @@ public final class BookingCalendarQuery {
   }
 
   private static String pattern(String value) {
-    return "%" + LikeEscaper.escape(value.trim()) + "%";
+    return LikeEscaper.containsPattern(value.trim());
   }
 
   private static FilterExpression comparison(String field, Operator operator, Object value) {

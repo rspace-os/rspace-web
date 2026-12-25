@@ -11,5 +11,10 @@ describe("booking form search", () => {
 
   it("drops invalid dates and targets", () => {
     expect(bookingFormSearch({ date: "2026-02-30", target: "SA42" })).toEqual({ date: undefined });
+    expect(bookingFormSearch({ target: "IN0" })).toEqual({ date: undefined });
+  });
+
+  it("normalises a hand-edited target", () => {
+    expect(bookingFormSearch({ target: " in42 " })).toEqual({ date: undefined, target: "IN42" });
   });
 });

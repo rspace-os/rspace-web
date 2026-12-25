@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { BookingCreationButtonGroup } from "@/modules/booking/creation/BookingCreationButtonGroup";
 import { bookableItemOption } from "@/modules/booking/creation/bookableItemOption";
 import { useBookingDisplayPreferences } from "@/modules/booking/domain/bookingDisplayPreferences";
+import { BookingLocalNotices } from "@/modules/booking/feedback/BookingNotices";
 import { detailColumnsClassName, detailPageClassName } from "@/modules/common/app/detailPageLayout";
 import { useCurrentUserQuery } from "@/modules/common/queries/currentUser";
 import { instantToWire } from "@/modules/common/time/instant";
@@ -79,9 +80,8 @@ export function LoadedBookableItemPage({
   const { data: currentUser } = useCurrentUserQuery();
   const preferences = useBookingDisplayPreferences();
   const {
+    localNotices,
     saveAnnouncement,
-    rulesFormVersion,
-    setRulesDirty,
     staleEdit,
     archiveOpen,
     setArchiveOpen,
@@ -107,6 +107,8 @@ export function LoadedBookableItemPage({
     cancelEdit,
     handleLifecycleAction,
     rulesSaveBlocked,
+    rulesFormVersion,
+    setRulesDirty,
     setRulesSaveBlocked,
     conflictVersion,
     discardConflictedDraft,
@@ -120,7 +122,8 @@ export function LoadedBookableItemPage({
   if (target === null) return null;
 
   return (
-    <main className={detailPageClassName}>
+    <main className={detailPageClassName} tabIndex={-1}>
+      <BookingLocalNotices alerts={localNotices.alerts} onDismiss={localNotices.dismiss} />
       {readError ? (
         <Alert variant="destructive">
           <AlertDescription>
@@ -163,9 +166,10 @@ export function LoadedBookableItemPage({
                 (configuration.capabilities.canCreateBooking || configuration.capabilities.canCreateBlockout) ? (
                   <BookingCreationButtonGroup
                     ownerId={`bookable-item-${configuration.id}`}
+                    originHost="item-detail"
                     target={bookableItemOption({ ...configuration, target })}
                     lockTarget
-                    disabled={!configuration.enabled}
+                    disabled={!configuration.enabled || permanentDeleteMutation.isSuccess || leaveMutation.isSuccess}
                   />
                 ) : null}
                 {configuration.capabilities.canSubscribeCalendar ? (
@@ -288,9 +292,8 @@ export function LoadedBookableItemPage({
                   <CardContent>
                     {editing ? (
                       <BookableItemConfigurationForm
-                        key={rulesFormVersion}
                         configuration={configuration}
-                        onDirtyChange={setRulesDirty}
+                        key={rulesFormVersion}
                         formId={formId}
                         pending={updateMutation.isPending}
                         staleEdit={staleEdit}
@@ -299,6 +302,7 @@ export function LoadedBookableItemPage({
                         onSubmit={(input, version) => updateMutation.mutateAsync({ input, version })}
                         onDiscardConflictedDraft={discardConflictedDraft}
                         onSaveBlockedChange={setRulesSaveBlocked}
+                        onDirtyChange={setRulesDirty}
                       />
                     ) : (
                       <BookableItemRulesReadOut configuration={configuration} />
@@ -438,13 +442,11 @@ export function LoadedBookableItemPage({
       <p role="status" aria-live="polite" className="sr-only">
         {updateMutation.isPending
           ? t("bookableItemDetails.update.pending")
-          : saveAnnouncement === "saved"
-            ? t("bookableItemDetails.update.saved")
-            : saveAnnouncement === "archived"
-              ? t("bookableItemDetails.update.archived")
-              : saveAnnouncement === "restored"
-                ? t("bookableItemDetails.update.restored")
-                : null}
+          : saveAnnouncement === "archived"
+            ? t("bookableItemDetails.update.archived")
+            : saveAnnouncement === "restored"
+              ? t("bookableItemDetails.update.restored")
+              : null}
       </p>
     </main>
   );

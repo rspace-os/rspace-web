@@ -1,6 +1,5 @@
 package com.researchspace.booking.api.v2;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -14,6 +13,7 @@ import com.researchspace.service.UserManager;
 import com.researchspace.service.impl.AbstractAppInitializor;
 import com.researchspace.testutils.ApiV2Fixture;
 import com.researchspace.testutils.ApiV2WebIntegrationTest;
+import com.researchspace.testutils.BookingFlagScope;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -45,21 +45,19 @@ class BookingDisplayPreferencesControllerMVCIT {
   private ApiV2Fixture fixture;
   private MockMvc mockMvc;
   private User sysadmin;
-  private boolean originalBookingEnabled;
+  private BookingFlagScope bookingFlag;
 
   @BeforeEach
   void setUp() {
     fixture = ApiV2Fixture.in(context);
     mockMvc = fixture.mockMvc();
     sysadmin = userManager.getUserByUsername(AbstractAppInitializor.SYSADMIN_UNAME);
-    originalBookingEnabled =
-        featureFlags.getFeatureFlag(BOOKING_ENABLED, sysadmin).orElseThrow().isBaselineValue();
-    setBookingEnabled(true);
+    bookingFlag = BookingFlagScope.enable(featureFlags, sysadmin);
   }
 
   @AfterEach
   void tearDown() {
-    setBookingEnabled(originalBookingEnabled);
+    bookingFlag.close();
     fixture.cleanUp();
   }
 
@@ -223,7 +221,7 @@ class BookingDisplayPreferencesControllerMVCIT {
 
   @Test
   void rejectsRequestsWhenBookingIsDisabled() throws Exception {
-    setBookingEnabled(false);
+    bookingFlag.set(false);
     mockMvc.perform(get(PATH).header("apiKey", fixture.userKey())).andExpect(status().isNotFound());
     mockMvc
         .perform(
@@ -235,13 +233,6 @@ class BookingDisplayPreferencesControllerMVCIT {
     mockMvc
         .perform(delete(PATH).header("apiKey", fixture.userKey()))
         .andExpect(status().isNotFound());
-  }
-
-  private void setBookingEnabled(boolean enabled) {
-    featureFlags
-        .updateFeatureFlag(
-            BOOKING_ENABLED, new FeatureFlagManager.Patch(enabled, false, null), sysadmin, sysadmin)
-        .orElseThrow();
   }
 
   private static String validBody() {
