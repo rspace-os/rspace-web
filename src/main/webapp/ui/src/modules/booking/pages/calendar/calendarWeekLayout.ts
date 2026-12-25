@@ -83,10 +83,12 @@ export type WeekGridOverflow = {
 
 /**
  * Keep a crowded overlap group readable: its first lanes stay and the others collapse into one slot
- * spanning their times, so eight simultaneous bookings do not become eight unreadable slivers.
+ * spanning their times, so eight simultaneous bookings do not become eight unreadable slivers. A group stays
+ * uncollapsed while that would hide a booking in `editing`, because hiding its card would discard the draft.
  */
 export function collapseWeekGridLanes(
   events: readonly WeekGridEvent[],
+  editing?: ReadonlyMap<number, unknown>,
   maxLanes = WEEK_GRID_MAX_LANES,
 ): { visible: WeekGridEvent[]; overflows: WeekGridOverflow[] } {
   const visible: WeekGridEvent[] = [];
@@ -94,8 +96,8 @@ export function collapseWeekGridLanes(
   let group: WeekGridEvent[] = [];
   let groupEnd = Number.NEGATIVE_INFINITY;
   const finishGroup = () => {
-    if (group.length > 0 && group[0].laneCount > maxLanes) {
-      const [kept, hidden] = partition(group, ({ lane }) => lane < maxLanes - 1);
+    const [kept, hidden] = partition(group, ({ lane }) => lane < maxLanes - 1);
+    if (group.length > 0 && group[0].laneCount > maxLanes && !hidden.some(({ booking }) => editing?.has(booking.id))) {
       visible.push(...kept.map((event) => ({ ...event, laneCount: maxLanes })));
       overflows.push({
         startMinute: Math.min(...hidden.map(({ startMinute }) => startMinute)),
