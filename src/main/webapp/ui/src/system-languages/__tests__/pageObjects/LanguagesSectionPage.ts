@@ -14,8 +14,29 @@ export class LanguagesSectionPage {
     return page.getByRole("heading", { name: "Languages", exact: true });
   }
 
+  /** The page's save bar's Save button, which is hidden while nothing has changed. */
   get save(): Locator {
     return page.getByRole("button", { name: /^(Save|Saved)$/ });
+  }
+
+  get discard(): Locator {
+    return page.getByRole("button", { name: "Discard", exact: true });
+  }
+
+  get search(): Locator {
+    return page.getByRole("combobox", { name: "Search settings" });
+  }
+
+  /** A search result, named by its setting's label. */
+  searchResult(label: string): Locator {
+    return page.getByRole("option", { name: new RegExp(`^${label}`) });
+  }
+
+  /** A button in the section menu. */
+  sectionLink(title: string): Locator {
+    return page
+      .getByRole("navigation", { name: "Settings sections" })
+      .getByRole("button", { name: new RegExp(`^${title}`) });
   }
 
   get reload(): Locator {
@@ -32,6 +53,10 @@ export class LanguagesSectionPage {
 
   get status(): Locator {
     return page.getByRole("status").filter({ hasText: /^Saved$/ });
+  }
+
+  get saveFailedStatus(): Locator {
+    return page.getByRole("status").filter({ hasText: "Your changes could not be saved" });
   }
 
   get tableRegion(): Locator {
@@ -77,7 +102,9 @@ export class LanguagesSectionPage {
     }
   }
 
-  async press(key: "Space" | "Tab" | "ArrowDown" | "ArrowUp"): Promise<void> {
-    await userEvent.keyboard(key === "Space" ? " " : `{${key}}`);
+  async press(key: "Space" | "Tab" | "Shift+Tab" | "ArrowDown" | "ArrowUp"): Promise<void> {
+    if (key === "Space") await userEvent.keyboard(" ");
+    else if (key === "Shift+Tab") await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    else await userEvent.keyboard(`{${key}}`);
   }
 }

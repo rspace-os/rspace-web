@@ -12796,7 +12796,6 @@ export default interface Resources {
       "loadFailed": "The language settings could not be loaded.",
       "reload": "Reload",
       "saveFailed": "The language settings could not be saved.",
-      "saved": "Saved",
       "table": {
         "alwaysEnabled": "Always enabled",
         "defaultColumn": "Default",

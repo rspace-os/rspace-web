@@ -12,7 +12,6 @@
     "conflict": "Another system administrator changed these settings. Reload to see their changes, then make yours again.",
     "loadFailed": "The language settings could not be loaded.",
     "reload": "Reload",
-    "saved": "Saved",
     "saveFailed": "The language settings could not be saved.",
     "table": {
       "alwaysEnabled": "Always enabled",
