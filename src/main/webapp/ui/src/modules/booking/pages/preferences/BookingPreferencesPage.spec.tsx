@@ -182,4 +182,19 @@ describe("Booking display preferences", () => {
     await expectNoAxeViolations();
     expect(window.location.href).toBe(browserUrl);
   });
+
+  test("keeps the time fields while a typed time passes through midnight", async () => {
+    stored = {
+      ...inheritedBrowserBookingPreferences,
+      availabilityWindowStart: "09:00",
+      availabilityWindowEnd: "24:00",
+    };
+    render(<BookingPreferencesPageStory />);
+    await expect.element(preferences.start).toHaveValue("09:00");
+    await preferences.start.fill("00:00");
+    await expect.element(preferences.start).toBeEnabled();
+    await preferences.start.fill("08:00");
+    await expect.element(preferences.start).toHaveValue("08:00");
+    await expect.element(preferences.end).toHaveValue("00:00");
+  });
 });
