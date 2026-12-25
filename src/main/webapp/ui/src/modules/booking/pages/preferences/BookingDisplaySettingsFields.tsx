@@ -1,5 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { useId, useMemo, useRef } from "react";
+import { pick } from "es-toolkit";
+import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
 import {
@@ -132,8 +133,23 @@ export function BookingDisplaySettingsFields({
     [browserTimezone, institutionTimezone, value.customTimezone],
   );
   const allDay = value.availabilityWindowStart === "00:00" && value.availabilityWindowEnd === "24:00";
+  // Typing can pass through the all-day window, so only the checkbox disables the time inputs.
+  const [typedAllDay, setTypedAllDay] = useState(false);
+  const timesDisabled = disabled || (allDay && !typedAllDay);
   const previousWindow = useRef({ availabilityWindowStart: "08:00", availabilityWindowEnd: "18:00" });
   const patch = (next: Partial<BookingDisplayPreferencesReplacement>) => onChange({ ...value, ...next });
+  /** Keeps the last window that was not all day, so clearing the checkbox restores it. */
+  const rememberWindow = () => {
+    if (allDay || errors?.availabilityWindowStart || errors?.availabilityWindowEnd) return;
+    previousWindow.current = pick(value, ["availabilityWindowStart", "availabilityWindowEnd"]);
+  };
+  const typeWindow = (
+    next: Partial<Pick<BookingDisplayPreferencesReplacement, "availabilityWindowStart" | "availabilityWindowEnd">>,
+  ) => {
+    rememberWindow();
+    setTypedAllDay(true);
+    patch(next);
+  };
   const timezoneModeOptions = [
     ["BROWSER", t("preferences.timezone.browser", { timezone: browserTimezone })],
     ["INSTITUTION", t("preferences.timezone.institution", { timezone: institutionTimezone })],
@@ -161,11 +177,9 @@ export function BookingDisplaySettingsFields({
             checked={allDay}
             disabled={disabled}
             onCheckedChange={(checked) => {
+              setTypedAllDay(false);
               if (checked) {
-                previousWindow.current = {
-                  availabilityWindowStart: value.availabilityWindowStart,
-                  availabilityWindowEnd: value.availabilityWindowEnd,
-                };
+                rememberWindow();
                 patch({ availabilityWindowStart: "00:00", availabilityWindowEnd: "24:00" });
               } else patch(previousWindow.current);
             }}
@@ -178,12 +192,12 @@ export function BookingDisplaySettingsFields({
             <Input
               id={`${id}-start`}
               type="time"
-              disabled={disabled || allDay}
+              disabled={timesDisabled}
               required
               aria-invalid={Boolean(errors?.availabilityWindowStart)}
               aria-describedby={errors?.availabilityWindowStart ? errorId : undefined}
               value={value.availabilityWindowStart}
-              onChange={(event) => patch({ availabilityWindowStart: event.currentTarget.value })}
+              onChange={(event) => typeWindow({ availabilityWindowStart: event.currentTarget.value })}
             />
           </div>
           <div className="space-y-2" data-setting="window-end">
@@ -191,13 +205,13 @@ export function BookingDisplaySettingsFields({
             <Input
               id={`${id}-end`}
               type="time"
-              disabled={disabled || allDay}
+              disabled={timesDisabled}
               required
               aria-invalid={Boolean(errors?.availabilityWindowEnd)}
               aria-describedby={`${endTimeDescriptionId}${errors?.availabilityWindowEnd ? ` ${errorId}` : ""}`}
               value={value.availabilityWindowEnd === "24:00" ? "00:00" : value.availabilityWindowEnd}
               onChange={(event) =>
-                patch({
+                typeWindow({
                   availabilityWindowEnd: event.currentTarget.value === "00:00" ? "24:00" : event.currentTarget.value,
                 })
               }
