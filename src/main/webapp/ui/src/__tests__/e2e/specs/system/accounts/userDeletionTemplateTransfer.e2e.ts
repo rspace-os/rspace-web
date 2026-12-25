@@ -43,6 +43,8 @@ test.describe("User deletion and template transfer", { tag: tags.SYSTEM }, () =>
     await shareDialog.addRecipient(groupName);
     await shareDialog.save();
 
+    // Create offers only Folder while the Templates filter is on.
+    await memberSession.workspace.toolbar.toggleFilter("templates");
     await memberSession.workspace.createDocumentFromTemplate(templateName, uniqueName("e2eDelDoc"));
 
     const { users, auditTrail } = flowSysadminGroupAdmin;
