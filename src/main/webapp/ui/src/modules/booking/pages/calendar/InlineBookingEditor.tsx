@@ -243,14 +243,17 @@ export function InlineBookingEditor({
       </div>
     );
   }
-  if (configuration.isError || !configuration.data) {
+  const retryConfiguration = (
+    <Button type="button" variant="outline" size="sm" onClick={() => void configuration.refetch()}>
+      {t("common:actions.retry")}
+    </Button>
+  );
+  if (!configuration.data) {
     return (
       <div className="space-y-3 border-border border-t p-4">
         <p role="alert">{t("bookings.errors.targetUnavailable")}</p>
         <div className="flex gap-2">
-          <Button type="button" variant="outline" size="sm" onClick={() => void configuration.refetch()}>
-            {t("common:actions.retry")}
-          </Button>
+          {retryConfiguration}
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             {t("bookings.form.cancel")}
           </Button>
@@ -366,6 +369,12 @@ export function InlineBookingEditor({
             >
               {t("calendar.inlineEditor.discardStaleEdit")}
             </Button>
+          </div>
+        ) : null}
+        {configuration.isError ? (
+          <div className="flex shrink-0 flex-wrap items-center gap-2 border-border border-b px-4 py-3">
+            <p role="alert">{t("bookings.errors.targetUnavailable")}</p>
+            {retryConfiguration}
           </div>
         ) : null}
         <BookingForm

@@ -17,6 +17,7 @@ import {
 } from "@/modules/booking/feedback/BookingNotices";
 import { ApiV2Error } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { detailColumnsClassName, detailPageClassName } from "@/modules/common/app/detailPageLayout";
+import { Alert, AlertDescription } from "@/modules/common/ui/alert";
 import { Badge } from "@/modules/common/ui/badge";
 import { Button, buttonVariants } from "@/modules/common/ui/button";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/modules/common/ui/empty";
@@ -72,7 +73,9 @@ export function BookingEventContent() {
     </Link>
   );
 
-  if (!validBookingId || booking.isError || (!booking.isPending && !booking.data)) {
+  // A failed background read keeps the page, and any draft in it, unless the booking itself is gone.
+  const unusable = booking.isError && (!booking.data || isPermanentBookingError(booking.error));
+  if (!validBookingId || unusable || (!booking.isPending && !booking.data)) {
     const transportFailure = booking.isError && !isPermanentBookingError(booking.error);
     return (
       <main className="p-4 sm:p-8">
@@ -147,6 +150,14 @@ export function BookingEventContent() {
         }
         onDismiss={localNotices.dismiss}
       />
+      {booking.isError ? (
+        <Alert variant="destructive">
+          <AlertDescription>{t("bookings.details.loadFailedDescription")}</AlertDescription>
+          <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => void booking.refetch()}>
+            {t("common:actions.retry")}
+          </Button>
+        </Alert>
+      ) : null}
       {canViewItem ? (
         <Link
           className={buttonVariants({ variant: "ghost", size: "sm" })}
