@@ -599,6 +599,53 @@ class ApiV2AuditStrictSearchTest {
     }
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"\u2028", "\u2029", "\u0085"})
+  void separatorsInValuesAreRead(String separator) throws IOException {
+    String name = "a" + separator + "b";
+    write(
+        "RSLogs.txt",
+        event("01 Jan 2026 12:00:00,000", Map.of("id", "BC1", "name", name))
+            + "description:["
+            + name
+            + "]\n");
+
+    var docs =
+        search(ReadObserver.NONE)
+            .search(request(10), FieldSelection.all(), ApiV2AuditStrictSearchTest::project)
+            .docs();
+
+    assertEquals(1, docs.size());
+    assertEquals(name, docs.get(0).payload().get("name"));
+  }
+
+  @Test
+  void eventCutOffByALineBreakFailsOnlyTheSearchesItBelongsTo() throws IOException {
+    String valid = event("01 Jan 2026 12:00:00,000", "BC1") + "\n";
+    String cutOff =
+        event("01 Jan 2026 11:00:00,000", "BC2").replace("(Alice Example)", "(Alice\nExample)")
+            + "\n";
+    for (String body : List.of("Example)\n" + valid, cutOff + valid, valid + cutOff)) {
+      write("RSLogs.txt", body);
+      assertEquals(
+          1,
+          search(ReadObserver.NONE)
+              .search(request(10), FieldSelection.all(), ApiV2AuditStrictSearchTest::project)
+              .docs()
+              .size());
+    }
+
+    write("RSLogs.txt", valid + cutOff.replace("BC2", "BC1"));
+    assertThrows(
+        StrictReadException.class,
+        () ->
+            search(ReadObserver.NONE)
+                .search(
+                    request(10, "absent"),
+                    FieldSelection.all(),
+                    ApiV2AuditStrictSearchTest::project));
+  }
+
   @Test
   void invalidTimestampUnknownEnumsAndMalformedJsonAreFatal() throws IOException {
     for (String line :

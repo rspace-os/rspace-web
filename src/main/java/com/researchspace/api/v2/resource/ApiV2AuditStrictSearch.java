@@ -409,28 +409,36 @@ public final class ApiV2AuditStrictSearch {
   }
 
   private boolean overlaps(FileManifest file, Request request) {
-    Optional<BoundaryLine> firstBoundary = firstNonblankLine(file);
+    Optional<BoundaryLine> firstBoundary = firstBoundaryLine(file);
     if (firstBoundary.isEmpty()) {
       return false;
     }
     Instant first = parseBoundaryTimestamp(firstBoundary.get(), file, false);
-    Instant last = parseBoundaryTimestamp(lastNonblankLine(file), file, true);
+    Instant last = parseBoundaryTimestamp(lastBoundaryLine(file), file, true);
     return last.compareTo(request.fromInclusive()) >= 0
         && first.compareTo(request.toExclusive()) < 0;
   }
 
-  private Optional<BoundaryLine> firstNonblankLine(FileManifest file) {
+  private Optional<BoundaryLine> firstBoundaryLine(FileManifest file) {
     try (FileChannel channel = open(file);
         InputStream input = boundedInputStream(channel, file.size());
         BufferedReader reader =
             new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
       int lineNumber = 0;
+      boolean continuation = false;
       String line;
       while ((line = reader.readLine()) != null) {
         lineNumber++;
-        if (!line.isBlank()) {
+        if (line.isBlank()) {
+          continue;
+        }
+        if (!isContinuation(line)) {
           return Optional.of(new BoundaryLine(line, lineNumber));
         }
+        continuation = true;
+      }
+      if (continuation) {
+        throw failure(file.safeName(), lineNumber, null);
       }
       return Optional.empty();
     } catch (StrictReadException ex) {
@@ -440,7 +448,7 @@ public final class ApiV2AuditStrictSearch {
     }
   }
 
-  private BoundaryLine lastNonblankLine(FileManifest file) {
+  private BoundaryLine lastBoundaryLine(FileManifest file) {
     if (file.size() == 0) {
       throw failure(file.safeName(), 1, null);
     }
@@ -461,7 +469,7 @@ public final class ApiV2AuditStrictSearch {
           byte value = block.get(index);
           if (value == '\n') {
             String candidate = reverseUtf8(reversed);
-            if (!candidate.isBlank()) {
+            if (!candidate.isBlank() && !isContinuation(candidate)) {
               // Line 0 means unknown; counting a tail line would scan excluded files in full.
               return new BoundaryLine(candidate, 0);
             }
@@ -480,6 +488,23 @@ public final class ApiV2AuditStrictSearch {
       throw ex;
     } catch (IOException | SecurityException ex) {
       throw failure(file.safeName(), 0, ex);
+    }
+  }
+
+  /** Whether the line is only the rest of an event that a line break inside a value cut off. */
+  private boolean isContinuation(String line) {
+    if (AUDIT_PREFIX.matcher(line).find()) {
+      return false;
+    }
+    Matcher matcher = LOG_LINE_TIMESTAMP.matcher(line);
+    if (!matcher.find()) {
+      return true;
+    }
+    try {
+      parseTimestamp(matcher.group(1).trim());
+      return false;
+    } catch (DateTimeParseException ex) {
+      return true;
     }
   }
 
@@ -552,15 +577,12 @@ public final class ApiV2AuditStrictSearch {
   }
 
   private Optional<ParsedLine> parseAuditLine(String line, FileManifest file, int lineNumber) {
-    var fields =
-        AuditLogLineFormat.parse(
-            line,
-            malformed -> {
-              if (AUDIT_PREFIX.matcher(malformed).find()) {
-                throw failure(file.safeName(), lineNumber, null);
-              }
-            });
+    var complete = AuditLogLineFormat.parse(line, malformed -> {});
+    var fields = complete.or(() -> AuditLogLineFormat.parseCutOff(line));
     if (fields.isEmpty()) {
+      if (AUDIT_PREFIX.matcher(line).find()) {
+        throw failure(file.safeName(), lineNumber, null);
+      }
       return Optional.empty();
     }
     var parsed = fields.get();
@@ -586,6 +608,7 @@ public final class ApiV2AuditStrictSearch {
               domain,
               action,
               parsed.username(),
+              complete.isPresent(),
               new AuditTrailSearchResult(event, timestamp.toEpochMilli())));
     } catch (DateTimeException | IllegalArgumentException ex) {
       throw failure(file.safeName(), lineNumber, ex);
@@ -632,7 +655,7 @@ public final class ApiV2AuditStrictSearch {
         || !requiredFieldsMatch(line, request)
         || !identifierMatches(line, request)
         || !actorMatches(restricted, line.username())
-        || !textMatches(line, request)) {
+        || (line.complete() && !textMatches(line, request))) {
       return false;
     }
     boolean included = inWindow(line.timestamp(), request);
@@ -642,6 +665,10 @@ public final class ApiV2AuditStrictSearch {
           file.safeName(),
           lineNumber,
           new DateTimeException("Ambiguous audit timestamp affects inclusion"));
+    }
+    // A cut-off event fails only the searches it belongs to.
+    if (included && !line.complete()) {
+      throw failure(file.safeName(), lineNumber, null);
     }
     return included;
   }
@@ -996,6 +1023,7 @@ public final class ApiV2AuditStrictSearch {
       AuditDomain domain,
       AuditAction action,
       String username,
+      boolean complete,
       AuditTrailSearchResult result) {}
 
   private static final class VisibilityConfig implements IAuditTrailSearchConfig {
