@@ -279,4 +279,16 @@ describe("Booking dashboard", () => {
       800,
     );
   });
+
+  test("keeps focus on the month button so it can be pressed again", async () => {
+    render(<BookingDashboardPageStory history={history} />);
+    const next = dashboard.calendar.getByRole("button", { name: "next month", exact: false });
+    await expect.element(next).toBeVisible();
+    (next.element() as HTMLElement).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(dashboard.calendar.getByText("September 2026", { exact: true })).toBeVisible();
+    await expect.element(next).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(dashboard.calendar.getByText("October 2026", { exact: true })).toBeVisible();
+  });
 });
