@@ -1,3 +1,5 @@
+import type { ApiV2CurrentUser } from "@/modules/common/api/v2/generated/models/apiV2CurrentUser";
+import type { ApiV2Problem } from "@/modules/common/api/v2/generated/models/apiV2Problem";
 import "@/modules/common/styles/index.css";
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
 import { cleanup, render } from "@testing-library/react";
@@ -7,21 +9,21 @@ import { page, userEvent } from "vitest/browser";
 import { worker } from "@/__tests__/browserMocks";
 import { storyUser } from "../bookable-items/BookableItemPage.story";
 import { bookableItemsHandlers } from "../bookable-items/mocks/bookableItemsMocks";
+import { BookableItemsPage } from "../bookable-items/pageObjects/BookableItemsPage";
 import { AllBookableItemsStory } from "./AllBookableItemsPage.story";
-import { AllBookableItemsPage } from "./pageObjects/AllBookableItemsPage";
 
-const pageObj = new AllBookableItemsPage();
+const pageObj = new BookableItemsPage();
 let collectionQuery = "";
 
 let history: RouterHistory;
 let browserUrl: string;
 
 beforeEach(() => {
-  history = createMemoryHistory({ initialEntries: ["/booking/config/bookable-items"] });
+  history = createMemoryHistory({ initialEntries: ["/booking/all-items"] });
   browserUrl = window.location.href;
   collectionQuery = "";
   worker.use(
-    http.get("/api/v2/users/me", () => HttpResponse.json(storyUser)),
+    http.get<never, never, ApiV2CurrentUser | ApiV2Problem>("/api/v2/users/me", () => HttpResponse.json(storyUser)),
     ...bookableItemsHandlers((request) => {
       collectionQuery = decodeURIComponent(new URL(request.url).search);
     }),

@@ -1,4 +1,5 @@
 import { Form, isDirty, useField, useForm } from "@formisch/react";
+import type { QueryClient } from "@tanstack/react-query";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, type ShouldBlockFn, useNavigate } from "@tanstack/react-router";
 import { pick } from "es-toolkit";
@@ -14,7 +15,12 @@ import {
 } from "@/modules/booking/configuration/schedulingSettingsSchema";
 import { bookingTimeZoneOptions } from "@/modules/booking/domain/bookingDisplayPreferences";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
-import { getSearchBookingCatalogueQueryKey } from "@/modules/common/api/v2/generated/booking-catalogue/booking-catalogue";
+import {
+  getCountBookingCatalogueAvailabilityQueryKey,
+  getSearchBookingCatalogueLocationsQueryKey,
+  getSearchBookingCatalogueQueryKey,
+  getSearchCalendarCatalogueQueryKey,
+} from "@/modules/common/api/v2/generated/booking-catalogue/booking-catalogue";
 import { getSearchBookingConfigurationTargetsQueryKey } from "@/modules/common/api/v2/generated/booking-configuration-targets/booking-configuration-targets";
 import {
   invalidateListBookingConfigurations,
@@ -32,9 +38,9 @@ import { useDirtyNavigationGuard } from "@/modules/common/navigation/DirtyNaviga
 import { parseOrThrow } from "@/modules/common/queries/parseOrThrow";
 import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
 import { Button } from "@/modules/common/ui/button";
-import { InventoryItem } from "@/modules/common/ui/inventory-item";
 import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
+import { instrumentRelationshipOption } from "@/modules/inventory/instrumentRelationshipSource";
 import { bookingConfigurationFields } from "./bookingConfiguration";
 import { MINIMUM_TARGET_QUERY_LENGTH, searchBookingTargets } from "./bookingConfigurationTargets";
 import { addBookableItemSearch } from "./search";
@@ -95,20 +101,7 @@ const bookingConfigurationTargetSource: RelationshipSource = {
       instrument.deleted !== false
     )
       throw new Error("Booking target identity is missing");
-    return {
-      value: instrument.globalId,
-      label: instrument.name,
-      content: (
-        <InventoryItem
-          name={instrument.name}
-          globalId={instrument.globalId}
-          href={`/globalId/${instrument.globalId}`}
-          idLinkLabel={context.idLinkLabel(instrument.globalId)}
-          compact={context.compact}
-          size="xs"
-        />
-      ),
-    };
+    return instrumentRelationshipOption(instrument, context);
   },
 };
 
@@ -167,9 +160,9 @@ export function AddBookableItemForm({
     onSuccess: async () => {
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
-        queryClient.invalidateQueries({ queryKey: getSearchBookingCatalogueQueryKey() }, { cancelRefetch: false }),
+        joinBookingCatalogueRefresh(queryClient),
       ]);
-      if (!release()) void navigate({ to: "/booking/config/bookable-items" });
+      if (!release()) void navigate({ to: "/booking/all-items" });
     },
     onError: async (error) => {
       if (error instanceof ApiV2ProblemError && error.code === TARGET_CONFLICT) {
@@ -224,5 +217,16 @@ export function AddBookableItemForm({
         ) : null}
       </Form>
     </main>
+  );
+}
+
+function joinBookingCatalogueRefresh(queryClient: QueryClient) {
+  return Promise.all(
+    [
+      getSearchBookingCatalogueQueryKey(),
+      getSearchBookingCatalogueLocationsQueryKey(),
+      getSearchCalendarCatalogueQueryKey(),
+      getCountBookingCatalogueAvailabilityQueryKey(),
+    ].map((queryKey) => queryClient.invalidateQueries({ queryKey }, { cancelRefetch: false })),
   );
 }
