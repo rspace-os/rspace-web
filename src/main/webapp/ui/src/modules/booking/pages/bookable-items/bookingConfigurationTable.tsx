@@ -7,7 +7,6 @@ import { resolveCollectionConfig } from "@/modules/common/collection/resolveConf
 import i18n from "@/modules/common/i18n";
 import type { ApiV2Row } from "@/modules/common/table-list/api-v2/requestParams";
 import { tableViewDescriptor } from "@/modules/common/table-list/persistence";
-import { Badge } from "@/modules/common/ui/badge";
 import { InventoryItem } from "@/modules/common/ui/inventory-item";
 import { UnknownItem } from "@/modules/common/ui/unknown-item";
 import { instrumentRelationshipSources } from "@/modules/inventory/instrumentRelationshipSource";
@@ -45,13 +44,6 @@ export const bookingConfigurationConfig = {
               size: "xs",
               className: "p-0",
             }),
-            row.ownerHealth?.hasEffectiveOwner === false
-              ? createElement(
-                  Badge,
-                  { variant: "destructive", className: "w-fit" },
-                  i18n.t("booking:bookableItems.ownerHealth.needsOwner"),
-                )
-              : null,
           );
         },
       },
@@ -195,7 +187,6 @@ export const bookableItemsProjection = {
     "effectiveRole",
     "roleSources",
     "capabilities",
-    "ownerHealth",
     "state",
   ],
 } as const;
