@@ -37,6 +37,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CountDownLatch;
@@ -69,6 +70,30 @@ class ApiV2AuditStrictSearchTest {
     sysadmin = TestFactory.createAnyUser("sysadmin");
     sysadmin.addRole(Role.SYSTEM_ROLE);
     visibility = new AuditTrailActorVisibility(Mockito.mock(UserManager.class));
+  }
+
+  @Test
+  void readsTimestampsWrittenInTheServerLocaleAndInEnglish() throws IOException {
+    Locale previous = Locale.getDefault(Locale.Category.FORMAT);
+    Locale.setDefault(Locale.Category.FORMAT, Locale.UK);
+    try {
+      write(
+          "RSLogs.txt",
+          event("05 Sept 2026 12:00:00,000", "BC1")
+              + "\n"
+              + event("05 Sep 2026 13:00:00,000", "BC1")
+              + "\n");
+      Request request =
+          request(Instant.parse("2026-09-05T00:00:00Z"), Instant.parse("2026-09-06T00:00:00Z"));
+      assertEquals(
+          2,
+          search(ReadObserver.NONE)
+              .search(request, FieldSelection.all(), ApiV2AuditStrictSearchTest::project)
+              .docs()
+              .size());
+    } finally {
+      Locale.setDefault(Locale.Category.FORMAT, previous);
+    }
   }
 
   @Test

@@ -39,6 +39,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeFormatterBuilder;
+import java.time.format.DateTimeParseException;
 import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -59,6 +60,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 import lombok.Getter;
 import org.apache.commons.io.input.BoundedInputStream;
 import org.apache.commons.lang3.ArrayUtils;
@@ -77,12 +79,13 @@ public final class ApiV2AuditStrictSearch {
   private static final String OPERATE_AS_DELIMITER = "->";
   private static final Pattern AUDIT_PREFIX = Pattern.compile("^.*?-\\s+domain:");
   private static final Pattern LOG_LINE_TIMESTAMP = Pattern.compile("^(.*?)-");
-  private static final DateTimeFormatter TIMESTAMP_FORMAT =
-      new DateTimeFormatterBuilder()
-          .parseCaseSensitive()
-          .appendPattern("dd MMM uuuu HH:mm:ss,SSS")
-          .toFormatter(Locale.ENGLISH)
-          .withResolverStyle(ResolverStyle.STRICT);
+  // The log writer names months in the JVM's default locale, which may have changed since a file
+  // was written.
+  private final List<DateTimeFormatter> timestampFormats =
+      Stream.of(Locale.ENGLISH, Locale.getDefault(Locale.Category.FORMAT))
+          .distinct()
+          .map(ApiV2AuditStrictSearch::timestampFormat)
+          .toList();
   private static final Set<OpenOption> READ_OPTIONS =
       Set.of(StandardOpenOption.READ, LinkOption.NOFOLLOW_LINKS);
   private static final int TAIL_READ_BLOCK_SIZE = 8192;
@@ -589,8 +592,28 @@ public final class ApiV2AuditStrictSearch {
     }
   }
 
+  private static DateTimeFormatter timestampFormat(Locale locale) {
+    return new DateTimeFormatterBuilder()
+        .parseCaseSensitive()
+        .appendPattern("dd MMM uuuu HH:mm:ss,SSS")
+        .toFormatter(locale)
+        .withResolverStyle(ResolverStyle.STRICT);
+  }
+
+  private LocalDateTime parseTimestamp(String value) {
+    DateTimeParseException failure = null;
+    for (DateTimeFormatter format : timestampFormats) {
+      try {
+        return LocalDateTime.parse(value, format);
+      } catch (DateTimeParseException ex) {
+        failure = ex;
+      }
+    }
+    throw failure;
+  }
+
   private List<Instant> timestamps(String value) {
-    LocalDateTime localTimestamp = LocalDateTime.parse(value.trim(), TIMESTAMP_FORMAT);
+    LocalDateTime localTimestamp = parseTimestamp(value.trim());
     List<ZoneOffset> validOffsets = logZone.getRules().getValidOffsets(localTimestamp);
     if (validOffsets.isEmpty()) {
       throw new DateTimeException("Audit timestamp falls in a clock gap");
