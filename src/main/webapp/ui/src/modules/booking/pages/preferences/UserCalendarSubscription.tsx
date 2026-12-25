@@ -52,8 +52,9 @@ export function UserCalendarSubscription() {
     retry: false,
     onMutate: () => {
       resetCopy();
-      // A fresh link supersedes any earlier replace conflict.
+      // A fresh link supersedes any earlier replace conflict or failed disconnect.
       rotate.reset();
+      revoke.reset();
     },
     onSuccess: async (created) => {
       await queryClient.cancelQueries({ queryKey: getGetUserBookingCalendarSubscriptionQueryKey(), exact: true });
@@ -66,7 +67,10 @@ export function UserCalendarSubscription() {
       return rotateUserCalendarSubscription(status.data.etag);
     },
     retry: false,
-    onMutate: resetCopy,
+    onMutate: () => {
+      resetCopy();
+      revoke.reset();
+    },
     onSuccess: async (rotated) => {
       await queryClient.cancelQueries({ queryKey: getGetUserBookingCalendarSubscriptionQueryKey(), exact: true });
       queryClient.setQueryData(getGetUserBookingCalendarSubscriptionQueryKey(), rotated);
@@ -81,10 +85,10 @@ export function UserCalendarSubscription() {
   const revoke = useMutation({
     mutationFn: () => revokeUserCalendarSubscription(),
     retry: false,
+    onMutate: () => rotate.reset(),
     onSuccess: async () => {
       await queryClient.cancelQueries({ queryKey: getGetUserBookingCalendarSubscriptionQueryKey(), exact: true });
       resetCopy();
-      rotate.reset();
       void invalidateGetUserBookingCalendarSubscription(queryClient);
     },
   });
