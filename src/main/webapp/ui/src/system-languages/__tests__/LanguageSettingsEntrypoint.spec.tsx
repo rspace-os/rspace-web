@@ -23,7 +23,7 @@ describe("Languages entry point", () => {
     await sectionPage.open();
 
     await expect.element(sectionPage.enabled(GERMAN)).toBeChecked();
-    await expect.element(sectionPage.save).not.toHaveAttribute("aria-disabled", "true");
+    await expect.element(sectionPage.save).toBeEnabled();
     expect(languagesArea().childElementCount).toBe(1);
   });
 

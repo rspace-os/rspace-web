@@ -1,7 +1,7 @@
 import { Form, getInput, isDirty, reset, setInput, useForm } from "@formisch/react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { CheckIcon, SaveIcon } from "lucide-react";
-import { useCallback, useId, useRef, useState } from "react";
+import { LanguagesIcon, UsersIcon } from "lucide-react";
+import { type RefObject, useCallback, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
@@ -9,11 +9,14 @@ import { ApiV2Error, ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2Prob
 import { getGetAdminLanguageSettingsQueryKey } from "@/modules/common/api/v2/generated/admin/admin";
 import type { AdminLanguage } from "@/modules/common/api/v2/generated/models/adminLanguage";
 import { ApiV2IdentityChangedError } from "@/modules/common/api/v2/tokenProvider";
+import { SettingsLayout } from "@/modules/common/settings/SettingsLayout";
+import { SubmitOnEnter, useSettingsDraft } from "@/modules/common/settings/settingsDrafts";
+import type { SettingsEntry, SettingsSection } from "@/modules/common/settings/settingsSearch";
+import { Alert, AlertAction, AlertDescription } from "@/modules/common/ui/alert";
 import { Button } from "@/modules/common/ui/button";
 import { Checkbox } from "@/modules/common/ui/checkbox";
 import { FieldError } from "@/modules/common/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/modules/common/ui/radio-group";
-import { Spinner } from "@/modules/common/ui/spinner";
 import { Heading } from "@/modules/common/ui/typography";
 import {
   type LanguageSettings,
@@ -101,47 +104,81 @@ function saveFailedMessage(error: Error, genericMessage: string): string {
   return genericMessage;
 }
 
-/** A 412 stays reported until Reload succeeds; any other failed save until the next edit. */
-function SectionAlert({ stale, reloadFailed, error }: { stale: boolean; reloadFailed: boolean; error: Error | null }) {
-  const { t } = useTranslation("system");
-  if (stale) {
-    return <FieldError role="alert">{reloadFailed ? t("languages.loadFailed") : t("languages.conflict")}</FieldError>;
-  }
-  if (error) return <FieldError role="alert">{saveFailedMessage(error, t("languages.saveFailed"))}</FieldError>;
-  return null;
-}
-
 /** Whether `element` has focus in its own tree; in a shadow root, `document.activeElement` is the host. */
 function hasFocus(element: Element): boolean {
   const root = element.getRootNode();
   return (root instanceof Document || root instanceof ShadowRoot) && root.activeElement === element;
 }
 
-function SaveButtonIcon({ pending, saved }: { pending: boolean; saved: boolean }) {
-  if (pending) return <Spinner />;
-  if (saved) return <CheckIcon aria-hidden="true" />;
-  return <SaveIcon aria-hidden="true" />;
-}
+const AUDIENCE_SECTION = "audience";
+const LANGUAGES_SECTION = "languages";
+const DEFAULT_LANGUAGE_SETTING = "default-language";
+const languageSetting = (language: AdminLanguage) => `language-${language.tag}`;
 
 /**
  * System > Configuration > Languages: who chooses the UI language, which languages are enabled, and the default.
- * Every shipped language is one row, in the order the server gives (English first, then by English name), so rows do
- * not move while they are toggled.
+ * Search finds each language by its native or English name and jumps to its row.
  */
 export function LanguageSettingsSection() {
-  const { t } = useTranslation(["system", "common"]);
+  const { t } = useTranslation("system");
+  const { data: settings } = useSuspenseQuery(languageSettingsQuery());
+  // Reload disappears once it succeeds; focus on it moves here instead of leaving the section.
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const audienceTitle = t("languages.audience.label");
+  const sections: SettingsSection[] = [
+    { id: AUDIENCE_SECTION, title: audienceTitle, icon: UsersIcon },
+    { id: LANGUAGES_SECTION, title: t("languages.table.heading"), icon: LanguagesIcon },
+  ];
+  const entries: SettingsEntry[] = [
+    {
+      id: AUDIENCE_SECTION,
+      section: AUDIENCE_SECTION,
+      label: audienceTitle,
+      keywords: [
+        t("languages.audience.everyone"),
+        t("languages.audience.choose"),
+        t("languages.audience.browser"),
+      ].join(" "),
+    },
+    { id: DEFAULT_LANGUAGE_SETTING, section: LANGUAGES_SECTION, label: t("languages.table.defaultLanguage") },
+    ...settings.languages.map((language) => ({
+      id: languageSetting(language),
+      section: LANGUAGES_SECTION,
+      label: spokenName(language),
+      keywords: language.tag,
+    })),
+  ];
+
+  return (
+    <div className="space-y-4 p-4">
+      <Heading ref={headingRef} level={3} as="h2" tabIndex={-1} className="outline-none">
+        {t("languages.title")}
+      </Heading>
+      <SettingsLayout sections={sections} entries={entries}>
+        <LanguageSettingsForm headingRef={headingRef} />
+      </SettingsLayout>
+    </div>
+  );
+}
+
+/**
+ * Every shipped language is one row, in the order the server gives (English first, then by English name), so rows do
+ * not move while they are toggled. The page's save bar submits the form.
+ */
+function LanguageSettingsForm({ headingRef }: { headingRef: RefObject<HTMLHeadingElement | null> }) {
+  const { t } = useTranslation("system");
   const ids = useId();
   const queryClient = useQueryClient();
   const { data: settings, refetch, isRefetching: reloading } = useSuspenseQuery(languageSettingsQuery());
   const form = useForm({ schema: LanguageSettingsFormSchema, initialInput: formValues(settings) });
   // Every field is set from the start, so the input always parses; parsing gives it its full type.
   const values = v.parse(LanguageSettingsFormSchema, getInput(form));
-  const dirty = isDirty(form);
-  // A 412 sticks until Reload fetches the current version; editing the stale draft must not clear it.
+  const audienceDirty = isDirty(form, { path: ["audience"] });
+  const languagesDirty = isDirty(form, { path: ["enabledLanguages"] }) || isDirty(form, { path: ["defaultLanguage"] });
+  const dirty = audienceDirty || languagesDirty;
+  // A 412 sticks until Reload fetches the current version; editing or discarding the stale draft must not clear it.
   const [stale, setStale] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
-  // Reload disappears once it succeeds; focus on it moves here instead of leaving the form.
-  const headingRef = useRef<HTMLHeadingElement>(null);
   const [checkboxCells, setCheckboxCells] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map());
   // Stable ref callback: a new one each render would detach and reattach every cell, setting state in a loop.
   const checkboxCell = useCallback((cell: HTMLElement) => {
@@ -168,21 +205,32 @@ export function LanguageSettingsSection() {
     },
   });
 
-  const saved = mutation.isSuccess && !dirty;
   const pending = mutation.isPending;
   // A reload replaces the draft when it arrives, so nothing may be edited until then.
   const locked = pending || reloading;
+  const formId = useSettingsDraft({
+    changedSections: [...(audienceDirty ? [AUDIENCE_SECTION] : []), ...(languagesDirty ? [LANGUAGES_SECTION] : [])],
+    // A stale draft can't be saved until Reload, so the bar disables Save; other failures can be retried.
+    valid: !stale,
+    pending,
+    saved: mutation.isSuccess && !dirty,
+    failed: stale || mutation.isError,
+    onDiscard: () => {
+      reset(form, { initialInput: formValues(settings) });
+      if (!stale) mutation.reset();
+    },
+  });
   const languages = settings.languages;
   const setAudience = (audience: Audience) => {
-    mutation.reset();
+    if (!stale) mutation.reset();
     setInput(form, { path: ["audience"], input: audience });
   };
   const setDefaultLanguage = (tag: string) => {
-    mutation.reset();
+    if (!stale) mutation.reset();
     setInput(form, { path: ["defaultLanguage"], input: tag });
   };
   const setEnabled = (tag: string, enabled: boolean) => {
-    mutation.reset();
+    if (!stale) mutation.reset();
     setInput(form, {
       path: ["enabledLanguages"],
       input: languages
@@ -217,21 +265,21 @@ export function LanguageSettingsSection() {
   return (
     <Form
       of={form}
-      className="max-w-2xl space-y-5 p-4"
+      id={formId}
+      className="space-y-6"
       onSubmit={(draft) => {
         if (!locked && dirty && !stale) mutation.mutate(draft);
       }}
     >
-      <div className="flex items-center justify-between gap-4">
-        <Heading ref={headingRef} level={3} as="h2" tabIndex={-1} className="outline-none">
-          {t("languages.title")}
-        </Heading>
-        <div className="flex items-center gap-2">
-          {stale ? (
-            // Reload mounts exactly when a save answers 412 and takes focus from Save, which that disables.
+      {stale ? (
+        <Alert variant="destructive">
+          <AlertDescription>{reloadFailed ? t("languages.loadFailed") : t("languages.conflict")}</AlertDescription>
+          <AlertAction>
+            {/* Mounts exactly when a save answers 412, and takes focus from the save bar. */}
             <Button
               type="button"
               variant="outline"
+              size="sm"
               autoFocus
               disabled={reloading}
               // keeps keyboard focus on Reload while it fetches, so focus can follow it to the heading
@@ -241,38 +289,25 @@ export function LanguageSettingsSection() {
             >
               {t("languages.reload")}
             </Button>
-          ) : null}
-          <Button
-            type="submit"
-            variant={saved ? "saved" : "default"}
-            disabled={locked || !dirty || stale}
-            // keeps keyboard focus on Save after a save; the form's submit guard blocks repeats
-            focusableWhenDisabled
-            aria-busy={pending}
-          >
-            <SaveButtonIcon pending={pending} saved={saved} />
-            {saved ? t("languages.saved") : t("common:actions.save")}
-          </Button>
-        </div>
-      </div>
+          </AlertAction>
+        </Alert>
+      ) : null}
+      {!stale && mutation.error ? (
+        <FieldError role="alert">{saveFailedMessage(mutation.error, t("languages.saveFailed"))}</FieldError>
+      ) : null}
 
-      <SectionAlert stale={stale} reloadFailed={reloadFailed} error={mutation.error} />
-      {/* The Save button shows the save; this announces it to screen readers. */}
-      <p role="status" className="sr-only">
-        {saved ? t("languages.saved") : null}
-      </p>
-
-      <div className="space-y-2">
-        <p id={audienceId} className="text-sm font-medium">
+      <div className="space-y-2" data-settings-section={AUDIENCE_SECTION}>
+        <h3 id={audienceId} className="text-sm font-medium">
           {t("languages.audience.label")}
-        </p>
+        </h3>
         {/* Plain labels: the kit's FieldLabel tints any label holding a checked control. */}
         <RadioGroup
           aria-labelledby={audienceId}
           value={values.audience}
           onValueChange={setAudience}
           disabled={locked}
-          className="gap-2"
+          className="w-fit gap-2"
+          data-setting={AUDIENCE_SECTION}
         >
           {AUDIENCES.map((audience) => (
             <div key={audience} className="flex items-center gap-2 text-sm">
@@ -285,7 +320,7 @@ export function LanguageSettingsSection() {
         </RadioGroup>
       </div>
 
-      <div>
+      <div data-settings-section={LANGUAGES_SECTION}>
         <h3 id={tableHeadingId} className="mb-2 text-sm font-medium">
           {t("languages.table.heading")}
         </h3>
@@ -323,9 +358,16 @@ export function LanguageSettingsSection() {
             {languages.map((language) => {
               const enabled = values.enabledLanguages.includes(language.tag);
               return (
-                <div key={language.tag} className="flex min-h-11 items-center gap-3 px-3 text-sm">
+                <div
+                  key={language.tag}
+                  className="flex min-h-11 items-center gap-3 px-3 text-sm"
+                  data-setting={languageSetting(language)}
+                >
                   <span ref={checkboxCell} data-language-tag={language.tag} className="flex w-14 justify-center" />
-                  <span className="flex w-14 justify-center">
+                  <span
+                    className="flex w-14 justify-center"
+                    data-setting={language.tag === values.defaultLanguage ? DEFAULT_LANGUAGE_SETTING : undefined}
+                  >
                     <RadioGroupItem
                       value={language.tag}
                       aria-label={t("languages.table.defaultFor", { language: spokenName(language) })}
@@ -365,6 +407,7 @@ export function LanguageSettingsSection() {
           })}
         </section>
       </div>
+      <SubmitOnEnter />
     </Form>
   );
 }
