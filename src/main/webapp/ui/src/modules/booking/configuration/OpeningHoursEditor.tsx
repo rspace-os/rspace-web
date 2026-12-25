@@ -28,7 +28,7 @@ type Layout = "stacked" | "inline";
 
 function SettingRow({ layout, label, children }: { layout: Layout; label: ReactNode; children: ReactNode }) {
   return (
-    <div className={layout === "inline" ? inlineFieldRowClassName : "space-y-2"}>
+    <div className={layout === "inline" ? inlineFieldRowClassName : "space-y-2"} data-setting="opening-hours">
       {label}
       <div className="flex min-h-9 min-w-0 flex-col justify-center gap-2">{children}</div>
     </div>

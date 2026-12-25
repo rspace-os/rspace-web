@@ -1,11 +1,14 @@
 import { Form, isDirty, reset, useForm } from "@formisch/react";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { isEqual, pick } from "es-toolkit";
-import { SaveIcon } from "lucide-react";
+import { CalendarClockIcon, MonitorIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
-import { SchedulingSettingsFields } from "@/modules/booking/configuration/SchedulingSettingsFields";
+import {
+  SchedulingSettingsFields,
+  useSchedulingSettingsEntries,
+} from "@/modules/booking/configuration/SchedulingSettingsFields";
 import { bookingAdminSettingsQuery, saveBookingSettings } from "@/modules/booking/configuration/schedulingSettingsApi";
 import {
   type BookingAdminSettings,
@@ -27,17 +30,45 @@ import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/
 import { invalidateGetMyBookingPreferences } from "@/modules/common/api/v2/generated/users/users";
 import { BookingDisplayPreferencesReplacementSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { DirtyNavigationGuard } from "@/modules/common/navigation/DirtyNavigationGuard";
-import { Button } from "@/modules/common/ui/button";
+import { SettingsLayout } from "@/modules/common/settings/SettingsLayout";
+import { SubmitOnEnter, useSettingsDraft } from "@/modules/common/settings/settingsDrafts";
 import { FieldError } from "@/modules/common/ui/field";
 import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
-import { BookingDisplaySettingsFields } from "../preferences/BookingDisplaySettingsFields";
+import {
+  BookingDisplaySettingsFields,
+  useBookingDisplaySettingsEntries,
+} from "../preferences/BookingDisplaySettingsFields";
 
 function displayInput(settings: BookingAdminSettings): BookingDisplayPreferencesReplacement {
   return pick(settings, displayPreferenceReplacementFieldNames);
 }
 
 export function BookingSettingsContent() {
+  const { t } = useTranslation("booking");
+  const schedulingEntries = useSchedulingSettingsEntries("scheduling");
+  const displayEntries = useBookingDisplaySettingsEntries("display-defaults");
+  return (
+    <main className="p-4 sm:p-8">
+      <Heading level={3} as="h1" className="mb-2">
+        {t("settings.title")}
+      </Heading>
+      <p className="mb-5 text-sm text-muted-foreground">{t("settings.description")}</p>
+      <Separator className="mb-6" />
+      <SettingsLayout
+        sections={[
+          { id: "scheduling", title: t("settings.fields.legend"), icon: CalendarClockIcon },
+          { id: "display-defaults", title: t("settings.displayDefaults.title"), icon: MonitorIcon },
+        ]}
+        entries={[...schedulingEntries, ...displayEntries]}
+      >
+        <BookingSettingsForm />
+      </SettingsLayout>
+    </main>
+  );
+}
+
+function BookingSettingsForm() {
   const { t } = useTranslation("booking");
 
   const queryClient = useQueryClient();
@@ -46,6 +77,12 @@ export function BookingSettingsContent() {
   const [editorVersion, setEditorVersion] = useState(0);
   const [displaySettings, setDisplaySettings] = useState(() => displayInput(settings));
   const form = useForm({ schema: SchedulingSettingsSchema, initialInput: settings });
+  const adoptSettings = (next: typeof settings) => {
+    setSettings(next);
+    reset(form, { initialInput: next });
+    setDisplaySettings(displayInput(next));
+    setEditorVersion((version) => version + 1);
+  };
   const mutation = useMutation({
     mutationFn: (input: SchedulingSettings) =>
       saveBookingSettings(
@@ -56,12 +93,9 @@ export function BookingSettingsContent() {
         settings.etag,
       ),
     onSuccess: async (saved) => {
-      setSettings(saved);
       await invalidateGetAdminBookingSettings(queryClient);
       await invalidateGetBookingSettings(queryClient);
-      reset(form, { initialInput: saved });
-      setEditorVersion((version) => version + 1);
-      setDisplaySettings(displayInput(saved));
+      adoptSettings(saved);
       await invalidateGetMyBookingPreferences(queryClient);
     },
   });
@@ -70,27 +104,42 @@ export function BookingSettingsContent() {
     v.safeParse(BookingDisplayPreferencesReplacementSchema, displaySettings).success &&
     hasValidAvailabilityWindow(preferenceValues) &&
     hasValidCustomTimezone(preferenceValues);
-  const dirty = isDirty(form) || !isEqual(displaySettings, displayInput(settings));
+  const schedulingDirty = isDirty(form);
+  const displayDirty = !isEqual(displaySettings, displayInput(settings));
+  const dirty = schedulingDirty || displayDirty;
+  const formId = useSettingsDraft({
+    changedSections: [...(schedulingDirty ? ["scheduling"] : []), ...(displayDirty ? ["display-defaults"] : [])],
+    valid: displaySettingsValid,
+    pending: mutation.isPending,
+    saved: mutation.isSuccess && !dirty,
+    failed: mutation.isError,
+    onDiscard: () => {
+      adoptSettings(settings);
+      mutation.reset();
+    },
+  });
 
   return (
-    <main className="p-4 sm:p-8">
+    <>
       <DirtyNavigationGuard dirty={dirty} />
-      <Heading level={3} as="h1" className="mb-2">
-        {t("settings.title")}
-      </Heading>
-      <p className="mb-5 text-sm text-muted-foreground">{t("settings.description")}</p>
-      <Separator className="mb-8 h-px bg-gray-300" />
       <Form
         of={form}
-        className="max-w-2xl space-y-8"
+        id={formId}
+        className="space-y-8"
         onSubmit={(input) => {
-          if (!displaySettingsValid) return;
+          if (mutation.isPending || !dirty || !displaySettingsValid) return;
           return mutation.mutateAsync(input);
         }}
       >
-        <SchedulingSettingsFields key={editorVersion} form={form} disabled={mutation.isPending} />
+        <div data-settings-section="scheduling">
+          <SchedulingSettingsFields key={editorVersion} form={form} disabled={mutation.isPending} />
+        </div>
         <Separator />
-        <section className="space-y-4" aria-labelledby="booking-display-defaults-heading">
+        <section
+          className="space-y-4"
+          aria-labelledby="booking-display-defaults-heading"
+          data-settings-section="display-defaults"
+        >
           <div>
             <Heading level={3} as="h2" id="booking-display-defaults-heading">
               {t("settings.displayDefaults.title")}
@@ -115,16 +164,8 @@ export function BookingSettingsContent() {
             )}
           </FieldError>
         ) : null}
-        {mutation.isSuccess && !dirty ? <p role="status">{t("settings.saved")}</p> : null}
-        <Button
-          type="submit"
-          disabled={mutation.isPending || !dirty || !displaySettingsValid}
-          aria-busy={mutation.isPending}
-        >
-          <SaveIcon aria-hidden="true" />
-          {t("settings.actions.save")}
-        </Button>
+        <SubmitOnEnter />
       </Form>
-    </main>
+    </>
   );
 }

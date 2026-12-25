@@ -61,7 +61,7 @@ describe("BookingPreferencesPage", () => {
 
     expect(start).toHaveValue("10:00");
     expect(screen.getByRole("radio", { name: "booking:preferences.timezone.browser" })).toBeChecked();
-    expect(screen.getByRole("button", { name: "booking:preferences.actions.save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "common:actions.save" })).toBeEnabled();
   });
 
   it("saves one complete preference and replaces the shared query cache", async () => {
@@ -92,9 +92,9 @@ describe("BookingPreferencesPage", () => {
     await user.clear(start);
     await user.type(start, "09:00");
     await user.click(screen.getByRole("radio", { name: "booking:preferences.timezone.institution" }));
-    await user.click(screen.getByRole("button", { name: "booking:preferences.actions.save" }));
+    await user.click(screen.getByRole("button", { name: "common:actions.save" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("booking:preferences.saved");
+    expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
     expect(body).toEqual({
       availabilityWindowStart: "09:00",
       availabilityWindowEnd: "18:00",
@@ -130,7 +130,7 @@ describe("BookingPreferencesPage", () => {
 
     await user.click(await screen.findByRole("button", { name: "booking:preferences.actions.reset" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("booking:preferences.resetComplete");
+    expect(await screen.findByText("booking:preferences.resetComplete")).toBeInTheDocument();
     expect(deletes).toBe(1);
     expect(reads).toBe(2);
     expect(queryClient.getQueryData(getGetMyBookingPreferencesQueryKey())).toEqual(inheritedBrowserBookingPreferences);
@@ -157,14 +157,14 @@ describe("BookingPreferencesPage", () => {
     const start = await screen.findByLabelText("booking:preferences.availabilityWindow.start");
     await user.clear(start);
     await user.type(start, "09:00");
-    expect(screen.getByRole("button", { name: "booking:preferences.actions.save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "common:actions.save" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "booking:preferences.actions.reset" }));
 
-    expect(await screen.findByRole("status")).toHaveTextContent("booking:preferences.resetComplete");
+    expect(await screen.findByText("booking:preferences.resetComplete")).toBeInTheDocument();
     expect(deletes).toBe(1);
     expect(reads).toBe(2);
     expect(start).toHaveValue("08:00");
-    expect(screen.getByRole("button", { name: "booking:preferences.actions.save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "common:actions.save" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "booking:preferences.actions.reset" })).toBeDisabled();
   });
 
@@ -233,7 +233,7 @@ describe("BookingPreferencesPage", () => {
     await user.clear(start);
     await user.type(start, "09:00");
     await user.click(screen.getByRole("radio", { name: "booking:preferences.timezone.institution" }));
-    const save = screen.getByRole("button", { name: "booking:preferences.actions.save" });
+    const save = screen.getByRole("button", { name: "common:actions.save" });
     expect(save).toBeEnabled();
 
     await act(async () => {
@@ -264,7 +264,7 @@ describe("BookingPreferencesPage", () => {
 
     await user.click(save);
 
-    expect(await screen.findByText("booking:preferences.saved")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "common:settingsPage.saved" })).toBeDisabled();
     expect(submittedBody).toEqual({
       availabilityWindowStart: "09:00",
       availabilityWindowEnd: "18:00",
@@ -302,7 +302,7 @@ describe("BookingPreferencesPage", () => {
     await waitFor(() => expect(end).toHaveValue("20:00"));
     expect(start).toHaveValue("08:00");
     expect(screen.getByRole("radio", { name: "booking:preferences.timezone.browser" })).toBeChecked();
-    expect(screen.getByRole("button", { name: "booking:preferences.actions.save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "common:actions.save" })).toBeDisabled();
   });
 
   it("adopts the latest background response when edits return to the original baseline", async () => {
@@ -328,7 +328,7 @@ describe("BookingPreferencesPage", () => {
 
     const start = await screen.findByLabelText("booking:preferences.availabilityWindow.start");
     const end = screen.getByLabelText("booking:preferences.availabilityWindow.end");
-    const save = screen.getByRole("button", { name: "booking:preferences.actions.save" });
+    const save = screen.getByRole("button", { name: "common:actions.save" });
     await user.clear(start);
     await user.type(start, "09:00");
     expect(save).toBeEnabled();
@@ -375,15 +375,15 @@ describe("BookingPreferencesPage", () => {
     await user.clear(start);
     await user.type(start, "19:00");
     expect(screen.getByRole("alert")).toHaveTextContent("booking:preferences.errors.invalid");
-    expect(screen.getByRole("button", { name: "booking:preferences.actions.save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "common:actions.save" })).toBeDisabled();
     expect(writes).toBe(0);
 
     await user.clear(start);
     await user.type(start, "09:00");
-    await user.click(screen.getByRole("button", { name: "booking:preferences.actions.save" }));
+    await user.click(screen.getByRole("button", { name: "common:actions.save" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("booking:preferences.errors.save");
     expect(writes).toBe(1);
     expect(start).toHaveValue("09:00");
-    expect(screen.getByRole("button", { name: "booking:preferences.actions.save" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "common:actions.save" })).toBeEnabled();
   });
 });

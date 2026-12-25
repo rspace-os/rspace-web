@@ -14,6 +14,7 @@ import {
 } from "@/modules/booking/domain/bookingIncrement";
 import { MAX_BOOKING_DURATION_MINUTES, type OpeningSchedule } from "@/modules/booking/domain/bookingOpeningHours";
 import { InlineFieldGroup, inlineFieldRowClassName } from "@/modules/common/collection-form/InlineFieldGroup";
+import type { SettingsEntry } from "@/modules/common/settings/settingsSearch";
 import { Checkbox } from "@/modules/common/ui/checkbox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/modules/common/ui/field";
 import { Input } from "@/modules/common/ui/input";
@@ -149,6 +150,49 @@ function MaximumDurationField({ form, id, disabled }: { form: FormStore; id: str
   );
 }
 
+/** The search entries for these fields, for a `SettingsLayout` that holds them in `section`. */
+export function useSchedulingSettingsEntries(section: string): SettingsEntry[] {
+  const { t } = useTranslation("booking");
+  return [
+    {
+      id: "opening-hours",
+      section,
+      label: t("bookableItemDetails.fields.openingHours"),
+      keywords: t("settings.search.openingHours"),
+    },
+    {
+      id: "increment",
+      section,
+      label: t("settings.fields.granularity"),
+      keywords: t("settings.search.increment"),
+    },
+    {
+      id: "buffer-before",
+      section,
+      label: t("settings.fields.bufferBefore"),
+      keywords: t("settings.search.buffer"),
+    },
+    {
+      id: "buffer-after",
+      section,
+      label: t("settings.fields.bufferAfter"),
+      keywords: t("settings.search.buffer"),
+    },
+    {
+      id: "maximum-duration",
+      section,
+      label: t("settings.fields.maximumDuration"),
+      keywords: t("settings.search.maximumDuration"),
+    },
+    {
+      id: "double-booking",
+      section,
+      label: t("settings.fields.allowDoubleBooking"),
+      keywords: t("settings.search.doubleBooking"),
+    },
+  ];
+}
+
 /** Scheduling controls shared by add-item, edit-item, and global-default forms. */
 export function SchedulingSettingsFields({
   form,
@@ -202,7 +246,7 @@ export function SchedulingSettingsFields({
   const rowClass = inline ? inlineFieldRowClassName : "space-y-2";
   const openingHours = <OpeningHoursEditor form={form} disabled={disabled} layout={layout} />;
   const maximumDuration = (
-    <div className={rowClass}>
+    <div className={rowClass} data-setting="maximum-duration">
       <FieldLabel htmlFor={`${id}-maximum-duration`}>
         {inline ? t("bookableItemDetails.fields.maximumDuration") : t("settings.fields.maximumDuration")}
       </FieldLabel>
@@ -211,13 +255,13 @@ export function SchedulingSettingsFields({
   );
   const buffers = (
     <>
-      <div className={rowClass}>
+      <div className={rowClass} data-setting="buffer-before">
         <FieldLabel htmlFor={`${id}-buffer-Before`}>
           {inline ? t("bookableItemDetails.fields.bufferBefore") : t("settings.fields.bufferBefore")}
         </FieldLabel>
         {bufferControl(before, "Before")}
       </div>
-      <div className={rowClass}>
+      <div className={rowClass} data-setting="buffer-after">
         <FieldLabel htmlFor={`${id}-buffer-After`}>
           {inline ? t("bookableItemDetails.fields.bufferAfter") : t("settings.fields.bufferAfter")}
         </FieldLabel>
@@ -229,7 +273,7 @@ export function SchedulingSettingsFields({
     <>
       <legend className={inline ? "sr-only" : "text-base font-medium"}>{t("settings.fields.legend")}</legend>
       {inline ? openingHours : null}
-      <div className={rowClass}>
+      <div className={rowClass} data-setting="increment">
         <FieldLabel htmlFor={`${id}-granularity`}>
           {inline ? t("bookableItemDetails.fields.granularity") : t("settings.fields.granularity")}
         </FieldLabel>
@@ -239,7 +283,7 @@ export function SchedulingSettingsFields({
       {inline ? maximumDuration : null}
       {buffers}
       {inline ? null : maximumDuration}
-      <div className={rowClass}>
+      <div className={rowClass} data-setting="double-booking">
         <FieldLabel htmlFor={`${id}-double-booking`}>
           {inline ? t("bookableItemDetails.fields.doubleBooking") : t("settings.fields.allowDoubleBooking")}
         </FieldLabel>

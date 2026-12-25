@@ -22,11 +22,13 @@ function PreferencesSkeleton() {
       <div aria-hidden="true" className="space-y-6">
         <Skeleton className="h-16 w-full max-w-2xl" />
         <Separator />
-        <div className="max-w-2xl space-y-6">
-          {[0, 1, 2].map((row) => (
-            <Skeleton key={row} className="h-20 w-full" />
-          ))}
-          <Skeleton className="h-9 w-56" />
+        <div className="grid gap-8 md:grid-cols-[15rem_minmax(0,1fr)]">
+          <Skeleton className="h-9 md:h-56" />
+          <div className="max-w-2xl space-y-6">
+            {[0, 1, 2, 3].map((row) => (
+              <Skeleton key={row} className="h-32 w-full" />
+            ))}
+          </div>
         </div>
       </div>
     </main>
