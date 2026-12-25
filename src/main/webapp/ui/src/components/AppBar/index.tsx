@@ -18,6 +18,7 @@ import Avatar from "@mui/material/Avatar";
 import Badge, { badgeClasses } from "@mui/material/Badge";
 import Box from "@mui/material/Box";
 import CircularProgress from "@mui/material/CircularProgress";
+import Fade from "@mui/material/Fade";
 import IconButton from "@mui/material/IconButton";
 import Link from "@mui/material/Link";
 import List from "@mui/material/List";
@@ -307,6 +308,14 @@ export type TabKey = (typeof TAB_KEYS)[number];
 
 const isTabKey = (page: string): page is TabKey => TAB_KEYS.some((key) => key === page);
 
+/** The account menu's Language entry on the MUI app bar. */
+export type MuiLanguageMenuSlot = {
+  /** Rendered in the bar once the signed-in person has loaded, so the entry is ready before the menu opens. */
+  prefetch: React.ReactNode;
+  /** Rendered in the open account menu, before About RSpace; given a function that closes the account menu. */
+  render: (closeAccountMenu: () => void) => React.ReactNode;
+};
+
 type GalleryAppBarArgs = {
   /**
    * The app bar is used across the top of the pages that consistitute most of
@@ -351,6 +360,12 @@ type GalleryAppBarArgs = {
     title: string;
   };
 
+  /**
+   * The account menu's Language entry, shown only once the signed-in person has loaded, so an anonymous visitor (an
+   * error page) never requests a token for it.
+   */
+  languageMenu?: MuiLanguageMenuSlot;
+
   /** Pass `true` inside a full-page SPA that already provides an ambient `I18nRoot`, to avoid nesting a second one. */
   ambientI18n?: boolean;
 };
@@ -360,6 +375,7 @@ function GalleryAppBar({
   sidebarToggle,
   accessibilityTips,
   helpPage,
+  languageMenu,
   ambientI18n = false,
 }: GalleryAppBarArgs): React.ReactNode {
   const { t } = useTranslation("common");
@@ -381,6 +397,7 @@ function GalleryAppBar({
       success: ({ userDetails }) => userDetails.profileImgSrc,
     }),
   );
+  const isSignedIn = fetchedCurrentUser.tag === "success";
   const [brandingHref, setBrandingHref] = useSessionStorage<string | null>("brandingHref", null);
   React.useEffect(() => {
     FetchingData.getSuccessValue(uiNavigationData).do(({ bannerImgSrc }) => {
@@ -719,6 +736,7 @@ function GalleryAppBar({
                     }
                   : {})}
               />
+              {isSignedIn && languageMenu?.prefetch}
               <Menu
                 id="account-menu"
                 anchorEl={accountMenuAnchorEl}
@@ -734,6 +752,8 @@ function GalleryAppBar({
                   vertical: "top",
                   horizontal: "right",
                 }}
+                // Not Grow: its transform holds the fixed Language submenu inside this menu, which then jumps when it ends.
+                slots={{ transition: Fade }}
                 sx={{
                   [`.${menuClasses.paper}`]: {
                     boxShadow:
@@ -753,12 +773,13 @@ function GalleryAppBar({
                 {FetchingData.match(uiNavigationData, {
                   loading: () => null,
                   error: (errorMsg) => (
-                    <ListItem>
+                    <ListItem role="none">
                       <ListItemText primary={t("appBar.errorLoadingDetails")} secondary={errorMsg} />
                     </ListItem>
                   ),
                   success: ({ userDetails }) => (
                     <ListItem
+                      role="none"
                       key="user details"
                       sx={{
                         py: 0,
@@ -885,6 +906,7 @@ function GalleryAppBar({
                     setAccountMenuAnchorEl(null);
                   }}
                 />
+                {isSignedIn && languageMenu?.render(() => setAccountMenuAnchorEl(null))}
                 <AccentMenuItem
                   title={t("appBar.aboutRSpace")}
                   avatar={<InfoIcon />}
@@ -946,6 +968,7 @@ function GalleryAppBar({
                 {FetchingData.getSuccessValue(uiNavigationData)
                   .map(({ bannerImgSrc }) => (
                     <ListItem
+                      role="none"
                       key="branding large"
                       sx={{
                         py: 0,
@@ -953,9 +976,10 @@ function GalleryAppBar({
                         justifyContent: "flex-end",
                       }}
                     >
+                      {/* Repeats the app bar's banner; a named image is not allowed among a menu's items. */}
                       <img
                         src={bannerImgSrc}
-                        alt={t("appBar.brandingAlt")}
+                        alt=""
                         style={{
                           maxWidth: "120px",
                           display: "block",
@@ -1014,11 +1038,16 @@ function GalleryAppBar({
       {appBar}
     </>
   ) : (
-    <I18nRoot namespaces={["common", "about"]} fallback={<Skeleton variant="rectangular" height={48} />}>
+    <I18nRoot namespaces={["common", "about"]} fallback={<AppBarPlaceholder />}>
       {updateBanner}
       {appBar}
     </I18nRoot>
   );
+}
+
+/** Holds the app bar's place while its translations load. */
+export function AppBarPlaceholder(): React.ReactNode {
+  return <Skeleton variant="rectangular" height={48} />;
 }
 
 export default observer(GalleryAppBar);

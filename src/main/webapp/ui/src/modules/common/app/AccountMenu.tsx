@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { ExternalLinkIcon, LogOutIcon, UserIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiV2CurrentUser } from "@/modules/common/api/v2/generated/models/apiV2CurrentUser";
 import TransRichText from "@/modules/common/i18n/TransRichText";
@@ -38,9 +39,12 @@ function UserAvatar({
 export default function AccountMenu({
   currentUser,
   bannerImageUrl,
+  languageMenu,
 }: {
   currentUser: ApiV2CurrentUser;
   bannerImageUrl: string;
+  /** The Language entry, rendered before About RSpace. */
+  languageMenu?: ReactNode;
 }) {
   const { t, i18n } = useTranslation("common");
   const fullName =
@@ -107,6 +111,7 @@ export default function AccountMenu({
             {t("appBar.published")} <ExternalLinkIcon className="size-3" />
           </MenuLinkItem>
         )}
+        {languageMenu}
         <MenuLinkItem render={<Link to="/about" />}>{t("appBar.aboutRSpace")}</MenuLinkItem>
         <MenuItem
           className="flex w-full items-center gap-2 rounded-sm px-2 py-2 text-left text-sm text-destructive hover:bg-muted"
