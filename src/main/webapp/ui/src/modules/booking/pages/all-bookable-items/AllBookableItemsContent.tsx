@@ -65,6 +65,13 @@ function AllBookableItemsContentForUser() {
     setDroppedStatusFields(statusFields);
     restoredIssue.remove();
   }, [restoredIssue, table.state.filters.expression]);
+  // However the filters change, a bulk action must not reach rows the user can no longer see. Paging keeps the selection.
+  const filterSignature = JSON.stringify(table.state.filters);
+  const [selectionFilters, setSelectionFilters] = useState(filterSignature);
+  if (selectionFilters !== filterSignature) {
+    setSelectionFilters(filterSignature);
+    setSelectedRowIds(new Set());
+  }
   const notificationIds = [...selectedRowIds].filter((id) => notificationEligible.get(id));
   const notificationMutation = useMutation({
     mutationFn: async (enabled: boolean) => {
@@ -155,10 +162,7 @@ function AllBookableItemsContentForUser() {
           table.setSorting(table.tableProps.config.defaultSort ?? []);
           table.setVisibleFields(table.tableProps.config.defaultColumns);
         }}
-        setFilters={(filters) => {
-          setSelectedRowIds(new Set());
-          table.setFilters(filters);
-        }}
+        setFilters={table.setFilters}
         onLifecycleChanged={async (ids, _permanent = false, options) => {
           await invalidateBookableItemRecords(
             queryClient,
