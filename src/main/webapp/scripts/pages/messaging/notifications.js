@@ -222,8 +222,9 @@ function unescapeMessageContent(){
 // the message commits, so a read made straight away can be out of date. Each change (a different
 // pushed count, or a dismissal here) reads now and again after a delay; a later change replaces that
 // delayed read with its own. A reply is dropped once a newer change has started or a newer read has
-// succeeded. A failed read with no delayed read pending is retried, at most twice per change; if the
-// retries fail too, the pushed count is forgotten so that the next counts update starts a change.
+// succeeded. Only the newest read decides how a change ends: if it fails with no delayed read pending
+// it is retried, at most twice per change. If the change still fails, a counts update at the same
+// count starts it again: the next one, or one that arrived while the change was running.
 // Toasts closed with their close button stay closed until the pushed count changes.
 var SPECIAL_MESSAGES_RECHECK_DELAY_MS = 3000;
 var SPECIAL_MESSAGES_TIMEOUT_MS = 20000;
@@ -234,11 +235,17 @@ var _specialMessagesReads = 0;
 var _firstCurrentSpecialMessagesRead = 0;
 var _specialMessagesRetriesLeft = 0;
 var _specialMessagesTimer = null;
+var _newestSpecialMessagesReadPending = false;
+var _specialMessagesFailed = false;
+var _specialMessagesUpdateWaiting = false;
 var _closedSpecialMessageIds = {};
 
 function _specialMessagesChanged() {
 	_firstCurrentSpecialMessagesRead = _specialMessagesReads + 1;
 	_specialMessagesRetriesLeft = SPECIAL_MESSAGES_MAX_RETRIES;
+	_newestSpecialMessagesReadPending = false;
+	_specialMessagesFailed = false;
+	_specialMessagesUpdateWaiting = false;
 	if (_showCommunicationUpdates) {
 		_readSpecialMessagesLater();
 		_readSpecialMessages();
@@ -255,6 +262,7 @@ function _readSpecialMessagesLater() {
 
 function _readSpecialMessages() {
 	var read = ++_specialMessagesReads;
+	_newestSpecialMessagesReadPending = true;
 
 	// html for special messages, may be already cached on the page
 	var specialMessagesHtmlRequest;
@@ -275,6 +283,12 @@ function _readSpecialMessages() {
 			return;
 		}
 		_firstCurrentSpecialMessagesRead = read + 1;
+		if (read === _specialMessagesReads) {
+			_newestSpecialMessagesReadPending = false;
+			if (_specialMessagesTimer === null) {
+				_specialMessagesUpdateWaiting = false;
+			}
+		}
 		var messagesData = messagesDataResponse[0];
 		var htmlTemplates = specialMessagesHtmlResponse[0];
 		$.each(messagesData.data, function (i) {
@@ -317,9 +331,10 @@ function _readSpecialMessages() {
 		});
 	});
 	requestsPromise.fail(function (){
-		if (read < _firstCurrentSpecialMessagesRead) {
+		if (read < _firstCurrentSpecialMessagesRead || read !== _specialMessagesReads) {
 			return;
 		}
+		_newestSpecialMessagesReadPending = false;
 		RS.ajaxFailed(RS.msg("legacyjs.messaging.actionGettingSpecialMessages"), false, requestsPromise);
 		if (_specialMessagesTimer !== null) {
 			return;
@@ -327,8 +342,10 @@ function _readSpecialMessages() {
 		if (_specialMessagesRetriesLeft > 0) {
 			_specialMessagesRetriesLeft--;
 			_readSpecialMessagesLater();
+		} else if (_specialMessagesUpdateWaiting) {
+			_specialMessagesChanged();
 		} else {
-			_lastSpecialMessageCount = null;
+			_specialMessagesFailed = true;
 		}
 	});
 }
@@ -383,6 +400,10 @@ window.addEventListener('rspace:notification-counts', function (event) {
 		_lastSpecialMessageCount = event.detail.specialMessageCount;
 		_closedSpecialMessageIds = {};
 		_specialMessagesChanged();
+	} else if (_specialMessagesFailed) {
+		_specialMessagesChanged();
+	} else if (_specialMessagesTimer !== null || _newestSpecialMessagesReadPending) {
+		_specialMessagesUpdateWaiting = true;
 	}
 });
 

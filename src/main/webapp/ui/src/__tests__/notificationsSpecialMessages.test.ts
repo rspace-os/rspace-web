@@ -322,6 +322,85 @@ describe("special messages from notification counts", () => {
     expect(sent).toBe(10);
   });
 
+  it("starts over once when the same count arrives while the last retry is pending and that retry fails", async () => {
+    legacy.showCommunicationUpdates();
+    queuedReplies = [[], "error", "error"];
+    const lastRetry = holdNextReply();
+    specialMessages = [{ id: 1 }];
+
+    pushCounts(1);
+    await delivered(1);
+    runRecheck();
+    await delivered(2);
+    runRecheck();
+    await delivered(3);
+    runRecheck();
+    await lastRetry.started;
+    pushCounts(1);
+    expect(sent).toBe(4);
+    timeOutOldestRead();
+    await delivered(5);
+    expect(shownMessageIds()).toEqual(["1"]);
+    runRecheck();
+    await delivered(6);
+
+    expect(outcomes).toEqual(["success", "error", "error", "timeout", "success", "success"]);
+    expect(shownMessageIds()).toEqual(["1"]);
+    pushCounts(1);
+    expect(recheckPending()).toBe(false);
+    expect(sent).toBe(6);
+  });
+
+  it("lets only the newest read end a change, so an older failure does not reopen a toast closed afterwards", async () => {
+    legacy.showCommunicationUpdates();
+    const firstRead = holdNextReply();
+    queuedReplies.push("error", "error");
+    const lastRetry = holdNextReply();
+
+    pushCounts(1);
+    await firstRead.started;
+    runRecheck();
+    await delivered(1);
+    runRecheck();
+    await delivered(2);
+    runRecheck();
+    await lastRetry.started;
+    expect(recheckPending()).toBe(false);
+    firstRead.release("error");
+    await delivered(3);
+    lastRetry.release([{ id: 1 }]);
+    await delivered(4);
+    expect(outcomes).toEqual(["error", "error", "error", "success"]);
+    expect(shownMessageIds()).toEqual(["1"]);
+
+    close(1);
+    pushCounts(1);
+    expect(sent).toBe(4);
+    expect(recheckPending()).toBe(false);
+    expect(shownMessageIds()).toEqual([]);
+  });
+
+  it("keeps a toast closed before every later read of its change failed closed when the same count starts over", async () => {
+    legacy.showCommunicationUpdates();
+    specialMessages = [{ id: 1 }];
+    pushCounts(1);
+    await delivered(1);
+    close(1);
+    queuedReplies = ["error", "error", "error"];
+    for (let i = 2; i <= 4; i++) {
+      runRecheck();
+      await delivered(i);
+    }
+    expect(recheckPending()).toBe(false);
+
+    specialMessages = [{ id: 1 }, { id: 2 }];
+    pushCounts(1);
+    await delivered(5);
+
+    expect(outcomes.slice(1)).toEqual(["error", "error", "error", "success"]);
+    expect(shownMessageIds()).toEqual(["2"]);
+  });
+
   it("times out a stalled read and recovers on the retry", async () => {
     legacy.showCommunicationUpdates();
     queuedReplies = [[]];
