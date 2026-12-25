@@ -25,6 +25,7 @@ import {
 } from "@/modules/common/api/v2/generated/bookings/bookings";
 import type { BookingsCreate } from "@/modules/common/api/v2/generated/models/bookingsCreate";
 import { BookingEventKindSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
+import { randomToken } from "@/modules/common/utils/randomToken";
 import type { BookingFormSubmission } from "./BookingForm";
 import type { BookableItemOption } from "./bookableItemOption";
 
@@ -222,7 +223,7 @@ export function useCreateBooking() {
     mutationFn: (submission) => {
       const input = createInput(submission);
       const fingerprint = JSON.stringify(input);
-      if (intent.current?.fingerprint !== fingerprint) intent.current = { fingerprint, key: crypto.randomUUID() };
+      if (intent.current?.fingerprint !== fingerprint) intent.current = { fingerprint, key: randomToken() };
       return createBooking(input, intent.current.key);
     },
     onSuccess: (data, submission, result, context) => {
