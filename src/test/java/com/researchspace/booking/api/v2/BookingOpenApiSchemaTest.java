@@ -6,6 +6,7 @@ import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.objectM
 import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.operationsMock;
 import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.property;
 import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.schemas;
+import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.where;
 import static com.researchspace.api.v2.openapi.ApiV2OpenApiTestDocuments.whereSelector;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -277,6 +278,29 @@ class BookingOpenApiSchemaTest {
     assertEquals(states, objectMap(schemas.get("BookingConfigurationState")).get("enum"));
     assertEquals(
         states, whereSelector(document, "/api/v2/booking-configurations", "state").get("enum"));
+  }
+
+  @Test
+  void publishesTheLocationFilterAndRequesterRelationship() {
+    Map<String, Object> bookings = where(document(), "/api/v2/bookings");
+    Map<String, Object> bookingSelectors =
+        objectMap(objectMap(bookings.get("x-rspace-filter")).get("selectors"));
+
+    assertTrue(bookingSelectors.containsKey("requester.value"));
+    assertFalse(bookingSelectors.containsKey("requesterId"));
+    // Bookings render the readable location too, and filter by it with the same picker.
+    assertEquals(
+        "containers",
+        objectMap(objectMap(bookingSelectors.get("location")).get("picker")).get("resource"));
+
+    Map<String, Object> configurations = where(document(), "/api/v2/booking-configurations");
+    Map<String, Object> configurationSelectors =
+        objectMap(objectMap(configurations.get("x-rspace-filter")).get("selectors"));
+
+    assertEquals(
+        Map.of("resource", "containers", "identity", "globalId", "globalIdPrefix", "IC"),
+        objectMap(configurationSelectors.get("location")).get("picker"));
+    assertTrue(configurationSelectors.containsKey("location.name"));
   }
 
   private static Map<String, Object> document() {
