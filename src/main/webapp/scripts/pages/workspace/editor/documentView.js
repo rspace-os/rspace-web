@@ -768,9 +768,7 @@ $(document).ready(function () {
     });
   });
 
-  doPoll(); // poll notifications immediately
-  RS.pollRegistry.register(doPoll, 15000); // set up 15s poll interval for new notifications
-
+  showCommunicationUpdates();
   initAttachmentButton();
 
   $(document).on('click', '.commentIcon', function () {

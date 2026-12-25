@@ -129,9 +129,7 @@ $(window).on('load',function () {
 
 $(document).ready(function(e) {
   init();
-  //defined in notifications.js
-  doPoll(); // poll immediately for notifications
-  RS.pollRegistry.register(doPoll, 15000); // set 15s interval to poll future notifications
+  showCommunicationUpdates();
 
   // Clicking on edit button or double click on page opens edit mode
   $(document).on('click', '#editEntry', editEntryHandler);

@@ -107,7 +107,7 @@ const setUpFileTreeBrowser = () => {};
 
 const setUpFileUpload = () => {};
 
-const doPoll = () => {};
+const showCommunicationUpdates = () => {};
 
 const initCreateFromTemplateDlg = () => {};
 
