@@ -418,11 +418,20 @@ public class User extends AbstractUserOrGroupImpl
   }
 
   /**
-   * Gets persisted preferences
+   * Gets persisted preferences.
    *
-   * @return
+   * <p>Merging a user does not merge these. A detached user, such as the one in the login session,
+   * can hold values changed since it was loaded, and merging them would undo the change.
    */
-  @OneToMany(fetch = FetchType.LAZY, mappedBy = "user", cascade = CascadeType.ALL)
+  @OneToMany(
+      fetch = FetchType.LAZY,
+      mappedBy = "user",
+      cascade = {
+        CascadeType.PERSIST,
+        CascadeType.REMOVE,
+        CascadeType.REFRESH,
+        CascadeType.DETACH
+      })
   @JsonIgnore
   public Set<UserPreference> getUserPreferences() {
     return userPreferences;

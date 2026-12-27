@@ -26,6 +26,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import liquibase.change.core.AddUniqueConstraintChange;
 import liquibase.change.core.RawSQLChange;
 import liquibase.changelog.ChangeLogParameters;
@@ -34,6 +35,7 @@ import liquibase.database.jvm.JdbcConnection;
 import liquibase.parser.ChangeLogParserFactory;
 import liquibase.resource.ClassLoaderResourceAccessor;
 import org.apache.shiro.authz.AuthorizationException;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -261,6 +263,48 @@ class UserPreferenceUniqueIT extends RealTransactionSpringTestBase {
 
     assertEquals("", userMgr.getPreferenceForUser(user, preference).getValue());
     assertEquals("", userMgr.getPreferenceForUsername(user.getUsername(), preference).getValue());
+  }
+
+  @Test
+  void savingAUserLoadedBeforeAPreferenceChangeKeepsTheChange() {
+    Preference language = Preference.UI_LANGUAGE;
+    User changed = createAndSaveUser(getRandomAlphabeticString("stalechange"));
+    User reset = createAndSaveUser(getRandomAlphabeticString("stalereset"));
+    User firstChoice = createAndSaveUser(getRandomAlphabeticString("stalefirst"));
+    for (User user : List.of(changed, reset)) {
+      userMgr.setPreference(language, "fr-FR", user.getUsername());
+    }
+    userMgr.setPreference(Preference.DROPBOX, "true", changed.getUsername());
+    List<User> stale =
+        Stream.of(changed, reset, firstChoice).map(this::loadWithPreferences).toList();
+
+    userMgr.resetLanguageChoices(logoutAndLoginAsSysAdmin());
+    userMgr.setPreference(language, "de-DE", changed.getUsername());
+    userMgr.setPreference(Preference.DROPBOX, "false", changed.getUsername());
+    userMgr.setPreference(language, "de-DE", firstChoice.getUsername());
+    for (User user : stale) {
+      user.setFirstName("Renamed");
+      userMgr.saveUser(user);
+      assertEquals("Renamed", userMgr.get(user.getId()).getFirstName());
+    }
+
+    cacheManager.getCache(CacheNames.USER_PREFERENCE).clear();
+    assertEquals("de-DE", userMgr.getPreferenceForUser(changed, language).getValue());
+    assertEquals("false", userMgr.getPreferenceForUser(changed, Preference.DROPBOX).getValue());
+    assertEquals("", userMgr.getPreferenceForUser(reset, language).getValue());
+    assertEquals("de-DE", userMgr.getPreferenceForUser(firstChoice, language).getValue());
+  }
+
+  /** Detached with its preferences loaded, like the user kept in a login session. */
+  private User loadWithPreferences(User user) {
+    return new TransactionTemplate(transactionManager)
+        .execute(
+            status -> {
+              User loaded = userMgr.get(user.getId());
+              Hibernate.initialize(loaded.getUserPreferences());
+              Hibernate.initialize(loaded.getRoles());
+              return loaded;
+            });
   }
 
   private String storedValue(User user, Preference preference) {
