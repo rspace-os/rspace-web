@@ -90,7 +90,7 @@ public class UserImporterImpl implements UserImporter {
             "There are insufficient license seats to import all the new users listed in this"
                 + " import");
       }
-      // reading the XML does not validate preference values, and an archive can be edited
+      // reading the XML does not run a preference's own validator, and an archive can be edited
       archiveUser
           .getUserPreferences()
           .removeIf(

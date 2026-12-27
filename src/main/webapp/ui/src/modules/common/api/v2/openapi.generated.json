@@ -5979,8 +5979,11 @@
     },
     "/api/v2/admin/language-settings/user-choices" : {
       "delete" : {
-        "description" : "Clears the UI language every person chose, so everyone is back on Automatic. The language settings do not change, and people may choose again afterwards. Pages already open keep their language until they reload.",
+        "description" : "Clears the UI language every person chose, so everyone is back on Automatic. The language settings do not change, and people may choose again afterwards. Pages already open keep their language until they reload. The settings decide what people see afterwards, so the caller sends the version it read.",
         "operationId" : "resetAllLanguagePreferences",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/IfMatch"
+        } ],
         "responses" : {
           "204" : {
             "description" : "Everyone's language was reset."
@@ -5990,6 +5993,26 @@
           },
           "403" : {
             "$ref" : "#/components/responses/Forbidden"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiV2Problem"
+                }
+              }
+            },
+            "description" : "The settings changed since they were read."
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiV2Problem"
+                }
+              }
+            },
+            "description" : "If-Match is required."
           }
         },
         "security" : [ {

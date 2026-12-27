@@ -190,10 +190,8 @@ public final class LanguageSettingsAdminController {
           @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
           String ifMatch,
       @RequestAttribute(name = ApiV2Caller.REQUEST_ATTRIBUTE) ApiV2Caller caller) {
-    ETag expected =
-        ETag.create(ApiV2ConditionalRequest.parseStrongEtag(ifMatch, IF_MATCH_REQUIRED));
     StoredLanguageSettings saved =
-        languageSettings.save(expected.tag(), patch.toPatch(), caller.subject());
+        languageSettings.save(expectedEtag(ifMatch), patch.toPatch(), caller.subject());
     return versioned(saved);
   }
 
@@ -205,15 +203,29 @@ public final class LanguageSettingsAdminController {
       description =
           "Clears the UI language every person chose, so everyone is back on Automatic. The"
               + " language settings do not change, and people may choose again afterwards. Pages"
-              + " already open keep their language until they reload.",
+              + " already open keep their language until they reload. The settings decide what"
+              + " people see afterwards, so the caller sends the version it read.",
       responses = {
         @ApiResponse(responseCode = "204", description = "Everyone's language was reset."),
         @ApiResponse(responseCode = "401", description = "Authentication is required."),
-        @ApiResponse(responseCode = "403", description = "Sysadmin access is required.")
+        @ApiResponse(responseCode = "403", description = "Sysadmin access is required."),
+        @ApiResponse(
+            responseCode = "412",
+            description = "The settings changed since they were read."),
+        @ApiResponse(responseCode = "428", description = "If-Match is required.")
       })
   public void resetUserChoices(
+      @Parameter(ref = "#/components/parameters/IfMatch")
+          @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+          String ifMatch,
       @RequestAttribute(name = ApiV2Caller.REQUEST_ATTRIBUTE) ApiV2Caller caller) {
-    userManager.resetLanguageChoices(caller.subject());
+    languageSettings.runIfUnchanged(
+        expectedEtag(ifMatch), () -> userManager.resetLanguageChoices(caller.subject()));
+  }
+
+  /** The settings version the caller read, without quotes. */
+  private static String expectedEtag(String ifMatch) {
+    return ETag.create(ApiV2ConditionalRequest.parseStrongEtag(ifMatch, IF_MATCH_REQUIRED)).tag();
   }
 
   private ResponseEntity<Document> versioned(StoredLanguageSettings stored) {

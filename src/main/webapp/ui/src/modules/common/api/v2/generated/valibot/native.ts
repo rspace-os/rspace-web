@@ -1607,6 +1607,18 @@ export const PatchAdminLanguageSettingsBody = AdminLanguageSettingsPatch;
 export const PatchAdminLanguageSettingsResponse = AdminLanguageSettings;
 
 /**
+ * Clears the UI language every person chose, so everyone is back on Automatic. The language settings do not change, and people may choose again afterwards. Pages already open keep their language until they reload. The settings decide what people see afterwards, so the caller sends the version it read.
+ * @summary Reset everyone's language
+ */
+export const ResetAllLanguagePreferencesHeader = v.object({
+  "If-Match": v.pipe(
+    v.string(),
+    v.regex(/^"[!#-~]+"$/),
+    v.description("Strong entity tag containing the current resource version."),
+  ),
+});
+
+/**
  * @summary Search visible calendar events
  */
 export const SearchCalendarEventsQueryParams = v.object({

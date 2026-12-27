@@ -196,6 +196,28 @@ describe("Languages section", () => {
       await expect.element(sectionPage.resetStatus).toBeVisible();
     });
 
+    test("is refused once the settings changed elsewhere, and describes the new outcome after Reload", async () => {
+      await sectionPage.open();
+      await sectionPage.resetLanguages.click();
+      configPage.settings.changeElsewhere({ defaultLanguage: "en-US" });
+      await sectionPage.confirmReset.click();
+
+      await expect.element(sectionPage.resetDialog).not.toBeInTheDocument();
+      await expect.element(sectionPage.reload).toBeVisible();
+      await expect.poll(() => hasFocus(sectionPage.reload)).toBe(true);
+      await expect.element(sectionPage.resetLanguages).toBeDisabled();
+      expect(configPage.settings.resets).toBe(0);
+
+      await sectionPage.reload.click();
+      await sectionPage.resetLanguages.click();
+      await expect
+        .element(sectionPage.resetDialog)
+        .toHaveAccessibleDescription(/with the default, English \(United States\)/);
+      await sectionPage.confirmReset.click();
+      await expect.element(sectionPage.resetStatus).toBeVisible();
+      expect(configPage.settings.resets).toBe(1);
+    });
+
     test.each([
       ["browser", /^This clears .* People will see their browser's language if it is enabled, otherwise Français/],
       ["everyone", /^Everyone already sees the default, Français \(France\)\./],

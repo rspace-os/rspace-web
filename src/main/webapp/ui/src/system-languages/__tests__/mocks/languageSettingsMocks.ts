@@ -132,8 +132,11 @@ export function languageSettingsServer(initial: Omit<StoredSettings, "version">)
       state.version++;
       return HttpResponse.json(body(), { headers: { ETag: etag() } });
     }),
-    http.delete("/api/v2/admin/language-settings/user-choices", () => {
+    http.delete("/api/v2/admin/language-settings/user-choices", ({ request }) => {
       if (failingResets) return problem(403, "Sysadmin access is required", "errors.api.v2.forbidden");
+      if (request.headers.get("If-Match") !== etag()) {
+        return problem(412, "Precondition Failed", "errors.api.v2.preconditionFailed");
+      }
       resets++;
       return new HttpResponse(null, { status: 204 });
     }),

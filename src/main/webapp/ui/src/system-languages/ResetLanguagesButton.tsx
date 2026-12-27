@@ -1,5 +1,6 @@
 import { type RefObject, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { useResetAllLanguagePreferences } from "@/modules/common/api/v2/generated/admin/admin";
 import {
   AlertDialog,
@@ -26,20 +27,38 @@ function ResetConsequence({ settings }: { settings: LanguageSettings }) {
   return t("languages.reset.descriptionDefault", { language });
 }
 
-/** Clears the language every person chose, after a confirmation. It acts at once and leaves the unsaved form alone. */
+/**
+ * Clears the language every person chose, after a confirmation. It acts at once and leaves the unsaved form alone. The
+ * server refuses it if the settings changed since they were read, as the confirmation would describe the wrong outcome.
+ */
 export function ResetLanguagesButton({
   settings,
   disabled,
   dialogContainer,
+  reloadRef,
+  onStale,
 }: {
   /** The saved settings, not the form's draft: they decide what people see after the reset. */
   settings: LanguageSettings;
   disabled: boolean;
   dialogContainer: RefObject<HTMLElement | null>;
+  /** The section's Reload button, mounted once the settings are known to be stale. */
+  reloadRef: RefObject<HTMLElement | null>;
+  onStale: () => void;
 }) {
   const { t } = useTranslation(["system", "common"]);
   const [open, setOpen] = useState(false);
-  const reset = useResetAllLanguagePreferences({ mutation: { onSuccess: () => setOpen(false) } });
+  const reset = useResetAllLanguagePreferences({
+    mutation: {
+      onSuccess: () => setOpen(false),
+      onError: (error) => {
+        if (error instanceof ApiV2ProblemError && error.status === 412) {
+          setOpen(false);
+          onStale();
+        }
+      },
+    },
+  });
 
   return (
     <div className="flex flex-wrap items-center gap-3">
@@ -57,7 +76,7 @@ export function ResetLanguagesButton({
         <AlertDialogTrigger render={<Button type="button" variant="outline" size="sm" />} disabled={disabled}>
           {t("languages.reset.button")}
         </AlertDialogTrigger>
-        <AlertDialogContent portalContainer={dialogContainer}>
+        <AlertDialogContent portalContainer={dialogContainer} finalFocus={() => reloadRef.current ?? true}>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("languages.reset.title")}</AlertDialogTitle>
             <AlertDialogDescription>
@@ -74,7 +93,7 @@ export function ResetLanguagesButton({
               variant="destructive"
               disabled={reset.isPending}
               aria-busy={reset.isPending}
-              onClick={() => reset.mutate()}
+              onClick={() => reset.mutate({ headers: { "If-Match": settings.etag } })}
             >
               {t("languages.reset.confirm")}
             </AlertDialogAction>

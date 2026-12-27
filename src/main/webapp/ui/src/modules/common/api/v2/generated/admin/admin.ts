@@ -42,6 +42,7 @@ import type {
   BadRequestResponse,
   ForbiddenResponse,
   PatchAdminLanguageSettingsHeaders,
+  ResetAllLanguagePreferencesHeaders,
   UnauthenticatedResponse,
 } from "../models";
 import { getGetMyLanguagePreferenceQueryKey } from "../users/users.ts";
@@ -424,30 +425,44 @@ export const getResetAllLanguagePreferencesUrl = () => {
 };
 
 /**
- * Clears the UI language every person chose, so everyone is back on Automatic. The language settings do not change, and people may choose again afterwards. Pages already open keep their language until they reload.
+ * Clears the UI language every person chose, so everyone is back on Automatic. The language settings do not change, and people may choose again afterwards. Pages already open keep their language until they reload. The settings decide what people see afterwards, so the caller sends the version it read.
  * @summary Reset everyone's language
  */
-export const resetAllLanguagePreferences = async (options?: Parameters<typeof apiV2Fetch>[1]): Promise<void> => {
+export const resetAllLanguagePreferences = async (
+  headers: ResetAllLanguagePreferencesHeaders,
+  options?: Parameters<typeof apiV2Fetch>[1],
+): Promise<void> => {
   return apiV2Fetch<void>(getResetAllLanguagePreferencesUrl(), {
     operationId: "resetAllLanguagePreferences",
     ...options,
     method: "DELETE",
+    headers: getHeaders(headers, options?.headers),
   });
 };
 
 export const getResetAllLanguagePreferencesMutationKey = () => ["resetAllLanguagePreferences"] as const;
 
 export const getResetAllLanguagePreferencesMutationOptions = <
-  TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse>,
+  TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | ApiV2Problem>,
   TContext = unknown,
 >(
   queryClient: QueryClient,
   options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof resetAllLanguagePreferences>>, TError, void, TContext>;
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof resetAllLanguagePreferences>>,
+      TError,
+      ResetAllLanguagePreferencesMutationVariables,
+      TContext
+    >;
     skipInvalidation?: boolean;
     request?: SecondParameter<typeof apiV2Fetch>;
   },
-): UseMutationOptions<Awaited<ReturnType<typeof resetAllLanguagePreferences>>, TError, void, TContext> => {
+): UseMutationOptions<
+  Awaited<ReturnType<typeof resetAllLanguagePreferences>>,
+  TError,
+  ResetAllLanguagePreferencesMutationVariables,
+  TContext
+> => {
   const mutationKey = getResetAllLanguagePreferencesMutationKey();
   const { mutation: mutationOptions, request: requestOptions } = options
     ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
@@ -455,13 +470,18 @@ export const getResetAllLanguagePreferencesMutationOptions = <
       : { ...options, mutation: { ...options.mutation, mutationKey } }
     : { mutation: { mutationKey }, request: undefined };
 
-  const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetAllLanguagePreferences>>, void> = () => {
-    return resetAllLanguagePreferences(requestOptions);
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resetAllLanguagePreferences>>,
+    ResetAllLanguagePreferencesMutationVariables
+  > = (props) => {
+    const { headers } = props ?? {};
+
+    return resetAllLanguagePreferences(headers, requestOptions);
   };
 
   const onSuccess = (
     data: Awaited<ReturnType<typeof resetAllLanguagePreferences>>,
-    variables: void,
+    variables: ResetAllLanguagePreferencesMutationVariables,
     onMutateResult: TContext,
     context: MutationFunctionContext,
   ) => {
@@ -478,23 +498,36 @@ export type ResetAllLanguagePreferencesMutationResult = NonNullable<
   Awaited<ReturnType<typeof resetAllLanguagePreferences>>
 >;
 
-export type ResetAllLanguagePreferencesMutationError = ErrorType<UnauthenticatedResponse | ForbiddenResponse>;
+export type ResetAllLanguagePreferencesMutationError = ErrorType<
+  UnauthenticatedResponse | ForbiddenResponse | ApiV2Problem
+>;
+export type ResetAllLanguagePreferencesMutationVariables = { headers: ResetAllLanguagePreferencesHeaders };
 
 /**
- * Clears the UI language every person chose, so everyone is back on Automatic. The language settings do not change, and people may choose again afterwards. Pages already open keep their language until they reload.
+ * Clears the UI language every person chose, so everyone is back on Automatic. The language settings do not change, and people may choose again afterwards. Pages already open keep their language until they reload. The settings decide what people see afterwards, so the caller sends the version it read.
  * @summary Reset everyone's language
  */
 export const useResetAllLanguagePreferences = <
-  TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse>,
+  TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse | ApiV2Problem>,
   TContext = unknown,
 >(
   options?: {
-    mutation?: UseMutationOptions<Awaited<ReturnType<typeof resetAllLanguagePreferences>>, TError, void, TContext>;
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof resetAllLanguagePreferences>>,
+      TError,
+      ResetAllLanguagePreferencesMutationVariables,
+      TContext
+    >;
     skipInvalidation?: boolean;
     request?: SecondParameter<typeof apiV2Fetch>;
   },
   queryClient?: QueryClient,
-): UseMutationResult<Awaited<ReturnType<typeof resetAllLanguagePreferences>>, TError, void, TContext> => {
+): UseMutationResult<
+  Awaited<ReturnType<typeof resetAllLanguagePreferences>>,
+  TError,
+  ResetAllLanguagePreferencesMutationVariables,
+  TContext
+> => {
   const backupQueryClient = useQueryClient();
   return useMutation(
     getResetAllLanguagePreferencesMutationOptions(queryClient ?? backupQueryClient, options),

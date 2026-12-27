@@ -248,15 +248,13 @@ class LanguageSettingsAdminControllerMVCIT {
     chooseLanguage(fixture.otherUserKey(), "fr-FR");
     String etag = etag();
 
-    mockMvc.perform(delete(USER_CHOICES)).andExpect(status().isUnauthorized());
     mockMvc
-        .perform(delete(USER_CHOICES).header("apiKey", fixture.userKey()))
-        .andExpect(status().isForbidden());
+        .perform(delete(USER_CHOICES).header(HttpHeaders.IF_MATCH, etag))
+        .andExpect(status().isUnauthorized());
+    resetChoices(fixture.userKey(), etag).andExpect(status().isForbidden());
     getPreference(fixture.otherUserKey()).andExpect(jsonPath("$.language").value("fr-FR"));
 
-    mockMvc
-        .perform(delete(USER_CHOICES).header("apiKey", fixture.sysadminKey()))
-        .andExpect(status().isNoContent());
+    resetChoices(fixture.sysadminKey(), etag).andExpect(status().isNoContent());
 
     for (String key : List.of(fixture.userKey(), fixture.otherUserKey())) {
       getPreference(key)
@@ -266,6 +264,26 @@ class LanguageSettingsAdminControllerMVCIT {
     assertEquals(etag, etag());
     chooseLanguage(fixture.userKey(), "fr-FR");
     getPreference(fixture.userKey()).andExpect(jsonPath("$.language").value("fr-FR"));
+  }
+
+  @Test
+  void aResetNeedsTheCurrentSettingsVersion() throws Exception {
+    chooseLanguage(fixture.userKey(), "de-DE");
+    String etag = etag();
+    patchSettings(etag, "{\"defaultLanguage\":\"fr-FR\"}").andExpect(status().isOk());
+
+    resetChoices(fixture.sysadminKey(), etag)
+        .andExpect(status().isPreconditionFailed())
+        .andExpect(jsonPath("$.code").value("errors.languages.stale"));
+    mockMvc
+        .perform(delete(USER_CHOICES).header("apiKey", fixture.sysadminKey()))
+        .andExpect(status().isPreconditionRequired());
+    getPreference(fixture.userKey()).andExpect(jsonPath("$.language").value("de-DE"));
+  }
+
+  private ResultActions resetChoices(String apiKey, String etag) throws Exception {
+    return mockMvc.perform(
+        delete(USER_CHOICES).header("apiKey", apiKey).header(HttpHeaders.IF_MATCH, etag));
   }
 
   private void chooseLanguage(String apiKey, String tag) throws Exception {

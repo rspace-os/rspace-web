@@ -186,6 +186,7 @@ export * from "./patchAdminLanguageSettingsHeaders.ts";
 export * from "./permanentlyRemovedResponse.ts";
 export * from "./permanentParameter.ts";
 export * from "./replaceBookingConfigurationAccessHeaders.ts";
+export * from "./resetAllLanguagePreferencesHeaders.ts";
 export * from "./resourceAccessAssignmentDocument.ts";
 export * from "./resourceAccessCallerCapabilities.ts";
 export * from "./resourceAccessCallerDocument.ts";

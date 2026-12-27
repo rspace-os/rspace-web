@@ -147,6 +147,7 @@ function LanguageSettingsForm({
   // A 412 sticks until Reload fetches the current version; editing or discarding the stale draft must not clear it.
   const [stale, setStale] = useState(false);
   const [reloadFailed, setReloadFailed] = useState(false);
+  const reloadRef = useRef<HTMLButtonElement>(null);
   const [checkboxCells, setCheckboxCells] = useState<ReadonlyMap<string, HTMLElement>>(() => new Map());
   // Stable ref callback: a new one each render would detach and reattach every cell, setting state in a loop.
   const checkboxCell = useCallback((cell: HTMLElement) => {
@@ -182,7 +183,7 @@ function LanguageSettingsForm({
     valid: !stale,
     pending,
     saved: mutation.isSuccess && !dirty,
-    failed: stale || mutation.isError,
+    failed: mutation.isError,
     onDiscard: () => {
       reset(form, { initialInput: formValues(settings) });
       if (!stale) mutation.reset();
@@ -243,8 +244,9 @@ function LanguageSettingsForm({
         <Alert variant="destructive">
           <AlertDescription>{reloadFailed ? t("languages.loadFailed") : t("languages.conflict")}</AlertDescription>
           <AlertAction>
-            {/* Mounts exactly when a save answers 412, and takes focus from the save bar. */}
+            {/* Mounts exactly when a save or a reset answers 412, and takes focus from the save bar or the dialog. */}
             <Button
+              ref={reloadRef}
               type="button"
               variant="outline"
               size="sm"
@@ -292,7 +294,13 @@ function LanguageSettingsForm({
           <h3 id={tableHeadingId} className="text-sm font-medium">
             {t("languages.table.heading")}
           </h3>
-          <ResetLanguagesButton settings={settings} disabled={locked} dialogContainer={dialogContainer} />
+          <ResetLanguagesButton
+            settings={settings}
+            disabled={locked || stale}
+            dialogContainer={dialogContainer}
+            reloadRef={reloadRef}
+            onStale={() => setStale(true)}
+          />
         </div>
         {/* Each row's controls name their own column, so screen readers skip these labels; the count stays readable. */}
         <div className="flex items-center gap-3 border-b px-3 pb-1 text-xs text-muted-foreground">
