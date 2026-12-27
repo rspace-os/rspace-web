@@ -426,12 +426,7 @@ public class User extends AbstractUserOrGroupImpl
   @OneToMany(
       fetch = FetchType.LAZY,
       mappedBy = "user",
-      cascade = {
-        CascadeType.PERSIST,
-        CascadeType.REMOVE,
-        CascadeType.REFRESH,
-        CascadeType.DETACH
-      })
+      cascade = {CascadeType.PERSIST, CascadeType.REMOVE, CascadeType.REFRESH, CascadeType.DETACH})
   @JsonIgnore
   public Set<UserPreference> getUserPreferences() {
     return userPreferences;
