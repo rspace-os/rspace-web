@@ -1,4 +1,5 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
+import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import { islandRoot, languagesArea, setUpConfigPage } from "./fixtures/configPage";
 import { LanguagesSectionPage } from "./pageObjects/LanguagesSectionPage";
 
@@ -38,6 +39,25 @@ describe("Languages entry point", () => {
     await sectionPage.retry.click();
     await expect.element(sectionPage.heading).toBeVisible();
     await expect.element(sectionPage.alert).not.toBeInTheDocument();
+  });
+
+  test("shows the other sections again when the section cannot open, and opens on the next click", async () => {
+    const restoreConsole = silenceConsole(["error"], ["The Languages section failed to load"]);
+    const appendChild = vi.spyOn(ShadowRoot.prototype, "appendChild").mockImplementationOnce(() => {
+      throw new Error("The section cannot render");
+    });
+    try {
+      await sectionPage.open();
+      await expect.poll(() => appendChild.mock.calls.length).toBe(1);
+      await expect.poll(() => languagesArea().hasAttribute("hidden")).toBe(true);
+      expect(document.getElementById("mainArea")).not.toHaveAttribute("hidden");
+    } finally {
+      appendChild.mockRestore();
+      restoreConsole();
+    }
+
+    await sectionPage.open();
+    await expect.element(sectionPage.heading).toBeVisible();
   });
 
   test("survives a legacy section that answers after Languages opened", async () => {

@@ -33,17 +33,16 @@ function openLanguagesSection(): void {
 
   const section: NonNullable<LanguagesArea["languagesSection"]> = {};
   languagesArea.languagesSection = section;
-  void import("./LanguageSettingsIsland").then(
-    ({ renderLanguagesSection }) => {
+  void import("./LanguageSettingsIsland")
+    .then(({ renderLanguagesSection }) => {
       // Another section may have been chosen while the module loaded.
       if (languagesArea.languagesSection === section) section.unmount = renderLanguagesSection(shadowRoot);
-    },
-    (error: unknown) => {
+    })
+    .catch((error: unknown) => {
       console.error("The Languages section failed to load", error);
-      // Languages again tries once more.
-      if (languagesArea.languagesSection === section) languagesArea.languagesSection = undefined;
-    },
-  );
+      // Show #mainArea again, so the other sections still work; Languages again tries once more.
+      if (languagesArea.languagesSection === section) closeLanguagesSection();
+    });
 }
 
 /** Unmounts the section, discarding unsaved edits, and shows #mainArea again. */
