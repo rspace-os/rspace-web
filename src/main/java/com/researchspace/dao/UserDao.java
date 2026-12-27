@@ -73,6 +73,14 @@ public interface UserDao extends GenericDao<User, Long> {
   /** Atomically inserts or updates the unique preference and returns its persisted value. */
   UserPreference upsertPreference(User user, Preference preference, String value);
 
+  /**
+   * Sets every stored value of {@code preference} back to its default, and keeps the rows locked
+   * until commit. Entities already loaded in the session keep their old values.
+   *
+   * @return the usernames of the users whose value changed
+   */
+  List<String> resetPreferenceToDefault(Preference preference);
+
   /** The stored preference of the user with this username, if there is a row for it. */
   Optional<UserPreference> getPreferenceForUsername(String username, Preference preference);
 

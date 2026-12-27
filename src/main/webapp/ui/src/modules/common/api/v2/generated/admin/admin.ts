@@ -34,7 +34,7 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import type { BodyType, ErrorType } from "../../apiV2Fetch.ts";
-import { apiV2HeadersFetch } from "../../apiV2Fetch.ts";
+import { apiV2Fetch, apiV2HeadersFetch } from "../../apiV2Fetch.ts";
 import type {
   AdminLanguageSettings,
   AdminLanguageSettingsPatch,
@@ -416,6 +416,88 @@ export const usePatchAdminLanguageSettings = <
   const backupQueryClient = useQueryClient();
   return useMutation(
     getPatchAdminLanguageSettingsMutationOptions(queryClient ?? backupQueryClient, options),
+    queryClient,
+  );
+};
+export const getResetAllLanguagePreferencesUrl = () => {
+  return `/api/v2/admin/language-settings/user-choices`;
+};
+
+/**
+ * Clears the UI language every person chose, so everyone is back on Automatic. The language settings do not change, and people may choose again afterwards. Pages already open keep their language until they reload.
+ * @summary Reset everyone's language
+ */
+export const resetAllLanguagePreferences = async (options?: Parameters<typeof apiV2Fetch>[1]): Promise<void> => {
+  return apiV2Fetch<void>(getResetAllLanguagePreferencesUrl(), {
+    operationId: "resetAllLanguagePreferences",
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getResetAllLanguagePreferencesMutationKey = () => ["resetAllLanguagePreferences"] as const;
+
+export const getResetAllLanguagePreferencesMutationOptions = <
+  TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse>,
+  TContext = unknown,
+>(
+  queryClient: QueryClient,
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof resetAllLanguagePreferences>>, TError, void, TContext>;
+    skipInvalidation?: boolean;
+    request?: SecondParameter<typeof apiV2Fetch>;
+  },
+): UseMutationOptions<Awaited<ReturnType<typeof resetAllLanguagePreferences>>, TError, void, TContext> => {
+  const mutationKey = getResetAllLanguagePreferencesMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof resetAllLanguagePreferences>>, void> = () => {
+    return resetAllLanguagePreferences(requestOptions);
+  };
+
+  const onSuccess = (
+    data: Awaited<ReturnType<typeof resetAllLanguagePreferences>>,
+    variables: void,
+    onMutateResult: TContext,
+    context: MutationFunctionContext,
+  ) => {
+    if (!options?.skipInvalidation) {
+      queryClient.invalidateQueries({ queryKey: getGetMyLanguagePreferenceQueryKey() });
+    }
+    mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
+  };
+
+  return { ...mutationOptions, mutationFn, onSuccess };
+};
+
+export type ResetAllLanguagePreferencesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resetAllLanguagePreferences>>
+>;
+
+export type ResetAllLanguagePreferencesMutationError = ErrorType<UnauthenticatedResponse | ForbiddenResponse>;
+
+/**
+ * Clears the UI language every person chose, so everyone is back on Automatic. The language settings do not change, and people may choose again afterwards. Pages already open keep their language until they reload.
+ * @summary Reset everyone's language
+ */
+export const useResetAllLanguagePreferences = <
+  TError = ErrorType<UnauthenticatedResponse | ForbiddenResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof resetAllLanguagePreferences>>, TError, void, TContext>;
+    skipInvalidation?: boolean;
+    request?: SecondParameter<typeof apiV2Fetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof resetAllLanguagePreferences>>, TError, void, TContext> => {
+  const backupQueryClient = useQueryClient();
+  return useMutation(
+    getResetAllLanguagePreferencesMutationOptions(queryClient ?? backupQueryClient, options),
     queryClient,
   );
 };

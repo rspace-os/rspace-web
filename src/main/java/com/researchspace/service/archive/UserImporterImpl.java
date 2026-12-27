@@ -90,6 +90,13 @@ public class UserImporterImpl implements UserImporter {
             "There are insufficient license seats to import all the new users listed in this"
                 + " import");
       }
+      // reading the XML does not validate preference values, and an archive can be edited
+      archiveUser
+          .getUserPreferences()
+          .removeIf(
+              preference ->
+                  preference.getPreference() == null
+                      || !preference.getPreference().isValid(preference.getValue()));
       User savedUser = userMgr.saveNewUser(archiveUser);
       // initialise folders
       contentInitializer.init(archiveUser.getId());

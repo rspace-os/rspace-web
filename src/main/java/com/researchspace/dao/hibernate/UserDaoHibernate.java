@@ -6,6 +6,7 @@ import static java.util.stream.Collectors.toSet;
 
 import com.blazebit.persistence.CriteriaBuilderFactory;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.google.common.collect.Lists;
 import com.researchspace.Constants;
 import com.researchspace.core.util.DateUtil;
 import com.researchspace.core.util.ISearchResults;
@@ -100,6 +101,7 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
   private static final String LAST_LOGIN = "lastLogin";
   private static final String TAGS = "tagsJsonString";
   private static final String LOCK_KEY_COLLATION = "utf8mb4_unicode_ci";
+  private static final int RESET_BATCH_SIZE = 1000;
 
   private volatile boolean collationChecked;
 
@@ -140,6 +142,39 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
     session.refresh(stored);
     user.setPreference(stored);
     return stored;
+  }
+
+  @Override
+  public List<String> resetPreferenceToDefault(Preference preference) {
+    Session session = getSession();
+    session.flush();
+    // Lock the rows before changing them, so the usernames returned are exactly the rows changed.
+    // The lookup leaves out User, whose rows a join would lock as well.
+    List<Object[]> rows =
+        session
+            .createNativeQuery(
+                "SELECT id, user_id FROM UserPreference WHERE preference = :preference AND value <>"
+                    + " :defaultValue FOR UPDATE",
+                Object[].class)
+            .setParameter("preference", preference.ordinal())
+            .setParameter("defaultValue", preference.getDefaultValue())
+            .getResultList();
+    List<String> usernames = new ArrayList<>();
+    for (List<Object[]> batch : Lists.partition(rows, RESET_BATCH_SIZE)) {
+      session
+          .createMutationQuery("update UserPreference set value = :value where id in (:ids)")
+          .setParameter("value", preference.getDefaultValue())
+          .setParameterList(
+              "ids", batch.stream().map(row -> ((Number) row[0]).longValue()).toList())
+          .executeUpdate();
+      usernames.addAll(
+          session
+              .createQuery("select u.username from User u where u.id in (:ids)", String.class)
+              .setParameterList(
+                  "ids", batch.stream().map(row -> ((Number) row[1]).longValue()).toList())
+              .getResultList());
+    }
+    return usernames;
   }
 
   @Override

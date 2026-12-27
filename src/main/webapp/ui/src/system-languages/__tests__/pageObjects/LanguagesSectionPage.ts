@@ -11,7 +11,7 @@ export class LanguagesSectionPage {
   }
 
   get heading(): Locator {
-    return page.getByRole("heading", { name: "Languages", exact: true });
+    return page.getByRole("heading", { name: "Languages", level: 2, exact: true });
   }
 
   /** The page's save bar's Save button, which is hidden while nothing has changed. */
@@ -21,22 +21,6 @@ export class LanguagesSectionPage {
 
   get discard(): Locator {
     return page.getByRole("button", { name: "Discard", exact: true });
-  }
-
-  get search(): Locator {
-    return page.getByRole("combobox", { name: "Search settings" });
-  }
-
-  /** A search result, named by its setting's label. */
-  searchResult(label: string): Locator {
-    return page.getByRole("option", { name: new RegExp(`^${label}`) });
-  }
-
-  /** A button in the section menu. */
-  sectionLink(title: string): Locator {
-    return page
-      .getByRole("navigation", { name: "Settings sections" })
-      .getByRole("button", { name: new RegExp(`^${title}`) });
   }
 
   get reload(): Locator {
@@ -59,8 +43,28 @@ export class LanguagesSectionPage {
     return page.getByRole("status").filter({ hasText: "Your changes could not be saved" });
   }
 
+  get resetLanguages(): Locator {
+    return page.getByRole("button", { name: "Reset everyone's language", exact: true });
+  }
+
+  get resetDialog(): Locator {
+    return page.getByRole("alertdialog", { name: "Reset everyone's language?", exact: true });
+  }
+
+  get confirmReset(): Locator {
+    return this.resetDialog.getByRole("button", { name: "Reset languages", exact: true });
+  }
+
+  get cancelReset(): Locator {
+    return this.resetDialog.getByRole("button", { name: "Cancel", exact: true });
+  }
+
+  get resetStatus(): Locator {
+    return page.getByRole("status").filter({ hasText: "Everyone's language has been reset." });
+  }
+
   get tableRegion(): Locator {
-    return page.getByRole("region", { name: "Enabled Languages" });
+    return page.getByRole("region", { name: "Languages", exact: true });
   }
 
   get enabledCount(): Locator {

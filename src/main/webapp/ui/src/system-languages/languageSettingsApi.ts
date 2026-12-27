@@ -1,4 +1,4 @@
-import { ApiV2UnexpectedResponseError } from "@/modules/common/api/v2/ApiV2ProblemError";
+import { ApiV2Error, ApiV2UnexpectedResponseError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   type getAdminLanguageSettings,
   getGetAdminLanguageSettingsSuspenseQueryOptions,
@@ -6,6 +6,7 @@ import {
 } from "@/modules/common/api/v2/generated/admin/admin";
 import type { AdminLanguageSettings } from "@/modules/common/api/v2/generated/models/adminLanguageSettings";
 import type { AdminLanguageSettingsPatch } from "@/modules/common/api/v2/generated/models/adminLanguageSettingsPatch";
+import { ApiV2IdentityChangedError } from "@/modules/common/api/v2/tokenProvider";
 import { retryUnlessClientError } from "@/modules/common/queries/queryRetry";
 
 export type LanguageSettings = AdminLanguageSettings & { etag: string };
@@ -40,4 +41,10 @@ export async function saveLanguageSettings(
 ): Promise<{ response: LanguageSettingsResponse; settings: LanguageSettings }> {
   const response = await patchAdminLanguageSettings(draft, { "If-Match": expectedEtag });
   return { response, settings: withEtag(response) };
+}
+
+/** API v2 failures carry translated messages; anything else gets a generic one. */
+export function failureMessage(error: Error, genericMessage: string): string {
+  if (error instanceof ApiV2Error || error instanceof ApiV2IdentityChangedError) return error.message;
+  return genericMessage;
 }

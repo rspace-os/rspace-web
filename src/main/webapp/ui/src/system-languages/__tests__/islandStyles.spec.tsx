@@ -23,7 +23,7 @@ describe("Languages island styles", () => {
     // rem sizing follows the document root, which Bootstrap 3 leaves at 16px here.
     expect(getComputedStyle(document.documentElement).fontSize).toBe("16px");
     // A row is at least 2.75rem tall.
-    const englishRow = sectionPage.enabled("English (United States)").element().closest("[data-setting]");
+    const englishRow = sectionPage.enabled("English (United States)").element().closest("div");
     expect(englishRow?.getBoundingClientRect().height).toBe(44);
 
     // Out of the island: no preflight reaches the page, and the document gains only @property and @font-face.

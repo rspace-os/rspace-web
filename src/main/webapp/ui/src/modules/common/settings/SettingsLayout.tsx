@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Separator } from "@/modules/common/ui/separator";
+import { cn } from "@/modules/common/utils/cn";
 import { SettingsSaveBar } from "./SettingsSaveBar";
 import { SettingsSearch } from "./SettingsSearch";
 import { type RegisterDraft, type SettingsDraft, SettingsDraftsContext } from "./settingsDrafts";
@@ -15,18 +16,21 @@ import { useSettingsJump } from "./useSettingsJump";
  * - mark the block around each setting's label and control with `data-setting={id}`;
  * - call `useSettingsDraft` in the component that owns each form.
  *
+ * A page short enough to need no search or menu leaves out `sections` and `entries`, and gets only the save bar.
+ *
  * It needs no router and renders inside a shadow root as well as the app. A sticky page header is cleared through
  * `--app-header-height`.
  */
 export function SettingsLayout({
-  sections,
-  entries,
+  sections = [],
+  entries = [],
   children,
 }: {
-  sections: readonly SettingsSection[];
-  entries: readonly SettingsEntry[];
+  sections?: readonly SettingsSection[];
+  entries?: readonly SettingsEntry[];
   children: ReactNode;
 }) {
+  const hasSidebar = sections.length > 0;
   const content = useRef<HTMLDivElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const lastControl = useRef<HTMLElement>(null);
@@ -57,17 +61,28 @@ export function SettingsLayout({
 
   return (
     <div className="@container/settings">
-      <div className="grid gap-x-8 gap-y-4 [--settings-top:calc(var(--app-header-height,0px)+7rem)] @3xl/settings:grid-cols-[15rem_auto_minmax(0,1fr)] @3xl/settings:[--settings-top:calc(var(--app-header-height,0px)+1.5rem)]">
-        <div className="sticky top-[var(--app-header-height,0px)] z-20 min-w-0 space-y-2 bg-background py-2 @3xl/settings:top-(--settings-top) @3xl/settings:space-y-3 @3xl/settings:self-start @3xl/settings:py-0">
-          <SettingsSearch entries={entries} sections={sections} isBlocked={isBlocked} onChoose={goToEntry} />
-          <SectionMenu
-            sections={sections}
-            active={active}
-            changed={new Set(draftList.flatMap((draft) => draft.changedSections))}
-            onChoose={goToSection}
-          />
-        </div>
-        <Separator orientation="vertical" className="hidden w-px self-stretch @3xl/settings:block" />
+      <div
+        className={cn(
+          "grid gap-x-8 gap-y-4",
+          hasSidebar
+            ? "[--settings-top:calc(var(--app-header-height,0px)+7rem)] @3xl/settings:grid-cols-[15rem_auto_minmax(0,1fr)] @3xl/settings:[--settings-top:calc(var(--app-header-height,0px)+1.5rem)]"
+            : "[--settings-top:calc(var(--app-header-height,0px)+1.5rem)]",
+        )}
+      >
+        {hasSidebar ? (
+          <>
+            <div className="sticky top-[var(--app-header-height,0px)] z-20 min-w-0 space-y-2 bg-background py-2 @3xl/settings:top-(--settings-top) @3xl/settings:space-y-3 @3xl/settings:self-start @3xl/settings:py-0">
+              <SettingsSearch entries={entries} sections={sections} isBlocked={isBlocked} onChoose={goToEntry} />
+              <SectionMenu
+                sections={sections}
+                active={active}
+                changed={new Set(draftList.flatMap((draft) => draft.changedSections))}
+                onChoose={goToSection}
+              />
+            </div>
+            <Separator orientation="vertical" className="hidden w-px self-stretch @3xl/settings:block" />
+          </>
+        ) : null}
         <div
           ref={content}
           // The scroll margins keep headings and focused controls clear of the sticky menu and the save bar.

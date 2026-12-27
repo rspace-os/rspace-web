@@ -10,4 +10,8 @@ export const languageInvalidationRules: readonly CrossResourceInvalidationRule[]
     onMutations: ["patchAdminLanguageSettings"],
     invalidates: [{ query: "getAdminLanguageSettings" }, { query: "getMyLanguagePreference" }],
   },
+  {
+    onMutations: ["resetAllLanguagePreferences"],
+    invalidates: [{ query: "getMyLanguagePreference" }],
+  },
 ];

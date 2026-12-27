@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { Locator } from "vitest/browser";
 import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
-import { islandRoot, setUpConfigPage } from "./fixtures/configPage";
+import { setUpConfigPage } from "./fixtures/configPage";
 import { LanguagesSectionPage } from "./pageObjects/LanguagesSectionPage";
 
 const sectionPage = new LanguagesSectionPage();
@@ -12,8 +12,6 @@ const FRENCH = "Français (France) French (France)";
 const GERMAN = "Deutsch (Deutschland) German (Germany)";
 // document.activeElement is the shadow host, so toHaveFocus cannot see into the island.
 const hasFocus = (locator: Locator) => locator.element().matches(":focus");
-/** The focused element inside the island. */
-const focusedInIsland = () => (islandRoot().getRootNode() as ShadowRoot).activeElement;
 
 describe("Languages section", () => {
   test("scrolls every shipped language within the table", async () => {
@@ -153,33 +151,61 @@ describe("Languages section", () => {
     expect(configPage.settings.patches).toEqual([]);
   });
 
-  describe("search", () => {
-    test("finds a language by its English name and jumps to its row in the scrolling table", async () => {
+  describe("resetting everyone's language", () => {
+    test("asks first, then resets without touching the unsaved draft", async () => {
       await sectionPage.open();
-      await sectionPage.search.fill("welsh");
-      await sectionPage.searchResult("Cymraeg Welsh").click();
-      await expect.poll(() => hasFocus(sectionPage.enabled("Cymraeg Welsh"))).toBe(true);
-      const region = sectionPage.tableRegion.element().getBoundingClientRect();
+      await sectionPage.enabled(GERMAN).click();
+      await sectionPage.resetLanguages.click();
       await expect
-        .poll(() => {
-          const row = sectionPage.enabled("Cymraeg Welsh").element().getBoundingClientRect();
-          return row.top >= region.top && row.bottom <= region.bottom;
-        })
-        .toBe(true);
-      await expect.element(sectionPage.enabled("Cymraeg Welsh")).toBeInViewport();
+        .element(sectionPage.resetDialog)
+        .toHaveAccessibleDescription(
+          "This replaces the language each person chose, including yours, with the default, Français (France), and cannot be undone. They can choose again afterwards.",
+        );
+      // The dialog renders inside the island, where its styles are.
+      const dialog = sectionPage.resetDialog.element();
+      expect(getComputedStyle(dialog).position).toBe("fixed");
+      await Promise.all(dialog.getAnimations().map((animation) => animation.finished));
+      // Only the dialog: axe does not see that a modal in a shadow root keeps focus out of the hidden page behind it.
+      await expectNoAxeViolations(dialog);
+
+      await sectionPage.cancelReset.click();
+      await expect.element(sectionPage.resetDialog).not.toBeInTheDocument();
+      await expect.poll(() => hasFocus(sectionPage.resetLanguages)).toBe(true);
+      expect(configPage.settings.resets).toBe(0);
+
+      await sectionPage.resetLanguages.click();
+      await sectionPage.confirmReset.click();
+      await expect.element(sectionPage.resetDialog).not.toBeInTheDocument();
+      await expect.element(sectionPage.resetStatus).toBeVisible();
+      expect(configPage.settings.resets).toBe(1);
+      expect(configPage.settings.patches).toEqual([]);
+      await expect.element(sectionPage.enabled(GERMAN)).toBeChecked();
+      await expect.element(sectionPage.save).toBeEnabled();
     });
 
-    test("finds the default language and focuses its radio", async () => {
+    test("reports a failure in the dialog and can be tried again", async () => {
       await sectionPage.open();
-      await sectionPage.search.fill("default language");
-      await sectionPage.searchResult("Default language").click();
-      await expect.poll(() => hasFocus(sectionPage.defaultRadio(FRENCH))).toBe(true);
+      const restoreResets = configPage.settings.failResets();
+      await sectionPage.resetLanguages.click();
+      await sectionPage.confirmReset.click();
+      await expect.element(sectionPage.resetDialog.getByRole("alert")).toBeVisible();
+      await expect.element(sectionPage.resetStatus).not.toBeInTheDocument();
+
+      restoreResets();
+      await sectionPage.confirmReset.click();
+      await expect.element(sectionPage.resetStatus).toBeVisible();
     });
 
-    test("moves to a section from the section menu", async () => {
+    test.each([
+      ["browser", /^This clears .* People will see their browser's language if it is enabled, otherwise Français/],
+      ["everyone", /^Everyone already sees the default, Français \(France\)\./],
+    ] as const)("explains the outcome once %s is saved", async (audience, description) => {
       await sectionPage.open();
-      await sectionPage.sectionLink("Enabled Languages").click();
-      await expect.element(sectionPage.sectionLink("Enabled Languages")).toHaveAttribute("aria-current", "location");
+      await sectionPage.audience(audience).click();
+      await sectionPage.saveChanges();
+      await expect.element(sectionPage.save).toHaveAccessibleName("Saved");
+      await sectionPage.resetLanguages.click();
+      await expect.element(sectionPage.resetDialog).toHaveAccessibleDescription(description);
     });
   });
 
@@ -190,7 +216,8 @@ describe("Languages section", () => {
       await sectionPage.audience("everyone").click();
       configPage.settings.changeElsewhere({ enabled: ["en-US", "fr-FR", "de-DE"] });
       await sectionPage.saveChanges();
-      await expect.poll(() => hasFocus(sectionPage.reload)).toBe(true);
+      // Redrawing all 65 rows after the refused save can take Firefox longer than the default second.
+      await expect.poll(() => hasFocus(sectionPage.reload), { timeout: 5000 }).toBe(true);
     }
 
     test("reports it, moves focus to Reload, then to the heading after reloading", async () => {
@@ -219,17 +246,15 @@ describe("Languages section", () => {
       await saveOverConcurrentChange();
       const releaseReads = configPage.settings.holdReads();
       await sectionPage.press("Space");
-      // Back to the section menu, which stays put while the draft reloads.
+      // Back out of the island, to the page's own Languages button.
       await sectionPage.press("Shift+Tab");
-      expect(hasFocus(sectionPage.sectionLink("Enabled Languages"))).toBe(true);
-      const moved = focusedInIsland();
+      await expect.element(sectionPage.languagesButton).toHaveFocus();
 
       releaseReads();
       // Focus is decided before the reloaded draft renders.
       await expect.element(sectionPage.enabled(GERMAN)).toBeChecked();
       await expect.element(sectionPage.reload).not.toBeInTheDocument();
-      expect(focusedInIsland()).toBe(moved);
-      expect(hasFocus(sectionPage.heading)).toBe(false);
+      await expect.element(sectionPage.languagesButton).toHaveFocus();
     });
 
     test("locks the draft until the reload arrives", async () => {

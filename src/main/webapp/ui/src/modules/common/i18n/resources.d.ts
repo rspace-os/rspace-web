@@ -12796,6 +12796,16 @@ export default interface Resources {
       "conflict": "Another system administrator changed these settings. Reload to see their changes, then make yours again.",
       "loadFailed": "The language settings could not be loaded.",
       "reload": "Reload",
+      "reset": {
+        "button": "Reset everyone's language",
+        "confirm": "Reset languages",
+        "descriptionBrowser": "This clears the language each person chose, including yours, and cannot be undone. People will see their browser's language if it is enabled, otherwise {language}. They can choose again afterwards.",
+        "descriptionDefault": "This replaces the language each person chose, including yours, with the default, {language}, and cannot be undone. They can choose again afterwards.",
+        "descriptionEveryone": "Everyone already sees the default, {language}. This also clears the language each person chose earlier, so it does not come back if you let people choose again. This cannot be undone.",
+        "done": "Everyone's language has been reset.",
+        "failed": "The languages could not be reset.",
+        "title": "Reset everyone's language?"
+      },
       "saveFailed": "The language settings could not be saved.",
       "table": {
         "alwaysEnabled": "Always enabled",
@@ -12806,7 +12816,7 @@ export default interface Resources {
         "enabledCount": "{enabled} of {total} enabled",
         "enabledFor": "Enabled, {language}",
         "enabledWhileDefault": "Enabled while it is the default",
-        "heading": "Enabled Languages",
+        "heading": "Languages",
         "languageColumn": "Language"
       },
       "title": "Languages"

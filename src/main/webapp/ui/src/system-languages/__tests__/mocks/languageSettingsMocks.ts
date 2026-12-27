@@ -102,6 +102,8 @@ export function languageSettingsServer(initial: Omit<StoredSettings, "version">)
   // While set, every read waits for it.
   let heldReads: Promise<void> | undefined;
   let failingReads = false;
+  let failingResets = false;
+  let resets = 0;
   const etag = () => `"v${state.version}"`;
   const body = (): AdminLanguageSettings => ({
     languages: shippedLanguages().map((language) => ({ ...language, enabled: state.enabled.includes(language.tag) })),
@@ -130,10 +132,26 @@ export function languageSettingsServer(initial: Omit<StoredSettings, "version">)
       state.version++;
       return HttpResponse.json(body(), { headers: { ETag: etag() } });
     }),
+    http.delete("/api/v2/admin/language-settings/user-choices", () => {
+      if (failingResets) return problem(403, "Sysadmin access is required", "errors.api.v2.forbidden");
+      resets++;
+      return new HttpResponse(null, { status: 204 });
+    }),
   ];
   return {
     handlers,
     patches,
+    /** How many times everyone's language was reset. */
+    get resets() {
+      return resets;
+    },
+    /** Fails every reset with a 403 until the returned function restores them. */
+    failResets(): () => void {
+      failingResets = true;
+      return () => {
+        failingResets = false;
+      };
+    },
     /** Another system administrator saves in the meantime. */
     changeElsewhere(change: Partial<Omit<StoredSettings, "version">>) {
       Object.assign(state, change);

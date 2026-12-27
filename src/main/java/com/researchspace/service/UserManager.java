@@ -345,6 +345,16 @@ public interface UserManager extends GenericManager<User, Long> {
   UserPreference setPreference(Preference preference, String value, String subject);
 
   /**
+   * Clears the UI language every user chose, so that everyone is back on Automatic. Users can
+   * choose a language again afterwards.
+   *
+   * @param subject the sysadmin making the change
+   * @return how many users had chosen a language
+   * @throws org.apache.shiro.authz.AuthorizationException when {@code subject} is not a sysadmin
+   */
+  int resetLanguageChoices(User subject);
+
+  /**
    * Variant of getUserByUsername that does not return User from Session. In general usage, use
    * getUserByUsername(). This method is or specifi cases when a Session is not available
    *
