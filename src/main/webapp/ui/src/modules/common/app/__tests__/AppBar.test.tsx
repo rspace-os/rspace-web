@@ -276,7 +276,8 @@ describe("AccountMenu", () => {
       "/public/publishedView/publishedDocuments",
     );
     expect(screen.getByRole("menuitem", { name: "common:appBar.release" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "common:appBar.brandingAlt" })).toHaveAttribute("src", "/public/banner");
+    // The app bar already names the banner, so the copy in the menu is decorative.
+    expect(screen.getByRole("menu").querySelector('img[src="/public/banner"]')).toHaveAttribute("alt", "");
   });
 
   it("clears canonical authentication state when releasing an operated-as session", async () => {
