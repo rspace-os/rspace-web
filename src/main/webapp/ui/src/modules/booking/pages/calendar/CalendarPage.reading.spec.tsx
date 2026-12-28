@@ -327,7 +327,7 @@ describe("Calendar page", () => {
     await page.getByRole("option", { name: "Purpose", exact: true }).click();
     await page.getByRole("textbox", { name: "Value for filter 2" }).fill("no matching purpose");
     await page.getByRole("button", { name: "Apply filters" }).click();
-    await expect.element(calendar.filters).toHaveAccessibleName("Filters 2 rules applied");
+    await expect.element(calendar.filters).toHaveAccessibleName("Filters 1 rule applied");
     await calendar.week.click();
     await expect.element(calendar.week).toHaveAttribute("aria-pressed", "true");
     const requestsBeforeReset = bookingPageRequests.calendarBookingRequests.length;

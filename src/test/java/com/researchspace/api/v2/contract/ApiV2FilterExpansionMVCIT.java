@@ -256,6 +256,7 @@ public class ApiV2FilterExpansionMVCIT {
                     .header("apiKey", ownerKey)
                     .param("where", where)
                     .param("limit", "100")
+                    .param("totals", "true")
                     .param("fields[booking-configurations]", "id"))
             .andReturn();
     assertEquals(
@@ -292,6 +293,7 @@ public class ApiV2FilterExpansionMVCIT {
                     .param("where", where)
                     .param("limit", "1")
                     .param("page", Integer.toString(page))
+                    .param("totals", "true")
                     .param("fields[booking-configurations]", "id"))
             .andReturn();
     assertEquals(
