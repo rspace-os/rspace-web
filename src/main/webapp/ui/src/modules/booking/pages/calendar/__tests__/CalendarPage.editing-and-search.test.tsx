@@ -1,5 +1,5 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { getSearchCalendarEventsQueryKey } from "@/modules/common/api/v2/generated/booking-calendar/booking-calendar";
+import { getListBookingsQueryKey } from "@/modules/common/api/v2/generated/bookings/bookings";
 import type { ListBookings200 } from "@/modules/common/api/v2/generated/models/listBookings200";
 import { getGetMyBookingPreferencesQueryKey } from "@/modules/common/api/v2/generated/users/users";
 import "@/__tests__/__mocks__/matchMedia";
@@ -12,7 +12,6 @@ import { oauthTokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import type { ApiV2Problem } from "@/modules/common/api/v2/generated/models/apiV2Problem";
-import type { BookingCalendarEventsPage } from "@/modules/common/api/v2/generated/models/bookingCalendarEventsPage";
 
 import {
   bookableItemFixtures,
@@ -230,10 +229,10 @@ describe("CalendarPage", () => {
       );
       expect(
         queryClient
-          .getQueriesData<BookingCalendarEventsPage>({
-            queryKey: getSearchCalendarEventsQueryKey(),
+          .getQueriesData<BookingListDocument[]>({
+            queryKey: getListBookingsQueryKey(),
           })
-          .map(([, response]) => response?.docs),
+          .map(([, events]) => events),
       ).toContainEqual([expect.objectContaining({ version: 1, start: updated.start, end: updated.end })]);
       expect(within(card).getByRole("textbox", { name: "Purpose" })).toHaveValue("Keep my calendar draft");
       expect(within(card).getByLabelText("Start time")).toHaveValue(originalTime);
