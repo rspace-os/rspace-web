@@ -354,7 +354,7 @@ describe("AvailabilityBar", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog");
-    const disclosure = within(dialog).getByLabelText("Show details for Confocal microscope, 09:00–10:00");
+    const disclosure = within(dialog).getByLabelText("Show details for Booking, 09:00–10:00");
     await user.click(disclosure);
 
     expect(within(dialog).getByRole("link", { name: "Open inventory record IN123" })).toBeVisible();

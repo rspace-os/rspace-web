@@ -101,7 +101,7 @@ function BookingSourceAccordion({
       <details name={accordionName} className="group">
         <summary
           aria-label={t("dayTimeline.event.showDetails", {
-            title: maintenance ? t("bookings.maintenanceLabel") : item.name,
+            title: maintenance ? t("bookings.maintenanceLabel") : t("availabilityBar.slice.sources.booking"),
             period,
           })}
           className="flex min-w-0 cursor-pointer list-none items-center gap-2 px-2 py-1.5 outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden"
@@ -123,7 +123,7 @@ function BookingSourceAccordion({
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-medium">
               {maintenance ? t("bookings.maintenanceLabel") : t("availabilityBar.slice.sources.booking")}
-            </span>
+            </span>{" "}
             <span className="block text-[11px] text-muted-foreground">{period}</span>
           </span>
           <ChevronRightIcon

@@ -1,6 +1,6 @@
 import "@/modules/common/styles/index.css";
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import { DayTimeline } from "./DayTimeline";
@@ -10,6 +10,8 @@ import { DayTimelinePage } from "./pageObjects/DayTimelinePage";
 
 const timeline = new DayTimelinePage();
 
+// Scroller containment is the desktop layout; mobile uses a viewport-wide bottom sheet.
+beforeEach(async () => page.viewport(1280, 900));
 afterEach(cleanup);
 
 function bounds(locator: ReturnType<DayTimelinePage["popup"]>) {

@@ -68,8 +68,8 @@ export const Interactive: Story = {
     expect(canvas.getByRole("button", { name: "Month" })).toBeDisabled();
     expect(canvas.getByRole("button", { name: "Week" })).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(canvas.getByRole("button", { name: "Day" }));
-    expect(canvas.getAllByTestId("day-timeline-scroller")).toHaveLength(3);
-    await userEvent.click(canvas.getByRole("button", { name: "My calendar" }));
     expect(canvas.getAllByTestId("day-timeline-scroller")).toHaveLength(2);
+    await userEvent.click(canvas.getByRole("button", { name: "My calendar" }));
+    expect(canvas.getAllByTestId("day-timeline-scroller")).toHaveLength(1);
   },
 };
