@@ -424,7 +424,7 @@ describe("AvailabilityBar", () => {
       );
       const dialog = await screen.findByRole("dialog");
       const disclosure = within(dialog).getByLabelText(
-        `Show details for ${kind === "BOOKING" ? "Confocal microscope" : "Maintenance"}, 09:00–10:00`,
+        `Show details for ${kind === "BOOKING" ? "Booked by Ada Lovelace" : "Maintenance"}, 09:00–10:00`,
       );
       expect(within(dialog).getByText(kind === "BOOKING" ? "Booked by Ada Lovelace" : "Maintenance")).toBeVisible();
       await user.click(disclosure);

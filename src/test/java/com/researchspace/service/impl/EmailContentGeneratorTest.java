@@ -238,7 +238,10 @@ class EmailContentGeneratorTest {
       content = communicationContent().generate(notification);
     }
     String header =
-        content.htmlContent().split("https://rspace.example/booking/calendar/bookings/42", 2)[0];
+        content
+            .htmlContent()
+            .split("https://rspace.example/booking/calendar/bookings/42", 2)[0]
+            .replace('\u202f', ' ');
     assertThat(header)
         .contains(
             "href=\"https://rspace.example/userform?userId=7\"",
