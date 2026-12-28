@@ -2,6 +2,7 @@ package com.researchspace.dao.query;
 
 import com.researchspace.inventory.model.ApiV2InstrumentResource;
 import com.researchspace.inventory.model.InventorySharingReadFilters;
+import com.researchspace.model.User;
 import com.researchspace.model.collection.CollectionDescription;
 import com.researchspace.model.collection.CollectionQueryException;
 import com.researchspace.model.collection.FilterExpression;
@@ -166,6 +167,19 @@ final class RsqlExpressionCompiler {
     FilterSelector<?> selector = description.findFilterSelector(comparison.field()).orElse(null);
     if (selector == null) {
       return relationships.compileRelationshipField(comparison, state);
+    }
+    if (selector instanceof FilterSelector.Alias<?> shorthand) {
+      Object predicate =
+          shorthand
+              .predicate()
+              .create(
+                  (User) comparison.values().get(0),
+                  alias + "." + shorthand.destination(),
+                  state.targets);
+      if (!(predicate instanceof RsqlCollectionQuery.Predicate compiled)) {
+        throw new IllegalStateException("Alias " + shorthand.name() + " built no query predicate");
+      }
+      return state.merge(compiled);
     }
     Operator operator = comparison.operator();
     if (!selector.operators().contains(operator)) {
