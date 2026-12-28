@@ -80,6 +80,13 @@ export class CalendarAvailabilityPage {
     );
   }
 
+  /** A same-day range as the slice details title writes it, sharing AM/PM; whitespace is plain, as text matchers read it. */
+  clockRange(startHour: number, endHour: number): string {
+    return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })
+      .formatRange(Date.UTC(2026, 7, 17, startHour), Date.UTC(2026, 7, 17, endHour))
+      .replace(/\s+/g, " ");
+  }
+
   /** A slice period from `startHour` to `endHour`, matched loosely around the date and clock-change wording. */
   periodPattern(startHour: number, endHour: number): string {
     return `.*${this.clock(startHour, { timeStyle: "short" })}.*${this.clock(endHour, { timeStyle: "short" })}.*`;

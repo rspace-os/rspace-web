@@ -302,8 +302,7 @@ describe("the Calendar Availability layout", () => {
     await expect.poll(() => pageObj.availabilityBookingRows.all().length).toBe(11);
     await expect.poll(() => pageObj.availabilityDetailsIsScrollable()).toBe(true);
     expect(pageObj.availabilityDetailsBorderWidth()).toBe("0px");
-    await expect.element(pageObj.availabilityDetails).toMatchTextContent(pageObj.clock(12));
-    await expect.element(pageObj.availabilityDetails).toMatchTextContent(pageObj.clock(14));
+    await expect.element(pageObj.availabilityDetails).toMatchTextContent(pageObj.clockRange(12, 14));
     await expect.element(pageObj.availabilityDetails).not.toMatchTextContent("UTC");
     await expect.element(pageObj.availabilityDetails.getByText("Booked", { exact: true })).not.toBeInTheDocument();
     await pageObj.availabilityDetails.getByLabelText("Show details for Booked by", { exact: false }).first().click();
