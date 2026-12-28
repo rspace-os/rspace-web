@@ -1,0 +1,22 @@
+// Kept free of app imports so end-to-end specs, which run outside a page, can use it.
+export const BOOKING_READ_FIELDS = [
+  "id",
+  "version",
+  "target",
+  "location",
+  "canViewConfiguration",
+  "timezone",
+  "start",
+  "end",
+  "state",
+  "kind",
+  "purpose",
+  "cancellationReason",
+  "bookedBy",
+  "createdBy",
+  "privacy",
+  "canEdit",
+  "canCancel",
+  "createdAt",
+  "updatedAt",
+] as const;

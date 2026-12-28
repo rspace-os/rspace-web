@@ -20,6 +20,7 @@ import type { BookingsRead } from "@/modules/common/api/v2/generated/models/book
 import type { BookingsUpdate } from "@/modules/common/api/v2/generated/models/bookingsUpdate";
 import type { InstrumentsRead } from "@/modules/common/api/v2/generated/models/instrumentsRead";
 import { requireBookingValue as required } from "./bookingMapping";
+import { BOOKING_READ_FIELDS } from "./bookingReadFields";
 
 export class BookingUnavailableError extends Error {}
 
@@ -65,27 +66,7 @@ export function mapBookingTarget(target: BookingsRead["target"]) {
   return { ...reference, relationTo: "instruments" as const, globalId: reference.globalId, value };
 }
 
-export const BOOKING_READ_FIELDS = [
-  "id",
-  "version",
-  "target",
-  "location",
-  "canViewConfiguration",
-  "timezone",
-  "start",
-  "end",
-  "state",
-  "kind",
-  "purpose",
-  "cancellationReason",
-  "bookedBy",
-  "createdBy",
-  "privacy",
-  "canEdit",
-  "canCancel",
-  "createdAt",
-  "updatedAt",
-] as const;
+export { BOOKING_READ_FIELDS };
 /** A booking read with `BOOKING_READ_FIELDS`, or a mutation response, after `assertApiV2Selected`. */
 export type SelectedBooking = ApiV2Selected<"bookings", typeof BOOKING_READ_FIELDS>;
 /**
