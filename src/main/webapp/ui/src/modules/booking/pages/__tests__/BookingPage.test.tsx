@@ -16,6 +16,7 @@ import { Suspense } from "react";
 import { describe, expect, it } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { currentUser as currentUserFixture } from "@/__tests__/helpers/currentUserFixture";
+import { setupRealAppI18n } from "@/__tests__/helpers/realI18n";
 import { v2ListEnvelope } from "@/__tests__/helpers/v2ListEnvelope";
 import { server } from "@/__tests__/mswServer";
 import { DEFAULT_SCHEDULING_SETTINGS } from "@/modules/booking/configuration/schedulingSettingsSchema";
@@ -158,7 +159,7 @@ describe("booking layout", () => {
   });
 
   it("is supplied to the shell by the booking route", async () => {
-    const { container } = renderAt("/booking");
+    renderAt("/booking");
     expect(await screen.findByRole("heading", { name: "booking:sidebar.dashboard" })).toHaveClass(
       "text-2xl",
       "font-semibold",
@@ -200,8 +201,6 @@ describe("booking layout", () => {
       "href",
       "/booking/config/bookable-items",
     );
-
-    await expectAccessible(container);
   });
 
   it("returns to Dashboard from Calendar for non-sysadmins", async () => {
@@ -274,5 +273,19 @@ describe("booking layout", () => {
     expect(await screen.findByRole("link", { name: "booking:sidebar.calendar" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { level: 1, name: "Confocal microscope" })).toBeVisible();
     expect(await screen.findByRole("button", { name: "booking:bookableItems.actions.save" })).toBeVisible();
+  });
+});
+
+describe("booking layout in English", () => {
+  // In cimode the dashboard's today button is labelled by a key while it shows the day number, so axe's
+  // label-content-name-mismatch rule could never pass.
+  setupRealAppI18n();
+
+  it("keeps the dashboard shell accessible", async () => {
+    const { container } = renderAt("/booking");
+
+    expect(await screen.findByRole("link", { name: "Calendar" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeVisible();
+    await expectAccessible(container);
   });
 });
