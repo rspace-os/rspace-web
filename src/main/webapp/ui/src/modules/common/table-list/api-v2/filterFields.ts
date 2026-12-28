@@ -300,6 +300,8 @@ function derivedRuntimeFields<TDocument>(
   );
 }
 
+const optionValue = (option: SelectOption) => (typeof option === "string" ? option : option.value);
+
 /** A configured select may offer a subset of an enum selector's published values, never a value the API rejects. */
 function assertPublishedOptions(
   name: string,
@@ -307,11 +309,56 @@ function assertPublishedOptions(
   published: readonly (string | number)[],
 ): void {
   const values = new Set(published.map(String));
-  const unpublished = options
-    .map((option) => (typeof option === "string" ? option : option.value))
-    .filter((value) => !values.has(value));
+  const unpublished = options.map(optionValue).filter((value) => !values.has(value));
   if (unpublished.length > 0)
     throw new Error(`Select field ${name} offers values the API does not publish: ${unpublished.join(", ")}`);
+}
+
+type ChildField = FieldConfig<Record<string, unknown>>;
+
+/**
+ * The API declares each child's type and constraints; the collection config supplies what users read: labels,
+ * descriptions and option labels. A child keeps the declared constraints and takes a configured child of the same
+ * type as its presentation; a child of another type takes only the configured label. As at the top level, a child
+ * either side marks read-only stays read-only, and the config's default and row bounds apply where the API declares
+ * none. A configured child the API does not declare is a configuration error.
+ */
+function withConfiguredChildren(
+  parentName: string,
+  declared: readonly ChildField[],
+  configured: readonly ChildField[],
+): ChildField[] {
+  const undeclared = configured.filter((own) => !declared.some((child) => child.name === own.name));
+  if (undeclared.length > 0)
+    throw new Error(
+      `Collection config fields are not declared by the API: ${undeclared.map((own) => `${parentName}.${own.name}`).join(", ")}`,
+    );
+  return declared.map((child) => {
+    const own = configured.find((candidate) => candidate.name === child.name);
+    if (!own) return child;
+    if (own.type !== child.type)
+      return { ...child, labelKey: own.labelKey, label: own.label, derivedLabel: own.derivedLabel };
+    const name = `${parentName}.${child.name}`;
+    if (own.type === "select" && child.type === "select")
+      assertPublishedOptions(name, own.options, child.options.map(optionValue));
+    const merged = {
+      ...own,
+      required: child.required,
+      nullable: child.nullable,
+      readOnly: own.readOnly || child.readOnly,
+      defaultValue: child.defaultValue ?? own.defaultValue,
+      writeConstraints: child.writeConstraints,
+    };
+    if (merged.type === "text" && child.type === "text") return { ...merged, maximumLength: child.maximumLength };
+    if ((merged.type === "array" || merged.type === "object") && (child.type === "array" || child.type === "object"))
+      return {
+        ...merged,
+        minRows: child.minRows ?? merged.minRows,
+        maxRows: child.maxRows ?? merged.maxRows,
+        fields: withConfiguredChildren(name, child.fields, merged.fields),
+      };
+    return merged;
+  });
 }
 
 export function createApiV2FilterFields<TDocument>({
@@ -330,11 +377,26 @@ export function createApiV2FilterFields<TDocument>({
     if (localFields.includes(field.name)) return field;
     if (field.type === "select" && selector?.values)
       assertPublishedOptions(String(field.name), field.options, selector.values);
+    let sourceField = field;
+    const structured = metadata.structuredFields?.[field.name];
+    if ((field.type === "array" || field.type === "object") && metadata.structuredFields !== undefined) {
+      if (!structured) throw new Error(`OpenAPI field ${field.name} must declare x-rspace-fields`);
+      if (structured.type !== field.type)
+        throw new Error(`OpenAPI field ${field.name} has a different structured type`);
+      sourceField = {
+        ...field,
+        ...structured,
+        readOnly: field.readOnly || structured.readOnly,
+        fields: withConfiguredChildren(String(field.name), structured.fields, field.fields),
+      };
+    } else if (structured && field.type !== "relationship") {
+      throw new Error(`Collection config field ${field.name} must use type ${structured.type}`);
+    }
     const picker = selector?.picker;
     return {
-      ...field,
+      ...sourceField,
       ...(picker === undefined ? {} : { filterPicker: picker }),
-      capabilities: capabilitiesForSelector(field, metadata, selector),
+      capabilities: capabilitiesForSelector(sourceField, metadata, selector),
     };
   });
 

@@ -1,7 +1,10 @@
+import type { FormStore } from "@formisch/react";
 import type { Namespace, ParseKeys, TFunction } from "i18next";
-import type { CSSProperties, ReactElement, ReactNode } from "react";
+import type { ComponentType, CSSProperties, ReactElement, ReactNode } from "react";
 import type Resources from "@/modules/common/i18n/resources";
 import type { RelationshipSource } from "@/modules/common/relationship-picker/sources";
+import type { RelationshipOption } from "@/modules/common/relationship-picker/types";
+import type { ApiV2WriteConstraints } from "@/modules/common/table-list/api-v2/metadataSchemas";
 import type { FilterOperator } from "./filterOperators";
 import type { RelationshipFilterPicker } from "./relationshipFilterPicker";
 import type { RuntimeFieldValueType } from "./runtimeFields";
@@ -71,9 +74,25 @@ export type FieldListConfig<TDocument, TRow = TDocument> = {
   };
 };
 
+/** What a condition sees: the declared keys' values, and for a single field its own value. */
 export type FieldConditionContext<TDocument> = {
   data: Partial<TDocument>;
-  value: TDocument[FieldName<TDocument>] | undefined;
+  value?: TDocument[FieldName<TDocument>];
+};
+
+/**
+ * A condition with the form keys it reads. Build one with `dependsOn` so that `when` can read only
+ * the declared keys; each key must be a field of the form schema.
+ */
+export type FieldDependency<TDocument> = {
+  readonly keys: readonly string[];
+  readonly when: (context: FieldConditionContext<TDocument>) => boolean;
+};
+
+/** Option disabling with the form keys it reads; build one with `optionsDependOn`. */
+export type OptionsDependency<TDocument> = {
+  readonly keys: readonly string[];
+  readonly test: (option: SelectOption, data: Partial<TDocument>) => boolean;
 };
 
 export type FieldFormConfig<TDocument, TWidget extends string> = {
@@ -81,7 +100,7 @@ export type FieldFormConfig<TDocument, TWidget extends string> = {
   description?: string;
   widget?: TWidget;
   width?: CSSProperties["width"];
-  condition?: (context: FieldConditionContext<TDocument>) => boolean;
+  condition?: FieldDependency<TDocument>;
 };
 
 export type SelectOption =
@@ -97,8 +116,15 @@ export type SelectOption =
       value: string;
     };
 
-export type SelectFieldFormConfig<TDocument> = FieldFormConfig<TDocument, "select" | "card"> & {
-  isOptionDisabled?: (option: SelectOption, data: Partial<TDocument>) => boolean;
+export type SelectFieldFormConfig<TDocument> = FieldFormConfig<TDocument, "select" | "card" | "radio"> & {
+  isOptionDisabled?: OptionsDependency<TDocument>;
+};
+
+export type RelationshipFieldFormConfig<TDocument> = FieldFormConfig<TDocument, never> & {
+  /** Replaces the picker's generic text when browsing with an empty term finds no options. */
+  browseEmptyMessageKey?: CollectionTranslationKey;
+  /** To-one fields only: receives the picked option on select, and null on clear. */
+  onOptionChange?: (option: RelationshipOption | null) => void;
 };
 
 export type LabelText = { text: string } | { key: CollectionTranslationKey };
@@ -131,12 +157,17 @@ type BaseFieldConfig<
   required?: boolean;
   nullable?: boolean;
   readOnly?: boolean;
+  defaultValue?: unknown;
+  writeConstraints?: Readonly<ApiV2WriteConstraints>;
   capabilities?: FieldCapabilities;
   origin?: FieldOrigin;
   filterPicker?: RelationshipFilterPicker;
   list?: false | FieldListConfig<TDocument, TRow>;
   form?: false | TFormConfig;
 };
+
+/** Field types whose value is a declared object or list of child fields, edited by an application-owned editor. */
+export type StructuredFieldType = "array" | "object";
 
 export type FieldConfig<TDocument, TRow = TDocument> =
   | (BaseFieldConfig<TDocument, FieldFormConfig<TDocument, "text" | "textarea" | "time">, TRow> & {
@@ -156,11 +187,31 @@ export type FieldConfig<TDocument, TRow = TDocument> =
       type: "select";
       options: readonly SelectOption[];
     })
-  | (BaseFieldConfig<TDocument, FieldFormConfig<TDocument, never>, TRow> & {
+  | (BaseFieldConfig<TDocument, RelationshipFieldFormConfig<TDocument>, TRow> & {
       type: "relationship";
       relationTo: string;
       hasMany: boolean;
+    })
+  | (BaseFieldConfig<TDocument, StructuredFieldFormConfig<TDocument>, TRow> & {
+      type: StructuredFieldType;
+      fields: readonly FieldConfig<Record<string, unknown>>[];
+      minRows?: number;
+      maxRows?: number;
     });
+
+/** A declared object or array uses an application-owned editor, which receives its child metadata. */
+export type StructuredFieldProps<TDocument> = {
+  form: FormStore;
+  disabled: boolean;
+  fieldConfig: Extract<ResolvedFieldConfig<TDocument>, { type: StructuredFieldType }>;
+  id: string;
+  describedBy: string | undefined;
+  invalid: boolean;
+};
+
+export type StructuredFieldFormConfig<TDocument> = FieldFormConfig<TDocument, never> & {
+  component: ComponentType<StructuredFieldProps<TDocument>>;
+};
 
 export type ResolvedFieldConfig<TDocument, TRow = TDocument> = FieldConfig<TDocument, TRow> & {
   capabilities: ResolvedFieldCapabilities;

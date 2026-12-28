@@ -612,6 +612,8 @@ const FileCard = observer(
             onTouchEnd={clearDndDebounce}
             onKeyDown={listeners?.onKeyDown as React.KeyboardEventHandler<HTMLDivElement>}
             {...attributes}
+            role="gridcell"
+            aria-selected={selected}
             tabIndex={tabIndex}
             onFocus={onFocus}
             onBlur={onBlur}
@@ -630,8 +632,6 @@ const FileCard = observer(
               .orElse({})}
           >
             <CardActionArea
-              role="gridcell"
-              aria-selected={selected}
               tabIndex={-1}
               onFocus={(e) => {
                 /*

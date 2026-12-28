@@ -55,6 +55,8 @@ function ComboboxInput({
             render={(triggerProps, state) => (
               <InputGroupButton
                 {...triggerProps}
+                // Inside a Base UI field the trigger would take the field's label; it names itself.
+                aria-labelledby={undefined}
                 aria-label={triggerLabel}
                 size="icon-xs"
                 variant="ghost"
