@@ -147,7 +147,7 @@ export function RoleMenu({
           />
         }
         disabled={disabled}
-        aria-label={t("resourceAccess.roleFor", { name })}
+        aria-label={t("resourceAccess.roleFor", { name, role: label })}
       >
         {label}
         <ChevronDownIcon aria-hidden="true" />

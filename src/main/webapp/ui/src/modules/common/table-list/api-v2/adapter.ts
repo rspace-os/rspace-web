@@ -8,7 +8,7 @@ import { isRuntimeFieldInNamespace } from "@/modules/common/collection/utils";
 import { parseOrThrow } from "@/modules/common/queries/parseOrThrow";
 import { encodeInstants } from "@/modules/common/time/instant";
 import type { CollectionPage, CollectionQueryState } from "../types";
-import { createApiV2FilterFields, isRelationshipWireSelector } from "./filterFields";
+import { createApiV2FilterFields, isGlobalIdSelector, isRelationshipWireSelector } from "./filterFields";
 import type { ApiV2CollectionMetadata } from "./metadata";
 import { collectionQueryParams, selectedFields } from "./queryParams";
 import type { ApiV2FilterResourceOf } from "./requestParams";
@@ -95,7 +95,8 @@ function validateSearchSelectors<TDocument>(
     if (isRelationshipWireSelector(selector)) {
       throw new Error(`Relationship wire field is not searchable: ${selector}`);
     }
-    if (!published.operators.includes("=contains=")) {
+    // A globalId search is an exact match, so it needs no contains operator.
+    if (!isGlobalIdSelector(selector) && !published.operators.includes("=contains=")) {
       throw new Error(`Searchable field does not support contains: ${selector}`);
     }
     if (published.fieldType !== undefined && published.fieldType !== "text") {

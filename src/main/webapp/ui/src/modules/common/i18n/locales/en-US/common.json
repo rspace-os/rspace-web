@@ -772,7 +772,7 @@
     "restore": "Restore",
     "restoreNamed": "Restore {name}",
     "retryLatest": "Retry loading latest",
-    "roleFor": "Direct role for {name}",
+    "roleFor": "Direct role for {name}: {role}",
     "saveChanges": "Save changes",
     "saved": "Access changes saved.",
     "saveError": "Access changes could not be saved.",
