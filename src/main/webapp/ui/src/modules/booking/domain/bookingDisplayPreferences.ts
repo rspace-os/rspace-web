@@ -1,10 +1,12 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { uniq } from "es-toolkit";
+import * as v from "valibot";
 import type { BookingDisplayPreferences } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferences";
 import type { BookingDisplayPreferencesReplacement } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferencesReplacement";
 import type { BookingTimezoneMode } from "@/modules/common/api/v2/generated/models/bookingTimezoneMode";
 import { getGetMyBookingPreferencesSuspenseQueryOptions } from "@/modules/common/api/v2/generated/users/users";
+import { BookingDisplayPreferencesReplacementSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
 import { validOpeningHours } from "./bookingOpeningHours";
 
 export type BookingDisplayPreferencesDocument = BookingDisplayPreferences;
@@ -22,6 +24,26 @@ export type ResolvedBookingDisplayPreferences = {
   institutionTimezone: string;
   overridden: boolean;
 };
+
+/**
+ * A display-preference replacement that can be saved: the wire schema, an availability window that ends after it
+ * starts, and a custom time zone exactly when the mode is CUSTOM. Failures are forwarded to the field to fix.
+ */
+export const BookingDisplayPreferencesFormSchema = v.pipe(
+  BookingDisplayPreferencesReplacementSchema,
+  v.forward(
+    v.check((input) => minuteOfDay(input.availabilityWindowStart) < minuteOfDay(input.availabilityWindowEnd)),
+    ["availabilityWindowEnd"],
+  ),
+  v.forward(
+    v.check((input) =>
+      input.timezoneMode === "CUSTOM"
+        ? Boolean(input.customTimezone && isValidTimeZone(input.customTimezone))
+        : input.customTimezone == null,
+    ),
+    ["customTimezone"],
+  ),
+);
 
 export function hasValidAvailabilityWindow({
   availabilityWindowStart,

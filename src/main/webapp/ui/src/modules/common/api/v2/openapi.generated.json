@@ -73,6 +73,14 @@
           "title" : "The interval overlaps another booking or maintenance event. The problem's conflict member identifies the first such event."
         }
       },
+      "errors.booking.timeSlotBooking.startInPast" : {
+        "summary" : "The booking start must be in the future.",
+        "value" : {
+          "code" : "errors.booking.timeSlotBooking.startInPast",
+          "status" : 400,
+          "title" : "The booking start must be in the future."
+        }
+      },
       "errors.booking.timeSlotBooking.state.transition" : {
         "summary" : "The requested state transition is invalid.",
         "value" : {
@@ -8208,6 +8216,9 @@
                   "errors.booking.timeSlotBooking.granularity" : {
                     "$ref" : "#/components/examples/errors.booking.timeSlotBooking.granularity"
                   },
+                  "errors.booking.timeSlotBooking.startInPast" : {
+                    "$ref" : "#/components/examples/errors.booking.timeSlotBooking.startInPast"
+                  },
                   "errors.booking.timeSlotBooking.window" : {
                     "$ref" : "#/components/examples/errors.booking.timeSlotBooking.window"
                   }
@@ -8217,7 +8228,7 @@
                 }
               }
             },
-            "description" : "The interval violates the scheduling policy. The booking interval is invalid. The booking interval exceeds 527040 elapsed minutes."
+            "description" : "The interval violates the scheduling policy. The booking start must be in the future. The booking interval is invalid. The booking interval exceeds 527040 elapsed minutes."
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthenticated"
@@ -8513,6 +8524,9 @@
                   "errors.booking.timeSlotBooking.granularity" : {
                     "$ref" : "#/components/examples/errors.booking.timeSlotBooking.granularity"
                   },
+                  "errors.booking.timeSlotBooking.startInPast" : {
+                    "$ref" : "#/components/examples/errors.booking.timeSlotBooking.startInPast"
+                  },
                   "errors.booking.timeSlotBooking.window" : {
                     "$ref" : "#/components/examples/errors.booking.timeSlotBooking.window"
                   }
@@ -8522,7 +8536,7 @@
                 }
               }
             },
-            "description" : "The interval violates the scheduling policy. The booking interval is invalid. The booking interval exceeds 527040 elapsed minutes."
+            "description" : "The interval violates the scheduling policy. The booking start must be in the future. The booking interval is invalid. The booking interval exceeds 527040 elapsed minutes."
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthenticated"

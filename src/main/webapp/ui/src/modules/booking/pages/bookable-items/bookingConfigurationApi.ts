@@ -111,7 +111,7 @@ export function bookingConfigurationTargetQuery(globalId: string) {
 }
 
 /** The same read as `bookingConfigurationTargetQuery`, for a caller that must not suspend; null when none matches. */
-export function optionalBookingConfigurationTargetQuery(globalId: string) {
+export function inventoryBookingConfigurationQuery(globalId: string) {
   return getListBookingConfigurationsQueryOptions<BookingConfiguration | null>(parameters(globalId), {
     query: {
       queryFn: ({ signal }) => listByTarget(globalId, signal),
