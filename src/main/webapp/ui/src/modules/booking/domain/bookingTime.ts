@@ -69,6 +69,15 @@ export function sameDraft(left: BookingWindowDraft, right: BookingWindowDraft): 
   );
 }
 
+export type NowPosition = "before" | "inside" | "after";
+
+/** Where `now` falls against a window from `start` to `end`; `endInside` says whether `end` itself is inside. */
+export function nowPosition(now: number, start: number, end: number, endInside: boolean): NowPosition {
+  if (now < start) return "before";
+  if (now > end || (now === end && !endInside)) return "after";
+  return "inside";
+}
+
 export function parsePlainDate(value: string): Temporal.PlainDate {
   return Temporal.PlainDate.from(value);
 }
@@ -146,7 +155,7 @@ export function instantToWallClockMinute(instant: string, date: string, timezone
 }
 
 /** Timeline coordinates are elapsed minutes, so both occurrences of a repeated hour have space. */
-export function instantToDayMinute(instant: string, date: string, timezone: string): number {
+export function instantToDayMinute(instant: Temporal.Instant | string, date: string, timezone: string): number {
   return Temporal.Instant.from(instant).since(zonedDayBounds(date, timezone).start).total("minutes");
 }
 
@@ -168,8 +177,8 @@ export function wallClockToDayMinute(date: string, timezone: string, minute: num
 }
 
 export function sliceAcrossZonedDay(
-  start: string,
-  end: string,
+  start: Temporal.Instant | string,
+  end: Temporal.Instant | string,
   date: string,
   timezone: string,
 ): { startMinute: number; endMinute: number } {
