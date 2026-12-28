@@ -138,7 +138,7 @@ public class BookingDisplayPreferencesManagerImpl implements BookingDisplayPrefe
   public ResolvedBookingDisplayPreferences replace(
       BookingDisplaySettings settings, User subject, User actor) {
     requireAccess(subject, actor);
-    BookingConfigurationDefaultsManagerImpl.requireValid(settings);
+    BookingConfigurationDefaultsManagerImpl.requireValidForWrite(settings);
     try {
       userManager.setPreference(
           Preference.BOOKING_DISPLAY_PREFERENCES,

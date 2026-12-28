@@ -370,7 +370,7 @@ describe("AvailabilityBar", () => {
       const dialog = await screen.findByRole("dialog");
       const disclosure = within(dialog).getByLabelText(
         new RegExp(
-          `^Show details for ${kind === "BOOKING" ? "Confocal microscope" : "Maintenance"}, 09:00\\s*–\\s*10:00$`,
+          `^Show details for ${kind === "BOOKING" ? "Booked by Ada Lovelace" : "Maintenance"}, 09:00\\s*–\\s*10:00$`,
         ),
       );
       expect(within(dialog).getByText(kind === "BOOKING" ? "Booked by Ada Lovelace" : "Maintenance")).toBeVisible();
@@ -475,7 +475,7 @@ describe("AvailabilityBar", () => {
       }),
     );
     const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByLabelText(/^Show details for Confocal microscope, 09:00\s*–\s*10:00$/));
+    await user.click(within(dialog).getByLabelText(/^Show details for Booked by Ada Lovelace, 09:00\s*–\s*10:00$/));
 
     expect(within(dialog).getByText("Booked by Ada Lovelace")).toBeVisible();
     expect(within(dialog).getByText("Cell imaging")).toBeVisible();

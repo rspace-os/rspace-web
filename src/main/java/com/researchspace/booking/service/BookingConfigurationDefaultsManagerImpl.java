@@ -120,6 +120,19 @@ public class BookingConfigurationDefaultsManagerImpl
     }
   }
 
+  /**
+   * Validates settings an incoming write supplies: the stored-data rules plus a supported custom
+   * zone. Stored values are checked with {@link #requireValid} only.
+   */
+  static void requireValidForWrite(BookingDisplaySettings settings) {
+    requireValid(settings);
+    if (settings.customTimezone() != null
+        && !BookingSettingsValidation.isSupportedTimeZone(settings.customTimezone())) {
+      throw new InvalidBookingDisplaySettingsException(
+          InvalidBookingDisplaySettingsException.Reason.TIMEZONE);
+    }
+  }
+
   private static void requireAuthenticated(User actor) {
     if (actor == null) {
       throw new AuthorizationException("errors.api.v2.authenticationRequired");
