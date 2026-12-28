@@ -45,12 +45,12 @@ export function BookingSummaryAccordion({
     <li className="min-w-0 overflow-hidden rounded-sm border bg-background">
       <details name={accordionName} className="group">
         <summary
-          aria-label={t("dayTimeline.event.showDetails", { title: heading, period })}
+          aria-label={t("dayTimeline.event.showDetails", { title: summaryLabel ?? heading, period })}
           className="flex min-w-0 cursor-pointer list-none items-center gap-2 px-2 py-1.5 outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden"
         >
           <BookingKindIcon maintenance={maintenance} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-xs font-medium">{summaryLabel ?? heading}</span>
+            <span className="block truncate text-xs font-medium">{summaryLabel ?? heading}</span>{" "}
             <span className="block truncate text-[11px] text-muted-foreground">{period}</span>
           </span>
           <ChevronRightIcon

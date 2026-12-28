@@ -586,15 +586,15 @@ describe("Calendar page", () => {
     await dirtyDialog.getByRole("textbox", { name: "Purpose" }).fill("Keep this draft");
     // TanStack memory history runs blockers for push/replace, not back/forward.
     history.push("/booking/calendar?date=2026-08-16");
-    const confirmation = page.getByRole("alertdialog", { name: "Discard this event?" });
+    const confirmation = page.getByRole("alertdialog", { name: "Leave the editor?" });
     await expect.element(confirmation).toBeVisible();
-    await confirmation.getByRole("button", { name: "Keep editing" }).click();
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
     await expect.element(dirtyDialog.getByRole("textbox", { name: "Purpose" })).toHaveValue("Keep this draft");
     await expect.poll(() => history.location.search).toContain("date=2026-08-17");
 
     history.push("/booking/calendar?date=2026-08-16");
     await expect.element(confirmation).toBeVisible();
-    await confirmation.getByRole("button", { name: "Discard changes" }).click();
+    await confirmation.getByRole("button", { name: "Leave" }).click();
     await expect.element(dirtyDialog).not.toBeInTheDocument();
     await expect.poll(() => history.location.search).toContain("date=2026-08-16");
   });

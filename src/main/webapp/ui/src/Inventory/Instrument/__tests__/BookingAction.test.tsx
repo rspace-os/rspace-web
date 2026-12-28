@@ -182,9 +182,9 @@ describe("Inventory instrument booking action", () => {
     configured = true;
     await act(() => invalidateListBookingConfigurations(queryClient));
 
-    expect(await screen.findByRole("link", { name: "inventory:instrument.booking.configured.open" })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "inventory:instrument.booking.configured.book" })).toHaveAttribute(
       "href",
-      "/booking/bookable-items/IN123",
+      "/booking/calendar/bookings/add?target=IN123",
     );
   });
 
