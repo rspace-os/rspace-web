@@ -81,7 +81,8 @@ describe("Calendar page", () => {
         preferences={mapBookingDisplayPreferences(customNewYorkBookingPreferences)}
       />,
     );
-    await expect.element(calendar.timeZone).toHaveTextContent("America/New_York");
+    await expect.element(calendar.heading).toBeVisible();
+    await expect.element(calendar.timeZone).not.toBeInTheDocument();
     await expect.element(calendar.reset).not.toBeInTheDocument();
 
     if (control === "date") await calendar.next.click();
@@ -550,7 +551,7 @@ describe("Calendar page", () => {
     await expect.poll(() => history.location.pathname).toBe("/booking/calendar/bookings/add");
     await expect.poll(() => new URLSearchParams(history.location.search).get("target")).toBe("IN123");
     await expect.element(page.getByRole("heading", { name: "Add Booking" })).toBeVisible();
-    await expect.element(page.getByRole("complementary", { name: "Booking rules" })).toBeVisible();
+    await expect.element(page.getByRole("complementary", { name: "Item information" })).toBeVisible();
     const fullStart = page.getByRole("group", { name: "Start" });
     const fullEnd = page.getByRole("group", { name: "End" });
     await expect.element(fullStart.getByLabelText("Start date")).toHaveValue("2026-08-18");
@@ -623,7 +624,9 @@ describe("Calendar page", () => {
     await purpose.fill("Preserve this draft");
 
     await submit.click();
-    await expect.element(dialog.getByText("This period overlaps another booking.")).toBeVisible();
+    await expect
+      .element(dialog.getByText("This period overlaps another booking or a maintenance event."))
+      .toBeVisible();
     await expect.element(purpose).toHaveValue("Preserve this draft");
     await expect.element(submit).toBeDisabled();
 
