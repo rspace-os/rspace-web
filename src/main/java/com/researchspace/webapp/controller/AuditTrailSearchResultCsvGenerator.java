@@ -8,6 +8,7 @@ import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.StringAbbreviationUtils;
 import com.researchspace.model.audittrail.AuditAction;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.audit.search.AuditResultDecorator;
 import com.researchspace.service.audit.search.AuditTrailSearchResult;
 import java.io.IOException;
 import java.io.StringWriter;
@@ -39,6 +40,9 @@ public class AuditTrailSearchResultCsvGenerator {
   private static final Locale CSV_LOCALE = Locale.US;
 
   @Autowired private MessageSourceUtils messages;
+
+  @Autowired(required = false)
+  private List<AuditResultDecorator> auditResultDecorators = List.of();
 
   String getMaxResultsExceededMessage() {
     return messages.getMessage(
@@ -80,6 +84,9 @@ public class AuditTrailSearchResultCsvGenerator {
         String id = "n/a";
         String name = "n/a";
         String desc = "n/a";
+        AuditResultDecorator decorator = decoratorFor(auditEntry);
+        AuditResultDecorator.CsvColumns columns =
+            decorator == null ? null : decorator.csvColumns(auditEntry, CSV_LOCALE);
         if (auditEntry.getData() != null
             && auditEntry.getData().getData() != null
             && auditEntry.getData().getData().getData() != null) {
@@ -87,7 +94,9 @@ public class AuditTrailSearchResultCsvGenerator {
           id = data.getOrDefault("id", "n/a").toString();
           name = data.getOrDefault("name", "n/a").toString();
           String desc2 = auditEntry.getData().getDescription();
-          if (!StringUtils.isBlank(desc2)) {
+          if (columns != null) {
+            desc = StringUtils.defaultIfBlank(columns.description(), desc);
+          } else if (!StringUtils.isBlank(desc2)) {
             desc = desc2;
           } else {
             desc = generateDescription(auditEntry, data);
@@ -98,8 +107,8 @@ public class AuditTrailSearchResultCsvGenerator {
             new AuditTrailCSVConverterInput(
                 convertDateToISOFormat(auditEntry.getTimestamp(), TimeZone.getDefault()) + "",
                 auditEntry.getEvent().getSubject(),
-                auditEntry.getEvent().getAction().toString(),
-                auditEntry.getEvent().getDomain().toString(),
+                columns == null ? auditEntry.getEvent().getAction().toString() : columns.action(),
+                columns == null ? auditEntry.getEvent().getDomain().toString() : columns.type(),
                 id,
                 name,
                 desc);
@@ -109,6 +118,15 @@ public class AuditTrailSearchResultCsvGenerator {
       beanWriter.flush();
     }
     return createCsvEntityResponse(swStringWriter.toString());
+  }
+
+  private AuditResultDecorator decoratorFor(AuditTrailSearchResult auditEntry) {
+    for (AuditResultDecorator decorator : auditResultDecorators) {
+      if (decorator.supports(auditEntry)) {
+        return decorator;
+      }
+    }
+    return null;
   }
 
   private String generateDescription(AuditTrailSearchResult auditEntry, Map<String, Object> data) {
