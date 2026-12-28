@@ -95,7 +95,9 @@ describe("BookableItemPage", () => {
     expect(patchRequest?.headers.get("Content-Type")).toBe("application/json");
     expect(patchRequest?.headers.get("If-Match")).toBe('"2"');
     await expect(patchRequest?.json()).resolves.toEqual({ state: "ACTIVE" });
-    expect(screen.getByRole("button", { name: "booking:bookableItems.actions.menu" })).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "booking:bookableItems.actions.menu" })).toHaveFocus(),
+    );
   });
 
   it("requires the exact item name before directly deleting an active configuration", async () => {
