@@ -11,6 +11,7 @@ import {
 import { Suspense } from "react";
 import { MemoryHistoryNuqsAdapter as NuqsAdapter } from "@/__tests__/MemoryHistoryNuqsAdapter";
 import { BookingCreationStoreProvider } from "@/modules/booking/creation/bookingCreationStore";
+import { CompactBookingCreationDialog } from "@/modules/booking/creation/CompactBookingCreationDialog";
 import AllBookableItemsPage from "@/modules/booking/pages/all-bookable-items/AllBookableItemsPage";
 import BookableItemPage from "@/modules/booking/pages/bookable-items/BookableItemPage";
 import { bookableItemsTable } from "@/modules/booking/pages/bookable-items/bookingConfigurationTable";
@@ -48,6 +49,17 @@ export const storyUser: ApiV2CurrentUser = {
   },
 };
 
+function BookingRoute() {
+  return (
+    <>
+      <Outlet />
+      <Suspense fallback={null}>
+        <CompactBookingCreationDialog />
+      </Suspense>
+    </>
+  );
+}
+
 export function BookableItemPageStory({
   hasSysAdminRole = true,
   initialPath = "/booking/bookable-items/IN123",
@@ -69,7 +81,7 @@ export function BookableItemPageStory({
       </NuqsAdapter>
     ),
   });
-  const bookingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/booking", component: Outlet });
+  const bookingRoute = createRoute({ getParentRoute: () => rootRoute, path: "/booking", component: BookingRoute });
   const router = createRouter({
     routeTree: rootRoute.addChildren([
       bookingRoute.addChildren([

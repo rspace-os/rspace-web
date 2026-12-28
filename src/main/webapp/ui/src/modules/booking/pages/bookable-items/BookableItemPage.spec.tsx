@@ -427,7 +427,7 @@ describe("BookableItemPage", () => {
       ),
       ...bookingPagesHandlers(),
     );
-    history.replace("/booking/all-items?date=2026-08-17");
+    history.replace("/booking/config/bookable-items?date=2026-08-17");
     render(<AllBookableItemsStory history={history} />);
     await allItemsPageObj.detailsButton.click();
 

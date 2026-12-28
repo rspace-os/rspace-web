@@ -21,6 +21,8 @@ registerHandlers();
 let history: RouterHistory;
 
 beforeEach(async () => {
+  // Timeline handles are a desktop interaction; narrow screens edit times in the bottom sheet.
+  await page.viewport(1440, 900);
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-08-01T00:00:00Z"));
   history = createMemoryHistory({ initialEntries: ["/booking/calendar?date=2026-08-17"] });
@@ -129,8 +131,8 @@ describe("Calendar page", () => {
     await expect.element(moveBooking).toBeVisible();
     moveBooking.element().focus();
     await userEvent.keyboard("{ArrowLeft}");
-    await expect.element(card.getByLabelText("Start time")).toHaveValue("07:55");
-    await expect.element(card.getByLabelText("End time")).toHaveValue("09:55");
+    await expect.element(card.getByLabelText("Start time")).toHaveValue("07:59");
+    await expect.element(card.getByLabelText("End time")).toHaveValue("09:59");
     await card.getByLabelText("Start time").fill("12:00");
     await card.getByLabelText("End time").fill("13:00");
 
@@ -173,10 +175,10 @@ describe("Calendar page", () => {
     const end = page.getByRole("button", { name: "Change booking end time" });
     const endElement = end.element();
     const endBounds = endElement.getBoundingClientRect();
-    const editor = endElement.closest<HTMLElement>("[data-timeline-window-editor]");
-    if (!editor) throw new Error("Resize handle must be rendered inside a timeline editor");
     const pointerY = endBounds.top + endBounds.height / 2;
-    const targetX = editor.getBoundingClientRect().right - fiveMinutes;
+    const canvasBounds = canvas.getBoundingClientRect();
+    // One 15-minute increment earlier: a length stays a multiple of the increment from its 08:05 start.
+    const targetX = canvasBounds.left + (canvasBounds.width / (24 * 60)) * (9 * 60 + 50);
     fireEvent.pointerDown(endElement, {
       pointerId: 2,
       clientX: endBounds.left + endBounds.width / 2,
@@ -185,7 +187,7 @@ describe("Calendar page", () => {
     fireEvent.pointerMove(endElement, { pointerId: 2, clientX: targetX, clientY: pointerY });
     fireEvent.pointerUp(endElement, { pointerId: 2, clientX: targetX, clientY: pointerY });
     await expect.element(card.getByLabelText("Start time")).toHaveValue("08:05");
-    await expect.element(card.getByLabelText("End time")).toHaveValue("10:00");
+    await expect.element(card.getByLabelText("End time")).toHaveValue("09:50");
   });
 
   test("opens a full event, edits it on its canonical page, and refreshes the readout", async () => {
