@@ -147,9 +147,9 @@ public final class BookingResourceTestFixtures {
     enableBookings(fixture);
     String body =
         """
-        {"enabled":true,"target":{"relationTo":"instruments","value":%d}}\
+        {"enabled":true,"timezone":"%s","target":{"relationTo":"instruments","value":%d}}\
         """
-            .formatted(instrumentId);
+            .formatted(timezone, instrumentId);
     return fixture.createdId("/api/v2/booking-configurations", body, apiKey);
   }
 

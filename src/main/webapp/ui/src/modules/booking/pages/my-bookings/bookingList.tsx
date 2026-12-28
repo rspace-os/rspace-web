@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { BookableItemName } from "@/modules/booking/components/BookableItemName";
+import { BookingInstrumentTimeTooltip } from "@/modules/booking/components/BookingInstrumentTimeTooltip";
 import { bookingRelationshipSources } from "@/modules/booking/domain/bookingRelationshipSource";
 import { assertApiV2Selected } from "@/modules/common/api/v2/apiV2Selected";
 import type { BookingsRead } from "@/modules/common/api/v2/generated/models/bookingsRead";
@@ -11,13 +12,15 @@ import { InventoryItem } from "@/modules/common/ui/inventory-item";
 import { UnknownItem } from "@/modules/common/ui/unknown-item";
 import { type BookingListDocument, mapBookingListDocument } from "../../domain/booking";
 
-function dateTime(value: BookingListDocument["start"], timeZone: string): ReactNode {
+function dateTime(value: BookingListDocument["start"], timeZone: string, instrumentTimeZone: string | null): ReactNode {
   return (
-    <time dateTime={value.toString()}>
-      {new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", timeZone }).format(
-        value.epochMilliseconds,
-      )}
-    </time>
+    <BookingInstrumentTimeTooltip start={value} displayTimeZone={timeZone} instrumentTimeZone={instrumentTimeZone}>
+      <time dateTime={value.toString()}>
+        {new Intl.DateTimeFormat(i18n.language, { dateStyle: "medium", timeStyle: "short", timeZone }).format(
+          value.epochMilliseconds,
+        )}
+      </time>
+    </BookingInstrumentTimeTooltip>
   );
 }
 
@@ -122,13 +125,13 @@ export function bookingListConfig(timeZone: string): CollectionConfig<BookingLis
         name: "start",
         type: "dateTime",
         labelKey: "booking:myBookings.fields.start",
-        list: { renderCell: ({ row }) => dateTime(row.start, timeZone) },
+        list: { renderCell: ({ row }) => dateTime(row.start, timeZone, row.timezone) },
       },
       {
         name: "end",
         type: "dateTime",
         labelKey: "booking:myBookings.fields.end",
-        list: { renderCell: ({ row }) => dateTime(row.end, timeZone) },
+        list: { renderCell: ({ row }) => dateTime(row.end, timeZone, row.timezone) },
       },
       {
         name: "purpose",
