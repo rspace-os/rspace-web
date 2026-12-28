@@ -205,6 +205,9 @@ public final class BookingSettingsController {
           BookingTimezoneMode timezoneMode,
       @Size(max = 255, message = "{errors.booking.displayPreferences.timeZone.invalid}")
           @Schema(
+              description =
+                  "When supplied, an IANA region ID that browsers support (not SystemV/* or"
+                      + " EST5EDT-style IDs). Omit it to keep the stored zone.",
               types = {"string", "null"},
               nullable = true)
           String customTimezone) {

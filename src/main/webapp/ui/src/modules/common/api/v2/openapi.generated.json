@@ -6073,7 +6073,7 @@
                 }
               }
             },
-            "description" : "The scheduling settings are invalid. The target is not an eligible instrument."
+            "description" : "The scheduling settings are invalid. The target is missing, not an eligible instrument, or not readable by the caller."
           },
           "401" : {
             "$ref" : "#/components/responses/Unauthenticated"
