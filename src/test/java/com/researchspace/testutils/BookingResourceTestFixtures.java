@@ -6,7 +6,6 @@ import com.researchspace.api.v1.model.ApiInstrument;
 import com.researchspace.api.v2.resource.ApiV2ResourceException;
 import com.researchspace.api.v2.resource.ApiV2ResourceSpec;
 import com.researchspace.api.v2.resource.ResourceOperation;
-import com.researchspace.booking.dao.TimeSlotBookingDao;
 import com.researchspace.booking.service.BookingConfigurationManager;
 import com.researchspace.dao.InstrumentDao;
 import com.researchspace.featureflags.FeatureFlagResource;
@@ -169,13 +168,7 @@ public final class BookingResourceTestFixtures {
         {"target":{"relationTo":"instruments","value":%d},"start":"%s","end":"%s"}\
         """
             .formatted(instrumentId, start, end);
-    long id = fixture.createdId("/api/v2/bookings", body, apiKey);
-    TimeSlotBookingDao bookings = fixture.context().getBean(TimeSlotBookingDao.class);
-    fixture.addCleanUp(
-        () ->
-            new TransactionTemplate(fixture.context().getBean(PlatformTransactionManager.class))
-                .executeWithoutResult(ignored -> bookings.remove(id)));
-    return id;
+    return fixture.createdId("/api/v2/bookings", body, apiKey);
   }
 
   /**

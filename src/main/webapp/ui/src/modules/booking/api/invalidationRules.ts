@@ -63,6 +63,10 @@ export const bookingInvalidationRules: readonly CrossResourceInvalidationRule[] 
   },
   {
     onMutations: availabilityChangingMutations,
+    invalidates: [{ query: "searchCalendarEvents" }, { query: "searchCalendarCatalogue" }],
+  },
+  {
+    onMutations: availabilityChangingMutations,
     invalidates: [{ query: "countBookingCatalogueAvailability" }],
   },
   {
