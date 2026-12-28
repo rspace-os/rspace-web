@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { isEqual, pick } from "es-toolkit";
-import { ClockIcon, GlobeIcon } from "lucide-react";
+import { CalendarIcon, ClockIcon, GlobeIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
@@ -26,6 +26,7 @@ import { Button } from "@/modules/common/ui/button";
 import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
 import { BookingDisplaySettingsFields, useBookingDisplaySettingsEntries } from "./BookingDisplaySettingsFields";
+import { UserCalendarSubscription } from "./UserCalendarSubscription";
 
 function inputFrom(document: BookingDisplayPreferencesDocument): BookingDisplayPreferencesReplacement {
   return pick(document, displayPreferenceReplacementFieldNames);
@@ -61,13 +62,24 @@ export function BookingPreferencesContent() {
         sections={[
           { id: "availability-window", title: t("preferences.availabilityWindow.legend"), icon: ClockIcon },
           { id: "time-zone", title: t("preferences.timezone.legend"), icon: GlobeIcon },
+          { id: "calendar-subscription", title: t("preferences.calendarSubscription.title"), icon: CalendarIcon },
         ]}
         entries={[
           ...displayEntries,
           { id: "reset", label: t("preferences.actions.reset"), keywords: t("preferences.search.reset") },
+          {
+            id: "calendar-subscription",
+            section: "calendar-subscription",
+            label: t("preferences.calendarSubscription.copyPrompt"),
+            keywords: t("preferences.search.calendarSubscription"),
+          },
         ]}
       >
-        <BookingDisplayPreferencesForm />
+        <div className="space-y-6">
+          <BookingDisplayPreferencesForm />
+          <Separator />
+          <UserCalendarSubscription />
+        </div>
       </SettingsLayout>
     </main>
   );
