@@ -75,7 +75,7 @@ describe("Calendar page", () => {
     expect(bookingPageRequests.collectionQueries.some((query) => query.includes("eventWhere=purpose=="))).toBe(true);
     expect(new URLSearchParams(history.location.search).get("calendar-resources.where")).toBe("target==IN123");
     await expect.element(page.getByRole("button", { name: "Bookable items, 1 applied" })).not.toBeInTheDocument();
-    await expect.element(calendar.filters).toHaveAccessibleName("Filters, 1 applied");
+    await expect.element(calendar.filters).toHaveAccessibleName("Filters 1 rule applied");
   });
 
   test("hides cached events and blocks requests for an unavailable saved item field", async () => {
@@ -244,7 +244,7 @@ describe("Calendar page", () => {
       .toBeVisible();
   });
 
-  test("resets event filters, shared search and My calendar", async () => {
+  test("resets event filters, shared search and My Bookings", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-08-19T00:30:00Z"));
     history.replace("/booking/calendar?date=2026-08-17");
@@ -261,7 +261,9 @@ describe("Calendar page", () => {
     await calendar.mine.click();
     await calendar.filters.click();
     await page.getByRole("button", { name: "Add filter", exact: true }).click();
-    await page.getByRole("textbox", { name: "Value for filter 1" }).fill("no matching purpose");
+    await page.getByRole("combobox", { name: "Field for filter 2" }).fill("Purpose");
+    await page.getByRole("option", { name: "Purpose", exact: true }).click();
+    await page.getByRole("textbox", { name: "Value for filter 2" }).fill("no matching purpose");
     await page.getByRole("button", { name: "Apply filters" }).click();
     await expect.element(calendar.filters).toHaveAccessibleName("Filters 1 rule applied");
     await calendar.week.click();

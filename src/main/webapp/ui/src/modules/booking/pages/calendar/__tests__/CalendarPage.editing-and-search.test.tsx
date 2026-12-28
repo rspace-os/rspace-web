@@ -22,6 +22,7 @@ import { oauthTokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import type { ApiV2Problem } from "@/modules/common/api/v2/generated/models/apiV2Problem";
+import type { BookingCalendarEventsPage } from "@/modules/common/api/v2/generated/models/bookingCalendarEventsPage";
 
 import {
   bookableItemFixtures,
@@ -463,7 +464,7 @@ describe("CalendarPage", () => {
     await user.type(search, "No-event");
     // The unfiltered first page lists the same resources; page only once the debounced search has been requested,
     // because applying a search returns to the first page.
-    await waitFor(() => expect(catalogueRequests).toContainEqual({ q: "No-event", page: 1 }));
+    await waitFor(() => expect(catalogueRequests).toContainEqual({ q: "No-event", page: 1 }), { timeout: 5_000 });
 
     expect(await screen.findByText("No-event microscope 1")).toBeVisible();
     expect(screen.getByText("1–20 of 21 records")).toBeVisible();

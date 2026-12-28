@@ -51,7 +51,7 @@ describe("BookingSettingsPage", () => {
     expect(doubleBooking).toBeChecked();
   });
 
-  it("shows full-day closing as 00:00 while preserving the 24:00 API value", async () => {
+  it("hides full-day time fields while preserving the 24:00 API value", async () => {
     const user = userEvent.setup();
     let submitted: Record<string, unknown> | undefined;
     const fullDaySettings = {
@@ -73,8 +73,8 @@ describe("BookingSettingsPage", () => {
     renderBookingSettingsPage();
 
     const monday = await screen.findByRole("group", { name: "Monday" });
-    const openingEnd = within(monday).getByLabelText("booking:settings.fields.openingEnd");
-    expect(openingEnd).toHaveValue("00:00");
+    expect(within(monday).queryByLabelText("booking:settings.fields.openingEnd")).not.toBeInTheDocument();
+    expect(within(monday).getByRole("checkbox", { name: "booking:settings.openingHours.openAllDay" })).toBeChecked();
 
     await user.click(screen.getByRole("checkbox", { name: "booking:settings.fields.allowDoubleBooking" }));
     await user.click(screen.getByRole("button", { name: "common:actions.save" }));
