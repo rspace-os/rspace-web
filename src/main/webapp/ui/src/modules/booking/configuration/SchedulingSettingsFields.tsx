@@ -13,6 +13,7 @@ import {
   validMaximumForIncrement,
 } from "@/modules/booking/domain/bookingIncrement";
 import { MAX_BOOKING_DURATION_MINUTES, type OpeningSchedule } from "@/modules/booking/domain/bookingOpeningHours";
+import { formatDurationMinutes } from "@/modules/booking/domain/bookingTime";
 import { InlineFieldGroup, inlineFieldRowClassName } from "@/modules/common/collection-form/InlineFieldGroup";
 import type { SettingsEntry } from "@/modules/common/settings/settingsSearch";
 import { Checkbox } from "@/modules/common/ui/checkbox";
@@ -91,7 +92,11 @@ function TimeIncrementField({ form, id, disabled }: { form: FormStore; id: strin
         aria-invalid={problem ? true : undefined}
         aria-describedby={problem ? `${id}-error` : undefined}
       />
-      {problem ? <FieldError id={`${id}-error`}>{t(INCREMENT_PROBLEM_KEYS[problem])}</FieldError> : null}
+      {problem ? (
+        <FieldError id={`${id}-error`}>
+          {t(INCREMENT_PROBLEM_KEYS[problem], { max: MAX_BOOKING_DURATION_MINUTES })}
+        </FieldError>
+      ) : null}
     </Field>
   );
 }
@@ -143,6 +148,7 @@ function MaximumDurationField({ form, id, disabled }: { form: FormStore; id: str
               })
             : t("settings.errors.maximumDuration", {
                 increment: `${increment === undefined ? "" : increment / INCREMENT_UNIT_MINUTES[unit]} ${t(unit === "HOURS" ? "settings.fields.incrementHours" : "settings.fields.incrementMinutes")}`,
+                limit: formatDurationMinutes(MAX_BOOKING_DURATION_MINUTES),
               })}
         </FieldError>
       ) : null}
