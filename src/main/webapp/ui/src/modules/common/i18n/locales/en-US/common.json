@@ -168,6 +168,10 @@
     "published": "Published",
     "release": "Release",
     "sections": {
+      "booking": {
+        "subheader": "Reserve instruments and equipment",
+        "title": "Booking"
+      },
       "gallery": {
         "subheader": "Your files in RSpace and connected filestores",
         "title": "Gallery"
@@ -820,6 +824,19 @@
     "pdfDocuments": "Exports",
     "snippets": "Snippets",
     "videos": "Videos"
+  },
+  "settingsPage": {
+    "discard": "Discard",
+    "failed": "Your changes could not be saved",
+    "invalid": "Some settings need attention",
+    "noResults": "No setting matches “{query}”. Try another word, or pick a section from the menu.",
+    "results": "{count, plural, one {# setting matches} other {# settings match}}",
+    "saved": "Saved",
+    "search": "Search settings",
+    "sections": "Settings sections",
+    "sectionUnsaved": "(unsaved changes)",
+    "show": "Show",
+    "unsaved": "Unsaved changes"
   },
   "shareDialog": {
     "addUsersOrGroups": "Add users or groups to share with",

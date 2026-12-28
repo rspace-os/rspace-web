@@ -186,14 +186,14 @@ public final class BookingSettingsController {
               nullable = true)
           Boolean allowDoubleBooking,
       @Pattern(
-              regexp = BookingOpeningHoursCodec.WALL_TIME_PATTERN,
+              regexp = BookingDisplaySettings.AVAILABILITY_WINDOW_START_PATTERN,
               message = "{errors.booking.displayPreferences.availabilityWindow.invalid}")
           @Schema(
               types = {"string", "null"},
               nullable = true)
           String availabilityWindowStart,
       @Pattern(
-              regexp = BookingOpeningHoursCodec.CLOSING_TIME_PATTERN,
+              regexp = BookingDisplaySettings.AVAILABILITY_WINDOW_END_PATTERN,
               message = "{errors.booking.displayPreferences.availabilityWindow.invalid}")
           @Schema(
               types = {"string", "null"},
@@ -205,6 +205,9 @@ public final class BookingSettingsController {
           BookingTimezoneMode timezoneMode,
       @Size(max = 255, message = "{errors.booking.displayPreferences.timeZone.invalid}")
           @Schema(
+              description =
+                  "When supplied, an IANA region ID that browsers support (not SystemV/* or"
+                      + " EST5EDT-style IDs). Omit it to keep the stored zone.",
               types = {"string", "null"},
               nullable = true)
           String customTimezone) {

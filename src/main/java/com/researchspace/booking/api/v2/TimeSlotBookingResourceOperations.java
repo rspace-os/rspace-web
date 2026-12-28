@@ -147,7 +147,7 @@ public final class TimeSlotBookingResourceOperations
                 BookingTargetUnavailableException.class,
                 HttpStatus.CONFLICT,
                 "errors.booking.timeSlotBooking.target.unavailable",
-                "The selected target is unavailable."),
+                "The selected target is missing, disabled or not readable by the caller."),
             ApiV2ErrorMapping.forException(BookingOverlapException.class)
                 .status(HttpStatus.CONFLICT)
                 .documentedError(
