@@ -54,7 +54,6 @@ function parameters(input: Omit<CalendarEventRequest, "signal">, page = 1) {
     end: input.end,
     where: eventWhere(input),
     q: input.scope?.q?.trim() || undefined,
-    mine: false,
     page,
     limit: 100,
     fields: {

@@ -99,7 +99,6 @@ function parameters(search: BookingCatalogueSearch) {
     capability: search.capability,
     type: search.types ? [...search.types] : undefined,
     location: search.locations ? [...search.locations] : undefined,
-    mine: false,
     page: search.page ?? 1,
     limit: search.pageSize ?? 20,
   };
@@ -111,7 +110,6 @@ function calendarParameters(search: BookingCatalogueSearch) {
     eventWhere: search.eventWhere,
     where: search.where,
     q: search.q?.trim() || undefined,
-    mine: false,
     page: search.page ?? 1,
     limit: search.pageSize ?? 20,
   };
@@ -278,7 +276,13 @@ export function bookingCatalogueAvailabilityCountsQuery(
   today: CatalogueAvailabilityWindow,
 ) {
   return getCountBookingCatalogueAvailabilityQueryOptions<BookingCatalogueAvailabilityCounts>(
-    { q: search.q?.trim() || undefined, where: search.where, start: today.start, end: today.end, now: today.now },
+    {
+      q: search.q?.trim() || undefined,
+      where: search.where,
+      start: today.start,
+      end: today.end,
+      now: today.now,
+    },
     { query: { select: mapAvailabilityCounts, staleTime: 30_000 } },
   );
 }
