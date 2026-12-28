@@ -186,9 +186,9 @@ describe("BookableItemPage", () => {
       });
     });
 
+    await waitFor(() => expect(eventRequests).toBe(4));
     const times = await screen.findAllByRole("time");
     const utcText = times[0].textContent;
-    expect(eventRequests).toBe(4);
     act(() => {
       queryClient.setQueryData(getGetMyBookingPreferencesQueryKey(), {
         ...inheritedBrowserBookingPreferences,
