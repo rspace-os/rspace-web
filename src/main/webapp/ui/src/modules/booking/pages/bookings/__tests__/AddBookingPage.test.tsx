@@ -576,7 +576,7 @@ describe("AddBookingPage in English", () => {
   it("keeps the resolved booking form accessible", async () => {
     server.use(
       oauthTokenHandler(),
-      http.get("/api/v2/booking-catalogue", () => HttpResponse.json(page([catalogueOption]))),
+      http.get("/api/v2/booking-catalogue", () => HttpResponse.json(bookingCatalogueResponse([catalogueOption]))),
     );
     const { queryClient } = renderPage();
     queryClient.setQueryData(getListBookingsQueryKey(), { docs: [] });

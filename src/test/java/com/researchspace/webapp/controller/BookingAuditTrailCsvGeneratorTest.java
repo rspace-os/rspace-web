@@ -115,7 +115,7 @@ public class BookingAuditTrailCsvGeneratorTest {
             null,
             "Restored"),
         Arguments.of(
-            AuditDomain.BOOKING, AuditAction.DELETE, "bookings:21", "CONFIRMED", null, "Deleted"),
+            AuditDomain.BOOKING, AuditAction.DELETE, "bookings:21", "CONFIRMED", null, "DELETE"),
         Arguments.of(AuditDomain.RECORD, AuditAction.RESTORE, "SD23", "ACTIVE", null, "RESTORE"));
   }
 
@@ -159,13 +159,12 @@ public class BookingAuditTrailCsvGeneratorTest {
     assertEquals("IN5", getCellByRowColumn(csv, 3, 5));
     assertEquals("booking-configurations:25", getCellByRowColumn(csv, 4, 5));
     assertEquals("n/a", getCellByRowColumn(csv, 5, 5));
-    assertThat(csv.getBody()).contains("Deleted at (UTC): 2026-09-28T18:29:48Z\r\n");
-    assertThat(csv.getBody()).doesNotContain("555718112", "permanent=true");
+    assertThat(csv.getBody()).contains("Deleted at (UTC): 2026-09-28T18:29:48Z; permanent=true");
+    assertThat(csv.getBody()).doesNotContain("555718112");
   }
 
   @Test
-  public void bookingDescriptionPutsRecordedDetailsBeforeTheReadableLoggedDescription()
-      throws IOException {
+  public void bookingDescriptionPutsRecordedDetailsBeforeTheLoggedDescription() throws IOException {
     AuditTrailSearchResult deleted =
         createAuditSearchResult(
             AuditDomain.BOOKING,
@@ -191,7 +190,7 @@ public class BookingAuditTrailCsvGeneratorTest {
     assertThat(csv.getBody())
         .contains(
             "\"Status: ARCHIVED; Opening hours: Monday 09:00–17:00, Wednesday 09:00–17:00;"
-                + " On behalf of user2b\"");
+                + " permanent=true; subject=user2b\"");
   }
 
   @Test
