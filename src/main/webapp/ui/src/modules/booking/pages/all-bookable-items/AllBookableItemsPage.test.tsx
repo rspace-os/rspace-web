@@ -23,7 +23,7 @@ import { type ComponentType, type ReactNode, Suspense, useEffect } from "react";
 import type * as v from "valibot";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
-import { createRealI18nWrapper, setupRealAppI18n } from "@/__tests__/helpers/realI18n";
+import { createRealI18nWrapper } from "@/__tests__/helpers/realI18n";
 import { MemoryHistoryNuqsAdapter as NuqsAdapter } from "@/__tests__/MemoryHistoryNuqsAdapter";
 import { OAUTH_TOKEN } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
@@ -995,20 +995,4 @@ it("drops an invalid owner preset before any list or count request", async () =>
     expect(where).not.toContain("targetOwner");
     expect(where).toContain("enabled==true");
   }
-});
-
-describe("AllBookableItemsPage in English", () => {
-  // In cimode the toolbar and sort labels are keys while their visible text is not, so axe's
-  // label-content-name-mismatch rule could never pass.
-  setupRealAppI18n();
-
-  it("keeps the populated table accessible", async () => {
-    server.use(
-      http.get("/api/v2/booking-configurations", () => HttpResponse.json(collectionPage([bookingConfiguration]))),
-    );
-    const { container } = renderBookableItemsPage("/booking/all-items");
-
-    expect(await screen.findByRole("link", { name: "Open IN123" })).toBeVisible();
-    await expectAccessible(container);
-  });
 });

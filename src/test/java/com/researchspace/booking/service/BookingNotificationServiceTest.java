@@ -283,7 +283,8 @@ class BookingNotificationServiceTest {
                 config ->
                     ((BookingNotificationData) config.getNotificationData()).getEmailTimeFormat())
             .toList());
-    assertTrue(messages.getAllValues().get(0).contains("Jan 2, 2026, 4:04 AM"));
+    assertTrue(
+        messages.getAllValues().get(0).replace('\u202f', ' ').contains("Jan 2, 2026, 4:04 AM"));
     assertTrue(messages.getAllValues().get(0).contains("CET (Europe/Berlin)"));
     assertTrue(
         messages.getAllValues().get(1).contains("Jan 1, 2026, 19:04"),

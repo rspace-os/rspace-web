@@ -48,7 +48,7 @@ class BookingNotificationMessageFormatterTest {
                 Locale.US,
                 null))) {
       assertEquals(1, message.split("Nov 6, 2026", -1).length - 1, message);
-      assertTrue(message.contains("4:00 PM"), message);
+      assertTrue(message.replace('\u202f', ' ').contains("4:00 PM"), message);
     }
     data.setEndTime("2026-11-07T16:00:00Z");
     String overnight =
@@ -192,8 +192,9 @@ class BookingNotificationMessageFormatterTest {
             null,
             null);
 
-    assertTrue(message.contains("Nov 1, 2026, 1:30 AM EDT (America/New_York)"));
-    assertTrue(message.contains("1:30 AM EST (America/New_York)"));
+    assertTrue(
+        message.replace('\u202f', ' ').contains("Nov 1, 2026, 1:30 AM EDT (America/New_York)"));
+    assertTrue(message.replace('\u202f', ' ').contains("1:30 AM EST (America/New_York)"));
   }
 
   @Test

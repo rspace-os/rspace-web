@@ -97,7 +97,11 @@ class DashboardBookingNotificationMessagesTest {
             List.of(structured, other), "recipient", session, null);
 
     assertEquals("Stored email text", structured.getNotificationMessage());
-    assertTrue(messages.get(1L).contains("Jan 1, 2026, 7:04 PM PST (America/Los_Angeles)"));
+    assertTrue(
+        messages
+            .get(1L)
+            .replace('\u202f', ' ')
+            .contains("Jan 1, 2026, 7:04 PM PST (America/Los_Angeles)"));
     assertTrue(
         messages.get(1L).startsWith("Booking <a href=\"/booking/calendar/bookings/42\">42</a>"),
         messages.get(1L));

@@ -8,13 +8,6 @@ final class BookingSettingsValidation {
 
   private BookingSettingsValidation() {}
 
-  static boolean isSupportedTimeZone(String timeZone) {
-    return timeZone != null
-        && ZoneId.getAvailableZoneIds().contains(timeZone)
-        && !timeZone.startsWith("SystemV/")
-        && !LEGACY_BROWSER_INCOMPATIBLE_TIME_ZONES.contains(timeZone);
-  }
-
   static void requireValidTimeZone(String timeZone) {
     if (!BookingTimeZones.isSupported(timeZone)) {
       throw new InvalidBookingSchedulingSettingsException(Reason.TIME_ZONE);

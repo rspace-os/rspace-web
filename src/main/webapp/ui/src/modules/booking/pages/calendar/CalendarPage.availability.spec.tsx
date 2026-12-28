@@ -315,7 +315,7 @@ describe("the Calendar Availability layout", () => {
   test("shows the fixture maintenance blockout", async () => {
     render(<AllBookableItemsStory history={history} />);
 
-    const slice = pageObj.availabilitySlice("Confocal microscope", 1, "Unavailable", pageObj.periodPattern(10, 11));
+    const slice = pageObj.availabilitySlice("Confocal microscope", 1, "Maintenance", pageObj.periodPattern(10, 11));
     await slice.hover();
 
     await expect.element(pageObj.availabilityDetails).toBeVisible();

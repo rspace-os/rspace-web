@@ -61,11 +61,13 @@ class AuditTrailControllerBookingClockTest {
 
   @BeforeEach
   void setUp() {
+    var decorators = List.of(new BookingAuditResultDecorator(messages, preferences));
     AuditTrailSearchResultCsvGenerator csv = new AuditTrailSearchResultCsvGenerator();
+    ReflectionTestUtils.setField(csv, "auditResultDecorators", decorators);
     ReflectionTestUtils.setField(csv, "messages", messages);
     ReflectionTestUtils.setField(controller, "userManager", userManager);
     ReflectionTestUtils.setField(controller, "auditTrailHandler", auditTrailHandler);
-    ReflectionTestUtils.setField(controller, "bookingDisplayPreferences", preferences);
+    ReflectionTestUtils.setField(controller, "auditResultDecorators", decorators);
     ReflectionTestUtils.setField(controller, "inputValidator", inputValidator);
     ReflectionTestUtils.setField(controller, "messages", messages);
     ReflectionTestUtils.setField(controller, "auditTrailSearchResultCsvGenerator", csv);
@@ -104,7 +106,7 @@ class AuditTrailControllerBookingClockTest {
 
   @Test
   void bookingPageUsesTheLocaleClockWithoutWarningWhenBookingIsOffForTheViewer() {
-    StringAppenderForTestLogging log = controllerLog();
+    StringAppenderForTestLogging log = decoratorLog();
     HistoricData booking = event(AuditDomain.BOOKING);
     returns(booking);
     when(preferences.findWhereAvailable(viewer)).thenReturn(Optional.empty());
@@ -117,7 +119,7 @@ class AuditTrailControllerBookingClockTest {
 
   @Test
   void bookingPageWarnsAndUsesTheLocaleClockWhenThePreferenceReadFails() {
-    StringAppenderForTestLogging log = controllerLog();
+    StringAppenderForTestLogging log = decoratorLog();
     HistoricData booking = event(AuditDomain.BOOKING);
     returns(booking);
     when(preferences.findWhereAvailable(viewer)).thenThrow(new IllegalStateException("broken"));
@@ -138,8 +140,9 @@ class AuditTrailControllerBookingClockTest {
     verifyNoInteractions(preferences);
   }
 
-  private static StringAppenderForTestLogging controllerLog() {
-    return CoreTestUtils.configureStringLogger(LogManager.getLogger(AuditTrailController.class));
+  private static StringAppenderForTestLogging decoratorLog() {
+    return CoreTestUtils.configureStringLogger(
+        LogManager.getLogger(BookingAuditResultDecorator.class));
   }
 
   private void returns(HistoricData... events) {
