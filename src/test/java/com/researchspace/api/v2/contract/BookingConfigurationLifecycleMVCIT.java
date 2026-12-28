@@ -79,7 +79,7 @@ class BookingConfigurationLifecycleMVCIT {
             post(configurationPath + "/calendar-subscription")
                 .header("apiKey", fixture.userKey())
                 .header(HttpHeaders.IF_MATCH, "\"inactive\""))
-        .andExpect(status().isOk())
+        .andExpect(status().isCreated())
         .andExpect(jsonPath("$.active").value(true));
 
     mockMvc

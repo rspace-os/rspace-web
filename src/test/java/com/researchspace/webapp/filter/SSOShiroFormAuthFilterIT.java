@@ -15,7 +15,7 @@ import com.researchspace.model.User;
 import com.researchspace.properties.IMutablePropertyHolder;
 import com.researchspace.service.UserExistsException;
 import com.researchspace.testutils.RSpaceTestUtils;
-import com.researchspace.testutils.SpringTransactionalTest;
+import com.researchspace.testutils.RealTransactionSpringTestBase;
 import com.researchspace.testutils.TestFactory;
 import com.researchspace.webapp.controller.SignupController;
 import com.researchspace.webapp.controller.WorkspaceController;
@@ -28,7 +28,8 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-public class SSOShiroFormAuthFilterTest extends SpringTransactionalTest {
+/** Commits its users, because recording a login refuses to run inside a caller's transaction. */
+public class SSOShiroFormAuthFilterIT extends RealTransactionSpringTestBase {
 
   private SSOShiroFormAuthFilterExt filter;
 
@@ -48,8 +49,14 @@ public class SSOShiroFormAuthFilterTest extends SpringTransactionalTest {
   @Qualifier("manualLoginHelper")
   private LoginHelper loginHelper;
 
+  private String originalUserSignup;
+  private boolean originalSelfDeclarePi;
+
   @BeforeEach
-  public void setUp() {
+  public void setUp() throws Exception {
+    super.setUp();
+    originalUserSignup = propertyHolder.getUserSignup();
+    originalSelfDeclarePi = propertyHolder.isSSOSelfDeclarePiEnabled();
     this.remoteUserPolicy = new MockRemoteUserPolicy();
     filter = new SSOShiroFormAuthFilterExt(remoteUserPolicy);
     filter.setUserMgr(userMgr);
@@ -62,8 +69,11 @@ public class SSOShiroFormAuthFilterTest extends SpringTransactionalTest {
   }
 
   @AfterEach
-  public void tearDown() {
+  public void tearDown() throws Exception {
+    propertyHolder.setUserSignup(originalUserSignup);
+    propertyHolder.setSSOSelfDeclarePiEnabled(originalSelfDeclarePi);
     RSpaceTestUtils.logout();
+    super.tearDown();
   }
 
   @Test
@@ -77,8 +87,9 @@ public class SSOShiroFormAuthFilterTest extends SpringTransactionalTest {
     assertTrue(hasRemoteUserUsernameSet());
 
     // can login using usernameAlias
-    user.setUsernameAlias("testAlias");
-    userMgr.saveUser(user);
+    user = userMgr.get(user.getId());
+    user.setUsernameAlias(getRandomAlphabeticString("alias"));
+    user = userMgr.saveUser(user);
     logoutAndResetMockRequestResponse();
     remoteUserPolicy.setUsername(user.getUsernameAlias());
     assertTrue(filter.isAccessAllowed(req, resp, null));
@@ -162,8 +173,8 @@ public class SSOShiroFormAuthFilterTest extends SpringTransactionalTest {
   public void ssoRemoteUsernameMatchingUserWhoAlsoHasAnAliasRedirectedToErrorPage()
       throws UserExistsException {
     User u = createAndSaveSsoTestUser();
-    u.setUsernameAlias("testAlias");
-    userMgr.saveUser(u);
+    u.setUsernameAlias(getRandomAlphabeticString("alias"));
+    u = userMgr.saveUser(u);
 
     remoteUserPolicy.setUsername(u.getUsername());
     req.setRequestURI("/login");
@@ -184,6 +195,7 @@ public class SSOShiroFormAuthFilterTest extends SpringTransactionalTest {
       throws UserExistsException {
     User u = createAndSaveSsoTestUser();
     u.setSignupSource(SignupSource.SSO_BACKDOOR);
+    userMgr.saveUser(u);
     remoteUserPolicy.setUsername(u.getUsername());
     req.setRequestURI("/login");
     assertFalse(filter.isAccessAllowed(req, resp, null));
@@ -202,23 +214,23 @@ public class SSOShiroFormAuthFilterTest extends SpringTransactionalTest {
     assertFalse(u.isAllowedPiRole());
     remoteUserPolicy.setUsername(u.getUsername());
     assertTrue(filter.isAccessAllowed(req, resp, null));
-    assertFalse(u.isAllowedPiRole());
+    assertFalse(userMgr.get(u.getId()).isAllowedPiRole());
 
     // logout, set isAllowePiRole property to true, login again
     SecurityUtils.getSubject().logout();
     remoteUserPolicy.setIsAllowedPiRole("true");
     assertTrue(filter.isAccessAllowed(req, resp, null));
-    assertTrue(u.isAllowedPiRole());
+    assertTrue(userMgr.get(u.getId()).isAllowedPiRole());
 
     // logout, set isAllowePiRole property to false, login again
     SecurityUtils.getSubject().logout();
     remoteUserPolicy.setIsAllowedPiRole("false");
     assertTrue(filter.isAccessAllowed(req, resp, null));
-    assertFalse(u.isAllowedPiRole());
+    assertFalse(userMgr.get(u.getId()).isAllowedPiRole());
   }
 
   private User createAndSaveSsoTestUser() throws UserExistsException {
-    User u = TestFactory.createAnyUser("ssoTestUser");
+    User u = TestFactory.createAnyUser(getRandomAlphabeticString("ssoTestUser"));
     u.setEmail(u.getUsername() + "@rs.com");
     u.setPassword(SSO_DUMMY_PASSWORD);
     u = userMgr.saveNewUser(u);

@@ -1325,7 +1325,8 @@ export default interface Resources {
       "feed": {
         "booking": "Booking",
         "maintenance": "Maintenance",
-        "myBookings": "My RSpace bookings"
+        "myBookings": "My RSpace bookings",
+        "unknownItem": "Unknown item"
       },
       "fields": {
         "bookedBy": "Booked by",
