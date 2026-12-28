@@ -203,9 +203,11 @@ class BookingNotificationServiceTest {
                     ((BookingNotificationData) config.getNotificationData())
                         .getEmailDisplayTimezone())
             .toList());
-    assertTrue(messages.getAllValues().get(0).contains("Jan 2, 2026, 4:04 AM"));
+    assertTrue(
+        messages.getAllValues().get(0).replace('\u202f', ' ').contains("Jan 2, 2026, 4:04 AM"));
     assertTrue(messages.getAllValues().get(0).contains("Europe/Berlin, UTC+01:00"));
-    assertTrue(messages.getAllValues().get(1).contains("Jan 1, 2026, 7:04 PM"));
+    assertTrue(
+        messages.getAllValues().get(1).replace('\u202f', ' ').contains("Jan 1, 2026, 7:04 PM"));
     assertTrue(messages.getAllValues().get(1).contains("America/Los_Angeles, UTC-08:00"));
   }
 

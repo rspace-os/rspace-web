@@ -3,18 +3,25 @@ import { render } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { Suspense } from "react";
 import { currentUser } from "@/__tests__/helpers/currentUserFixture";
+import { oauthTokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
 import type { ApiV2CurrentUser } from "@/modules/common/api/v2/generated/models/apiV2CurrentUser";
 import type { ApiV2Problem } from "@/modules/common/api/v2/generated/models/apiV2Problem";
 import type { BookingCalendarSubscriptionStatus } from "@/modules/common/api/v2/generated/models/bookingCalendarSubscriptionStatus";
+import type { BookingDisplayPreferences } from "@/modules/common/api/v2/generated/models/bookingDisplayPreferences";
 import type { BookingNotificationPreferenceReplacement } from "@/modules/common/api/v2/generated/models/bookingNotificationPreferenceReplacement";
 import type { BookingNotificationPreferences } from "@/modules/common/api/v2/generated/models/bookingNotificationPreferences";
 import type { BookingNotificationUnsubscribeResult } from "@/modules/common/api/v2/generated/models/bookingNotificationUnsubscribeResult";
 
 import BookingPreferencesPage from "../BookingPreferencesPage";
+import { inheritedBrowserBookingPreferences } from "../bookingPreferencesFixtures";
 
 export function useDefaultBookingPreferencesHandlers() {
   server.use(
+    oauthTokenHandler(),
+    http.get<never, never, BookingDisplayPreferences>("/api/v2/users/me/booking-preferences", () =>
+      HttpResponse.json(inheritedBrowserBookingPreferences),
+    ),
     http.get<never, never, ApiV2CurrentUser>("/api/v2/users/me", () => HttpResponse.json(currentUser)),
     http.get<never, never, BookingNotificationPreferences | ApiV2Problem>(
       "/api/v2/users/me/booking-notification-preferences",

@@ -88,7 +88,11 @@ class DashboardBookingNotificationMessagesTest {
         controller.customNotificationMessages(List.of(structured, other), "recipient", session);
 
     assertEquals("Stored email text", structured.getNotificationMessage());
-    assertTrue(messages.get(1L).contains("Jan 1, 2026, 7:04 PM (America/Los_Angeles, UTC-08:00)"));
+    assertTrue(
+        messages
+            .get(1L)
+            .replace('\u202f', ' ')
+            .contains("Jan 1, 2026, 7:04 PM (America/Los_Angeles, UTC-08:00)"));
     assertFalse(messages.containsKey(3L));
     verify(preferences).getForNotificationRecipient(recipient);
   }

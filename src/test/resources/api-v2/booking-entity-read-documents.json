@@ -57,7 +57,8 @@
       "canManageOwnBookings" : true,
       "canEditConfiguration" : true,
       "canCreateBlockout" : true,
-      "canManageAssignments" : false
+      "canManageAssignments" : false,
+      "canManageNotificationSubscription" : true
     },
     "createdAt" : "<createdAt>",
     "updatedAt" : "<updatedAt>",
@@ -138,7 +139,8 @@
       "canManageOwnBookings" : true,
       "canEditConfiguration" : true,
       "canCreateBlockout" : true,
-      "canManageAssignments" : false
+      "canManageAssignments" : false,
+      "canManageNotificationSubscription" : true
     },
     "createdAt" : "<createdAt>",
     "updatedAt" : "<updatedAt>",
