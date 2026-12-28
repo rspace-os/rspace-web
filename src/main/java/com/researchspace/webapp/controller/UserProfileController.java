@@ -18,6 +18,10 @@ import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.researchspace.Constants;
 import com.researchspace.analytics.service.AnalyticsManager;
+import com.researchspace.api.v2.auth.ApiV2AuthenticationException;
+import com.researchspace.api.v2.auth.ApiV2BrowserSessionAuthenticator;
+import com.researchspace.api.v2.auth.ApiV2Caller;
+import com.researchspace.auth.BrowserSessionAuthContext;
 import com.researchspace.core.util.MediaUtils;
 import com.researchspace.core.util.RequestUtil;
 import com.researchspace.core.util.ResponseUtil;
@@ -149,6 +153,7 @@ public class UserProfileController extends BaseController {
   private @Autowired UserProfileManager userProfileManager;
   private @Autowired OAuthAppManager oAuthAppManager;
   private @Autowired OAuthTokenManager oAuthTokenManager;
+  private @Autowired ApiV2BrowserSessionAuthenticator browserSessionAuthenticator;
   private @Autowired AutoshareManager autoshareManager;
   private @Autowired UserRoleHandler userRoleHandler;
 
@@ -884,9 +889,7 @@ public class UserProfileController extends BaseController {
     HttpSession session = request.getSession(false);
     if (session != null
         && Boolean.TRUE.equals(session.getAttribute(SessionAttributeUtils.IS_RUN_AS))) {
-      SECURITY_LOG.warn(
-          "Refused legacy UI token creation while operating as user [{}]", principal.getName());
-      throw new AuthorizationException(getText("errors.api.v2.forbidden"));
+      return new AjaxReturnObject<>(createOperateAsUiToken(principal, request, session), null);
     }
     User user = userManager.getUserByUsername(principal.getName());
     if (user.isLoginDisabled()) {
@@ -894,6 +897,27 @@ public class UserProfileController extends BaseController {
           getText("errors.authorization.inventoryOauthToken.loginRequired"));
     }
     return new AjaxReturnObject<>(oAuthTokenManager.createUiToken(user), null);
+  }
+
+  /**
+   * While operating as another user, issues a token that names the operator and stops working once
+   * Operate As ends. An ordinary UI token would outlive the session that authorised it.
+   */
+  private String createOperateAsUiToken(
+      Principal principal, HttpServletRequest request, HttpSession session) {
+    try {
+      ApiV2Caller caller =
+          browserSessionAuthenticator
+              .authenticateIfPresent(request)
+              .filter(ApiV2Caller::isDelegated)
+              .orElseThrow(ApiV2AuthenticationException::new);
+      return oAuthTokenManager.createUiToken(
+          caller.subject(), caller.actor(), BrowserSessionAuthContext.currentOrCreate(session));
+    } catch (ApiV2AuthenticationException ex) {
+      SECURITY_LOG.warn(
+          "Refused UI token creation while operating as user [{}]", principal.getName());
+      throw new AuthorizationException(getText("errors.api.v2.forbidden"), ex);
+    }
   }
 
   private static final String PROFILE_IMAGE_LINK_FMT = "/userform/profileImage/%d/%d";

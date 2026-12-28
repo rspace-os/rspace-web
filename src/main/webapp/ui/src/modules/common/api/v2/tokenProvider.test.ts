@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { server } from "@/__tests__/mswServer";
+import { browserLocation } from "@/modules/common/utils/browserLocation";
 import {
   ApiV2NetworkError,
   ApiV2ProblemError,
@@ -256,18 +257,18 @@ it("forgets the previous identity after accepting a token without one", async ()
 
 describe("defaultApiV2SessionHandlers", () => {
   it("navigates to the login page when the session ends, and reloads when the identity changes", async () => {
-    const location = { assign: vi.fn(), reload: vi.fn() };
-    vi.stubGlobal("location", location);
+    const assign = vi.spyOn(browserLocation, "assign").mockReturnValue();
+    const reload = vi.spyOn(browserLocation, "reload").mockReturnValue();
     mint.mockRejectedValueOnce(new ApiV2ProblemError(401, undefined, "Unauthorized"));
     const p = new SessionTokenProvider(defaultApiV2SessionHandlers);
     await expect(p.getToken()).rejects.toBeInstanceOf(ApiV2SessionEndedError);
-    expect(location.assign).toHaveBeenCalledWith("/login");
+    expect(assign).toHaveBeenCalledWith("/login");
 
     mint.mockResolvedValueOnce({ accessToken: token("a", Date.now() / 1000 + 100) });
     mint.mockResolvedValueOnce({ accessToken: token("b") });
     await p.getToken();
     await expect(p.getToken()).rejects.toBeInstanceOf(ApiV2IdentityChangedError);
-    expect(location.reload).toHaveBeenCalledTimes(1);
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 });
 

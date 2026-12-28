@@ -1,6 +1,7 @@
 import { jwtDecode } from "jwt-decode";
 import i18n from "@/modules/common/i18n";
 import { isExpiringSoon } from "../../utils/auth";
+import { browserLocation } from "../../utils/browserLocation";
 import { ApiV2ProblemError, ApiV2SessionEndedError, ApiV2UnexpectedResponseError } from "./ApiV2ProblemError";
 import { createUiOAuthToken } from "./generated/oauth/oauth";
 
@@ -32,8 +33,8 @@ export interface ApiV2SessionHandlers {
 
 /** For entry points without handlers of their own: session ended navigates to `/login`, identity changed reloads. */
 export const defaultApiV2SessionHandlers: ApiV2SessionHandlers = {
-  onSessionEnded: () => globalThis.location.assign("/login"),
-  onIdentityChanged: () => globalThis.location.reload(),
+  onSessionEnded: () => browserLocation.assign("/login"),
+  onIdentityChanged: () => browserLocation.reload(),
 };
 
 /** The session a UI token belongs to; tokens without one (or malformed tokens) yield undefined. */

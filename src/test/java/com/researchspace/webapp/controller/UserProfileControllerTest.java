@@ -17,6 +17,10 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.analytics.service.AnalyticsManager;
+import com.researchspace.api.v2.auth.ApiV2AuthenticationException;
+import com.researchspace.api.v2.auth.ApiV2BrowserSessionAuthenticator;
+import com.researchspace.api.v2.auth.ApiV2Caller;
+import com.researchspace.auth.BrowserSessionAuthContext;
 import com.researchspace.core.util.TransformerUtils;
 import com.researchspace.model.Group;
 import com.researchspace.model.RecordGroupSharing;
@@ -76,6 +80,7 @@ public class UserProfileControllerTest {
   @Mock AnalyticsManager analMgr;
   @Mock OAuthAppManager oAuthAppManager;
   @Mock OAuthTokenManager oAuthTokenManager;
+  @Mock ApiV2BrowserSessionAuthenticator browserSessionAuthenticator;
   @Mock IReauthenticator reauthenticator;
   @Mock UserApiKeyManager apiKeyMgr;
 
@@ -171,15 +176,48 @@ public class UserProfileControllerTest {
   }
 
   @Test
-  public void inventoryOAuthTokenRefusesRunAsSession() {
+  public void inventoryOAuthTokenWhileOperatingAsNamesTheOperatorAndIsBoundToTheSession() {
     Principal principal = () -> sessionUser.getUsername();
     mockRequest.getSession().setAttribute(SessionAttributeUtils.IS_RUN_AS, Boolean.TRUE);
+    String sessionContext = BrowserSessionAuthContext.rotate(mockRequest.getSession());
+    when(browserSessionAuthenticator.authenticateIfPresent(mockRequest))
+        .thenReturn(Optional.of(new ApiV2Caller(sessionUser, anyUser)));
+    when(oAuthTokenManager.createUiToken(sessionUser, anyUser, sessionContext))
+        .thenReturn("bound-token");
+
+    AjaxReturnObject<String> result =
+        userProfileController.getInventoryOauthToken(principal, mockRequest);
+
+    assertEquals("bound-token", result.getData());
+    verify(oAuthTokenManager, never()).createUiToken(any());
+  }
+
+  @Test
+  public void inventoryOAuthTokenRefusesOperateAsSessionThatFailsValidation() {
+    Principal principal = () -> sessionUser.getUsername();
+    mockRequest.getSession().setAttribute(SessionAttributeUtils.IS_RUN_AS, Boolean.TRUE);
+    when(browserSessionAuthenticator.authenticateIfPresent(mockRequest))
+        .thenThrow(new ApiV2AuthenticationException());
 
     assertThrows(
         AuthorizationException.class,
         () -> userProfileController.getInventoryOauthToken(principal, mockRequest));
 
-    verify(oAuthTokenManager, never()).createUiToken(Mockito.any());
+    verifyNoInteractions(oAuthTokenManager);
+  }
+
+  @Test
+  public void inventoryOAuthTokenRefusesOperateAsSessionWithoutAnOperator() {
+    Principal principal = () -> sessionUser.getUsername();
+    mockRequest.getSession().setAttribute(SessionAttributeUtils.IS_RUN_AS, Boolean.TRUE);
+    when(browserSessionAuthenticator.authenticateIfPresent(mockRequest))
+        .thenReturn(Optional.of(ApiV2Caller.direct(sessionUser)));
+
+    assertThrows(
+        AuthorizationException.class,
+        () -> userProfileController.getInventoryOauthToken(principal, mockRequest));
+
+    verifyNoInteractions(oAuthTokenManager);
   }
 
   @Test
