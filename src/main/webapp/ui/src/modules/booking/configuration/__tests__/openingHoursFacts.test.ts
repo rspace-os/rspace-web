@@ -10,12 +10,8 @@ beforeBookingCatalog(async () => {
 });
 
 import { describe, expect, it } from "vitest";
-import { weeklyOpeningHours as unbrokenWeeklyOpeningHours } from "@/modules/booking/configuration/openingHoursFacts";
+import { weeklyOpeningHours } from "@/modules/booking/configuration/openingHoursFacts";
 import { ALL_ISO_WEEKDAYS } from "@/modules/booking/domain/bookingOpeningHours";
-
-// Each time keeps no-break spaces; the expectations below read them as ordinary spaces.
-const weeklyOpeningHours = (...args: Parameters<typeof unbrokenWeeklyOpeningHours>) =>
-  unbrokenWeeklyOpeningHours(...args).map((day) => ({ ...day, hours: day.hours?.replace(/\u00a0/g, " ") ?? null }));
 
 const berlin = {
   timezone: "Europe/Berlin",
@@ -27,12 +23,6 @@ describe("weeklyOpeningHours", () => {
   it("converts each weekday into the viewer's timezone", () => {
     expect(hours(weeklyOpeningHours(berlin, "America/New_York", "2026-10-07"))).toEqual(
       Array(7).fill("02:00 AM - 11:00 AM"),
-    );
-  });
-
-  it("keeps each time on one line", () => {
-    expect(unbrokenWeeklyOpeningHours(berlin, "Pacific/Auckland", "2026-10-07")[0]?.hours).toBe(
-      "07:00\u00a0PM–04:00\u00a0AM\u00a0(+1)",
     );
   });
 

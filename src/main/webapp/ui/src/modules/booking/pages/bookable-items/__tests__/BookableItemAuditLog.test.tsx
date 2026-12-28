@@ -362,7 +362,7 @@ describe("BookableItemAuditLog", () => {
         );
       }),
     );
-    const { container } = renderAudit();
+    renderAudit();
     await screen.findAllByText("common:values.userWithUsername");
     expect(screen.getByRole("status")).toHaveTextContent(
       "booking:bookableItemDetails.audit.status.loaded booking:bookableItemDetails.audit.truncated",
@@ -374,6 +374,29 @@ describe("BookableItemAuditLog", () => {
     await user.click(refresh);
     await waitFor(() => expect(requests).toBe(2));
     expect(refresh).toHaveFocus();
+  });
+
+  // The page links are labelled by a key in cimode while they show other text, so axe's
+  // label-content-name-mismatch rule could never pass there.
+  it("keeps the paginated result accessible in English", async () => {
+    server.use(
+      http.get("/api/v2/booking-configurations/7/audit", () =>
+        HttpResponse.json(
+          auditPage(
+            Array.from({ length: 21 }, () => event),
+            { limit: 21, truncated: true },
+          ),
+        ),
+      ),
+    );
+    const { container } = render(
+      await wrapWithRealI18n(<BookableItemAuditLog configurationId={7} />, {
+        resources: { booking: bookingCatalog, common: commonCatalog },
+        defaultNS: "booking",
+      }),
+      { wrapper },
+    );
+    expect(await screen.findByRole("button", { name: "Next, page 2" })).toBeEnabled();
     await expectAccessible(container);
   });
 
