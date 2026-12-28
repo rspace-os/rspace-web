@@ -23,7 +23,7 @@ test("closes before refreshing a saved booking without restarting or aborting ov
   await endTime.fill("11:15");
   const save = page.getByRole("button", { name: "Save changes" });
   await expect.element(save).toBeEnabled();
-  expect(fixture.requests.overlapChecks).toBeGreaterThan(0);
+  await expect.poll(() => fixture.requests.overlapChecks).toBeGreaterThan(0);
   await userEvent.click(save);
   await expect.element(page.getByText("Editor closed", { exact: true })).toBeVisible();
   await expect.element(page.getByLabelText("Booking version")).toHaveTextContent("8");
