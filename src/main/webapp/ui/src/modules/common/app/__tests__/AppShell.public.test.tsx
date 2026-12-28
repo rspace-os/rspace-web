@@ -17,6 +17,7 @@ import { getGetCurrentUserQueryKey } from "@/modules/common/api/v2/generated/use
 import { SessionTokenProvider, setApiV2TokenProvider } from "@/modules/common/api/v2/tokenProvider";
 import AppShell, { type AppBarRouteContext } from "@/modules/common/app/AppShell";
 import { appShellSessionHandlers } from "@/modules/common/app/sessionHandlers";
+import { browserLocation } from "@/modules/common/utils/browserLocation";
 
 const aboutTitle = "About";
 const missingTitle = "Page not found";
@@ -86,8 +87,7 @@ it.each(["/about", "/about/missing"])(
 );
 
 it("stays on /about without navigating when the token route refuses an anonymous visitor", async () => {
-  const location = { href: window.location.href, origin: window.location.origin, assign: vi.fn(), reload: vi.fn() };
-  vi.stubGlobal("location", location);
+  const assign = vi.spyOn(browserLocation, "assign").mockReturnValue();
   server.use(
     http.post("/api/v2/oauth/tokens", () =>
       HttpResponse.json(
@@ -106,10 +106,10 @@ it("stays on /about without navigating when the token route refuses an anonymous
       restoreProvider = setApiV2TokenProvider(new SessionTokenProvider(appShellSessionHandlers(router)));
     });
     await expectPublicBarAfterSettling("/about", queryClient);
-    expect(location.assign).not.toHaveBeenCalled();
+    expect(assign).not.toHaveBeenCalled();
   } finally {
     restoreConsole();
     restoreProvider();
-    vi.unstubAllGlobals();
+    assign.mockRestore();
   }
 }, 12000);

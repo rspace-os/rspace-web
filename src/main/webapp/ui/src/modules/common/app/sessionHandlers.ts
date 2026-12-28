@@ -1,5 +1,6 @@
 import type { AnyRouter } from "@tanstack/react-router";
 import type { ApiV2SessionHandlers } from "@/modules/common/api/v2/tokenProvider";
+import { browserLocation } from "@/modules/common/utils/browserLocation";
 import type { AppBarRouteContext } from "./AppShell";
 
 /** Merges the route contexts the app shell reads, keeping loaded ancestors when a descendant's beforeLoad failed. */
@@ -26,8 +27,8 @@ export function appShellSessionHandlers(router: Pick<AnyRouter, "state">): ApiV2
   return {
     onSessionEnded: () => {
       if (!requiresAuthentication(resolveAppBarContext(router.state.matches))) return;
-      globalThis.location.assign("/login");
+      browserLocation.assign("/login");
     },
-    onIdentityChanged: () => globalThis.location.reload(),
+    onIdentityChanged: () => browserLocation.reload(),
   };
 }

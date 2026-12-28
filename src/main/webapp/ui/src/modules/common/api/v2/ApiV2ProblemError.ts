@@ -78,11 +78,22 @@ export function responseMedia(response: Response): string {
 }
 
 /**
+ * Whether `error` is a built-in error of this kind from any realm. `instanceof` would miss errors that `fetch()` raises
+ * in another realm, such as Node's own fetch under Vitest's `vmForks` pool.
+ */
+function isBuiltInError<TName extends "SyntaxError" | "TypeError">(
+  error: unknown,
+  name: TName,
+): error is TName extends "SyntaxError" ? SyntaxError : TypeError {
+  return Object.prototype.toString.call(error) === "[object Error]" && (error as Error).name === name;
+}
+
+/**
  * Normalises a failure of `fetch()` or of reading a body. Cancellation passes through unchanged, whatever the signal's
  * reason, so TanStack Query still recognises it.
  */
 export function transportFailure(error: unknown, signal?: AbortSignal | null): unknown {
-  if (signal?.aborted || !(error instanceof TypeError)) return error;
+  if (signal?.aborted || !isBuiltInError(error, "TypeError")) return error;
   return new ApiV2NetworkError(error);
 }
 
@@ -91,7 +102,7 @@ export async function readJsonBody(response: Response, signal?: AbortSignal | nu
   try {
     return await response.json();
   } catch (error) {
-    if (!signal?.aborted && error instanceof SyntaxError) {
+    if (!signal?.aborted && isBuiltInError(error, "SyntaxError")) {
       throw new ApiV2UnexpectedResponseError("malformedJson", {
         status: response.status,
         media: responseMedia(response),
