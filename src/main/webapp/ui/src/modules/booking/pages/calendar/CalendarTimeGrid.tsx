@@ -7,7 +7,6 @@ import { cn } from "@/modules/common/utils/cn";
 import { CalendarEventCard } from "./CalendarEventCard";
 import {
   actionsFor,
-  blockoutActionsFor,
   type CalendarView,
   calendarDates,
   eventsOn,
@@ -58,8 +57,8 @@ export function CalendarTimeGrid({
               startWindow={availabilityStartMinute}
               endWindow={availabilityEndMinute}
               showZoomControls={false}
-              renderEventActions={actionsFor(events, timezone)}
-              renderBlockoutActions={blockoutActionsFor(events, timezone)}
+              renderEventActions={actionsFor(events, timezone, date)}
+              renderBlockoutActions={actionsFor(events, timezone, date)}
             />
           </div>
           {isLoading && <Skeleton aria-hidden="true" className="absolute inset-0 h-full w-full" />}

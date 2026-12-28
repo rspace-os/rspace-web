@@ -3,7 +3,7 @@ import type { ResolvedCollectionConfig, ResolvedFieldConfig, SearchSelector } fr
 import type { FilterOperator } from "@/modules/common/collection/filterOperators";
 import { instantToWire } from "@/modules/common/time/instant";
 import { valueBehaviourOf } from "../fieldValueBehaviour";
-import type { FilterExpression, FilterScalar, FilterValue, TableListFeatures } from "../types";
+import type { FilterExpression, FilterScalar, FilterValue, TableListFeatures, TableListFilterButtons } from "../types";
 import { allOf } from "./expressions";
 
 export type DraftRule<TDocument> = {
@@ -111,10 +111,14 @@ export function defaultOperator<TDocument>(field: ResolvedFieldConfig<TDocument>
     : (field.capabilities.filterOperators[0] ?? "equals");
 }
 
-/** The Filters badge count: the panel's top-level rules. */
-export function visibleFilterCount<TDocument>(filtering: TableListFeatures<TDocument>["filtering"]): number {
+/** The Filters badge count: the panel's top-level rules, less pressed quick filters already shown as rules. */
+export function visibleFilterCount<TDocument>(
+  filtering: TableListFeatures<TDocument>["filtering"],
+  filterButtons?: Pick<TableListFilterButtons, "buttons">,
+): number {
   if (filtering === false) return 0;
-  return topLevelNodes(filtering.value.expression).length;
+  const pressedInExpression = filterButtons?.buttons.filter((button) => button.pressed && button.inExpression).length;
+  return Math.max(0, topLevelNodes(filtering.value.expression).length - (pressedInExpression ?? 0));
 }
 
 /** A blank rule for `field`, numbered after the existing rules. */

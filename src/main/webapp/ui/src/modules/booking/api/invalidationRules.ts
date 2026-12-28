@@ -1,4 +1,21 @@
-import type { CrossResourceInvalidationRule } from "@/modules/common/api/v2/crossResourceInvalidation";
+import type {
+  ApiV2OperationId,
+  CrossResourceInvalidationRule,
+} from "@/modules/common/api/v2/crossResourceInvalidation";
+
+/** Mutations that change which items can be booked and when. */
+const availabilityChangingMutations: readonly ApiV2OperationId[] = [
+  "createBooking",
+  "updateBooking",
+  "createBookingConfiguration",
+  "updateBookingConfiguration",
+  "deleteBookingConfiguration",
+  "createManyBookingConfigurations",
+  "updateManyBookingConfigurations",
+  "deleteManyBookingConfigurations",
+  "replaceBookingConfigurationAccess",
+  "leaveBookingConfigurationAccess",
+];
 
 export const bookingInvalidationRules: readonly CrossResourceInvalidationRule[] = [
   {
@@ -14,23 +31,16 @@ export const bookingInvalidationRules: readonly CrossResourceInvalidationRule[] 
     ],
   },
   {
-    onMutations: [
-      "createBooking",
-      "updateBooking",
-      "createBookingConfiguration",
-      "updateBookingConfiguration",
-      "deleteBookingConfiguration",
-      "createManyBookingConfigurations",
-      "updateManyBookingConfigurations",
-      "deleteManyBookingConfigurations",
-      "replaceBookingConfigurationAccess",
-      "leaveBookingConfigurationAccess",
-    ],
+    onMutations: availabilityChangingMutations,
     invalidates: [{ query: "searchBookingCatalogue" }, { query: "searchBookingCatalogueLocations" }],
   },
   {
     onMutations: ["deleteBookingConfiguration", "updateBookingConfiguration"],
     invalidates: [{ query: "listBookings" }, { query: "countBookings" }],
+  },
+  {
+    onMutations: availabilityChangingMutations,
+    invalidates: [{ query: "countBookingCatalogueAvailability" }],
   },
   {
     onMutations: [

@@ -1,7 +1,9 @@
+import { Temporal } from "@js-temporal/polyfill";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { ShouldBlockFn } from "@tanstack/react-router";
 import { isEqual } from "es-toolkit";
 import * as React from "react";
+import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useBookableItemConfiguration } from "@/modules/booking/creation/BookableItemPicker";
 import {
@@ -10,12 +12,17 @@ import {
   type BookingFormSubmission,
   type EditableBooking,
 } from "@/modules/booking/creation/BookingForm";
+import { TimelineWindowEditor } from "@/modules/booking/creation/TimelineWindowEditor";
+import { timelinePolicy } from "@/modules/booking/creation/timelineRange";
 import { bookingProblemKey, isBookingOutcomeUncertain } from "@/modules/booking/creation/useCreateBooking";
+import { calendarAvailabilityRow } from "@/modules/booking/domain/availability";
 import {
   type BookingListDocument,
   bookingEditMutationOptions,
   isBookingOverlapError,
 } from "@/modules/booking/domain/booking";
+import { wallClockDraftFromInstants } from "@/modules/booking/domain/bookingTime";
+import { useCalendarAvailability } from "@/modules/booking/domain/useCalendarAvailability";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import {
   getUpdateBookingMutationOptions,
@@ -40,15 +47,17 @@ export const BookingEditorsContext = React.createContext<
 export function InlineBookingEditor({
   event: initialEvent,
   timezone,
+  timelineDate,
+
   onClose,
 }: {
   event: BookingListDocument & EditableBooking;
   timezone: string;
+  timelineDate?: string;
   onClose: () => void;
 }) {
   const { t } = useTranslation(["booking", "common"]);
   const queryClient = useQueryClient();
-  const [dirty, setDirty] = React.useState(false);
   const [event, setEvent] = React.useState(initialEvent);
   const [formEvent, setFormEvent] = React.useState(initialEvent);
   const anchorEvent = React.useRef(initialEvent).current;
@@ -64,11 +73,14 @@ export function InlineBookingEditor({
       });
   }, [editorId, anchorEvent, setEditors]);
   const configuration = useBookableItemConfiguration(event.target.globalId);
+  const [formState, setFormState] = React.useState<BookingFormState | null>(null);
+  const [windowAdjustment, setWindowAdjustment] = React.useState<BookingFormState["draft"]>();
   const updateOptions = getUpdateBookingMutationOptions(queryClient);
   const editOptions = bookingEditMutationOptions(queryClient, event);
   const mutation = useMutation({
     mutationFn: (submission: BookingFormSubmission) => editOptions.mutationFn(submission),
     onSuccess: async (updated, _variables, onMutateResult, mutationContext) => {
+      flushSync(onClose);
       if (updated) {
         await updateOptions.onSuccess?.(
           updated,
@@ -81,7 +93,6 @@ export function InlineBookingEditor({
         invalidateListBookings(queryClient, undefined, { cancelRefetch: false }),
         invalidateGetBooking(queryClient, event.id, undefined, { cancelRefetch: false }),
       ]);
-      onClose();
     },
     onError: async (error) => {
       if (
@@ -98,25 +109,63 @@ export function InlineBookingEditor({
     },
   });
   useDirtyNavigationGuard({
-    dirty,
+    dirty: Boolean(formState?.dirty || windowAdjustment),
     pending: mutation.isPending,
     shouldBlockNavigation: leavesCalendarEditor,
   });
-  const mutationHasError = React.useRef(false);
   if (event !== initialEvent && !mutation.isPending) {
     setEvent(initialEvent);
     if (!isBookingOutcomeUncertain(mutation.error)) setFormEvent(initialEvent);
   }
-  mutationHasError.current = mutation.isError;
   const resetMutation = mutation.reset;
   const clearMutationErrorOnChange = React.useCallback(
     (state: BookingFormState) => {
-      setDirty(state.dirty);
-      if (!mutationHasError.current) return;
-      mutationHasError.current = false;
+      setFormState(state);
+      setWindowAdjustment(undefined);
+      if (!mutation.isError) return;
       resetMutation();
     },
-    [resetMutation],
+    [mutation.isError, resetMutation],
+  );
+  const intervalChanged = Boolean(
+    formState?.window &&
+      (Temporal.Instant.compare(formState.window.start, event.start) !== 0 ||
+        Temporal.Instant.compare(formState.window.end, event.end) !== 0),
+  );
+  const availabilityRow = configuration.data
+    ? calendarAvailabilityRow({
+        ...configuration.data,
+        openingHours:
+          event.kind === "MAINTENANCE"
+            ? [1, 2, 3, 4, 5, 6, 7].map((dayOfWeek) => ({ dayOfWeek, start: "00:00", end: "24:00" }))
+            : configuration.data.openingHours,
+        allowDoubleBooking: event.kind === "MAINTENANCE" ? false : configuration.data.allowDoubleBooking,
+      })
+    : undefined;
+  const availabilityInterval = formState?.window
+    ? {
+        ...formState.window,
+        date: formState.draft.startDate,
+        timeZone: configuration.data?.timezone ?? timezone,
+        elapsedMinutes: (Date.parse(formState.window.end) - Date.parse(formState.window.start)) / 60_000,
+      }
+    : { start: "", end: "", date: "", timeZone: timezone, elapsedMinutes: 0 };
+  const availability = useCalendarAvailability(
+    availabilityRow && intervalChanged ? [availabilityRow] : [],
+    availabilityInterval,
+  );
+  const checkingAvailability = Boolean(availabilityRow && intervalChanged && availability.isPending);
+  // Keeps the policy's identity, so the timeline editor's adjuster is rebuilt only when the item or kind changes.
+  const policy = React.useMemo(
+    () =>
+      configuration.data
+        ? timelinePolicy(configuration.data, event.kind === "MAINTENANCE" ? "MAINTENANCE" : "BOOKING")
+        : undefined,
+    [configuration.data, event.kind],
+  );
+  const availabilityViolation = Boolean(
+    availability.isSuccess &&
+      availability.data.get(event.target.globalId)?.some((interval) => interval.source.id !== `booking:${event.id}`),
   );
 
   if (configuration.isPending) {
@@ -145,33 +194,57 @@ export function InlineBookingEditor({
       </div>
     );
   }
+  const timelineEventElement = timelineDate
+    ? Array.from(document.querySelectorAll<HTMLElement>(`[data-event-id="${event.id}"]`)).find(
+        (element) => element.closest<HTMLElement>("[data-timeline-date]")?.dataset.timelineDate === timelineDate,
+      )
+    : undefined;
+  const timelineDraft =
+    windowAdjustment ?? formState?.draft ?? wallClockDraftFromInstants(event.start, event.end, timezone);
   return (
-    <div className="flex max-h-[min(22rem,45vh)] flex-col border-border border-t">
-      <BookingForm
-        key={formEvent.version}
-        mode="edit"
-        density="compact"
-        displayTimezone={timezone}
-        booking={formEvent}
-        configuration={configuration.data}
-        pending={mutation.isPending}
-        error={
-          mutation.error
-            ? t(
-                isBookingOutcomeUncertain(mutation.error)
-                  ? "bookings.errors.outcomeUncertain"
-                  : bookingProblemKey(mutation.error),
-              )
-            : undefined
-        }
-        submissionBlocked={isBookingOverlapError(mutation.error)}
-        onStateChange={clearMutationErrorOnChange}
-        onCancel={() => {
-          mutation.reset();
-          onClose();
-        }}
-        onSubmit={(submission) => mutation.mutateAsync(submission)}
-      />
-    </div>
+    <>
+      {timelineDate && timelineEventElement && policy ? (
+        <TimelineWindowEditor
+          anchor={timelineEventElement}
+          verticalAnchor={timelineEventElement}
+          date={timelineDate}
+          timezone={timezone}
+          draft={timelineDraft}
+          policy={policy}
+          onChange={setWindowAdjustment}
+          tone={event.kind === "MAINTENANCE" ? "maintenance" : "booking"}
+        />
+      ) : null}
+      <div className="flex min-h-0 max-h-[min(22rem,45vh)] max-sm:max-h-[60dvh] flex-col border-border border-t">
+        <BookingForm
+          key={formEvent.version}
+          mode="edit"
+          density="compact"
+          displayTimezone={timezone}
+          booking={formEvent}
+          configuration={configuration.data}
+          pending={mutation.isPending}
+          error={
+            availabilityViolation
+              ? t("bookings.errors.overlap")
+              : mutation.error
+                ? t(
+                    isBookingOutcomeUncertain(mutation.error)
+                      ? "bookings.errors.outcomeUncertain"
+                      : bookingProblemKey(mutation.error),
+                  )
+                : undefined
+          }
+          submissionBlocked={checkingAvailability || availabilityViolation || isBookingOverlapError(mutation.error)}
+          windowAdjustment={windowAdjustment}
+          onStateChange={clearMutationErrorOnChange}
+          onCancel={() => {
+            mutation.reset();
+            onClose();
+          }}
+          onSubmit={(submission) => mutation.mutateAsync(submission)}
+        />
+      </div>
+    </>
   );
 }
