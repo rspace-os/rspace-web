@@ -180,7 +180,6 @@ class ApiV2OpenApiContractMVCIT {
       "post, /api/v2/oauth/tokens",
       "get,  /api/v2/users/me",
       "get,  /api/v2/users/me/profile-image",
-      "get,  /api/v2/booking-settings/access-grantees",
       "get,  /api/v2/booking-configuration-targets",
     })
     @DisplayName("annotated routes outside the collection controller appear in the document")

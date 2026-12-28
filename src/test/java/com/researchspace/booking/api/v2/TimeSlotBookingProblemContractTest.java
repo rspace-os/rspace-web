@@ -136,9 +136,8 @@ class TimeSlotBookingProblemContractTest {
             new BookingPolicyException(BookingPolicyException.Reason.GRANULARITY),
             true,
             """
-            {"title":"Start and end must align with this bookable item's slot granularity.",
-             "status":400,"code":"errors.booking.timeSlotBooking.granularity",
-             "detail":"Start and end must align with this bookable item's slot granularity."}
+            {"title":"The booking must start and end on whole minutes and last a whole number of this bookable item's time increments. Day increments must end at the same local time as they start.",
+             "status":400,"code":"errors.booking.timeSlotBooking.granularity"}
             """));
   }
 

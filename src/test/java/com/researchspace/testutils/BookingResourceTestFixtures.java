@@ -157,13 +157,19 @@ public final class BookingResourceTestFixtures {
   /** Creates one confirmed booking through the public endpoint. */
   public static long bookInstrument(
       ApiV2Fixture fixture, long instrumentId, Instant start, Instant end) {
+    return bookInstrument(fixture, instrumentId, start, end, fixture.userKey());
+  }
+
+  /** Creates one confirmed booking as the caller identified by {@code apiKey}. */
+  public static long bookInstrument(
+      ApiV2Fixture fixture, long instrumentId, Instant start, Instant end, String apiKey) {
     enableBookings(fixture);
     String body =
         """
         {"target":{"relationTo":"instruments","value":%d},"start":"%s","end":"%s"}\
         """
             .formatted(instrumentId, start, end);
-    long id = fixture.createdId("/api/v2/bookings", body, fixture.userKey());
+    long id = fixture.createdId("/api/v2/bookings", body, apiKey);
     TimeSlotBookingDao bookings = fixture.context().getBean(TimeSlotBookingDao.class);
     fixture.addCleanUp(
         () ->

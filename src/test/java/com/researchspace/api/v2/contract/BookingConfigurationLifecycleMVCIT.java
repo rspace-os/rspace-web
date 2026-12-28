@@ -68,6 +68,12 @@ class BookingConfigurationLifecycleMVCIT {
             .andReturn();
 
     long bookingId = createBooking(instrumentId);
+    mockMvc
+        .perform(get(configurationPath + "/audit").header("apiKey", fixture.userKey()))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(get(configurationPath + "/audit").header("apiKey", fixture.otherUserKey()))
+        .andExpect(status().isNotFound());
 
     mockMvc
         .perform(
@@ -110,7 +116,7 @@ class BookingConfigurationLifecycleMVCIT {
             delete(configurationPath)
                 .header("apiKey", fixture.otherUserKey())
                 .header(HttpHeaders.IF_MATCH, active.getResponse().getHeader(HttpHeaders.ETAG)))
-        .andExpect(status().isForbidden());
+        .andExpect(status().isNotFound());
 
     MvcResult archived =
         mockMvc
@@ -216,6 +222,16 @@ class BookingConfigurationLifecycleMVCIT {
         .andExpect(status().isNoContent());
     mockMvc
         .perform(get(configurationPath).header("apiKey", fixture.sysadminKey()))
+        .andExpect(status().isNotFound());
+    // Permanent deletion removes the live graph, not the sysadmin's audit entry point.
+    mockMvc
+        .perform(get(configurationPath + "/audit").header("apiKey", fixture.sysadminKey()))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(get(configurationPath + "/audit").header("apiKey", fixture.userKey()))
+        .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get(configurationPath + "/audit").header("apiKey", fixture.otherUserKey()))
         .andExpect(status().isNotFound());
   }
 

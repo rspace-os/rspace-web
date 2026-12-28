@@ -199,7 +199,7 @@ public class TimeSlotBookingManagerImpl implements TimeSlotBookingManager {
                   return CalendarEvent.of(booking, itemName);
                 })
             .toList();
-    return new CalendarSource("booking:calendar.feed.myBookings", "UTC", calendarEvents, true);
+    return new CalendarSource("bookingCalendarFeed.myBookings", "UTC", calendarEvents, true);
   }
 
   private static boolean isInstrumentTarget(BookableTargetReference target) {

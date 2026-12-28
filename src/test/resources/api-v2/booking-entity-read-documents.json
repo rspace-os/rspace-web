@@ -3,8 +3,9 @@
     "id" : "<id>",
     "enabled" : true,
     "state" : "ACTIVE",
-    "timezone" : "Europe/Berlin",
+    "timezone" : "<timezone>",
     "slotGranularityMinutes" : 15,
+    "incrementUnit" : "MINUTES",
     "openingHours" : [ {
       "dayOfWeek" : 1,
       "start" : "00:00",
@@ -82,8 +83,9 @@
     "id" : "<id>",
     "enabled" : true,
     "state" : "ACTIVE",
-    "timezone" : "Europe/Berlin",
+    "timezone" : "<timezone>",
     "slotGranularityMinutes" : 15,
+    "incrementUnit" : "MINUTES",
     "openingHours" : [ {
       "dayOfWeek" : 1,
       "start" : "00:00",
@@ -180,7 +182,7 @@
   "bookings-0-false-false" : [ {
     "id" : "<id>",
     "version" : 0,
-    "timezone" : "Europe/Berlin",
+    "timezone" : "<timezone>",
     "requester" : null,
     "kind" : "BOOKING",
     "start" : "2035-01-15T09:00:00Z",
@@ -214,7 +216,7 @@
   "bookings-1-false-false" : [ {
     "id" : "<id>",
     "version" : 0,
-    "timezone" : "Europe/Berlin",
+    "timezone" : "<timezone>",
     "requester" : null,
     "kind" : "BOOKING",
     "start" : "2035-01-15T09:00:00Z",

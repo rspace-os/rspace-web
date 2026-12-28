@@ -656,8 +656,8 @@ export const BookingSettingsDocument = v.object({
 
 export const BookingSettingsPatch = v.object({
   allowDoubleBooking: v.nullish(v.boolean()),
-  availabilityWindowEnd: v.nullish(v.pipe(v.string(), v.regex(/(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)/))),
-  availabilityWindowStart: v.nullish(v.pipe(v.string(), v.regex(/(?:[01]\d|2[0-3]):[0-5]\d/))),
+  availabilityWindowEnd: v.nullish(v.pipe(v.string(), v.regex(/^(?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/))),
+  availabilityWindowStart: v.nullish(v.pipe(v.string(), v.regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/))),
   bufferAfterMinutes: v.nullish(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(10080))),
   bufferBeforeMinutes: v.nullish(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(10080))),
   customTimezone: v.nullish(v.pipe(v.string(), v.minLength(0), v.maxCodePoints(255))),
