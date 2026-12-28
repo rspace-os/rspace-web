@@ -27,7 +27,7 @@ class BookingNotificationMessageFormatterTest {
         formatter.format(
             NotificationType.NOTIFICATION_BOOKING_CREATED, data, ZoneId.of("UTC"), Locale.US);
     assertEquals(1, sameDay.split("Nov 6, 2026", -1).length - 1, sameDay);
-    assertTrue(sameDay.contains("to 4:00 PM (UTC, UTC)"), sameDay);
+    assertTrue(sameDay.replace('\u202f', ' ').contains("to 4:00 PM (UTC, UTC)"), sameDay);
     data.setEndTime("2026-11-07T16:00:00Z");
     String overnight =
         formatter.format(
@@ -95,8 +95,11 @@ class BookingNotificationMessageFormatterTest {
             ZoneId.of("America/New_York"),
             Locale.US);
 
-    assertTrue(message.contains("Nov 1, 2026, 1:30 AM (America/New_York, UTC-04:00)"));
-    assertTrue(message.contains("to 1:30 AM (America/New_York, UTC-05:00)"));
+    assertTrue(
+        message
+            .replace('\u202f', ' ')
+            .contains("Nov 1, 2026, 1:30 AM (America/New_York, UTC-04:00)"));
+    assertTrue(message.replace('\u202f', ' ').contains("to 1:30 AM (America/New_York, UTC-05:00)"));
   }
 
   @Test

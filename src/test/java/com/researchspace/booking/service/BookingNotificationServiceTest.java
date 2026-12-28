@@ -115,7 +115,7 @@ class BookingNotificationServiceTest {
               + " 4:04 PM (Pacific/Auckland, UTC+13:00) to 5:04 PM (Pacific/Auckland,"
               + " UTC+13:00).";
     }
-    assertEquals(expectedMessage, message.getValue());
+    assertEquals(expectedMessage, message.getValue().replace('\u202f', ' '));
   }
 
   private void ownerPreferences(User owner) {

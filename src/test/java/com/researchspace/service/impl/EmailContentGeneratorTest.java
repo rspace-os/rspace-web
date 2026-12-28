@@ -234,7 +234,7 @@ class EmailContentGeneratorTest {
       instants.when(Instant::now).thenReturn(fixedNow);
       content = communicationContent().generate(notification);
     }
-    String header = content.htmlContent().split("Booking 42", 2)[0];
+    String header = content.htmlContent().split("Booking 42", 2)[0].replace('\u202f', ' ');
     assertThat(header)
         .contains(
             "href=\"https://rspace.example/userform?userId=7\"",
