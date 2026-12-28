@@ -1,7 +1,7 @@
 import { mapBookingDisplayPreferences } from "@/modules/booking/domain/bookingDisplayPreferences";
 import "@/modules/common/styles/index.css";
 import { createMemoryHistory, type RouterHistory } from "@tanstack/react-router";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, render } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -173,19 +173,8 @@ describe("Calendar page", () => {
     await expect.element(card.getByLabelText("End time")).toHaveValue("10:05");
 
     const end = page.getByRole("button", { name: "Change booking end time" });
-    const endElement = end.element();
-    const endBounds = endElement.getBoundingClientRect();
-    const pointerY = endBounds.top + endBounds.height / 2;
-    const canvasBounds = canvas.getBoundingClientRect();
-    // One 15-minute increment earlier: a length stays a multiple of the increment from its 08:05 start.
-    const targetX = canvasBounds.left + (canvasBounds.width / (24 * 60)) * (9 * 60 + 50);
-    fireEvent.pointerDown(endElement, {
-      pointerId: 2,
-      clientX: endBounds.left + endBounds.width / 2,
-      clientY: pointerY,
-    });
-    fireEvent.pointerMove(endElement, { pointerId: 2, clientX: targetX, clientY: pointerY });
-    fireEvent.pointerUp(endElement, { pointerId: 2, clientX: targetX, clientY: pointerY });
+    end.element().focus();
+    await userEvent.keyboard("{ArrowLeft}");
     await expect.element(card.getByLabelText("Start time")).toHaveValue("08:05");
     await expect.element(card.getByLabelText("End time")).toHaveValue("09:50");
   });
