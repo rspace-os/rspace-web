@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { isEqual, pick } from "es-toolkit";
-import { CalendarIcon, ClockIcon, GlobeIcon } from "lucide-react";
+import { BellIcon, CalendarIcon, ClockIcon, GlobeIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import * as v from "valibot";
@@ -24,6 +24,10 @@ import { Button } from "@/modules/common/ui/button";
 import { Separator } from "@/modules/common/ui/separator";
 import { Heading } from "@/modules/common/ui/typography";
 import { BookingDisplaySettingsFields, useBookingDisplaySettingsEntries } from "./BookingDisplaySettingsFields";
+import {
+  BookingNotificationPreferencesSection,
+  useBookingNotificationSettingsEntries,
+} from "./BookingNotificationPreferencesSection";
 import { UserCalendarSubscription } from "./UserCalendarSubscription";
 
 function inputFrom(document: BookingDisplayPreferencesDocument): BookingDisplayPreferencesReplacement {
@@ -47,6 +51,7 @@ function changedSections(
 export function BookingPreferencesContent() {
   const { t } = useTranslation("booking");
   const displayEntries = useBookingDisplaySettingsEntries();
+  const notificationEntries = useBookingNotificationSettingsEntries();
   return (
     <main className="space-y-6 p-4 sm:p-8">
       <div>
@@ -60,11 +65,13 @@ export function BookingPreferencesContent() {
         sections={[
           { id: "availability-window", title: t("preferences.availabilityWindow.legend"), icon: ClockIcon },
           { id: "time-zone", title: t("preferences.timezone.legend"), icon: GlobeIcon },
+          { id: "notifications", title: t("notificationSubscriptions.preferences.title"), icon: BellIcon },
           { id: "calendar-subscription", title: t("preferences.calendarSubscription.title"), icon: CalendarIcon },
         ]}
         entries={[
           ...displayEntries,
           { id: "reset", label: t("preferences.actions.reset"), keywords: t("preferences.search.reset") },
+          ...notificationEntries,
           {
             id: "calendar-subscription",
             section: "calendar-subscription",
@@ -75,6 +82,8 @@ export function BookingPreferencesContent() {
       >
         <div className="space-y-6">
           <BookingDisplayPreferencesForm />
+          <Separator />
+          <BookingNotificationPreferencesSection />
           <Separator />
           <UserCalendarSubscription />
         </div>
