@@ -409,9 +409,7 @@ describe("the Calendar Availability layout", () => {
     await expect.poll(() => new URLSearchParams(history.location.search).get("calendar-resources.where")).toBeNull();
     await pageObj.resetTable.click();
     await expect.poll(() => new URLSearchParams(history.location.search).get("calendar-resources.where")).toBeNull();
-    await expect
-      .element(page.getByRole("button", { name: "Resources", exact: true }))
-      .toHaveAttribute("aria-pressed", "true");
+    await expect.element(page.getByRole("button", { name: "View: By Item · Day", exact: true })).toBeVisible();
     await expectNoAxeViolations();
   });
 });
