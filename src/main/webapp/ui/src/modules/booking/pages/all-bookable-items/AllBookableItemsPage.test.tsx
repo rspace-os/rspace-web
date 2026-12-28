@@ -22,7 +22,7 @@ import { type ComponentType, type ReactNode, Suspense } from "react";
 import type * as v from "valibot";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
-import { createRealI18nWrapper } from "@/__tests__/helpers/realI18n";
+import { createRealI18nWrapper, setupRealAppI18n } from "@/__tests__/helpers/realI18n";
 import { MemoryHistoryNuqsAdapter as NuqsAdapter } from "@/__tests__/MemoryHistoryNuqsAdapter";
 import { OAUTH_TOKEN } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
@@ -262,18 +262,6 @@ describe("AllBookableItemsPage", () => {
     await user.keyboard("{Escape}");
 
     expect(screen.queryByRole("button", { name: "booking:bookableItems.ownerHealth.filter" })).not.toBeInTheDocument();
-  });
-
-  it("keeps the populated table accessible in English", async () => {
-    // In cimode the toolbar and sort labels are keys while their visible text is not, so axe's
-    // label-content-name-mismatch rule could never pass.
-    server.use(
-      http.get("/api/v2/booking-configurations", () => HttpResponse.json(collectionPage([bookingConfiguration]))),
-    );
-    const { container } = renderBookableItemsPage("/booking/config/bookable-items", await realI18nWrapper());
-
-    expect(await screen.findByRole("link", { name: "View details for Confocal microscope" })).toBeVisible();
-    await expectAccessible(container);
   });
 
   it.each(nonSysadminBookingAccess)(
@@ -595,7 +583,7 @@ describe("AllBookableItemsPage", () => {
     await waitFor(() => {
       const params = new URL(collectionRequest?.url ?? "http://localhost").searchParams;
       expect(params.get("fields[booking-configurations]")).toBe(
-        "state,timezone,updatedAt,slotGranularityMinutes,openingHours,bufferBeforeMinutes,bufferAfterMinutes,allowDoubleBooking,maxBookingDurationMinutes,enabled,id,target,configurationVersion,effectiveRole,roleSources,capabilities",
+        "state,timezone,updatedAt,slotGranularityMinutes,incrementUnit,openingHours,bufferBeforeMinutes,bufferAfterMinutes,allowDoubleBooking,maxBookingDurationMinutes,enabled,id,target,configurationVersion,effectiveRole,roleSources,capabilities",
       );
       expect(params.get("depth")).toBe("1");
     });
@@ -890,4 +878,20 @@ it("drops an invalid owner preset before any list or count request", async () =>
     expect(where).not.toContain("targetOwner");
     expect(where).toContain("enabled==true");
   }
+});
+
+describe("AllBookableItemsPage in English", () => {
+  // In cimode the toolbar and sort labels are keys while their visible text is not, so axe's
+  // label-content-name-mismatch rule could never pass.
+  setupRealAppI18n();
+
+  it("keeps the populated table accessible", async () => {
+    server.use(
+      http.get("/api/v2/booking-configurations", () => HttpResponse.json(collectionPage([bookingConfiguration]))),
+    );
+    const { container } = renderBookableItemsPage("/booking/all-items");
+
+    expect(await screen.findByRole("link", { name: "Open IN123" })).toBeVisible();
+    await expectAccessible(container);
+  });
 });

@@ -26,6 +26,14 @@ type FilterExpansionFixtures = {
   filterExpansionRecords: FilterExpansionRecords;
 };
 
+type Expression = ReturnType<typeof parse>;
+
+function comparisons(expression: Expression): Extract<Expression, { type: "COMPARISON" }>[] {
+  return expression.type === "COMPARISON"
+    ? [expression]
+    : [...comparisons(expression.left), ...comparisons(expression.right)];
+}
+
 const CLEANUP_TIMEOUT_MS = 120_000;
 const CLEANUP_REQUEST_TIMEOUT_MS = 10_000;
 
@@ -269,13 +277,12 @@ test.describe("REST API v2 filter expansion", { tag: tags.INVENTORY }, () => {
     expect(runtimeRequest).toContain("%2F");
     const runtimeWhere = new URL(runtimeRequest).searchParams.get("where");
     expect(runtimeWhere).not.toBeNull();
-    const runtimeExpression = parse(runtimeWhere ?? "");
-    expect(runtimeExpression.type).toBe("COMPARISON");
-    if (runtimeExpression.type === "COMPARISON") {
-      expect(runtimeExpression.left.selector).toBe(`target.extraFields.${runtimeDefinition.id}`);
-      expect(runtimeExpression.operator).toBe("==");
-      expect(runtimeExpression.right.value).toBe(fieldValue);
-    }
+    // The page adds its default status rules to the chosen filter, so find the runtime rule among them.
+    const runtimeRule = comparisons(parse(runtimeWhere ?? "")).find(
+      ({ left }) => left.selector === `target.extraFields.${runtimeDefinition.id}`,
+    );
+    expect(runtimeRule?.operator).toBe("==");
+    expect(runtimeRule?.right.value).toBe(fieldValue);
 
     await pageAllBookableItemsFilter.openFilters();
     await pageAllBookableItemsFilter.filterPanel.getByRole("button", { name: "Clear all" }).click();

@@ -1,10 +1,11 @@
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { StorybookConfig } from "@storybook/tanstack-react";
 
 const config: StorybookConfig = {
   stories: ["../src/**/*.stories.@(ts|tsx)"],
   staticDirs: [
-    { from: "../src/__tests__/msw", to: "/" },
+    { from: dirname(fileURLToPath(import.meta.resolve("msw/mockServiceWorker.js"))), to: "/" },
     { from: "../../fonts", to: "/fonts" },
   ],
   addons: ["@storybook/addon-docs", "@storybook/addon-a11y", "@storybook/addon-vitest"],

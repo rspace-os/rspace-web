@@ -360,7 +360,7 @@ describe("BookableItemPage", () => {
     expect(new URL(permanentRequest?.url ?? window.location.href).searchParams.get("permanent")).toBe("true");
     expect(permanentRequest?.headers.get("If-Match")).toBe('"4"');
     await expect.poll(() => history.location.pathname).toBe("/booking/all-items");
-    await expect.element(page.getByRole("heading", { name: "Bookable Items", exact: true })).toBeVisible();
+    await expect.element(page.getByRole("heading", { name: "All items", exact: true })).toBeVisible();
   });
 
   test("supports the calendar flow by keyboard and announces a successful copy", async () => {

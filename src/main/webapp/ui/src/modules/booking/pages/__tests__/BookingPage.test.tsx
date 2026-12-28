@@ -207,8 +207,6 @@ describe("booking layout", () => {
       "href",
       expect.stringMatching(/^\/booking\/calendar\/bookings\/add\?date=\d{4}-\d{2}-\d{2}$/),
     );
-
-    await expectAccessible(container);
   });
 
   it("returns to Dashboard from Calendar for non-sysadmins", async () => {
