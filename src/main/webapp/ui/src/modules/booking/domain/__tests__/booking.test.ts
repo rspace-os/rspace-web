@@ -1,6 +1,19 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { describe, expect, it } from "vitest";
-import { BOOKING_READ_FIELDS, mapBookingSummary, type SelectedBooking } from "@/modules/booking/domain/booking";
+import {
+  BOOKING_READ_FIELDS,
+  BookingUnavailableError,
+  bookingPatch,
+  mapBookingSummary,
+  retryBookingRead,
+  type SelectedBooking,
+} from "@/modules/booking/domain/booking";
+import {
+  ApiV2NetworkError,
+  ApiV2ProblemError,
+  ApiV2SessionEndedError,
+  ApiV2UnexpectedResponseError,
+} from "@/modules/common/api/v2/ApiV2ProblemError";
 import { apiV2Fields } from "@/modules/common/api/v2/apiV2Selected";
 
 describe("booking response intervals", () => {
@@ -51,4 +64,46 @@ it("requests the booking read fields in a fixed order", () => {
   expect(apiV2Fields(BOOKING_READ_FIELDS)).toBe(
     "id,version,target,canViewConfiguration,timezone,start,end,state,kind,purpose,bookedBy,createdBy,privacy,canEdit,canCancel,createdAt,updatedAt",
   );
+});
+
+describe("booking read retries", () => {
+  it.each([
+    ["a 403 problem", new ApiV2ProblemError(403, undefined, "Forbidden")],
+    ["an undeclared 404", new ApiV2UnexpectedResponseError("undeclared", { status: 404, media: "text/html" })],
+    ["an ended session on the login page", new ApiV2SessionEndedError(200, undefined)],
+    ["an unavailable booking", new BookingUnavailableError("busy")],
+  ])("does not retry %s", (_, error) => {
+    expect(retryBookingRead(0, error)).toBe(false);
+  });
+
+  it.each([
+    ["a network failure", new ApiV2NetworkError(new TypeError("offline"))],
+    ["a 503 problem", new ApiV2ProblemError(503, undefined, "Unavailable")],
+  ])("retries %s twice", (_, error) => {
+    expect([0, 1, 2].map((count) => retryBookingRead(count, error))).toEqual([true, true, false]);
+  });
+});
+
+describe("bookingPatch", () => {
+  const base = {
+    id: 41,
+    version: 7,
+    start: Temporal.Instant.from("2026-10-19T08:00:00Z"),
+    end: Temporal.Instant.from("2026-10-19T10:00:00Z"),
+    purpose: "Imaging",
+  };
+  const window = { start: "2026-10-19T08:00:00Z", end: "2026-10-19T10:00:00Z" };
+
+  it("sends start and end together when either changes or the edit is stale", () => {
+    expect(bookingPatch(base, { window: { ...window, end: "2026-10-19T09:00:00Z" }, purpose: "Imaging" })).toEqual({
+      start: base.start,
+      end: Temporal.Instant.from("2026-10-19T09:00:00Z"),
+    });
+    expect(bookingPatch(base, { window, purpose: "Imaging" }, true)).toEqual({ start: base.start, end: base.end });
+  });
+
+  it("sends only the purpose when the times are unchanged", () => {
+    expect(bookingPatch(base, { window, purpose: null })).toEqual({ purpose: null });
+    expect(bookingPatch(base, { window, purpose: "Imaging" })).toEqual({});
+  });
 });

@@ -117,16 +117,13 @@ export function useCalendarAvailability(
     typeof intervalOrDate === "string"
       ? displayInterval(intervalOrDate, rows[0]?.timezone ?? "UTC", "00:00", "24:00")
       : intervalOrDate;
+  const envelope =
+    rows.length > 0 ? availabilityEnvelope(rows, interval) : { start: interval.start, end: interval.end };
   // Plain useQuery: availability waits for visible rows and overlays a mounted calendar.
   return useQuery({
-    queryKey: [
-      ...getListBookingsQueryKey(parameters(rows, availabilityEnvelope(rows, interval), 1)),
-      "calendarAvailability",
-    ],
+    queryKey: [...getListBookingsQueryKey(parameters(rows, envelope, 1)), "calendarAvailability"],
     queryFn: ({ signal }) =>
-      interval.elapsedMinutes === 0
-        ? Promise.resolve([])
-        : loadBookings(rows, availabilityEnvelope(rows, interval), signal),
+      interval.elapsedMinutes === 0 ? Promise.resolve([]) : loadBookings(rows, envelope, signal),
     select: (bookings) =>
       mapAvailability(
         rows.map((row) => ({ row, interval })),

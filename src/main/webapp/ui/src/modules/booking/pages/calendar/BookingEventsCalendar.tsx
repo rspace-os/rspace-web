@@ -1,6 +1,7 @@
 import { CalendarCheck2Icon } from "lucide-react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
+import type { BookableItemOption } from "@/modules/booking/creation/bookableItemOption";
 import type { BookingListDocument } from "@/modules/booking/domain/booking";
 import { todayInTimeZone } from "@/modules/booking/domain/bookingDisplayPreferences";
 import { resolveCollectionConfig } from "@/modules/common/collection/resolveConfig";
@@ -13,13 +14,14 @@ import { CalendarFilterControls } from "./CalendarFilterControls";
 import { CalendarResourceSchedule, ResourceScheduleSkeleton } from "./CalendarResourceSchedule";
 import { CalendarTimeGrid } from "./CalendarTimeGrid";
 import type { BookingCalendarResource, CalendarLayout, CalendarView } from "./calendarLayoutUtils";
+import { BookingEditorsContext } from "./InlineBookingEditor";
 
 const bookingEventListConfig = resolveCollectionConfig<BookingListDocument>({
   slug: "booking-events-calendar",
   idField: "id",
   useAsTitle: "purpose",
   defaultColumns: ["purpose"],
-  listSearchableFields: ["target.name", "purpose", "bookedBy"],
+  listSearchableFields: ["target.name", "target.globalId", "purpose", "bookedBy"],
   labels: {
     singularKey: "booking:calendar.event",
     pluralKey: "booking:calendar.title",
@@ -55,7 +57,14 @@ const bookingEventListConfig = resolveCollectionConfig<BookingListDocument>({
     { name: "timezone", type: "text", labelKey: "booking:calendar.fields.timezone" },
     { name: "start", type: "dateTime", labelKey: "booking:calendar.fields.start" },
     { name: "end", type: "dateTime", labelKey: "booking:calendar.fields.end" },
-    { name: "state", type: "select", options: ["CONFIRMED", "CANCELLED"], labelKey: "booking:calendar.fields.state" },
+    {
+      name: "kind",
+      type: "select",
+      options: ["BOOKING", "MAINTENANCE"],
+      labelKey: "booking:bookableItemDetails.events.kind",
+      list: false,
+      form: false,
+    },
     { name: "canEdit", type: "boolean", labelKey: "booking:calendar.fields.editable", list: false },
     { name: "createdAt", type: "dateTime", labelKey: "booking:calendar.fields.createdAt", list: false },
     { name: "updatedAt", type: "dateTime", labelKey: "booking:calendar.fields.updatedAt", list: false },
@@ -79,7 +88,11 @@ export function BookingEventsCalendar({
   onControlsReset,
   onViewChange,
   onLayoutChange,
+  creationAction,
+  resourceConfigurations,
   resourceTableProps,
+  creationDisabled = false,
+  onResourceRangeSelect,
 }: {
   date: string;
   view: CalendarView;
@@ -98,19 +111,41 @@ export function BookingEventsCalendar({
   onControlsReset: () => void;
   onViewChange: (view: CalendarView) => void;
   onLayoutChange: (layout: CalendarLayout) => void;
+  /** Production creation action rendered without replacing the calendar controls. */
+  creationAction?: React.ReactNode;
+  resourceConfigurations?: readonly BookableItemOption[];
   resourceTableProps?: TableListProps<BookingConfiguration>;
+  creationDisabled?: boolean;
+  onResourceRangeSelect?: (
+    resource: BookableItemOption,
+    range: { startMinute: number; endMinute: number },
+    trigger: HTMLElement,
+  ) => void;
 }) {
   const { t } = useTranslation("booking");
   const todayValue = todayInTimeZone(timezone);
   const [mineOnly, setMineOnly] = React.useState(false);
-  const mine = events.filter((event) => {
+  const [editors, setEditors] = React.useState(() => new Map<string, BookingListDocument>());
+  // Pin open cards by booking id so reconciliation can show new times without unmounting their drafts.
+  const editorContext = React.useMemo(
+    () => ({ setEditors, positions: new Map([...editors.values()].map((event) => [event.id, event])) }),
+    [editors],
+  );
+  const displayedEvents = React.useMemo(() => {
+    const byId = new Map(events.map((event) => [event.id, event]));
+    for (const event of editors.values()) {
+      if (!byId.has(event.id)) byId.set(event.id, event);
+    }
+    return [...byId.values()];
+  }, [editors, events]);
+  const mine = displayedEvents.filter((event) => {
     const requesterValue = event.requester?.value;
     const requesterId = typeof requesterValue === "number" ? requesterValue : requesterValue?.id;
     return requesterId === currentUserId;
   });
   const table = useTableList({
     config: bookingEventListConfig,
-    dataSource: { type: "client", rows: mineOnly ? mine : events },
+    dataSource: { type: "client", rows: mineOnly ? mine : displayedEvents },
     features: { sorting: false, pagination: false, columns: false },
   });
   return (
@@ -131,6 +166,7 @@ export function BookingEventsCalendar({
       {!isError && (
         <TableList
           {...table.tableProps}
+          createAction={creationAction}
           filterButtons={{
             legend: t("calendar.quickFilters.legend"),
             controls: (
@@ -163,7 +199,7 @@ export function BookingEventsCalendar({
           }}
           renderRowsWhenEmpty
           renderRows={(filteredEvents) => (
-            <>
+            <BookingEditorsContext.Provider value={editorContext}>
               {layout === "time-grid" && (
                 <CalendarTimeGrid
                   date={date}
@@ -200,7 +236,10 @@ export function BookingEventsCalendar({
                           today={todayValue}
                           availabilityStartMinute={availabilityStartMinute}
                           availabilityEndMinute={availabilityEndMinute}
+                          resourceConfigurations={resourceConfigurations}
+                          creationDisabled={creationDisabled}
                           isLoading={isLoading}
+                          onResourceRangeSelect={onResourceRangeSelect}
                         />
                       )
                     }
@@ -215,7 +254,10 @@ export function BookingEventsCalendar({
                     today={todayValue}
                     availabilityStartMinute={availabilityStartMinute}
                     availabilityEndMinute={availabilityEndMinute}
+                    resourceConfigurations={resourceConfigurations}
+                    creationDisabled={creationDisabled}
                     isLoading={isLoading}
+                    onResourceRangeSelect={onResourceRangeSelect}
                   />
                 ))}
               {layout === "agenda" && (
@@ -228,7 +270,7 @@ export function BookingEventsCalendar({
                   isLoading={isLoading}
                 />
               )}
-            </>
+            </BookingEditorsContext.Provider>
           )}
         />
       )}
