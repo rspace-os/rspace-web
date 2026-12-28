@@ -15,7 +15,10 @@ import { HttpResponse, http } from "msw";
 import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
+import { wrapWithRealI18n } from "@/__tests__/helpers/realI18n";
 import { server } from "@/__tests__/mswServer";
+import bookingEnglish from "@/modules/common/i18n/locales/en-US/booking.json";
+import commonEnglish from "@/modules/common/i18n/locales/en-US/common.json";
 import { BookableItemAuditLog } from "../BookableItemAuditLog";
 import { auditPage } from "./bookableItemAuditFixtures";
 
@@ -247,7 +250,7 @@ describe("BookableItemAuditLog", () => {
         );
       }),
     );
-    const { container } = renderAudit();
+    renderAudit();
     await screen.findAllByText("common:values.userWithUsername");
     expect(screen.getByRole("status")).toHaveTextContent(
       "booking:bookableItemDetails.audit.status.loaded booking:bookableItemDetails.audit.truncated",
@@ -259,6 +262,25 @@ describe("BookableItemAuditLog", () => {
     await user.click(refresh);
     await waitFor(() => expect(requests).toBe(2));
     expect(refresh).toHaveFocus();
+  });
+
+  it("keeps the pagination accessible in English", async () => {
+    // In cimode a page button's label and its visible text are different keys, so axe's
+    // label-content-name-mismatch rule could never pass.
+    server.use(
+      http.get("/api/v2/booking-configurations/7/audit", () =>
+        HttpResponse.json(auditPage(Array.from({ length: 21 }, () => event))),
+      ),
+    );
+    const { container } = render(
+      await wrapWithRealI18n(<BookableItemAuditLog configurationId={7} />, {
+        resources: { booking: bookingEnglish, common: commonEnglish },
+        defaultNS: "booking",
+      }),
+      { wrapper },
+    );
+
+    expect(await screen.findByRole("navigation", { name: "Audit event pages" })).toBeVisible();
     await expectAccessible(container);
   });
 

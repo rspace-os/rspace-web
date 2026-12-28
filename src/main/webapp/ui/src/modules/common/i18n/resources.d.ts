@@ -1933,7 +1933,7 @@ export default interface Resources {
       "restore": "Restore",
       "restoreNamed": "Restore {name}",
       "retryLatest": "Retry loading latest",
-      "roleFor": "Direct role for {name}",
+      "roleFor": "Direct role for {name}: {role}",
       "saveChanges": "Save changes",
       "saveError": "Access changes could not be saved.",
       "saved": "Access changes saved.",

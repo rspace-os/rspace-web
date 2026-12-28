@@ -36,6 +36,7 @@ function bookableItemAccessHandlers() {
         {
           scheme: "booking-configurations",
           version: 3,
+          inherited: false,
           assignments: [
             {
               grantee: {
@@ -65,6 +66,7 @@ function bookableItemAccessHandlers() {
             },
           ],
           caller: {
+            granteeKey: "user:1",
             effectiveRole: "OWNER",
             roleSources: [],
             capabilities: { canManageAssignments: true, canManageOwners: true, canLeave: false },
@@ -549,7 +551,7 @@ describe("BookableItemPage", () => {
       const graceOption = page.getByRole("option", { name: /Grace Hopper/ });
       await expect.element(graceOption).toBeVisible();
       await graceOption.click();
-      const graceRole = page.getByRole("button", { name: "Direct role for Grace Hopper" });
+      const graceRole = page.getByRole("button", { name: "Direct role for Grace Hopper", exact: false });
       await expect.element(graceRole).toHaveTextContent("Booker");
       await graceRole.click();
       await expect.element(page.getByRole("menuitem", { name: "Viewer" })).toBeVisible();
@@ -605,7 +607,7 @@ describe("BookableItemPage", () => {
 
     await expect.element(pageObj.maximumDuration).toHaveAttribute("aria-invalid", "true");
     await expect.element(pageObj.maximumDuration).toHaveFocus();
-    await expect.element(page.getByText("Use 0 or a duration divisible by the selected time increment.")).toBeVisible();
+    await expect.element(page.getByText("Use 0, or a multiple of the time increment", { exact: false })).toBeVisible();
     expect(pageObj.maximumDuration.element().getAttribute("aria-describedby")).toContain("maximum-duration-error");
   });
 

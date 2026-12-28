@@ -68,7 +68,7 @@ export class BookableItemPage {
   }
 
   get maximumDuration(): Locator {
-    return page.getByRole("spinbutton").first();
+    return page.getByRole("spinbutton", { name: "Maximum duration" });
   }
 
   async openEditor(): Promise<void> {

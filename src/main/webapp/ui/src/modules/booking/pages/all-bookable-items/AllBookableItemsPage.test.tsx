@@ -246,7 +246,7 @@ describe("BookableItemsPage", () => {
         );
       }),
     );
-    const { container } = renderBookableItemsPage();
+    renderBookableItemsPage();
 
     const targetName = await screen.findByRole("link", { name: "Confocal microscope" });
     expect(targetName).toHaveAttribute("href", "/booking/bookable-items/IN123");
@@ -289,6 +289,17 @@ describe("BookableItemsPage", () => {
         ),
       ).toBe(true),
     );
+  });
+
+  it("keeps the populated table accessible in English", async () => {
+    // In cimode the toolbar and sort labels are keys while their visible text is not, so axe's
+    // label-content-name-mismatch rule could never pass.
+    server.use(
+      http.get("/api/v2/booking-configurations", () => HttpResponse.json(collectionPage([bookingConfiguration]))),
+    );
+    const { container } = renderBookableItemsPage("/booking/config/bookable-items", await realI18nWrapper());
+
+    expect(await screen.findByRole("link", { name: "View details for Confocal microscope" })).toBeVisible();
     await expectAccessible(container);
   });
 
