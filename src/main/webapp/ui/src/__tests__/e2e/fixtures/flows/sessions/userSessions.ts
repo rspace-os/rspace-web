@@ -4,6 +4,7 @@ import { createDynamicUser } from "@/__tests__/e2e/createDynamicUser";
 import { test as sysadminSessionTest } from "@/__tests__/e2e/fixtures/flows/sessions/sysadminSessions";
 import { LoginPage } from "@/__tests__/e2e/pageObjects/auth/LoginPage";
 import { MyRSpacePage } from "@/__tests__/e2e/pageObjects/myrspace/MyRSpacePage";
+import { UserProfilePage } from "@/__tests__/e2e/pageObjects/myrspace/UserProfilePage";
 import { CreateAccountPage } from "@/__tests__/e2e/pageObjects/system/accounts/CreateAccountPage";
 import { DirectoryPage } from "@/__tests__/e2e/pageObjects/system/groups/DirectoryPage";
 import { GroupDetailsPage } from "@/__tests__/e2e/pageObjects/system/groups/GroupDetailsPage";
@@ -31,6 +32,7 @@ export type UserSession = {
   users: SystemUsersPage;
   createAccount: CreateAccountPage;
   myRSpace: MyRSpacePage;
+  profile: UserProfilePage;
   directory: DirectoryPage;
 };
 
@@ -132,6 +134,7 @@ export const test = sysadminSessionTest.extend<UserSessionFixtures>({
           users: new SystemUsersPage(page),
           createAccount: new CreateAccountPage(page),
           myRSpace: new MyRSpacePage(page),
+          profile: new UserProfilePage(page),
           directory: new DirectoryPage(page),
         };
       });

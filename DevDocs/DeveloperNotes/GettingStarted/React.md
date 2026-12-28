@@ -18,8 +18,9 @@ The frontend calls two APIs, each with its own token path. Do not mix them.
 ### API v1
 
 `useOauthToken` and `useOauthTokenQuery` get a UI token from `/userform/ajax/inventoryOauthToken` with the signed-in
-browser session and cache it in session storage. The route refuses to mint a token while operating as another user or
-when the account's login is disabled.
+browser session and cache it in session storage. The route refuses to mint a token when the account's login is disabled.
+While operating as another user it returns a session-bound token that names the operator, and API v1 stops accepting it
+once Operate As ends.
 
 Send native `fetch` calls that carry this token through `fetchWithUiToken` from
 `modules/common/utils/fetchWithUiToken`. Send Axios calls through `common/axios`, including `axios.create` instances.

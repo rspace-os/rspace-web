@@ -5,14 +5,13 @@ import { tags } from "@/__tests__/e2e/tags";
 import { DYNAMIC_USER_PASSWORD, uniqueName } from "@/__tests__/e2e/testData";
 import { SYSADMIN } from "@/__tests__/e2e/users";
 
+// Tests that operate as someone log the sysadmin in separately. If one fails before releasing, the
+// saved sysadmin login that the other specs share is not left operating as an ordinary user.
 test.describe("Sysadmin Operate As", { tag: tags.SYSTEM }, () => {
-  test("As a sysadmin, I can operate as another user and release it", async ({
-    clientSysadmin,
-    flowSysadminGroupAdmin,
-  }) => {
+  test("As a sysadmin, I can operate as another user and release it", async ({ clientSysadmin, flowUserSession }) => {
     const user = await createDynamicUser(clientSysadmin, "ROLE_USER", "e2eOperateAsUser");
 
-    const { users, workspace } = flowSysadminGroupAdmin;
+    const { users, workspace } = await flowUserSession(SYSADMIN.username, SYSADMIN.password);
     await users.open();
     const dialog = await users.clickOperateAs();
     await dialog.setUser(user.username);
@@ -26,12 +25,9 @@ test.describe("Sysadmin Operate As", { tag: tags.SYSTEM }, () => {
     expect(await workspace.isOwnerVisible(user.fullName)).toBe(false);
   });
 
-  test("Releasing Operate As invalidates stale UI tokens in every tab", async ({
-    clientSysadmin,
-    flowSysadminGroupAdmin,
-  }) => {
+  test("Releasing Operate As invalidates stale UI tokens in every tab", async ({ clientSysadmin, flowUserSession }) => {
     const user = await createDynamicUser(clientSysadmin, "ROLE_USER", "e2eOperateAsTabs");
-    const { users, workspace } = flowSysadminGroupAdmin;
+    const { users, workspace } = await flowUserSession(SYSADMIN.username, SYSADMIN.password);
     const page1 = workspace.browserPage;
 
     await users.open();
@@ -165,15 +161,11 @@ test.describe("Sysadmin Operate As", { tag: tags.SYSTEM }, () => {
     await communities.deleteCommunity(communityName);
   });
 
-  test("A sysadmin can operate as a user to reset their password", async ({
-    clientSysadmin,
-    flowSysadminGroupAdmin,
-    flowUserSession,
-  }) => {
+  test("A sysadmin can operate as a user to reset their password", async ({ clientSysadmin, flowUserSession }) => {
     const user = await createDynamicUser(clientSysadmin, "ROLE_USER", "e2eOperateAsPwReset");
     const newPassword = uniqueName("e2eNewPw");
 
-    const { users, workspace, profile } = flowSysadminGroupAdmin;
+    const { users, workspace, profile } = await flowUserSession(SYSADMIN.username, SYSADMIN.password);
     await users.open();
     const dialog = await users.clickOperateAs();
     await dialog.setUser(user.username);
