@@ -154,11 +154,13 @@ const MaterialsLauncher = observer(
 
 type MaterialsListingArgs = {
   elnFieldId: string;
+  documentId?: string;
   canEdit: boolean | null;
   fabRightPadding: number;
 };
 
-export const MaterialsListing = observer(({ elnFieldId, canEdit, fabRightPadding }: MaterialsListingArgs) => {
+export const MaterialsListing = observer((args: MaterialsListingArgs) => {
+  const { elnFieldId, documentId, canEdit, fabRightPadding } = args;
   const { materialsStore } = useStores();
   const [loading, setLoading] = useState(true);
 
@@ -174,7 +176,14 @@ export const MaterialsListing = observer(({ elnFieldId, canEdit, fabRightPadding
   }, []);
 
   useEffect(() => {
-    if (!loading) void materialsStore.getFieldMaterialsListings(parseInt(elnFieldId, 10));
+    if (loading) return;
+    const fieldId = parseInt(elnFieldId, 10);
+    const docId = documentId ? parseInt(documentId, 10) : Number.NaN;
+    const load = Number.isNaN(docId)
+      ? materialsStore.getFieldMaterialsListings(fieldId)
+      : materialsStore.getFieldMaterialsListingsViaDocument(docId, fieldId);
+    // The store logs and alerts once per failed request.
+    load.catch(() => undefined);
   }, [loading]);
 
   return !loading ? (
