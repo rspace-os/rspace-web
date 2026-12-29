@@ -8,25 +8,92 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { FEATURE_FLAGS } from "@/featureFlags/generatedFeatureFlags";
 import { useIsFeatureFlagEnabled } from "@/featureFlags/queries";
-import { inventoryBookingConfigurationQuery } from "@/modules/booking/pages/bookable-items/bookingConfigurationApi";
+import {
+  type BookingConfiguration,
+  bookingRouteTargetQuery,
+  inventoryBookingConfigurationQuery,
+} from "@/modules/booking/pages/bookable-items/bookingConfiguration";
 
 type BookingActionProps = {
   globalId: string | null;
   isOwner: boolean;
 };
 
+type BookingCardState = "bookable" | "configured" | "disabled" | "archived" | "setup";
+
+function configuredState(configuration: BookingConfiguration): BookingCardState {
+  if (configuration.state === "ARCHIVED") return "archived";
+  if (!configuration.enabled) return "disabled";
+  return configuration.capabilities.canCreateBooking ? "bookable" : "configured";
+}
+
+function bookingHref(state: BookingCardState, globalId: string): string {
+  const target = encodeURIComponent(globalId);
+  switch (state) {
+    case "bookable":
+      return `/booking/calendar/bookings/add?target=${target}`;
+    case "setup":
+      return `/booking/bookable-items/add?target=${target}`;
+    case "configured":
+    case "disabled":
+    case "archived":
+      return `/booking/bookable-items/${target}`;
+  }
+}
+
 function EnabledBookingAction({ globalId, isOwner }: { globalId: string; isOwner: boolean }) {
   const { t } = useTranslation("inventory");
   // Plain useQuery: an optional read, whose suspense fallback would hide the instrument form.
   const configuration = useQuery(inventoryBookingConfigurationQuery(globalId));
+  // Owners can always set an unconfigured instrument up; anyone else can if the Add form would offer it,
+  // such as a sysadmin.
+  const checkEligibility = configuration.isSuccess && configuration.data === null && !isOwner;
+  // Plain useQuery: a conditional read that must not suspend the instrument form either.
+  const eligibleTargets = useQuery({
+    ...bookingRouteTargetQuery(globalId),
+    enabled: checkEligibility,
+  });
 
   if (!configuration.isSuccess) return null;
 
   const current = configuration.data;
-  const configured = current !== null;
-  const canBook = current?.state === "ACTIVE" && current.enabled && current.capabilities.canCreateBooking;
-  if (!configured && !isOwner) return null;
-  const action = configured ? (canBook ? "book" : "open") : "setup";
+  const canSetUp =
+    isOwner ||
+    (eligibleTargets.data?.some((target) => target.globalId?.toUpperCase() === globalId.toUpperCase()) ?? false);
+  if (current === null && !canSetUp) return null;
+  const state = current === null ? "setup" : configuredState(current);
+  const configuredCardText = {
+    title: t("instrument.booking.configured.title"),
+    description: t("instrument.booking.configured.description"),
+  } as const;
+
+  const cardText = {
+    bookable: {
+      ...configuredCardText,
+      action: t("instrument.booking.configured.book"),
+    },
+    configured: {
+      ...configuredCardText,
+      action: t("instrument.booking.configured.open"),
+    },
+    disabled: {
+      title: t("instrument.booking.disabled.title"),
+      description: t("instrument.booking.disabled.description"),
+      action: t("instrument.booking.configured.open"),
+    },
+    archived: {
+      title: t("instrument.booking.archived.title"),
+      description: t("instrument.booking.archived.description"),
+      action: t("instrument.booking.configured.open"),
+    },
+    setup: {
+      title: t("instrument.booking.notConfigured.title"),
+      description: t("instrument.booking.notConfigured.description"),
+      action: t("instrument.booking.notConfigured.action"),
+    },
+  } as const;
+
+  const text = cardText[state];
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack direction={{ xs: "column", sm: "row" }} sx={{ alignItems: { sm: "center" }, gap: 2 }}>
@@ -46,35 +113,21 @@ function EnabledBookingAction({ globalId, isOwner }: { globalId: string; isOwner
         </Box>
         <Box sx={{ minWidth: 0, flexGrow: 1 }}>
           <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-            {t(configured ? "instrument.booking.configured.title" : "instrument.booking.notConfigured.title")}
+            {text.title}
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            {t(
-              configured ? "instrument.booking.configured.description" : "instrument.booking.notConfigured.description",
-            )}
+            {text.description}
           </Typography>
         </Box>
         <Button
           component="a"
-          href={
-            action === "book"
-              ? `/booking/calendar/bookings/add?target=${encodeURIComponent(globalId)}`
-              : action === "open"
-                ? `/booking/bookable-items/${encodeURIComponent(globalId)}`
-                : `/booking/bookable-items/add?target=${encodeURIComponent(globalId)}`
-          }
+          href={bookingHref(state, globalId)}
           variant="contained"
           color="callToAction"
           startIcon={<CalendarMonthIcon />}
           sx={{ flex: "0 0 auto", alignSelf: { xs: "stretch", sm: "center" } }}
         >
-          {t(
-            action === "book"
-              ? "instrument.booking.configured.book"
-              : action === "open"
-                ? "instrument.booking.configured.open"
-                : "instrument.booking.notConfigured.action",
-          )}
+          {text.action}
         </Button>
       </Stack>
     </Paper>

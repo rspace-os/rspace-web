@@ -62,7 +62,14 @@ const createBookableItemFormSchema = v.intersect([
 const TARGET_CONFLICT = "errors.booking.configuration.target.conflict";
 const targetFields = bookingConfigurationFields.flatMap((field) =>
   field.name === "target" && field.type === "relationship"
-    ? [{ ...field, required: true, labelKey: "booking:bookableItems.targetSearch.label" as const }]
+    ? [
+        {
+          ...field,
+          required: true,
+          labelKey: "booking:bookableItems.targetSearch.label" as const,
+          form: { browseEmptyMessageKey: "booking:bookableItems.targetSearch.noEligible" as const },
+        },
+      ]
     : [],
 );
 const detailFields = bookingConfigurationFields.filter((field) => field.name !== "target");
@@ -79,8 +86,9 @@ function withInstitutionTimeZone(institutionTimezone: string) {
 const bookingConfigurationTargetSource: RelationshipSource = {
   id: "booking-configuration-targets",
   globalIdPrefix: "IN",
+  browsable: true,
   minimumSearchLength: MINIMUM_TARGET_QUERY_LENGTH,
-  search: (term, signal) => searchBookingTargets(term.trim(), signal),
+  search: (term, signal) => searchBookingTargets(term, signal),
   batchSize: 1,
   resolveMany: async (values, signal) =>
     Object.fromEntries(
@@ -158,9 +166,11 @@ export function AddBookableItemForm({
   const createMutation = useMutation({
     mutationFn: (input: BookingConfigurationsCreate) => createOperation.mutateAsync({ data: input }),
     onSuccess: async () => {
+      // The new configuration is readable, and its instrument is no longer an eligible target.
       await Promise.all([
         invalidateListBookingConfigurations(queryClient, undefined, { cancelRefetch: false }),
         joinBookingCatalogueRefresh(queryClient),
+        queryClient.invalidateQueries({ queryKey: getSearchBookingConfigurationTargetsQueryKey() }),
       ]);
       if (!release()) void navigate({ to: "/booking/all-items" });
     },
