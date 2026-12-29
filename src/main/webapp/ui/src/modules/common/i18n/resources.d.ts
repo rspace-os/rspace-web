@@ -11471,6 +11471,10 @@ export default interface Resources {
         }
       }
     },
+    "jupyterNotebooks": {
+      "loadError": "This Jupyter notebook could not be loaded.",
+      "loading": "Loading Jupyter notebooks..."
+    },
     "tinymce": {
       "chemCard": {
         "atoms": "Atoms",
