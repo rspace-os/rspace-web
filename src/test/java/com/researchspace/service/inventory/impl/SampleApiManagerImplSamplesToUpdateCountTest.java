@@ -7,11 +7,8 @@ import static org.mockito.Mockito.when;
 import com.researchspace.api.v1.model.ApiSampleTemplate;
 import com.researchspace.dao.SampleDao;
 import com.researchspace.model.User;
-import com.researchspace.model.inventory.Sample;
 import com.researchspace.model.inventory.SampleTemplate;
 import com.researchspace.testutils.TestFactory;
-import java.util.Arrays;
-import java.util.Collections;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -50,8 +47,7 @@ class SampleApiManagerImplSamplesToUpdateCountTest {
   @Test
   void countReflectsSamplesCreatedFromAnOlderVersion() {
     SampleTemplate template = templateWith(7L, 3L);
-    when(sampleDao.getSamplesLinkingOlderTemplateVersionForUser(7L, 3L, user))
-        .thenReturn(Arrays.asList(mock(Sample.class), mock(Sample.class)));
+    when(sampleDao.countSamplesLinkingOlderTemplateVersionForUser(7L, 3L, user)).thenReturn(2L);
 
     ApiSampleTemplate api = new ApiSampleTemplate();
     manager.setSamplesToUpdateCount(api, template, user);
@@ -62,8 +58,7 @@ class SampleApiManagerImplSamplesToUpdateCountTest {
   @Test
   void countIsZeroWhenNoSampleIsBehind() {
     SampleTemplate template = templateWith(7L, 3L);
-    when(sampleDao.getSamplesLinkingOlderTemplateVersionForUser(7L, 3L, user))
-        .thenReturn(Collections.emptyList());
+    when(sampleDao.countSamplesLinkingOlderTemplateVersionForUser(7L, 3L, user)).thenReturn(0L);
 
     ApiSampleTemplate api = new ApiSampleTemplate();
     manager.setSamplesToUpdateCount(api, template, user);

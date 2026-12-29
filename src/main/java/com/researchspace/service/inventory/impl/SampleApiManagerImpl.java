@@ -625,10 +625,9 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
    */
   void setSamplesToUpdateCount(ApiSampleTemplate apiTemplate, SampleTemplate template, User user) {
     apiTemplate.setSamplesToUpdateCount(
-        sampleDao
-            .getSamplesLinkingOlderTemplateVersionForUser(
-                template.getId(), template.getVersion(), user)
-            .size());
+        Math.toIntExact(
+            sampleDao.countSamplesLinkingOlderTemplateVersionForUser(
+                template.getId(), template.getVersion(), user)));
   }
 
   private void populateOutgoingApiSampleWithFullSubSamples(
