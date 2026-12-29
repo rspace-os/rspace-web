@@ -2,20 +2,24 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setupRealAppI18n } from "@/__tests__/helpers/realI18n";
 import { silenceConsole } from "@/__tests__/helpers/silenceConsole";
 import { inventoryQueryKeys } from "@/modules/inventory/queries";
 import { stoichiometryQueryKeys } from "@/modules/stoichiometry/queries";
 import type { StoichiometryRequest } from "@/modules/stoichiometry/schema";
+import AlertContext from "@/stores/contexts/Alert";
 import AnalyticsContext from "@/stores/contexts/Analytics";
 import type { EditableMolecule } from "@/tinyMCE/stoichiometry/types";
 import {
   type RefreshedStoichiometry,
   useEditableStoichiometryTable,
 } from "@/tinyMCE/stoichiometry/useEditableStoichiometryTable";
+import { StoichiometryValidationError } from "@/tinyMCE/stoichiometry/utils";
 
 const {
   createEditableMolecules,
   mockDeductStockMutateAsync,
+  mockToEditableMolecules,
   mockDeleteStoichiometryMutateAsync,
   mockGetStoichiometry,
   mockGetMoleculeInfoMutateAsync,
@@ -205,6 +209,7 @@ const {
     },
   ],
   mockDeductStockMutateAsync: vi.fn(),
+  mockToEditableMolecules: vi.fn(),
   mockDeleteStoichiometryMutateAsync: vi.fn(),
   mockGetStoichiometry: vi.fn(),
   mockGetMoleculeInfoMutateAsync: vi.fn(),
@@ -259,6 +264,7 @@ const {
 }));
 
 const mockTrackEvent = vi.fn();
+const mockAddAlert = vi.fn();
 
 vi.mock("@/hooks/auth/useOauthToken", () => ({
   default: () => ({
@@ -316,7 +322,7 @@ vi.mock("@/modules/stoichiometry/queries", () => ({
 }));
 
 vi.mock("@/tinyMCE/stoichiometry/editableMolecules", () => ({
-  toEditableMolecules: () => createEditableMolecules(),
+  toEditableMolecules: () => mockToEditableMolecules(),
 }));
 
 function HookHarness({
@@ -354,20 +360,22 @@ function renderWithProviders({
   onStoichiometryRefreshed?: (stoichiometry: RefreshedStoichiometry) => void;
 }) {
   return render(
-    <AnalyticsContext.Provider
-      value={{
-        isAvailable: true,
-        trackEvent: mockTrackEvent,
-      }}
-    >
-      <QueryClientProvider client={queryClient}>
-        <HookHarness
-          onValue={onValue}
-          activeChemId={activeChemId}
-          onStoichiometryRefreshed={onStoichiometryRefreshed}
-        />
-      </QueryClientProvider>
-    </AnalyticsContext.Provider>,
+    <AlertContext.Provider value={{ addAlert: mockAddAlert, removeAlert: vi.fn() }}>
+      <AnalyticsContext.Provider
+        value={{
+          isAvailable: true,
+          trackEvent: mockTrackEvent,
+        }}
+      >
+        <QueryClientProvider client={queryClient}>
+          <HookHarness
+            onValue={onValue}
+            activeChemId={activeChemId}
+            onStoichiometryRefreshed={onStoichiometryRefreshed}
+          />
+        </QueryClientProvider>
+      </AnalyticsContext.Provider>
+    </AlertContext.Provider>,
   );
 }
 
@@ -391,6 +399,9 @@ describe("useEditableStoichiometryTable", () => {
     mockUpdateStoichiometryMutateAsync.mockResolvedValue({ revision: 2 });
     mockGetStoichiometry.mockResolvedValue(mockRefreshedStoichiometry);
     mockTrackEvent.mockReset();
+    mockAddAlert.mockReset();
+    mockToEditableMolecules.mockReset();
+    mockToEditableMolecules.mockImplementation(createEditableMolecules);
   });
 
   it("gets the inventory token from useOauthTokenQuery before calling the sub-sample quantity hook", async () => {
@@ -524,13 +535,43 @@ describe("useEditableStoichiometryTable", () => {
         mutations: { retry: false },
       },
     });
-    const restoreConsole = silenceConsole(["error"], ["Modifying the role of a molecule is not supported"]);
     let latestValue: ReturnType<typeof useEditableStoichiometryTable> | null = null;
 
-    try {
+    renderWithProviders({
+      queryClient,
+      activeChemId: 123,
+      onValue: (value) => {
+        latestValue = value;
+      },
+    });
+
+    await waitFor(() => {
+      expect(latestValue?.allMolecules).toHaveLength(4);
+    });
+
+    // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
+    const originalRow = latestValue!.allMolecules.find(({ id }) => id === 6)!;
+
+    expect(() =>
+      latestValue?.tableController.processRowUpdate({ ...originalRow, role: "REACTANT" }, originalRow),
+    ).toThrow("Modifying the role of a molecule is not supported");
+    // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
+    expect(latestValue!.allMolecules.find(({ id }) => id === 6)?.role).toBe("PRODUCT");
+  });
+
+  describe("in English", () => {
+    setupRealAppI18n();
+
+    it.each([
+      { field: "coefficient", label: "Equivalent" },
+      { field: "mass", label: "Mass (g)" },
+      { field: "actualAmount", label: "Actual Mass (g)" },
+    ] as const)("rejects a negative $field with a validation error naming the column", async ({ field, label }) => {
+      const queryClient = new QueryClient();
+      let latestValue: ReturnType<typeof useEditableStoichiometryTable> | null = null;
+
       renderWithProviders({
         queryClient,
-        activeChemId: 123,
         onValue: (value) => {
           latestValue = value;
         },
@@ -541,19 +582,118 @@ describe("useEditableStoichiometryTable", () => {
       });
 
       // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
-      const originalRow = latestValue!.allMolecules.find(({ id }) => id === 6)!;
-      let returnedRow: EditableMolecule | undefined;
+      const originalRow = latestValue!.allMolecules.find(({ id }) => id === 5)!;
+      // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
+      const { tableController } = latestValue!;
+      let thrown: unknown;
+      try {
+        tableController.processRowUpdate({ ...originalRow, [field]: -1 }, originalRow);
+      } catch (error) {
+        thrown = error;
+      }
 
-      act(() => {
-        returnedRow = latestValue?.tableController.processRowUpdate({ ...originalRow, role: "REACTANT" }, originalRow);
+      expect(thrown).toBeInstanceOf(StoichiometryValidationError);
+      expect((thrown as Error).message).toBe(`${label} cannot be negative.`);
+      // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
+      expect(latestValue!.allMolecules.find(({ id }) => id === 5)).toEqual(originalRow);
+    });
+  });
+
+  it("shows a validation error's message in an error alert", async () => {
+    const queryClient = new QueryClient();
+    let latestValue: ReturnType<typeof useEditableStoichiometryTable> | null = null;
+
+    renderWithProviders({
+      queryClient,
+      onValue: (value) => {
+        latestValue = value;
+      },
+    });
+
+    await waitFor(() => {
+      expect(latestValue).not.toBeNull();
+    });
+
+    act(() => {
+      latestValue?.tableController.handleRowUpdateError(new StoichiometryValidationError("Equivalent must be > 0"));
+    });
+
+    expect(mockAddAlert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variant: "error",
+        title: "common:stoichiometry.table.rowUpdateErrorTitle",
+        message: "Equivalent must be > 0",
+      }),
+    );
+  });
+
+  it("shows a generic error alert for an unexpected row update error", async () => {
+    const queryClient = new QueryClient();
+    const restoreConsole = silenceConsole(["error"], ["Error updating row:"]);
+    let latestValue: ReturnType<typeof useEditableStoichiometryTable> | null = null;
+
+    try {
+      renderWithProviders({
+        queryClient,
+        onValue: (value) => {
+          latestValue = value;
+        },
       });
 
-      expect(returnedRow).toEqual(originalRow);
-      // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
-      expect(latestValue!.allMolecules.find(({ id }) => id === 6)?.role).toBe("PRODUCT");
+      await waitFor(() => {
+        expect(latestValue).not.toBeNull();
+      });
+
+      act(() => {
+        latestValue?.tableController.handleRowUpdateError(new Error("internal detail"));
+      });
+
+      expect(mockAddAlert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          variant: "error",
+          message: "common:stoichiometry.table.rowUpdateUnexpectedError",
+        }),
+      );
     } finally {
       restoreConsole();
     }
+  });
+
+  it("alerts and keeps the table when a reactant with an Equivalent of 0 is selected as limiting", async () => {
+    mockToEditableMolecules.mockImplementation(() =>
+      createEditableMolecules().map((molecule) =>
+        molecule.id === 5 ? { ...molecule, coefficient: 0, moles: null, actualMoles: null } : molecule,
+      ),
+    );
+    const queryClient = new QueryClient();
+    let latestValue: ReturnType<typeof useEditableStoichiometryTable> | null = null;
+
+    renderWithProviders({
+      queryClient,
+      onValue: (value) => {
+        latestValue = value;
+      },
+    });
+
+    await waitFor(() => {
+      expect(latestValue?.allMolecules).toHaveLength(4);
+    });
+
+    // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
+    const reactant = latestValue!.allMolecules.find(({ id }) => id === 5)!;
+
+    act(() => {
+      latestValue?.tableController.selectLimitingReagent(reactant);
+    });
+
+    expect(mockAddAlert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        variant: "error",
+        message: "common:stoichiometry.table.validation.limitingEquivalentMustBeGreaterThanZero",
+      }),
+    );
+    // biome-ignore lint/style/noNonNullAssertion: latestValue is set asynchronously before this access
+    expect(latestValue!.allMolecules.find(({ id }) => id === 5)?.limitingReagent).toBe(false);
   });
 
   it.each([
