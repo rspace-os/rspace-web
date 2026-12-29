@@ -15,13 +15,16 @@ import { resolveBookingWindow } from "../../creation/ZonedBookingWindowFields";
 import {
   addCalendarDays,
   bookingDateTimeLocale,
+  bookingHourCycle,
   bookingLocale,
   currentWallClock,
   dayMinuteToZonedTime,
   displayInterval,
   formatAgendaPeriod,
+  formatBookingDateTime,
   formatBookingPeriod,
   formatDurationMinutes,
+  formatInstantRange,
   formatPlainDate,
   formatWallClockTime,
   instantToWallClockMinute,
@@ -169,6 +172,67 @@ describe("bookingTime", () => {
     );
   });
 
+  test.each([
+    ["2026-11-06T23:00:00Z", "2026-11-07T01:00:00Z", "UTC"],
+    ["2026-11-06T23:00:00Z", "2026-11-07T01:00:00Z", "Europe/Berlin"],
+    ["2026-11-06T22:00:00Z", "2026-11-06T23:00:00Z", "Europe/Berlin"],
+  ])("uses display-zone dates in native ordinary-day ranges: %s to %s in %s", (start, end, timeZone) => {
+    expect(formatBookingPeriod(start, end, timeZone, "en-GB", "H24")).toBe(
+      new Intl.DateTimeFormat("en-GB", {
+        timeZone,
+        dateStyle: "medium",
+        timeStyle: "short",
+        hourCycle: "h23",
+      }).formatRange(new Date(start), new Date(end)),
+    );
+  });
+
+  describe("dated times on a clock-change day", () => {
+    // Europe/Berlin repeats 02:00-03:00 on 2026-10-25 and skips it on 2026-03-29.
+    const dateTime = (instant: string) =>
+      new Intl.DateTimeFormat("en-US", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        hourCycle: bookingHourCycle("AUTOMATIC"),
+        timeZone: "Europe/Berlin",
+      }).format(new Date(instant));
+
+    test("tells the two occurrences of a repeated hour apart by their offsets", () => {
+      const earlier = formatBookingDateTime("2026-10-25T00:30:00Z", "Europe/Berlin", "en-US");
+      const later = formatBookingDateTime("2026-10-25T01:30:00Z", "Europe/Berlin", "en-US");
+
+      expect(earlier).toBe(`${dateTime("2026-10-25T00:30:00Z")} +02:00`);
+      expect(later).toBe(`${dateTime("2026-10-25T01:30:00Z")} +01:00`);
+      expect(dateTime("2026-10-25T00:30:00Z")).toBe(dateTime("2026-10-25T01:30:00Z"));
+      expect(formatBookingPeriod("2026-10-25T00:30:00Z", "2026-10-25T02:30:00Z", "Europe/Berlin", "en-US")).toBe(
+        `${earlier} – 3:30 AM +01:00`,
+      );
+      expect(formatBookingPeriod("2026-10-25T01:30:00Z", "2026-10-25T02:30:00Z", "Europe/Berlin", "en-US")).toBe(
+        `${later} – 3:30 AM +01:00`,
+      );
+    });
+
+    test("names the offsets either side of a skipped hour", () => {
+      expect(formatBookingPeriod("2026-03-29T00:30:00Z", "2026-03-29T01:30:00Z", "Europe/Berlin", "en-US")).toBe(
+        `${dateTime("2026-03-29T00:30:00Z")} +01:00 – 3:30 AM +02:00`,
+      );
+    });
+
+    test("leaves an ordinary day's times without offsets", () => {
+      expect(formatBookingDateTime("2026-10-08T04:00:00Z", "Europe/Berlin", "en-US")).toBe(
+        dateTime("2026-10-08T04:00:00Z"),
+      );
+      expect(formatBookingPeriod("2026-10-08T04:00:00Z", "2026-10-08T05:00:00Z", "Europe/Berlin", "en-US")).toBe(
+        new Intl.DateTimeFormat("en-US", {
+          dateStyle: "medium",
+          timeStyle: "short",
+          hourCycle: bookingHourCycle("AUTOMATIC"),
+          timeZone: "Europe/Berlin",
+        }).formatRange(new Date("2026-10-08T04:00:00Z"), new Date("2026-10-08T05:00:00Z")),
+      );
+    });
+  });
+
   test("formats wall-clock times and dates the way the locale's native inputs show them", () => {
     expect(formatWallClockTime("14:05", "en-US")).toBe("02:05 PM");
     expect(formatWallClockTime("00:00", "en-US")).toBe("12:00 AM");
@@ -202,6 +266,22 @@ describe("bookingTime", () => {
     expect(formatAgendaPeriod("2026-08-18T13:00:00Z", "2026-08-18T14:00:00Z", "UTC", "en-GB")).toMatch(
       /^13:00\s?–\s?14:00/,
     );
+  });
+
+  test("an explicit Time format replaces the browser region's clock but not its date order", () => {
+    const regional = bookingDateTimeLocale("AUTOMATIC");
+    expect(bookingHourCycle("H24")).toBe("h23");
+    expect(formatWallClockTime("14:05", bookingDateTimeLocale("H24"))).toBe("14:05");
+    expect(formatWallClockTime("00:00", bookingDateTimeLocale("H24"))).toBe("00:00");
+    expect(formatBookingDateTime("2026-10-08T12:05:00Z", "UTC", "en-US", "H24")).toBe("Oct 8, 2026, 12:05");
+    expect(formatPlainDate("2026-08-17")).toBe(formatPlainDate("2026-08-17", regional));
+
+    expect(bookingHourCycle("H12")).toBe("h12");
+    expect(new Intl.Locale(bookingDateTimeLocale("H12")).hourCycle).toBe("h12");
+    expect(formatBookingDateTime("2026-10-08T12:05:00Z", "UTC", "en-US", "H12").replace(/\s/g, " ")).toBe(
+      "Oct 8, 2026, 12:05 PM",
+    );
+    expect(bookingDateTimeLocale()).toBe(regional);
   });
 
   test("drafts selected timeline ranges as a forward booking window", () => {
@@ -240,5 +320,58 @@ describe("sameTimeZone", () => {
     expect(sameTimeZone("Etc/UTC", "UTC")).toBe(true);
     expect(sameTimeZone("Asia/Kolkata", "Asia/Calcutta")).toBe(true);
     expect(sameTimeZone("Europe/Berlin", "Europe/Paris")).toBe(false);
+  });
+});
+
+describe("formatInstantRange", () => {
+  const at = (instant: string) => Date.parse(instant);
+  const timeOnly = (locale: string, timeZone: string) =>
+    new Intl.DateTimeFormat(locale, { timeZone, hour: "numeric", minute: "2-digit" });
+  const normalised = (text: string) => text.replace(/[\s  ]+/g, " ");
+
+  test("shares the day period of a same-day range", () => {
+    const range = normalised(
+      formatInstantRange(timeOnly("en-US", "UTC"), at("2026-08-18T09:00:00Z"), at("2026-08-18T10:30:00Z")),
+    );
+
+    expect(range).toContain("9:00");
+    expect(range).toContain("10:30");
+    expect(range.match(/AM/g)).toHaveLength(1);
+  });
+
+  test("keeps both endpoints of the repeated clock-change hour", () => {
+    const formatter = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/London",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    const range = formatInstantRange(formatter, at("2026-10-25T00:30:00Z"), at("2026-10-25T01:30:00Z"));
+
+    expect(range.match(/01:30/g)).toHaveLength(2);
+  });
+
+  test("shows both offsets of the repeated hour in an agenda period", () => {
+    const period = formatAgendaPeriod("2026-10-25T00:30:00Z", "2026-10-25T01:30:00Z", "Europe/London", "en-GB");
+
+    expect(period.match(/01:30/g)).toHaveLength(2);
+    expect(period).toContain("GMT+1");
+    expect(period).toMatch(/GMT\+0$/);
+  });
+
+  test("adds no date to an overnight range", () => {
+    const range = normalised(
+      formatInstantRange(timeOnly("en-US", "UTC"), at("2026-08-18T22:00:00Z"), at("2026-08-19T02:00:00Z")),
+    );
+
+    expect(range).toContain("10:00 PM");
+    expect(range).toContain("2:00 AM");
+    expect(range).not.toMatch(/Aug|8\/1[89]|2026/);
+  });
+
+  test("keeps both endpoints when the formatter shows dates", () => {
+    const formatter = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", dateStyle: "short", timeStyle: "short" });
+    const range = formatInstantRange(formatter, at("2026-08-18T09:00:00Z"), at("2026-08-18T10:30:00Z"));
+
+    expect(range.match(/18\/08\/2026/g)).toHaveLength(2);
   });
 });
