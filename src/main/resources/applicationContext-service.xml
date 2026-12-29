@@ -82,6 +82,12 @@
                  InventoryOperationTransactionRuleTest pins this to the interface. -->
             <tx:method name="performOperation"
                 rollback-for="org.springframework.validation.BindException"/>
+            <!-- RecordManager.saveFieldContentsAndDocument saves all fields of an API document
+                 write in one transaction; like performOperation above, its rejection
+                 (DocumentAlreadyEditedException) is checked, so without this rule the field
+                 writes would COMMIT. RecordManagerTransactionRuleTest pins this. -->
+            <tx:method name="saveFieldContentsAndDocument"
+                rollback-for="com.researchspace.service.DocumentAlreadyEditedException"/>
             <tx:method name="*"/>
         </tx:attributes>
     </tx:advice>

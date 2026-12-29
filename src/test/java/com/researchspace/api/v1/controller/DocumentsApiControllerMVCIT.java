@@ -5,10 +5,17 @@ import static com.researchspace.core.util.TransformerUtils.toList;
 import static com.researchspace.testutils.RSpaceTestUtils.logout;
 import static org.apache.commons.lang3.RandomStringUtils.randomAlphabetic;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.spy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -33,39 +40,72 @@ import com.researchspace.api.v1.model.DocumentShares;
 import com.researchspace.api.v1.model.GroupSharePostItem;
 import com.researchspace.api.v1.model.MoveRequest;
 import com.researchspace.api.v1.model.SharePost;
+import com.researchspace.api.v1.service.RecordApiManager;
 import com.researchspace.apiutils.ApiError;
 import com.researchspace.core.util.JacksonUtil;
+import com.researchspace.files.service.FileStore;
 import com.researchspace.model.EcatAudio;
 import com.researchspace.model.EcatChemistryFile;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.EcatImage;
 import com.researchspace.model.EditStatus;
+import com.researchspace.model.FileProperty;
+import com.researchspace.model.RSChemElement;
 import com.researchspace.model.User;
 import com.researchspace.model.field.Field;
+import com.researchspace.model.field.TextFieldForm;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.Folder;
+import com.researchspace.model.record.FormState;
 import com.researchspace.model.record.Notebook;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.units.RSUnitDef;
+import com.researchspace.service.AuditManager;
 import com.researchspace.service.InternalLinkManager;
+import com.researchspace.service.chemistry.ApiChemElementPreparer;
+import com.researchspace.service.chemistry.RecordingChemistryProvider;
+import com.researchspace.service.chemistry.RecordingChemistryProvider.Call;
+import com.researchspace.service.chemistry.RecordingChemistryProvider.IndexWrite;
 import com.researchspace.service.impl.RecordEditorTracker;
 import com.researchspace.session.UserSessionTracker;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.TestGroup;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.IOException;
+import java.lang.reflect.InvocationTargetException;
 import java.math.BigDecimal;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.select.Elements;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -75,6 +115,14 @@ public class DocumentsApiControllerMVCIT extends API_MVC_TestBase {
   @Autowired DocumentsApiController docApiCtrller;
   @Autowired RecordEditorTracker tracker;
   @Autowired InternalLinkManager internalLinkMgr;
+  @Autowired ApiChemElementPreparer apiChemElementPreparer;
+  @Autowired RecordApiManager recordApiManager;
+  @Autowired AuditManager auditManager;
+
+  @Autowired
+  @Qualifier("compositeFileStore")
+  FileStore fileStore;
+
   MockServletContext mockServletCtxt = null;
 
   @BeforeEach
@@ -1203,5 +1251,501 @@ public class DocumentsApiControllerMVCIT extends API_MVC_TestBase {
             .orElse(null);
 
     assertEquals(expectedParentId, groupShare.getParentId());
+  }
+
+  // ---- RSDEV-1966: all fields of an API write in one transaction ----
+
+  private RecordingChemistryProvider recordingProvider;
+  private final List<FileProperty> writtenPngs = new ArrayList<>();
+
+  private static Object target(Object bean) {
+    return AopTestUtils.getUltimateTargetObject(bean);
+  }
+
+  /**
+   * Production's DocumentsApiController uses the servlet-context RecordApiManagerImpl, which no
+   * transaction advice wraps (dispatcher-servlet.xml scans com.researchspace.api again; the
+   * root-context advisors don't reach it). This test context hands the controller the advised
+   * root-context bean instead, so the whole call would run in one outer transaction. Use the
+   * unadvised target, as production does; {@link #restore} undoes it.
+   */
+  private void useProductionApiManagerWiring() {
+    ReflectionTestUtils.setField(docApiCtrller, "recordApiMgr", target(recordApiManager));
+  }
+
+  /** Swaps in a recording provider and a recording file store; {@link #restore} undoes it. */
+  private void useRecordingChemistry() {
+    recordingProvider = new RecordingChemistryProvider();
+    Object chemManager = target(rsChemElementManager);
+    ReflectionTestUtils.setField(chemManager, "chemistryProvider", recordingProvider);
+    ReflectionTestUtils.setField(
+        target(apiChemElementPreparer), "chemistryProvider", recordingProvider);
+    FileStore recordingStore =
+        mock(
+            FileStore.class,
+            invocation -> {
+              try {
+                Object result = invocation.getMethod().invoke(fileStore, invocation.getArguments());
+                if (invocation.getMethod().getName().equals("createAndSaveFileProperty")) {
+                  writtenPngs.add((FileProperty) result);
+                }
+                return result;
+              } catch (InvocationTargetException e) {
+                throw e.getCause();
+              }
+            });
+    ReflectionTestUtils.setField(chemManager, "fileStore", recordingStore);
+  }
+
+  @AfterEach
+  void restore() {
+    ReflectionTestUtils.setField(docApiCtrller, "recordApiMgr", recordApiManager);
+    if (recordingProvider != null) {
+      Object chemManager = target(rsChemElementManager);
+      ReflectionTestUtils.setField(chemManager, "chemistryProvider", chemistryProvider);
+      ReflectionTestUtils.setField(chemManager, "fileStore", fileStore);
+      ReflectionTestUtils.setField(
+          target(apiChemElementPreparer), "chemistryProvider", chemistryProvider);
+    }
+    ReflectionTestUtils.setField(target(recordMgr), "tracker", tracker);
+  }
+
+  private EcatChemistryFile saveChemistryFile(User user) throws IOException {
+    File chemFile = RSpaceTestUtils.getResource("Aminoglutethimide.mol");
+    return mediaMgr.saveNewChemFile(
+        chemFile.getName(), new FileInputStream(chemFile), user, null, null);
+  }
+
+  /** Saves an element for the file with its own PNG, through the file store. */
+  private void saveElementWithPng(EcatChemistryFile file, Long parentId, User user)
+      throws IOException {
+    RSChemElement element =
+        rsChemElementManager.save(
+            RSChemElement.builder()
+                .ecatChemFileId(file.getId())
+                .parentId(parentId)
+                .chemElements(parentId == null ? "gallery" : "linked")
+                .chemElementsFormat(recordingProvider.defaultFormat())
+                .build(),
+            user);
+    rsChemElementManager.saveChemImagePng(
+        element, new ByteArrayInputStream(new byte[] {7, 7, 7}), user);
+  }
+
+  private EcatChemistryFile chemistryFileWithGalleryElement(User user) throws IOException {
+    EcatChemistryFile file = saveChemistryFile(user);
+    saveElementWithPng(file, null, user);
+    return file;
+  }
+
+  private EcatChemistryFile chemistryFileWithLinkedElement(User user, long otherFieldId)
+      throws IOException {
+    EcatChemistryFile file = saveChemistryFile(user);
+    saveElementWithPng(file, otherFieldId, user);
+    return file;
+  }
+
+  private static Path pathOf(FileProperty fileProperty) {
+    return Path.of(URI.create(fileProperty.getAbsolutePathUri().replace('\\', '/')));
+  }
+
+  private static List<Long> fieldIds(StructuredDocument doc) {
+    return doc.getFields().stream().map(Field::getId).toList();
+  }
+
+  private String fieldsJson(List<Long> fieldIds, String... contents) throws Exception {
+    List<Map<String, Object>> fields = new ArrayList<>();
+    for (int i = 0; i < contents.length; i++) {
+      Map<String, Object> field = new LinkedHashMap<>();
+      field.put("id", fieldIds.get(i));
+      field.put("content", contents[i]);
+      fields.add(field);
+    }
+    return new ObjectMapper().writeValueAsString(Map.of("fields", fields));
+  }
+
+  private MvcResult putFields(String apiKey, User user, StructuredDocument doc, String... contents)
+      throws Exception {
+    return putFields(apiKey, user, doc.getId(), fieldIds(doc), contents);
+  }
+
+  private MvcResult putFields(
+      String apiKey, User user, long docId, List<Long> fieldIds, String... contents)
+      throws Exception {
+    return mockMvc
+        .perform(
+            createBuilderForPut(API_VERSION.ONE, apiKey, "/documents/{id}", user, docId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(fieldsJson(fieldIds, contents)))
+        .andReturn();
+  }
+
+  private StructuredDocument createDocumentWithTextFields(User user, int fieldCount) {
+    RSForm form = new RSForm("fields" + fieldCount, "", user);
+    form.setCurrent(true);
+    for (int i = 0; i < fieldCount; i++) {
+      TextFieldForm fieldForm = new TextFieldForm("text" + i);
+      fieldForm.setColumnIndex(i);
+      form.addFieldForm(fieldForm);
+    }
+    form.setPublishingState(FormState.PUBLISHED);
+    form.getAccessControl().setWorldPermissionType(PermissionType.READ);
+    form = formMgr.save(form, user);
+    return recordMgr.createNewStructuredDocument(
+        getRootFolderForUser(user).getId(), form.getId(), user);
+  }
+
+  @Test
+  public void apiPrepareCallsProviderWithNoTransaction() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    String apiKey = createNewApiKeyForUser(user);
+    useProductionApiManagerWiring();
+    useRecordingChemistry();
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(user, "text");
+    StructuredDocument other = createBasicDocumentInRootFolderWithText(user, "other");
+    EcatChemistryFile gallery = chemistryFileWithGalleryElement(user);
+    EcatChemistryFile linked =
+        chemistryFileWithLinkedElement(user, other.getFields().get(0).getId());
+    EcatChemistryFile fresh = saveChemistryFile(user);
+    Map<EcatChemistryFile, List<String>> expectedCalls = new LinkedHashMap<>();
+    expectedCalls.put(gallery, List.of());
+    expectedCalls.put(linked, List.of("convertToDefaultFormat"));
+    expectedCalls.put(fresh, List.of("convertToDefaultFormat", "exportToImage", "convert"));
+    Thread requestThread = Thread.currentThread();
+
+    for (Map.Entry<EcatChemistryFile, List<String>> expected : expectedCalls.entrySet()) {
+      recordingProvider.clear();
+      // one marker, so the one-element parallel stream prepares on the request thread
+      MvcResult result =
+          putFields(apiKey, user, doc, "chem <fileId=" + expected.getKey().getId() + ">");
+
+      assertEquals(
+          200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+      List<Call> calls = recordingProvider.conversionCalls();
+      assertEquals(expected.getValue(), calls.stream().map(Call::method).toList());
+      for (Call call : calls) {
+        assertSame(requestThread, call.thread(), call.method());
+        assertFalse(call.inTransaction(), call.method());
+      }
+    }
+  }
+
+  /** Persisted state of a document's fields that a rejected PUT must leave unchanged. */
+  private Map<String, Object> fieldWriteState(StructuredDocument doc) {
+    JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+    long fieldId = doc.getFields().get(0).getId();
+    Map<String, Object> state = new LinkedHashMap<>();
+    state.put(
+        "content",
+        jdbc.queryForObject("select rtfData from Field where id = ?", String.class, fieldId));
+    state.put(
+        "attachments",
+        jdbc.queryForList(
+            "select mediafile_id from FieldAttachment where field_id = ? and deleted = 0 order by"
+                + " mediafile_id",
+            Long.class,
+            fieldId));
+    state.put(
+        "chemElements",
+        jdbc.queryForObject(
+            "select count(*) from RSChemElement where parentId = ?", Long.class, fieldId));
+    state.put(
+        "chemImages",
+        jdbc.queryForObject(
+            "select count(*) from FileProperty where relPath like '%chemImages%'", Long.class));
+    state.put(
+        "history",
+        jdbc.queryForObject(
+            "select count(*) from StructuredDocument_AUD where id = ?", Long.class, doc.getId()));
+    return state;
+  }
+
+  @Test
+  public void rejectedPutWithChemistryLeavesNoWrites() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    String apiKey = createNewApiKeyForUser(user);
+    useProductionApiManagerWiring();
+    useRecordingChemistry();
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(user, "original");
+    StructuredDocument other = createBasicDocumentInRootFolderWithText(user, "other");
+    EcatChemistryFile gallery = chemistryFileWithGalleryElement(user);
+    EcatChemistryFile linked =
+        chemistryFileWithLinkedElement(user, other.getFields().get(0).getId());
+    EcatChemistryFile fresh = saveChemistryFile(user);
+    Map<Path, byte[]> sourcePngs = new LinkedHashMap<>();
+    for (FileProperty source : writtenPngs) {
+      sourcePngs.put(pathOf(source), Files.readAllBytes(pathOf(source)));
+    }
+    String content =
+        String.format(
+            "chem <fileId=%d> <fileId=%d> <fileId=%d>",
+            gallery.getId(), linked.getId(), fresh.getId());
+    Map<String, Object> before = fieldWriteState(doc);
+
+    // early: the lock check at the start of the field transaction fails;
+    // late: it passes and the second check, when the document is saved, fails
+    for (boolean lateOnly : new boolean[] {false, true}) {
+      RecordEditorTracker lockSpy = spy(tracker);
+      if (lateOnly) {
+        doReturn(Optional.empty())
+            .doReturn(Optional.of("someoneElse"))
+            .when(lockSpy)
+            .isEditing(any());
+      } else {
+        doReturn(Optional.of("someoneElse")).when(lockSpy).isEditing(any());
+      }
+      ReflectionTestUtils.setField(target(recordMgr), "tracker", lockSpy);
+      writtenPngs.clear();
+      recordingProvider.clear();
+
+      MvcResult result = putFields(apiKey, user, doc, content);
+
+      assertEquals(409, result.getResponse().getStatus(), "late only: " + lateOnly);
+      assertEquals(before, fieldWriteState(doc), "late only: " + lateOnly);
+      // nothing reaches the chemical search index for the rolled-back elements
+      assertEquals(List.of(), recordingProvider.indexWrites(), "late only: " + lateOnly);
+      if (lateOnly) {
+        // the new conversion's PNG was written and then deleted on rollback
+        assertEquals(1, writtenPngs.size());
+        assertFalse(Files.exists(pathOf(writtenPngs.get(0))));
+      } else {
+        // the first lock check fails before any chemistry is persisted
+        assertTrue(writtenPngs.isEmpty());
+      }
+      // the gallery and copied elements' shared PNGs are untouched
+      for (Map.Entry<Path, byte[]> source : sourcePngs.entrySet()) {
+        assertArrayEquals(source.getValue(), Files.readAllBytes(source.getKey()));
+      }
+    }
+  }
+
+  /** True when another connection sees the element attached to the field, i.e. committed. */
+  private boolean committedOnField(long elementId, long fieldId) {
+    try (Connection connection = dataSource.getConnection();
+        PreparedStatement query =
+            connection.prepareStatement(
+                "select count(*) from RSChemElement where id = ? and parentId = ?")) {
+      query.setLong(1, elementId);
+      query.setLong(2, fieldId);
+      try (ResultSet rows = query.executeQuery()) {
+        return rows.next() && rows.getLong(1) == 1;
+      }
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  @Test
+  public void successfulPutIndexesChemElementsAfterCommit() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    String apiKey = createNewApiKeyForUser(user);
+    useProductionApiManagerWiring();
+    useRecordingChemistry();
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(user, "original");
+    StructuredDocument other = createBasicDocumentInRootFolderWithText(user, "other");
+    EcatChemistryFile gallery = chemistryFileWithGalleryElement(user);
+    EcatChemistryFile linked =
+        chemistryFileWithLinkedElement(user, other.getFields().get(0).getId());
+    EcatChemistryFile fresh = saveChemistryFile(user);
+    long fieldId = doc.getFields().get(0).getId();
+    recordingProvider.clear();
+    recordingProvider.setCommittedCheck(elementId -> committedOnField(elementId, fieldId));
+
+    MvcResult result =
+        putFields(
+            apiKey,
+            user,
+            doc,
+            String.format(
+                "chem <fileId=%d> <fileId=%d> <fileId=%d>",
+                gallery.getId(), linked.getId(), fresh.getId()));
+
+    assertEquals(200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+    List<Long> fieldElementIds =
+        new JdbcTemplate(dataSource)
+            .queryForList(
+                "select id from RSChemElement where parentId = ? order by id", Long.class, fieldId);
+    assertEquals(3, fieldElementIds.size());
+    // each element of the field is indexed once, after the field transaction committed it
+    assertEquals(
+        fieldElementIds.stream().map(id -> new IndexWrite(id, true)).toList(),
+        recordingProvider.indexWrites().stream()
+            .sorted(Comparator.comparing(IndexWrite::elementId))
+            .toList());
+  }
+
+  @Test
+  public void twoFieldsReferencingOneFileMatchMainWithNoConversionInTheTransaction()
+      throws Exception {
+    User user = createInitAndLoginAnyUser();
+    String apiKey = createNewApiKeyForUser(user);
+    useProductionApiManagerWiring();
+    useRecordingChemistry();
+    EcatChemistryFile gallery = chemistryFileWithGalleryElement(user);
+    EcatChemistryFile fresh = saveChemistryFile(user);
+    // each file is prepared once; the second field's copy is converted before the transaction
+    Map<EcatChemistryFile, List<String>> expectedCalls = new LinkedHashMap<>();
+    expectedCalls.put(gallery, List.of("convertToDefaultFormat"));
+    expectedCalls.put(
+        fresh,
+        List.of("convertToDefaultFormat", "exportToImage", "convert", "convertToDefaultFormat"));
+    JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+
+    for (Map.Entry<EcatChemistryFile, List<String>> expected : expectedCalls.entrySet()) {
+      EcatChemistryFile file = expected.getKey();
+      StructuredDocument doc = createDocumentWithTextFields(user, 2);
+      String marker = "chem <fileId=" + file.getId() + ">";
+      recordingProvider.clear();
+      int pngsBefore = writtenPngs.size();
+
+      MvcResult result = putFields(apiKey, user, doc, marker, marker);
+
+      assertEquals(
+          200, result.getResponse().getStatus(), result.getResponse().getContentAsString());
+      List<Call> calls = recordingProvider.conversionCalls();
+      assertEquals(expected.getValue(), calls.stream().map(Call::method).toList(), file.getName());
+      for (Call call : calls) {
+        assertFalse(call.inTransaction(), call.method());
+      }
+      List<Map<String, Object>> elements =
+          jdbc.queryForList(
+              "select parentId, imageFileProperty_id from RSChemElement where ecatChemFileId = ?"
+                  + " order by id",
+              file.getId());
+      // recorded on main: field 1 gets the gallery or a new element, field 2 a copy sharing its PNG
+      assertEquals(2, elements.size());
+      assertEquals(
+          List.of(doc.getFields().get(0).getId(), doc.getFields().get(1).getId()),
+          elements.stream().map(row -> ((Number) row.get("parentId")).longValue()).toList());
+      assertEquals(
+          elements.get(0).get("imageFileProperty_id"), elements.get(1).get("imageFileProperty_id"));
+      int newPngs = file == fresh ? 1 : 0;
+      assertEquals(pngsBefore + newPngs, writtenPngs.size());
+      if (newPngs == 1) {
+        assertTrue(Files.exists(pathOf(writtenPngs.get(writtenPngs.size() - 1))));
+      }
+    }
+  }
+
+  /** Audit rows written by one API call, split into the document and its fields vs the rest. */
+  private Map<String, Long> auditRowsSince(long revision, long docId, List<Long> fieldIds) {
+    JdbcTemplate jdbc = new JdbcTemplate(dataSource);
+    String fieldIdList = StringUtils.join(fieldIds, ",");
+    Map<String, Long> rows = new LinkedHashMap<>();
+    rows.put(
+        "document",
+        jdbc.queryForObject(
+            "select count(*) from StructuredDocument_AUD where REV > ? and id = ?",
+            Long.class,
+            revision,
+            docId));
+    rows.put(
+        "tempRecords",
+        jdbc.queryForObject(
+            "select count(*) from StructuredDocument_AUD where REV > ? and temporaryDoc = 1",
+            Long.class,
+            revision));
+    rows.put(
+        "fields",
+        jdbc.queryForObject(
+            "select count(*) from Field_AUD where REV > ? and id in (" + fieldIdList + ")",
+            Long.class,
+            revision));
+    rows.put(
+        "tempFields",
+        jdbc.queryForObject(
+            "select count(*) from Field_AUD where REV > ? and id not in (" + fieldIdList + ")",
+            Long.class,
+            revision));
+    return rows;
+  }
+
+  private long maxRevision() {
+    return new JdbcTemplate(dataSource)
+        .queryForObject("select coalesce(max(REV), 0) from REVINFO", Long.class);
+  }
+
+  @Test
+  public void apiCreateAndUpdateRevisionHistory() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    String apiKey = createNewApiKeyForUser(user);
+    useProductionApiManagerWiring();
+    StructuredDocument template = createDocumentWithTextFields(user, 3);
+    List<String> published = new ArrayList<>();
+    List<Map<String, Long>> auditRows = new ArrayList<>();
+
+    long revision = maxRevision();
+    String post =
+        String.format(
+            "{\"name\":\"history\",\"form\":{\"id\":%d},"
+                + "\"fields\":[{\"content\":\"a1\"},{\"content\":\"b1\"},{\"content\":\"c1\"}]}",
+            template.getForm().getId());
+    MvcResult created =
+        mockMvc
+            .perform(createBuilderForPostWithJSONBody(apiKey, "/documents", user, post))
+            .andExpect(status().isCreated())
+            .andReturn();
+    ApiDocument createdDoc = getFromJsonResponseBody(created, ApiDocument.class);
+    long docId = createdDoc.getId();
+    List<Long> fieldIds = createdDoc.getFields().stream().map(field -> field.getId()).toList();
+    auditRows.add(auditRowsSince(revision, docId, fieldIds));
+    published.add(publishedState(docId));
+
+    revision = maxRevision();
+    assertEquals(
+        200, putFields(apiKey, user, docId, fieldIds, "a2", "b2", "c2").getResponse().getStatus());
+    auditRows.add(auditRowsSince(revision, docId, fieldIds));
+    published.add(publishedState(docId));
+
+    revision = maxRevision();
+    assertEquals(200, putFields(apiKey, user, docId, fieldIds, "a3").getResponse().getStatus());
+    auditRows.add(auditRowsSince(revision, docId, fieldIds));
+    published.add(publishedState(docId));
+
+    // (a) published versions: the same as main, recorded there first
+    assertEquals(List.of("2:[a1, b1, c1]", "3:[a2, b2, c2]", "4:[a3, b2, c2]"), published);
+    // and each one read back through the revision history after the final PUT
+    assertEquals(
+        List.of("2:[a1, b1, c1]", "3:[a2, b2, c2]", "4:[a3, b2, c2]"),
+        List.of(historicalState(docId, 2), historicalState(docId, 3), historicalState(docId, 4)));
+    // (b) intermediate audit rows per call, recorded on main first: main audits no temp record
+    // or temp field revision, so none may disappear and the rows must match exactly
+    assertEquals(
+        List.of(auditRowMap(2, 0, 6, 0), auditRowMap(1, 0, 3, 0), auditRowMap(1, 0, 1, 0)),
+        auditRows);
+  }
+
+  private static Map<String, Long> auditRowMap(
+      long document, long tempRecords, long fields, long tempFields) {
+    Map<String, Long> rows = new LinkedHashMap<>();
+    rows.put("document", document);
+    rows.put("tempRecords", tempRecords);
+    rows.put("fields", fields);
+    rows.put("tempFields", tempFields);
+    return rows;
+  }
+
+  private String historicalState(long docId, int userVersion) throws Exception {
+    return doInTransaction(
+        () -> {
+          StructuredDocument current = recordMgr.get(docId).asStrucDoc();
+          StructuredDocument version =
+              auditManager
+                  .getDocumentRevisionOrVersion(current, null, userVersion)
+                  .getRecordAsDocument();
+          return version.getUserVersion().getVersion()
+              + ":"
+              + version.getFields().stream().map(Field::getFieldData).toList();
+        });
+  }
+
+  private String publishedState(long docId) throws Exception {
+    return doInTransaction(
+        () -> {
+          StructuredDocument doc = recordMgr.get(docId).asStrucDoc();
+          return doc.getUserVersion().getVersion()
+              + ":"
+              + doc.getFields().stream().map(Field::getFieldData).toList();
+        });
   }
 }
