@@ -7,6 +7,7 @@ import { renderWithRealI18n, wrapWithRealI18n } from "@/__tests__/helpers/realI1
 import commonEn from "@/modules/common/i18n/locales/en-US/common.json";
 import inventoryEn from "@/modules/common/i18n/locales/en-US/inventory.json";
 import InvApiService from "../../../../common/InvApiService";
+import { makeMockBench } from "../../../../stores/models/__tests__/ContainerModel/mocking";
 import { makeMockInstrument } from "../../../../stores/models/__tests__/InstrumentModel/mocking";
 import { makeMockInstrumentTemplate } from "../../../../stores/models/__tests__/InstrumentTemplateModel/mocking";
 import { makeMockSample } from "../../../../stores/models/__tests__/SampleModel/mocking";
@@ -85,7 +86,33 @@ describe("VersionHistory", () => {
     expect(screen.getByText("2")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "View version history" }));
     expect(await screen.findByRole("table")).toBeVisible();
-    expect(spy).toHaveBeenCalledWith("subSamples/1/revisions");
+    expect(spy).toHaveBeenCalledWith("versionHistory/SS1");
+  });
+
+  test("asks for the unversioned global id when showing a historical version", async () => {
+    const user = userEvent.setup();
+    const spy = vi
+      .spyOn(InvApiService, "get")
+      .mockImplementation(() => Promise.resolve(revisionsResponse([{ revisionId: 100, version: 1 }])));
+    const subsample = makeMockSubSample({ version: 1, globalId: "SS1v1" });
+    await renderVersionHistory(subsample);
+
+    await user.click(screen.getByRole("button", { name: "View version history" }));
+    expect(await screen.findByRole("table")).toBeVisible();
+    expect(spy).toHaveBeenCalledWith("versionHistory/SS1");
+  });
+
+  test("asks for a bench's history by its bench global id", async () => {
+    const user = userEvent.setup();
+    const spy = vi
+      .spyOn(InvApiService, "get")
+      .mockImplementation(() => Promise.resolve(revisionsResponse([{ revisionId: 100, version: 1 }])));
+    const bench = makeMockBench({ id: 7, globalId: "BE7", version: 1 });
+    await renderVersionHistory(bench);
+
+    await user.click(screen.getByRole("button", { name: "View version history" }));
+    expect(await screen.findByRole("table")).toBeVisible();
+    expect(spy).toHaveBeenCalledWith("versionHistory/BE7");
   });
 
   test("groups several revisions of the same version into one row", async () => {
@@ -163,7 +190,7 @@ describe("VersionHistory", () => {
     expect(screen.getByText("2")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "View version history" }));
     expect(await screen.findByRole("table")).toBeVisible();
-    expect(spy).toHaveBeenCalledWith("sampleTemplates/1/revisions");
+    expect(spy).toHaveBeenCalledWith("versionHistory/IT1");
   });
 
   test("a template version row links to the versioned template viewer URL", async () => {
@@ -191,7 +218,7 @@ describe("VersionHistory", () => {
     expect(screen.getByText("2")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "View version history" }));
     expect(await screen.findByRole("table")).toBeVisible();
-    expect(spy).toHaveBeenCalledWith("instruments/1/revisions");
+    expect(spy).toHaveBeenCalledWith("versionHistory/IN1");
   });
 
   test("an instrument version row links to the versioned viewer URL", async () => {
@@ -219,7 +246,7 @@ describe("VersionHistory", () => {
     expect(screen.getByText("2")).toBeVisible();
     await user.click(screen.getByRole("button", { name: "View version history" }));
     expect(await screen.findByRole("table")).toBeVisible();
-    expect(spy).toHaveBeenCalledWith("instrumentTemplates/1/revisions");
+    expect(spy).toHaveBeenCalledWith("versionHistory/NT1");
   });
 
   test("an instrument template version row links to the versioned viewer URL", async () => {

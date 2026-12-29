@@ -7,11 +7,18 @@ import com.researchspace.api.v1.model.ApiInstrumentTemplate;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
 import com.researchspace.api.v1.model.ApiInventoryRecordRevisionList;
 import com.researchspace.api.v1.model.ApiInventoryRecordRevisionList.ApiInventoryRecordRevision;
+import com.researchspace.api.v1.model.ApiInventoryRecordVersionSummaryList;
+import com.researchspace.api.v1.model.ApiInventoryRecordVersionSummaryList.ApiInventoryRecordVersionInfo;
+import com.researchspace.api.v1.model.ApiInventoryRecordVersionSummaryList.ApiInventoryRecordVersionSummary;
 import com.researchspace.api.v1.model.ApiSample;
 import com.researchspace.api.v1.model.ApiSampleTemplate;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiSubSampleInfo;
+import com.researchspace.model.User;
 import com.researchspace.model.audit.AuditedEntity;
+import com.researchspace.model.audit.InventoryRevisionSummary;
+import com.researchspace.model.core.GlobalIdPrefix;
+import com.researchspace.model.core.GlobalIdentifier;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.inventory.InstrumentTemplate;
@@ -20,22 +27,30 @@ import com.researchspace.model.inventory.SampleEntity;
 import com.researchspace.model.inventory.SampleTemplate;
 import com.researchspace.model.inventory.SubSample;
 import com.researchspace.service.AuditManager;
+import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserManager;
 import com.researchspace.service.inventory.InventoryAuditApiManager;
+import com.researchspace.service.inventory.InventoryPermissionUtils;
+import com.researchspace.service.inventory.InventoryRecordRetriever;
 import jakarta.ws.rs.NotFoundException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import lombok.extern.slf4j.Slf4j;
 import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+@Slf4j
 @Service("inventoryAuditApiManager")
 public class InventoryAuditApiManagerImpl implements InventoryAuditApiManager {
 
   protected @Autowired AuditManager auditManager;
   protected @Autowired UserManager userManager;
+  private @Autowired InventoryRecordRetriever invRecRetriever;
+  private @Autowired InventoryPermissionUtils invPermissions;
+  private @Autowired MessageSourceUtils messages;
 
   @Override
   public ApiInventoryRecordRevisionList getInventoryRecordRevisions(InventoryRecord currentInvRec) {
@@ -69,6 +84,65 @@ public class InventoryAuditApiManagerImpl implements InventoryAuditApiManager {
     }
     apiRevisions.setRevisionsCount(entityRevisions.size());
     return apiRevisions;
+  }
+
+  @Override
+  public ApiInventoryRecordVersionSummaryList getInventoryRecordVersionSummaries(
+      GlobalIdentifier globalId, User user) {
+    InventoryRecord record = getRecordOfPrefixOrThrowNotFound(globalId);
+    invPermissions.assertUserCanReadOrLimitedReadInventoryRecord(record, user);
+
+    List<InventoryRevisionSummary> revisions =
+        auditManager.getInventoryRecordRevisionSummaries(
+            Hibernate.getClass(record), record.getId());
+    Map<String, String> fullNameByUsername = new HashMap<>();
+    ApiInventoryRecordVersionSummaryList summaries = new ApiInventoryRecordVersionSummaryList();
+    for (InventoryRevisionSummary revision : revisions) {
+      String modifiedBy = revision.modifiedBy();
+      String modifiedByFullName =
+          modifiedBy == null
+              ? null
+              : fullNameByUsername.computeIfAbsent(modifiedBy, userManager::getFullNameByUsername);
+      Long lastModifiedMillis =
+          revision.modificationDate() == null ? null : revision.modificationDate().getTime();
+      summaries
+          .getRevisions()
+          .add(
+              new ApiInventoryRecordVersionSummary(
+                  revision.revision().longValue(),
+                  revision.revisionType().toString(),
+                  new ApiInventoryRecordVersionInfo(
+                      revision.version(), lastModifiedMillis, modifiedBy, modifiedByFullName)));
+    }
+    summaries.setRevisionsCount(revisions.size());
+    return summaries;
+  }
+
+  /**
+   * Finds the record the global id names, requiring the record's own prefix to match: a sample
+   * template is IT, never SA, and a workbench is BE, never IC. A missing record, a record of
+   * another kind and (in the caller) a record the user cannot read all get the same 404, so the
+   * response does not reveal whether a private record exists.
+   */
+  private InventoryRecord getRecordOfPrefixOrThrowNotFound(GlobalIdentifier globalId) {
+    GlobalIdPrefix prefix = globalId.getPrefix();
+    // the retriever finds workbenches through the container prefix
+    GlobalIdPrefix lookupPrefix = prefix == GlobalIdPrefix.BE ? GlobalIdPrefix.IC : prefix;
+    InventoryRecord record;
+    try {
+      record =
+          invRecRetriever.getInvRecordByGlobalId(
+              new GlobalIdentifier(lookupPrefix, globalId.getDbId()));
+    } catch (NotFoundException typeSpecificNotFound) {
+      // samples, templates and subsamples throw a type-specific message; replace it below
+      log.warn("No inventory record for {}: {}", globalId, typeSpecificNotFound.getMessage());
+      record = null;
+    }
+    if (record == null || record.getGlobalIdPrefix() != prefix) {
+      throw new NotFoundException(
+          messages.getResourceNotFoundMessage("Inventory record", globalId.getDbId()));
+    }
+    return record;
   }
 
   @Override

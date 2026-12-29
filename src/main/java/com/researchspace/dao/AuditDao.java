@@ -7,6 +7,7 @@ import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.audit.AuditedEntity;
 import com.researchspace.model.audit.AuditedRecord;
+import com.researchspace.model.audit.InventoryRevisionSummary;
 import com.researchspace.model.dtos.RevisionSearchCriteria;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.StructuredDocument;
@@ -69,6 +70,13 @@ public interface AuditDao {
   Integer getRevisionCountForDocument(StructuredDocument doc, RevisionSearchCriteria srchCriteria);
 
   <T> List<AuditedEntity<T>> getRevisionsForObject(Class<T> cls, Long primaryKey);
+
+  /**
+   * Gets the version and last edit of an audited Inventory record at each of its revisions, oldest
+   * first, without loading historical entities. Delete revisions are excluded, as in {@link
+   * #getRevisionsForObject(Class, Long)}.
+   */
+  List<InventoryRevisionSummary> getInventoryRecordRevisionSummaries(Class<?> cls, Long recordId);
 
   <T> AuditedEntity<T> getObjectForRevision(Class<T> cls, Long primaryKey, Number revision);
 
