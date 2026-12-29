@@ -207,4 +207,15 @@ public interface RecordDao extends GenericDao<Record, Long> {
    *     the record was removed in this session and not flushed)
    */
   List<Record> getRecordsByIdsInOrder(List<Long> ids);
+
+  /**
+   * Rechecks notebook membership of entry ids, for example ids stored by an earlier request.
+   *
+   * @param notebookId the notebook id
+   * @param ids candidate entry ids
+   * @return the subset of {@code ids} that {@link #getNotebookContentsExcludeFolders(Long)} would
+   *     return now (same predicates), in no particular order; empty for empty input, without a
+   *     query
+   */
+  List<Long> getNotebookEntryIdsAmong(Long notebookId, Collection<Long> ids);
 }

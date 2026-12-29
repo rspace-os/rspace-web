@@ -482,6 +482,19 @@ public interface RecordManager {
       User user, Long notebookId, int readableIndex, boolean countAllOnMiss);
 
   /**
+   * Loads stored notebook entry ids for display, keeping their order. Rechecks each id against the
+   * notebook first: entries no longer in the notebook (moved, link removed), soft-deleted, made
+   * temporary, gone, or no longer readable by the user are dropped, so the result can be shorter
+   * than {@code ids}. Costs one membership query and batched entry selects.
+   *
+   * @param user the viewer
+   * @param notebookId the notebook id
+   * @param ids entry ids stored from an earlier walk of this notebook
+   * @return the entries still in the notebook and readable, in the order of {@code ids}
+   */
+  List<Record> getLoadableNotebookEntriesByIds(User user, Long notebookId, List<Long> ids);
+
+  /**
    * Unlocks the edit lock on a record
    *
    * @param recordId the record to be unlocked for editing

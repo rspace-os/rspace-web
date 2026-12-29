@@ -25,8 +25,11 @@ import com.researchspace.service.RecordSigningManager;
 import com.researchspace.service.SystemPropertyPermissionManager;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.io.Serial;
+import java.io.Serializable;
 import java.security.Principal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.apache.commons.text.StringEscapeUtils;
 import org.apache.shiro.authz.AuthorizationException;
@@ -52,7 +55,9 @@ import org.springframework.web.bind.annotation.ResponseBody;
 public class JournalController extends BaseController {
 
   private static final int NUM_HISTORY_ITEMS = 7;
+  // held a List<Record> before the history kept only ids; removed on the next walk
   private static final String HISTORY_SESSION_KEY = "EcatJournalControllerHistory";
+  private static final String HISTORY_IDS_SESSION_KEY = "EcatJournalControllerHistoryIds";
   private static final int THIS_DOC = 0;
   private static final int NEXT_DOC = 1;
 
@@ -232,43 +237,61 @@ public class JournalController extends BaseController {
 
     User u = userManager.getUserByUsername(principal.getName());
 
-    List<Record> readableRecords = null;
-    if (refresh) {
-      readableRecords = recordManager.getLoadableNotebookEntries(u, notebookId);
-      session.setAttribute(HISTORY_SESSION_KEY, readableRecords);
-    } else {
-      Object history = session.getAttribute(HISTORY_SESSION_KEY);
-      if (!(history instanceof List<?> records)) {
-        throw new IllegalStateException("Invalid journal history session attribute");
-      }
-      readableRecords = records.stream().map(Record.class::cast).toList();
+    JournalHistory history = refresh ? null : storedHistory(session, u, notebookId);
+    List<Record> walked = null;
+    if (history == null) {
+      walked = recordManager.getLoadableNotebookEntries(u, notebookId);
+      history =
+          new JournalHistory(
+              u.getId(), notebookId, walked.stream().mapToLong(Record::getId).toArray());
+      session.setAttribute(HISTORY_IDS_SESSION_KEY, history);
+      // drops the entity list kept by earlier versions
+      session.removeAttribute(HISTORY_SESSION_KEY);
     }
 
     // position is 'page' of history, 1-based. e.g., 15 entries; page is 1,2,or 3
-    int historyEndPosition = (position * NUM_HISTORY_ITEMS);
-    int historyStartPosition = historyEndPosition - NUM_HISTORY_ITEMS;
+    long size = history.readableIds().length;
+    long end = (long) position * NUM_HISTORY_ITEMS;
+    long start = end - NUM_HISTORY_ITEMS;
+    boolean moreItemsAvailable = end < size;
 
-    boolean moreItemsAvailable = true;
-    if (readableRecords != null && historyEndPosition >= readableRecords.size()) {
-      historyEndPosition = readableRecords.size();
-      moreItemsAvailable = false;
-    }
-
-    List<JournalEntry> results = new ArrayList<JournalEntry>();
-    if (readableRecords != null
-        && readableRecords.size() > 0
-        && position <= readableRecords.size()
-        && position >= 0) {
-      for (int i = historyStartPosition; i < historyEndPosition; i++) {
-        BaseRecord record = readableRecords.get(i);
-        log.debug("name: " + record.getName());
+    List<JournalEntry> results = new ArrayList<>();
+    if (position >= 1 && start < size) {
+      int from = (int) start;
+      int to = (int) Math.min(end, size);
+      List<Record> page;
+      if (walked != null) {
+        page = walked.subList(from, to);
+      } else {
+        List<Long> pageIds = Arrays.stream(history.readableIds(), from, to).boxed().toList();
+        page = recordManager.getLoadableNotebookEntriesByIds(u, notebookId, pageIds);
+      }
+      for (Record record : page) {
         results.add(new JournalEntry(record, ""));
       }
     }
 
     HttpHeaders responseHeaders = new HttpHeaders();
     responseHeaders.set("MoreItemsAvailable", Boolean.toString(moreItemsAvailable));
-    return new ResponseEntity<List<JournalEntry>>(results, responseHeaders, HttpStatus.OK);
+    return new ResponseEntity<>(results, responseHeaders, HttpStatus.OK);
+  }
+
+  /** The stored history when it was built for this user and notebook, else {@code null}. */
+  private static JournalHistory storedHistory(HttpSession session, User user, Long notebookId) {
+    if (session.getAttribute(HISTORY_IDS_SESSION_KEY) instanceof JournalHistory stored
+        && stored.userId() == user.getId()
+        && stored.notebookId() == notebookId) {
+      return stored;
+    }
+    return null;
+  }
+
+  /**
+   * Readable notebook entry ids from the last full walk, kept in the session instead of entities.
+   */
+  private record JournalHistory(long userId, long notebookId, long[] readableIds)
+      implements Serializable {
+    @Serial private static final long serialVersionUID = 1L;
   }
 
   // search checks permissions

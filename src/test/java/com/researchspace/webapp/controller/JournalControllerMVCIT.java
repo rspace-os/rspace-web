@@ -22,6 +22,7 @@ import com.researchspace.testutils.TestGroup;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.web.WebAppConfiguration;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -241,7 +243,7 @@ public class JournalControllerMVCIT extends MVCTestBase {
     User sharee = group.getUserByPrefix("u2");
     logoutAndLoginAs(owner);
     Notebook notebook =
-        createNotebookWithNEntries(getRootFolderForUser(owner).getId(), "nb", 5, owner);
+        createNotebookWithNEntries(getRootFolderForUser(owner).getId(), "nb", 8, owner);
     shareNotebookWithGroupMember(owner, notebook, sharee);
     List<Long> allIds = entryIds(notebook);
 
@@ -353,6 +355,47 @@ public class JournalControllerMVCIT extends MVCTestBase {
               notebook.getId(),
               readableId);
       assertEntry(entry, readableId, allIds, viewer.getUsername() + " id " + readableId);
+    }
+    assertHistoryParity(urlPrefix, notebook, viewer, readableIds);
+  }
+
+  /**
+   * Every history page (1 to the last) with refresh=true, then again with refresh=false in the same
+   * session, lists the readable entries of that page in order, with the MoreItemsAvailable header.
+   */
+  private void assertHistoryParity(
+      String urlPrefix, Notebook notebook, User viewer, List<Long> readableIds) throws Exception {
+    MockHttpSession session = new MockHttpSession();
+    int pages = Math.max(1, (readableIds.size() + 6) / 7);
+    for (boolean refresh : List.of(true, false)) {
+      for (int page = 1; page <= pages; page++) {
+        String context = viewer.getUsername() + " history " + page + "/" + refresh;
+        MvcResult result =
+            mockMvc
+                .perform(
+                    get(
+                            urlPrefix + "/ajax/retrieveHistory/{notebookId}/{page}/{refresh}",
+                            notebook.getId(),
+                            page,
+                            refresh)
+                        .session(session)
+                        .principal(new MockPrincipal(viewer.getUsername())))
+                .andExpect(status().isOk())
+                .andReturn();
+        List<Long> expectedIds =
+            readableIds.subList((page - 1) * 7, Math.min(page * 7, readableIds.size()));
+        JournalEntry[] entries = getFromJsonResponseBody(result, JournalEntry[].class);
+        assertEquals(
+            expectedIds, Arrays.stream(entries).map(JournalEntry::getId).toList(), context);
+        assertEquals(
+            expectedIds.stream().map(id -> recordMgr.get(id).getName()).toList(),
+            Arrays.stream(entries).map(JournalEntry::getName).toList(),
+            context);
+        assertEquals(
+            Boolean.toString(page * 7 < readableIds.size()),
+            result.getResponse().getHeader("MoreItemsAvailable"),
+            context);
+      }
     }
   }
 

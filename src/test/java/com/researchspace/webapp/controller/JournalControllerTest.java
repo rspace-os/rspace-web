@@ -58,6 +58,7 @@ import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockServletContext;
 
@@ -336,6 +337,19 @@ public class JournalControllerTest extends SpringTransactionalTest {
         journalController.retrieveHistory(targetParent, 4, true, session, mockPrincipal).getBody();
     assertNotNull(page4enteries);
     assertThat(page4enteries).isEmpty();
+
+    // page 4 of the 16 stored ids starts past the end: no entry is loaded
+    ResponseEntity<List<JournalEntry>> cachedPage4 =
+        journalController.retrieveHistory(targetParent, 4, false, session, mockPrincipal);
+    assertThat(cachedPage4.getBody()).isEmpty();
+    assertEquals("false", cachedPage4.getHeaders().getFirst("MoreItemsAvailable"));
+    assertEquals(0, recordManagerStub.pageLoads);
+
+    ResponseEntity<List<JournalEntry>> cachedPage3 =
+        journalController.retrieveHistory(targetParent, 3, false, session, mockPrincipal);
+    assertThat(cachedPage3.getBody()).hasSize(2);
+    assertEquals("false", cachedPage3.getHeaders().getFirst("MoreItemsAvailable"));
+    assertEquals(1, recordManagerStub.pageLoads);
   }
 
   @Test
@@ -402,10 +416,18 @@ public class JournalControllerTest extends SpringTransactionalTest {
   private class JournalRecordManagerStub extends RecordManagerStub {
 
     private Boolean isEmpty = false;
+    private int pageLoads;
 
     // override so we can test what happens when no records are returned
     public void makeEmpty(Boolean isEmpty) {
       this.isEmpty = isEmpty;
+    }
+
+    @Override
+    public List<Record> getLoadableNotebookEntriesByIds(
+        User user, Long notebookId, List<Long> ids) {
+      pageLoads++;
+      return getLoadableNotebookEntries(user, ids);
     }
 
     @Override
