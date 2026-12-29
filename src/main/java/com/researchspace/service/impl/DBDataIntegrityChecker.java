@@ -8,10 +8,10 @@ import java.util.List;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.hibernate.NonUniqueResultException;
 import org.hibernate.SessionFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.dao.IncorrectResultSizeDataAccessException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,11 +36,11 @@ public class DBDataIntegrityChecker extends AbstractAppInitializor {
 
   private void assertOnlyOneCurrentLocalFileStoreRoot() {
     try {
-      FileStoreRoot root = fileDao.getCurrentFileStoreRoot(false);
+      FileStoreRoot root = fileDao.getUniqueCurrentFileStoreRoot(false);
       if (root == null) {
         log.error("No current filestore root detected!");
       }
-    } catch (NonUniqueResultException ex) {
+    } catch (IncorrectResultSizeDataAccessException ex) {
       log.error("There is more than 1 local FileStoreRoot designated as 'current'");
     }
   }

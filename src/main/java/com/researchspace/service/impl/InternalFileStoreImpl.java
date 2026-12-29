@@ -65,7 +65,7 @@ public class InternalFileStoreImpl implements InternalFileStore {
   @Override
   public FileStoreRoot setupInternalFileStoreRoot() {
     if (!initialised || currentRootFs == null) {
-      FileStoreRoot root = fileMetadataDao.findByFileStorePath(baseDir.getAbsolutePath());
+      FileStoreRoot root = fileMetadataDao.findByFileStorePath(baseDir.toURI().toString());
       if (root == null) {
         log.info(baseDir.getAbsolutePath() + " isn't in the DB, adding");
         fileMetadataDao.resetCurrentFileStoreRoot(false);

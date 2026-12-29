@@ -332,7 +332,7 @@ public class FileStoreImpTest {
     File base = fs.fileOp.getFoldOp().getBaseDir();
     FileStoreRoot root = new FileStoreRoot(base.toURI().toString());
     root.setCurrent(true);
-    when(metadata.findByFileStorePath(base.getAbsolutePath())).thenReturn(root);
+    when(metadata.findByFileStorePath(base.toURI().toString())).thenReturn(root);
     fs.setFileMetadataDao(metadata);
     return metadata;
   }
