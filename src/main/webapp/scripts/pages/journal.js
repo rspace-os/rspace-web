@@ -40,6 +40,8 @@ function journal($, extensions = default_extensions) {
       var privateVars = {
         pageName: null,
         recordPosition: 0,
+        // true while the shown entry is the first readable one, returned for a stale by-ID request
+        showingByIdFallback: false,
         historyPosition: 1,
         selectedRecordId: null,
         journalPageHtml: journalHTML,
@@ -221,6 +223,7 @@ function journal($, extensions = default_extensions) {
 //            history.pushState({  }, data.name, historyUrl);
 
             // load data into the page
+            journalPrivateVars.showingByIdFallback = recordId !== undefined && String(data.id) !== String(recordId);
             methods._carryOnEntry(data);
 
             // set showJournalRibbon from user preference, depending on tree visibility
@@ -608,7 +611,10 @@ function journal($, extensions = default_extensions) {
         refresh = false;
       }
       if (refresh) {
-          journalPrivateVars.historyPosition = Math.floor((journalPrivateVars.recordPosition / 7) + 1);
+          // position counts all notebook entries but history pages hold only readable ones;
+          // a by-ID fallback is the first readable entry, so it is always on page 1
+          journalPrivateVars.historyPosition = journalPrivateVars.showingByIdFallback
+              ? 1 : Math.floor((journalPrivateVars.recordPosition / 7) + 1);
       }
       const path = extensions.springMVCUrlReroutePrefix +"/journal/ajax/retrieveHistory/";
       $.ajax({

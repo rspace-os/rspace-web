@@ -9,15 +9,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.User;
 import com.researchspace.model.field.Field;
+import com.researchspace.model.preference.HierarchicalPermission;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.Notebook;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.JournalEntry;
 import com.researchspace.testutils.RSpaceTestUtils;
+import com.researchspace.testutils.TestGroup;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +41,9 @@ import org.springframework.web.context.WebApplicationContext;
 @WebAppConfiguration
 @TestMethodOrder(MethodName.class)
 public class JournalControllerMVCIT extends MVCTestBase {
+
+  private static final String JOURNAL = "/journal";
+  private static final String PUBLIC_JOURNAL = "/public/publicView/journal";
 
   @Autowired private WebApplicationContext wac;
 
@@ -225,5 +232,160 @@ public class JournalControllerMVCIT extends MVCTestBase {
     assertTrue(
         entrySwitchTime.getSeconds() < 2,
         "switching entry should take under 2 second, but was: " + entrySwitchTime.toString());
+  }
+
+  @Test
+  public void ownerPiAndShareeNavigationParity() throws Exception {
+    TestGroup group = createTestGroup(2);
+    User owner = group.getUserByPrefix("u1");
+    User sharee = group.getUserByPrefix("u2");
+    logoutAndLoginAs(owner);
+    Notebook notebook =
+        createNotebookWithNEntries(getRootFolderForUser(owner).getId(), "nb", 5, owner);
+    shareNotebookWithGroupMember(owner, notebook, sharee);
+    List<Long> allIds = entryIds(notebook);
+
+    assertNavigationParity(JOURNAL, notebook, owner, allIds);
+    assertNavigationParity(JOURNAL, notebook, group.getPi(), allIds);
+    assertNavigationParity(JOURNAL, notebook, sharee, allIds);
+  }
+
+  @Test
+  public void partialAccessNavigationParity() throws Exception {
+    TestGroup group = createTestGroup(2);
+    User owner = group.getUserByPrefix("u1");
+    User reader = group.getUserByPrefix("u2");
+    logoutAndLoginAs(owner);
+    Long root = getRootFolderForUser(owner).getId();
+    Notebook lastReadable = createNotebookWithNEntries(root, "lastReadable", 6, owner);
+    Notebook trailingUnreadable = createNotebookWithNEntries(root, "trailing", 6, owner);
+    List<Long> lastReadableShared = shareEntries(owner, reader, lastReadable, 1, 3, 5);
+    List<Long> trailingUnreadableShared = shareEntries(owner, reader, trailingUnreadable, 1, 3);
+
+    assertNavigationParity(JOURNAL, lastReadable, reader, lastReadableShared);
+    assertNavigationParity(JOURNAL, trailingUnreadable, reader, trailingUnreadableShared);
+  }
+
+  @Test
+  public void deletedEntriesAndTemporaryDocNavigationParity() throws Exception {
+    User owner = createAndSaveUser(getRandomAlphabeticString("any"));
+    initUser(owner);
+    logoutAndLoginAs(owner);
+    Notebook notebook =
+        createNotebookWithNEntries(getRootFolderForUser(owner).getId(), "nb", 6, owner);
+    List<Long> ids = entryIds(notebook);
+    recordDeletionMgr.deleteRecord(notebook.getId(), ids.get(1), owner);
+    recordDeletionMgr.deleteRecord(notebook.getId(), ids.get(4), owner);
+    StructuredDocument autosaved = recordMgr.getRecordWithFields(ids.get(2), owner).asStrucDoc();
+    recordMgr.saveTemporaryDocument(autosaved.getFields().get(0), owner, "<p>draft</p>");
+    List<Long> remaining = entryIds(notebook);
+    assertEquals(4, remaining.size());
+
+    assertNavigationParity(JOURNAL, notebook, owner, remaining);
+  }
+
+  @Test
+  public void publishedNotebookGuestNavigationParity() throws Exception {
+    logoutAndLoginAsSysAdmin();
+    setPublishing(HierarchicalPermission.ALLOWED);
+    User owner = createTestGroup(1).getUserByPrefix("u1");
+    logoutAndLoginAs(owner);
+    Notebook notebook =
+        createNotebookWithNEntries(getRootFolderForUser(owner).getId(), "nb", 4, owner);
+    publishDocumentForUser(owner, notebook.getId(), true, false, "");
+    try {
+      logoutCurrentUser();
+      PublicDocumentsUtilities.loginAnonymousUser();
+      assertNavigationParity(
+          PUBLIC_JOURNAL,
+          notebook,
+          userMgr.getUserByUsername(RecordGroupSharing.ANONYMOUS_USER),
+          entryIds(notebook));
+    } finally {
+      logoutAndLoginAs(owner);
+      for (RecordGroupSharing share : sharingMgr.getRecordSharingInfo(notebook.getId())) {
+        unPublishDocumentForUser(owner, share.getId());
+      }
+    }
+  }
+
+  /**
+   * Every position request (positions 0 to n, modifiers -1, 0 and 1) and every by-ID request of a
+   * readable entry returns the readable entry at the requested readable index, with its index among
+   * all entries as the position. Out-of-range requests on notebooks whose last entry is unreadable
+   * fail on main and are covered by NotebookEntryNavigationTest instead.
+   */
+  private void assertNavigationParity(
+      String urlPrefix, Notebook notebook, User viewer, List<Long> readableIds) throws Exception {
+    if (!RecordGroupSharing.ANONYMOUS_USER.equals(viewer.getUsername())) {
+      logoutAndLoginAs(viewer);
+    }
+    List<Long> allIds = entryIds(notebook);
+    boolean lastEntryReadable = readableIds.contains(allIds.get(allIds.size() - 1));
+    for (int position = 0; position <= allIds.size(); position++) {
+      for (int modifier = -1; modifier <= 1; modifier++) {
+        int target = position + modifier;
+        boolean inRange = target >= 0 && target < readableIds.size();
+        if (!inRange && !lastEntryReadable) {
+          continue;
+        }
+        String context = viewer.getUsername() + " position " + position + "/" + modifier;
+        JournalEntry entry =
+            journalEntry(
+                viewer,
+                urlPrefix + "/ajax/retrieveEntry/{notebookId}/{position}/{modifier}",
+                notebook.getId(),
+                position,
+                modifier);
+        if (inRange) {
+          assertEntry(entry, readableIds.get(target), allIds, context);
+        } else {
+          assertEquals("NO_RESULT", entry.getName(), context);
+          assertEquals(modifier == -1 ? -1 : readableIds.size(), entry.getPosition(), context);
+        }
+      }
+    }
+    for (Long readableId : readableIds) {
+      JournalEntry entry =
+          journalEntry(
+              viewer,
+              urlPrefix + "/ajax/retrieveEntryById/{notebookId}/{entryId}",
+              notebook.getId(),
+              readableId);
+      assertEntry(entry, readableId, allIds, viewer.getUsername() + " id " + readableId);
+    }
+  }
+
+  private void assertEntry(JournalEntry entry, Long expectedId, List<Long> allIds, String context) {
+    StructuredDocument expected = recordMgr.get(expectedId).asStrucDoc();
+    assertEquals(expectedId, entry.getId(), context);
+    assertEquals(allIds.indexOf(expectedId), entry.getPosition(), context);
+    assertEquals(expected.getName(), entry.getName(), context);
+    assertEquals(expected.getGlobalIdentifier(), entry.getGlobalId(), context);
+    assertEquals(expected.getFormName(), entry.getFormName(), context);
+    assertEquals(expected.isSigned(), entry.isSigned(), context);
+  }
+
+  private JournalEntry journalEntry(User viewer, String url, Object... vars) throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(get(url, vars).principal(new MockPrincipal(viewer.getUsername())))
+            .andExpect(status().isOk())
+            .andReturn();
+    return getFromJsonResponseBody(result, JournalEntry.class);
+  }
+
+  private List<Long> shareEntries(User owner, User sharee, Notebook notebook, int... indices) {
+    List<Long> ids = entryIds(notebook);
+    List<Long> shared = new ArrayList<>();
+    for (int index : indices) {
+      shareRecordWithUser(owner, recordMgr.get(ids.get(index)).asStrucDoc(), sharee);
+      shared.add(ids.get(index));
+    }
+    return shared;
+  }
+
+  private List<Long> entryIds(Notebook notebook) {
+    return recordMgr.getDescendantRecordIdsExcludeFolders(notebook.getId());
   }
 }
