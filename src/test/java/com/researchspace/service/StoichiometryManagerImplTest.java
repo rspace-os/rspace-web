@@ -162,6 +162,23 @@ public class StoichiometryManagerImplTest {
   }
 
   @Test
+  public void whenCreateFromAnalysis_withNoPubChemMatch_thenMoleculeHasNoName()
+      throws IOException, ChemicalImportException {
+    stubSave();
+    when(chemicalSearcher.searchChemicals(any(ChemicalImportSearchType.class), anyString()))
+        .thenReturn(List.of());
+
+    Stoichiometry result =
+        stoichiometryManager.createFromAnalysis(
+            createElementalAnalysisDTO(), createRSChemElement(1L), record, user);
+
+    assertThat(result.getMolecules()).hasSize(1);
+    StoichiometryMolecule molecule = result.getMolecules().get(0);
+    assertNull(molecule.getName());
+    assertEquals("CCO", molecule.getSmiles());
+  }
+
+  @Test
   public void whenCreateFromAnalysis_withReactants_thenFirstReactantSetAsLimitingReagent()
       throws IOException, ChemicalImportException {
     stubSave();
