@@ -424,7 +424,11 @@ class WorkspaceToolbar extends React.Component<WorkspaceToolbarProps> {
       >
         {/* A long search, such as a date range, shrinks the search box rather than this button */}
         <Box component="span" sx={{ display: "flex", flexShrink: 0 }}>
-          <CreateMenu pioEnabled={this.state.pioEnabled} asposeEnabled={this.state.asposeEnabled} />
+          <CreateMenu
+            pioEnabled={this.state.pioEnabled}
+            asposeEnabled={this.state.asposeEnabled}
+            templatesFilter={this.state.templatesFilter}
+          />
         </Box>
         {!this.state.hideIcons && (
           <Box component="span" sx={{ display: "flex" }}>
