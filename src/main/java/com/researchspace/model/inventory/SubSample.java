@@ -169,6 +169,7 @@ public class SubSample extends MovableInventoryRecord implements Serializable, Q
    */
   @OneToMany(mappedBy = "subSample", cascade = CascadeType.ALL, orphanRemoval = true)
   @OrderBy(value = "id")
+  @BatchSize(size = 20)
   @Override
   protected List<ExtraField> getExtraFields() {
     return extraFields;

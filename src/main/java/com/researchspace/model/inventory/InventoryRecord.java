@@ -53,7 +53,7 @@ import org.hibernate.search.mapper.pojo.mapping.definition.annotation.PropertyVa
 @Setter
 @EqualsAndHashCode(of = {"id", "editInfo"})
 @Audited
-public abstract class InventoryRecord {
+public abstract class InventoryRecord implements InventorySortFields {
 
   private Long id;
   private EditInfo editInfo;
@@ -127,39 +127,17 @@ public abstract class InventoryRecord {
   static final Set<String> RESERVED_FIELD_NAMES =
       Set.of("name", "description", "tags", "preview image", "attachments");
 
-  /** Comparator used to order inventory record list by name (asc/desc). */
   public static final Comparator<InventoryRecord> NAME_COMPARATOR =
-      new Comparator<>() {
-        @Override
-        public int compare(InventoryRecord invRec1, InventoryRecord invRec2) {
-          return invRec1.getName().toLowerCase().compareTo(invRec2.getName().toLowerCase());
-        }
-      };
-
+      InventorySortFields.BY_NAME::compare;
   public static final Comparator<InventoryRecord> TYPE_COMPARATOR =
-      new Comparator<>() {
-        @Override
-        public int compare(InventoryRecord invRec1, InventoryRecord invRec2) {
-          return invRec1.getType().toString().compareTo(invRec2.getType().toString());
-        }
-      };
-
-  public static final Comparator<InventoryRecord> GLOBAL_ID_PREFIX_COMPARATOR =
-      new Comparator<>() {
-        @Override
-        public int compare(InventoryRecord invRec1, InventoryRecord invRec2) {
-          return invRec1.getType().toString().compareTo(invRec2.getType().toString());
-        }
-      };
-
+      InventorySortFields.BY_TYPE::compare;
+  public static final Comparator<InventoryRecord> GLOBAL_ID_PREFIX_COMPARATOR = TYPE_COMPARATOR;
   public static final Comparator<InventoryRecord> ID_COMPARATOR =
-      Comparator.comparing(InventoryRecord::getId);
-
+      InventorySortFields.BY_ID::compare;
   public static final Comparator<InventoryRecord> CREATION_DATE_COMPARATOR =
-      Comparator.comparing(InventoryRecord::getCreationDate);
-
+      InventorySortFields.BY_CREATED::compare;
   public static final Comparator<InventoryRecord> MODIFICATION_DATE_COMPARATOR =
-      Comparator.comparing(InventoryRecord::getModificationDate);
+      InventorySortFields.BY_MODIFIED::compare;
 
   public InventoryRecord() {
     editInfo = new EditInfo();
@@ -377,9 +355,17 @@ public abstract class InventoryRecord {
     return activeExtraFields;
   }
 
+  /**
+   * Rebuilds the cached active extra fields. A collection Hibernate has not loaded yet is left to
+   * {@link #initializeActiveListsAfterLoad()}, so the extra fields of records loaded together load
+   * in batches. Envers revision entities never run that hook and their collections report as not
+   * loaded, so on them the list is built on first read.
+   */
   public void refreshActiveExtraFields() {
     activeExtraFields = null;
-    getActiveExtraFields();
+    if (Hibernate.isInitialized(getExtraFields())) {
+      getActiveExtraFields();
+    }
   }
 
   /**
@@ -526,12 +512,15 @@ public abstract class InventoryRecord {
   }
 
   /**
-   * Builds the active attachment, barcode and identifier lists once Hibernate has loaded all
-   * records of a query, so their collections load in batches and stay readable after the session
-   * closes.
+   * Builds the active extra field, attachment, barcode and identifier lists once Hibernate has
+   * loaded all records of a query, so their collections load in batches and stay readable after the
+   * session closes.
    */
   @PostLoad
   private void initializeActiveListsAfterLoad() {
+    if (buildsActiveExtraFieldsOnLoad()) {
+      getActiveExtraFields();
+    }
     getAttachedFiles();
     if (buildsActiveBarcodesOnLoad()) {
       getActiveBarcodes();
@@ -545,6 +534,11 @@ public abstract class InventoryRecord {
    * candidate for sorting or paging leaves the barcodes of off-page records unloaded.
    */
   protected boolean buildsActiveBarcodesOnLoad() {
+    return true;
+  }
+
+  /** Whether {@link #initializeActiveListsAfterLoad()} builds the active extra fields. */
+  protected boolean buildsActiveExtraFieldsOnLoad() {
     return true;
   }
 

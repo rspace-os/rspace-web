@@ -37,6 +37,11 @@ export default class MoveStore {
   submitting: "NO" | "MAKE-TOP" | "TO-OTHER" = "NO";
   selectedResults: Array<InventoryRecord & HasLocation> = [];
   search: Search | null = null;
+  /*
+   * Counts selection loads, so that one that a cancel or a newer move has
+   * superseded leaves the current move's state alone.
+   */
+  private selectionLoad = 0;
 
   constructor(rootStore: RootStore) {
     makeObservable(this, {
@@ -91,6 +96,10 @@ export default class MoveStore {
   async setIsMoving(val: boolean) {
     this.isMoving = val;
     this.setActivePane("left");
+    if (!this.isMoving) {
+      this.selectionLoad++;
+      this.loading = false;
+    }
 
     if (this.isMoving) {
       const search = new Search({
@@ -148,7 +157,7 @@ export default class MoveStore {
   }
 
   clearLocationsWithContentBeingMovedOut(container: Container): void {
-    if (!container.locations) throw new Error("Locations of container must be known.");
+    if (!container.locations) return;
     const locations = container.locations;
     if (this.search) {
       for (const loc of locations) {
@@ -161,26 +170,43 @@ export default class MoveStore {
     }
   }
 
-  setSelectedResults(records: Array<InventoryRecord>) {
+  /**
+   * Resolves without changing anything, and without rejecting, if a cancel or
+   * a newer move supersedes this load before it finishes.
+   */
+  async setSelectedResults(records: Array<InventoryRecord>): Promise<void> {
+    const thisLoad = ++this.selectionLoad;
+    const superseded = () => thisLoad !== this.selectionLoad;
     this.selectedResults = [];
-    /*
-     * we have to remove sample objects...
-     * ... and include their aliquots
-     */
-    void records.map(async (record) => {
-      if (record instanceof SampleModel) {
-        if (!record.infoLoaded) {
-          await record.fetchAdditionalInfo();
-        }
-        this.selectedResults = [...this.selectedResults, ...record.subSamples];
-      } else if (
-        record instanceof SubSampleModel ||
-        record instanceof ContainerModel ||
-        record instanceof InstrumentModel
-      ) {
-        this.selectedResults = [...this.selectedResults, record];
-      } else {
+    const unloadedSamples = records.filter(
+      (record): record is SampleModel => record instanceof SampleModel && !record.subSamplesLoaded,
+    );
+    this.loading = unloadedSamples.length > 0;
+    if (unloadedSamples.length) {
+      try {
+        await Promise.all(unloadedSamples.map((sample) => sample.fetchWithSubSamples()));
+      } catch (error) {
+        if (superseded()) return;
+        throw error;
+      } finally {
+        runInAction(() => {
+          if (!superseded()) this.loading = false;
+        });
+      }
+    }
+    if (superseded()) return;
+    runInAction(() => {
+      this.selectedResults = records.flatMap((record): Array<InventoryRecord & HasLocation> => {
+        if (record instanceof SampleModel) return record.subSamples;
+        if (record instanceof SubSampleModel || record instanceof ContainerModel || record instanceof InstrumentModel)
+          return [record];
         throw new Error("Unknown type.");
+      });
+      // a destination chosen while the selection loaded was limited to the empty selection
+      const destination = this.search?.activeResult;
+      if (destination instanceof ContainerModel) {
+        this.clearLocationsWithContentBeingMovedOut(destination);
+        destination.contentSearch.uiConfig.selectionLimit = this.selectedResults.length;
       }
     });
   }
