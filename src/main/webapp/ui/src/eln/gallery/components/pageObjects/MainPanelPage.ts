@@ -88,6 +88,25 @@ export class MainPanelPage {
     });
   }
 
+  // ── Info panel ────────────────────────────────────────────────────────────
+
+  /** The visible Info panel: the right column on large viewports, the drawer on small ones. */
+  get infoPanel(): Locator {
+    return page.getByRole("region", { name: "info panel" });
+  }
+
+  /** One per rendered Info panel copy, including a copy hidden by CSS. */
+  get linkedDocumentsHeadingsIncludingHidden(): Locator {
+    return page.getByRole("heading", { name: "Linked Documents", includeHidden: true });
+  }
+
+  /** The drawer's puller, which toggles the drawer on small viewports. */
+  get infoPanelDrawerToggle(): Locator {
+    return this.infoPanel
+      .getByRole("button", { expanded: false })
+      .or(this.infoPanel.getByRole("button", { expanded: true }));
+  }
+
   // ── Grid file interactions ────────────────────────────────────────────────
 
   async clickFile(
