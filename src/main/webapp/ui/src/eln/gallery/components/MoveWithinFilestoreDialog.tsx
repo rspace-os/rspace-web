@@ -19,7 +19,7 @@ import type RsSet from "../../../util/set";
 import { GALLERY_SECTION } from "../common";
 import { useGalleryActions } from "../useGalleryActions";
 import { type Filestore, type GalleryFile, RemoteFile, useGalleryListing } from "../useGalleryListing";
-import { GallerySelection, useGallerySelection } from "../useGallerySelection";
+import { GallerySelection, useClearSelectionWhenClosed, useGallerySelection } from "../useGallerySelection";
 import PlaceholderLabel from "./PlaceholderLabel";
 import TreeView from "./TreeView";
 
@@ -60,6 +60,7 @@ const MoveWithinFilestoreDialog = observer(
     });
     const { moveRemoteFiles } = useGalleryActions();
     const selection = useGallerySelection();
+    useClearSelectionWhenClosed(open);
 
     React.useEffect(() => {
       if (open) void refreshListingInsideDialog();

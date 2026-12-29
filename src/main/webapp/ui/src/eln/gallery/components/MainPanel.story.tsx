@@ -15,11 +15,32 @@ import { incrementForever, take } from "@/util/iterators";
 import { Optional } from "@/util/optional";
 import { ACCENT_COLOR } from "../../../assets/branding/rspace/gallery";
 import { Description, LocalGalleryFile } from "../useGalleryListing";
-import { GallerySelection } from "../useGallerySelection";
+import { GallerySelection, useGallerySelection } from "../useGallerySelection";
 import MainPanel from "./MainPanel";
 import OpenFolderProvider from "./OpenFolderProvider";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+/**
+ * The stories swap in mock listings, so this clears the selection on opening a folder as `useGalleryListing` does
+ * when it fetches the new listing.
+ */
+function MockListingOpenFolderProvider({
+  setPath,
+  children,
+}: React.ComponentProps<typeof OpenFolderProvider>): React.ReactNode {
+  const selection = useGallerySelection();
+  return (
+    <OpenFolderProvider
+      setPath={(newPath) => {
+        selection.clear();
+        setPath(newPath);
+      }}
+    >
+      {children}
+    </OpenFolderProvider>
+  );
+}
 
 /**
  * An example gallery listing with just a bunch of images and no folders.
@@ -237,7 +258,7 @@ export function NestedFoldersWithImageFile(): React.ReactNode {
                       <Alerts>
                         <LandmarksProvider>
                           <GallerySelection>
-                            <OpenFolderProvider
+                            <MockListingOpenFolderProvider
                               setPath={(newPath) => {
                                 if (newPath.length === 0) {
                                   setGalleryListing(MOCK_ROOT_WITH_OUTER_FOLDER);
@@ -271,7 +292,7 @@ export function NestedFoldersWithImageFile(): React.ReactNode {
                                 appliedSearchTerm=""
                                 setAppliedSearchTerm={() => {}}
                               />
-                            </OpenFolderProvider>
+                            </MockListingOpenFolderProvider>
                           </GallerySelection>
                         </LandmarksProvider>
                       </Alerts>
