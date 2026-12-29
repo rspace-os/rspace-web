@@ -17,6 +17,7 @@ import com.researchspace.model.Signature;
 import com.researchspace.model.SignatureHash;
 import com.researchspace.model.SignatureHashType;
 import com.researchspace.model.User;
+import com.researchspace.model.comms.CommunicationStatus;
 import com.researchspace.model.comms.CommunicationTarget;
 import com.researchspace.model.comms.MessageOrRequest;
 import com.researchspace.model.comms.MessageType;
@@ -41,6 +42,7 @@ public class RecordSigningManagerTest extends SpringTransactionalTest {
   private @Autowired RecordSigningManager signingMgr;
   private @Autowired SignatureDao signingDao;
   private @Autowired IMutablePropertyHolder propertyHolder;
+  private @Autowired RSpaceRequestManager requestMgr;
   private User user;
 
   @BeforeEach
@@ -138,6 +140,44 @@ public class RecordSigningManagerTest extends SpringTransactionalTest {
     StructuredDocument witnessedDoc = (StructuredDocument) recordMgr.get(sdoc.getId());
     assertTrue(witnessedDoc.isSigned());
     assertTrue(signingMgr.isWitnessed(sdoc.getId()));
+  }
+
+  @Test
+  public void witnessRequestStaysPendingForEachWitnessUntilThatWitnessAnswers() throws Exception {
+    User rejecter = createWitness();
+    User decliner = createAndSaveUserIfNotExists("witness2");
+    initialiseContentWithEmptyContent(decliner);
+    logoutAndLoginAs(user);
+    StructuredDocument sdoc = createBasicDocumentInRootFolderWithText(user, "any");
+    Long docId = sdoc.getId();
+    signingMgr.signRecord(
+        docId, user, new String[] {rejecter.getUsername(), decliner.getUsername()}, "statement");
+    assertTrue(signingMgr.hasPendingWitnessRequest(docId, rejecter));
+    assertFalse(signingMgr.hasPendingWitnessRequest(docId, user));
+
+    // Messages and Requests updates only the recipient's status, not the Witness row
+    Long requestId = signingMgr.getSignatureForRecord(docId).getWitnessRequest().getId();
+    requestMgr.updateStatus(
+        rejecter.getUsername(), CommunicationStatus.REJECTED, requestId, "not mine");
+    assertFalse(signingMgr.hasPendingWitnessRequest(docId, rejecter));
+    assertTrue(signingMgr.hasPendingWitnessRequest(docId, decliner));
+
+    signingMgr.updateWitness(docId, decliner, false, "not mine either");
+    assertFalse(signingMgr.hasPendingWitnessRequest(docId, decliner));
+  }
+
+  @Test
+  public void cancelledWitnessRequestIsNotPending() throws Exception {
+    User witnessUser = createWitness();
+    logoutAndLoginAs(user);
+    StructuredDocument sdoc = createBasicDocumentInRootFolderWithText(user, "any");
+    signingMgr.signRecord(
+        sdoc.getId(), user, new String[] {witnessUser.getUsername()}, "statement");
+    MessageOrRequest request = signingMgr.getSignatureForRecord(sdoc.getId()).getWitnessRequest();
+    request.setStatus(CommunicationStatus.CANCELLED);
+    commsDao.save(request);
+
+    assertFalse(signingMgr.hasPendingWitnessRequest(sdoc.getId(), witnessUser));
   }
 
   private User createWitness() throws IllegalAddChildOperation {
