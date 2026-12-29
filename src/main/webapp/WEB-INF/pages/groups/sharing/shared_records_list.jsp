@@ -11,6 +11,7 @@
     </c:choose>
   <meta name="heading" content="<spring:message code='groups.shared.title'/>"/>
   <meta name="menu" content="MainMenu"/>
+  <link rel="stylesheet" href="<rst:assetUrl value='/styles/google-roboto-font/Roboto_300_400_500_700.css'/>" />
   <link rel="stylesheet" media="all" href="<rst:assetUrl value='/styles/simplicity/theme.css'/>" />
   <script src="<rst:assetUrl value='/scripts/pages/rspace/sharedRecordsList.js'/>"></script>
 	<script src="<rst:assetUrl value='/scripts/pages/utils/columnSortToggle.js'/>"></script>   

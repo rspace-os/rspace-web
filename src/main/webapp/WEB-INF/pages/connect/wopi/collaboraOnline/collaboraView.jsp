@@ -11,6 +11,7 @@
         <script src="<rst:assetUrl value='/scripts/pages/connect/wopi/collabora/collaboraView.js'/>"></script>
 
         <link rel="stylesheet" href="<rst:assetUrl value='/scripts/bower_components/jquery-ui/themes/researchspace/jquery-ui.css'/>" />
+        <link rel="stylesheet" href="<rst:assetUrl value='/styles/google-roboto-font/Roboto_300_400_500_700.css'/>" />
         <link rel="stylesheet" href="<rst:assetUrl value='/styles/bootstrap-custom-flat.css'/>" />
         <link rel="stylesheet" href="<rst:assetUrl value='/styles/pages/connect/wopi/collabora/collaboraView.css'/>" />
 
