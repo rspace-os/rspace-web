@@ -629,15 +629,8 @@ dynamicUserTest.describe("Document view modes, signing, permissions, and exports
           await owner.workspace.searchFor(docName);
           await expect(owner.workspace.table.signedIcon(docName)).toBeVisible();
           await owner.workspace.table.selectRecord(docName);
-          const renameDialog = await owner.workspace.selectionBar.renameExpectingRejection(`${docName}-renamed`);
-          const renameError = owner.toasts.byVariant("error", "");
-          await owner.toasts.expandSubMessages(renameError);
-          await expect(renameError).toContainText(
-            "The document could not be renamed. It may be signed or locked for editing.",
-          );
-          await renameDialog.cancel();
-          await owner.workspace.searchFor(docName);
-          await expect(owner.workspace.table.row(docName)).toBeVisible();
+          await owner.workspace.selectionBar.waitUntilVisible();
+          expect(await owner.workspace.selectionBar.isActionVisible("Rename")).toBe(false);
         },
       );
 

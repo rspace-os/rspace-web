@@ -599,6 +599,7 @@ public class StructuredDocumentController extends BaseController {
         "publish_allowed",
         systemPropertyPermissionManager.isPropertyAllowed(user, "public_sharing"));
     model.addAttribute("editStatus", res);
+    model.addAttribute("canRename", recordManager.canRename(structuredDocument, user));
     if (EditStatus.CANNOT_EDIT_OTHER_EDITING.equals(res)) {
       model.addAttribute("editor", tracker.getEditingUserForRecord(recordId));
     }
