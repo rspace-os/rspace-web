@@ -1,6 +1,15 @@
 package com.researchspace.linkedelements;
 
-import static com.researchspace.core.util.FieldParserConstants.*;
+import static com.researchspace.core.util.FieldParserConstants.ATTACHMENT_CLASSNAME;
+import static com.researchspace.core.util.FieldParserConstants.AUDIO_CLASSNAME;
+import static com.researchspace.core.util.FieldParserConstants.CHEM_IMG_CLASSNAME;
+import static com.researchspace.core.util.FieldParserConstants.COMMENT_CLASS_NAME;
+import static com.researchspace.core.util.FieldParserConstants.IMAGE_DROPPED_CLASS_NAME;
+import static com.researchspace.core.util.FieldParserConstants.LINKEDRECORD_CLASS_NAME;
+import static com.researchspace.core.util.FieldParserConstants.MATH_CLASSNAME;
+import static com.researchspace.core.util.FieldParserConstants.NET_FS_CLASSNAME;
+import static com.researchspace.core.util.FieldParserConstants.SKETCH_IMG_CLASSNAME;
+import static com.researchspace.core.util.FieldParserConstants.VIDEO_CLASSNAME;
 
 import com.researchspace.core.util.FieldParserConstants;
 import com.researchspace.core.util.TransformerUtils;

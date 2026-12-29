@@ -10,9 +10,6 @@ import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Secret } from "../../util/secret";
 
-export type { Secret } from "../../util/secret";
-export { secretAfterSave } from "../../util/secret";
-
 /*
  * V is string for a secret that is only ever entered (a login password), so
  * the field never emits null; it is Secret where a stored secret is edited.

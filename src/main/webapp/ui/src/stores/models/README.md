@@ -33,7 +33,7 @@ These classes make heavy use of mobx for state management, so that as they are
 mutated the UI automatically updates to reflect the changes. To learn more about
 mobx, start with the [mobx documentation](https://mobx.js.org/README.html).
 
-To understand the codebase, [InventoryBaseRecord](./InventoryBaseRecord.ts) is a
+To understand the codebase, [InventoryBaseRecord](./InventoryBaseRecord.tsx) is a
 good place to start as it is the base class for all Inventory records but it is
 very large with lots of functionality. Other important classes include the
 `Has*` mixins and the models for each of the main record types: containers,

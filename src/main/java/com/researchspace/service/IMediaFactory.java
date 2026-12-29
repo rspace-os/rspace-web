@@ -1,6 +1,12 @@
 package com.researchspace.service;
 
-import com.researchspace.model.*;
+import com.researchspace.model.EcatAudio;
+import com.researchspace.model.EcatChemistryFile;
+import com.researchspace.model.EcatDocumentFile;
+import com.researchspace.model.EcatImage;
+import com.researchspace.model.EcatVideo;
+import com.researchspace.model.FileProperty;
+import com.researchspace.model.User;
 import com.researchspace.model.record.ImportOverride;
 import java.io.File;
 import java.io.FileNotFoundException;

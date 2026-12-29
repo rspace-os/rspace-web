@@ -1,6 +1,13 @@
 package com.axiope.search;
 
-import static com.axiope.search.SearchConstants.*;
+import static com.axiope.search.SearchConstants.ALL_SEARCH_OPTION;
+import static com.axiope.search.SearchConstants.CREATION_DATE_SEARCH_OPTION;
+import static com.axiope.search.SearchConstants.FULL_TEXT_SEARCH_OPTION;
+import static com.axiope.search.SearchConstants.MODIFICATION_DATE_SEARCH_OPTION;
+import static com.axiope.search.SearchConstants.NAME_SEARCH_OPTION;
+import static com.axiope.search.SearchConstants.OWNER_SEARCH_OPTION;
+import static com.axiope.search.SearchConstants.RECORDS_SEARCH_OPTION;
+import static com.axiope.search.SearchConstants.TAG_SEARCH_OPTION;
 import static com.researchspace.Constants.SYSADMIN_ROLE;
 import static com.researchspace.testutils.SearchTestUtils.createAdvSearchCfg;
 import static org.junit.jupiter.api.Assertions.assertEquals;

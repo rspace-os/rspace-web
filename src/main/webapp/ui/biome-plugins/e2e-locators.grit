@@ -1,0 +1,27 @@
+engine biome(1.0)
+language js(typescript)
+
+// Playwright e2e code (src/__tests__/e2e and feature *.e2e.ts / page objects).
+or {
+  `$target.locator($selector)` where {
+    $selector <: r"[\"'`]xpath=[\s\S]*",
+    register_diagnostic(
+      span = $selector,
+      message = "No XPath locators: they break silently on markup changes. Use a role, label or text locator, or derive a stable id from an attribute."
+    )
+  },
+  `$target.$method()` as $call where {
+    $method <: or { `allInnerTexts`, `allTextContents` },
+    register_diagnostic(
+      span = $call,
+      message = "allInnerTexts()/allTextContents() resolve in the page world and crash Firefox on role or label locators (microsoft/playwright#43967). Use innerTexts()/textContents() from locatorTexts.ts."
+    )
+  },
+  JsModuleSource() as $source where {
+    $source <: r"[\"']\.\./\.\./[\s\S]*",
+    register_diagnostic(
+      span = $source,
+      message = "Import across e2e feature folders through the @/__tests__/e2e/... alias, not ../../."
+    )
+  }
+}

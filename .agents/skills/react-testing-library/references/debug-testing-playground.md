@@ -31,9 +31,9 @@ test('submits contact form', () => {
   screen.logTestingPlaygroundURL()
   // Opens: https://testing-playground.com/#markup=...
   // Hover over submit button, playground suggests:
-  // screen.getByRole('button', { name: /submit/i })
+  // screen.getByRole('button', { name: 'Submit' })
 
-  screen.getByRole('button', { name: /submit/i })
+  screen.getByRole('button', { name: 'Submit' })
 })
 ```
 

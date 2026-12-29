@@ -14,18 +14,18 @@ When testing components with repeated structures, use `within()` to scope querie
 ```tsx
 render(
   <div>
-    <article data-testid="post-1">
-      <h2>First Post</h2>
+    <article aria-labelledby="post-1-title">
+      <h2 id="post-1-title">First Post</h2>
       <button>Delete</button>
     </article>
-    <article data-testid="post-2">
-      <h2>Second Post</h2>
+    <article aria-labelledby="post-2-title">
+      <h2 id="post-2-title">Second Post</h2>
       <button>Delete</button>
     </article>
   </div>
 )
 
-const deleteButton = screen.getByRole('button', { name: /delete/i })
+const deleteButton = screen.getByRole('button', { name: 'Delete' })
 // Error: Found multiple elements with role "button"
 ```
 
@@ -34,19 +34,19 @@ const deleteButton = screen.getByRole('button', { name: /delete/i })
 ```tsx
 render(
   <div>
-    <article data-testid="post-1">
-      <h2>First Post</h2>
+    <article aria-labelledby="post-1-title">
+      <h2 id="post-1-title">First Post</h2>
       <button>Delete</button>
     </article>
-    <article data-testid="post-2">
-      <h2>Second Post</h2>
+    <article aria-labelledby="post-2-title">
+      <h2 id="post-2-title">Second Post</h2>
       <button>Delete</button>
     </article>
   </div>
 )
 
-const firstPost = screen.getByRole('article', { name: /first post/i })
-const deleteButton = within(firstPost).getByRole('button', { name: /delete/i })
+const firstPost = screen.getByRole('article', { name: 'First Post' })
+const deleteButton = within(firstPost).getByRole('button', { name: 'Delete' })
 // Finds only the delete button within first post
 ```
 

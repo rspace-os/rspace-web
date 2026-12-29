@@ -24,9 +24,9 @@ public page (so do make sure any new public pages have a cypress test!) but
 the error message that you get wont necessarily help you in identifying what
 exactly the cause of the issue is. For example, the following error message was
 to be found in the JavaScript console after
-[IdentifierModel](../../stores/models/IdentifierModel.js) imported
-[InvApiService](../../common/InvApiService.js) as the latter has a dependency
-on [getRootStore](../../stores/stores/RootStore.js):
+[IdentifierModel](../../stores/models/IdentifierModel.tsx) imported
+[InvApiService](../../common/InvApiService.ts) as the latter has a dependency
+on [getRootStore](../../stores/stores/RootStore.ts):
 
 ```
 Uncaught ReferenceError: Cannot access a module export before initialization

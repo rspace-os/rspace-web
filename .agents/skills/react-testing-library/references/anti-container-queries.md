@@ -24,8 +24,8 @@ const name = container.querySelector('[data-testid="name"]')
 ```tsx
 render(<UserCard user={user} />)
 
-const avatar = screen.getByRole('img', { name: /avatar/i })
-const name = screen.getByRole('heading', { name: /john doe/i })
+const avatar = screen.getByRole('img', { name: 'Avatar' })
+const name = screen.getByRole('heading', { name: 'John Doe' })
 // Tests what users actually see
 ```
 
