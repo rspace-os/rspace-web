@@ -19,6 +19,12 @@ export type Tag = {
 };
 
 /**
+ * The most characters a record's tag values may take up when joined with
+ * commas, which is how the Tags field shows them and what the server stores.
+ */
+export const MAX_TAGS_TOTAL_LENGTH = 8000;
+
+/**
  * Checks if two tags are describing the same term. If they are both from a
  * controlled vocabulary, and thus have a URI, then those URIs are compared.
  * Otherwise, if they both do not have URIs then the value strings are
