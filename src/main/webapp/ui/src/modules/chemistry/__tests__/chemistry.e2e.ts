@@ -54,7 +54,7 @@ function chemdrawFile(name: string): { name: string; mimeType: string; buffer: B
 
 // The legacy jQuery blockUI overlay has no role or accessible name.
 function insertingBlocker(page: Page): Locator {
-  return page.locator(".blockUI.blockMsg").filter({ hasText: "Inserting chem files..." });
+  return page.locator(".blockUI.blockMsg").filter({ hasText: "Inserting files..." });
 }
 
 function pageBlocker(page: Page): Locator {
