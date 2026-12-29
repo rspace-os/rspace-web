@@ -1,6 +1,5 @@
 package com.researchspace.service;
 
-import com.researchspace.model.ChemElementsFormat;
 import com.researchspace.model.ChemSearchedItem;
 import com.researchspace.model.EcatChemistryFile;
 import com.researchspace.model.FileProperty;
@@ -178,6 +177,16 @@ public interface RSChemElementManager extends GenericManager<RSChemElement, Long
   List<RSChemElement> getRSChemElementsLinkedToFile(Long ecatChemFileId, User user);
 
   /**
+   * Gets the one {@link RSChemElement} whose image represents a chemistry file: its Gallery element
+   * if there is one, else the linked element with the lowest id.
+   *
+   * @param ecatChemFileId the {@link EcatChemistryFile} id
+   * @param user the subject
+   * @return the element, or empty if no element is linked to the file
+   */
+  Optional<RSChemElement> getImageElementForChemFile(Long ecatChemFileId, User user);
+
+  /**
    * Gets a list of {@link RSChemElement} which has a matching {@link
    * com.researchspace.model.field.Field} id
    *
@@ -202,6 +211,4 @@ public interface RSChemElementManager extends GenericManager<RSChemElement, Long
    * @return a list of strings of the supported file extensions
    */
   List<String> getSupportedTypes();
-
-  List<RSChemElement> getAllChemElementsByFormat(ChemElementsFormat format);
 }

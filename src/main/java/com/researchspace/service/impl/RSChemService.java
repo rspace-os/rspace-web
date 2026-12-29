@@ -1,6 +1,5 @@
 package com.researchspace.service.impl;
 
-import com.researchspace.model.ChemElementsFormat;
 import com.researchspace.model.ChemSearchedItem;
 import com.researchspace.model.EcatChemistryFile;
 import com.researchspace.model.RSChemElement;
@@ -240,11 +239,6 @@ public class RSChemService implements ChemistryService {
       return file.getChemString();
     }
     return "";
-  }
-
-  @Override
-  public List<RSChemElement> getAllChemicalsByFormat(ChemElementsFormat format) {
-    return rsChemElementManager.getAllChemElementsByFormat(format);
   }
 
   @Data

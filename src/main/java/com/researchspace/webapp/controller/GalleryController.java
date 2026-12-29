@@ -478,10 +478,10 @@ public class GalleryController extends BaseController {
   public ResponseEntity<byte[]> getChemThumbnail(
       @PathVariable("id") long ecatChemFileId, @PathVariable("unused") Long unused) {
     User user = userManager.getAuthenticatedUserInSession();
-    List<RSChemElement> chemElements =
-        rsChemElementManager.getRSChemElementsLinkedToFile(ecatChemFileId, user);
-    if (!chemElements.isEmpty()) {
-      RSChemElement chemElement = chemElements.get(0);
+    Optional<RSChemElement> imageElement =
+        rsChemElementManager.getImageElementForChemFile(ecatChemFileId, user);
+    if (imageElement.isPresent()) {
+      RSChemElement chemElement = imageElement.get();
       log.debug("Loading Chemical Image from Chem Element: {}", chemElement.getId());
       byte[] data = chemElement.getDataImage();
       return getResponseEntityWithImageBytes(chemElement.getCreationDate(), data);
