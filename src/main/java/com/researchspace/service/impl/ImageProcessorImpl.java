@@ -18,6 +18,7 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.Date;
 import java.util.Optional;
 import javax.imageio.ImageIO;
@@ -116,12 +117,24 @@ public class ImageProcessorImpl implements ImageProcessor {
     File tiff = fileStore.findFile(sourceFileProperty);
     File secureTmpDir = IoUtils.createOrGetSecureTempDirectory().toFile();
     File tempFile = File.createTempFile("tiffRotate", ".tif", secureTmpDir);
-    boolean rotated = rotateTiff(timesToRotate, tiff, tempFile);
-    if (!rotated) {
-      return Optional.empty();
+    try {
+      boolean rotated = rotateTiff(timesToRotate, tiff, tempFile);
+      if (!rotated) {
+        return Optional.empty();
+      }
+      fileStore.save(sourceFileProperty, tempFile, FileDuplicateStrategy.REPLACE);
+      return ImageUtils.getBufferedImageFromTiffFile(tiff);
+    } finally {
+      deleteTemp(tempFile);
     }
-    fileStore.save(sourceFileProperty, tempFile, FileDuplicateStrategy.REPLACE);
-    return ImageUtils.getBufferedImageFromTiffFile(tiff);
+  }
+
+  private void deleteTemp(File tempFile) {
+    try {
+      Files.deleteIfExists(tempFile.toPath());
+    } catch (IOException e) {
+      log.warn("Could not delete temporary rotation file {}", tempFile, e);
+    }
   }
 
   private boolean workingImageExists(final int maxDisplayWidth, EcatImage ecatImage) {
@@ -154,8 +167,12 @@ public class ImageProcessorImpl implements ImageProcessor {
         File secureTmpDir = IoUtils.createOrGetSecureTempDirectory().toFile();
         File tempOutputfile =
             File.createTempFile("imgRotate", "." + ecatImage.getExtension(), secureTmpDir);
-        ImageIO.write(rotated, ecatImage.getExtension(), tempOutputfile);
-        fileStore.save(sourceFileProperty, tempOutputfile, FileDuplicateStrategy.REPLACE);
+        try {
+          ImageIO.write(rotated, ecatImage.getExtension(), tempOutputfile);
+          fileStore.save(sourceFileProperty, tempOutputfile, FileDuplicateStrategy.REPLACE);
+        } finally {
+          deleteTemp(tempOutputfile);
+        }
       }
     } else {
       log.error("Could not retrieve image file to rotate");
