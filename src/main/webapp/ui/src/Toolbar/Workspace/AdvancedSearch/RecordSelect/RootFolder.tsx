@@ -8,6 +8,9 @@ import Folder from "./Folder";
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
 class RootFolder extends React.Component<any, any> {
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+  listingCache: Map<number, Promise<Array<any>>> = new Map();
+
+  // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
   constructor(props: any) {
     super(props);
     this.state = {
@@ -40,13 +43,20 @@ class RootFolder extends React.Component<any, any> {
   };
 
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-  updateSelected = (add: any, remove: any) => {
-    // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-    let remaining = this.state.globalSelect.filter((f: any) => !remove.includes(f));
-    // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
-    remaining = remaining.concat(add.filter((f: any) => !remaining.includes(f)));
-    this.setState({ globalSelect: remaining });
-    this.props.updateSelectedFiles(remaining);
+  updateSelected = (add: any, remove: any, removeChildrenOf?: string) => {
+    this.setState(
+      // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+      (prevState: any) => {
+        const remaining = prevState.globalSelect.filter(
+          // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+          (f: any) =>
+            !remove.includes(f) && (removeChildrenOf === undefined || this.props.parentOf.get(f) !== removeChildrenOf),
+        );
+        // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
+        return { globalSelect: remaining.concat(add.filter((f: any) => !remaining.includes(f))) };
+      },
+      () => this.props.updateSelectedFiles(this.state.globalSelect),
+    );
   };
 
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
@@ -86,6 +96,8 @@ class RootFolder extends React.Component<any, any> {
           selected={this.state.selectedFiles.includes(file.globalId)}
           parentOpen={this.state.open}
           globalSelect={this.state.globalSelect}
+          listingCache={this.listingCache}
+          parentOf={this.props.parentOf}
         />
       );
     }
