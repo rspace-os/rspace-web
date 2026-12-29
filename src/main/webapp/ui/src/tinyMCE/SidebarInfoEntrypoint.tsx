@@ -1,11 +1,9 @@
 import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
-import { createRoot, type Root } from "react-dom/client";
 import SidebarInfo from "@/tinyMCE/SidebarInfo";
+import { getIslandRoot } from "@/util/islandRoots";
 import I18nRoot from "../modules/common/i18n/I18nRoot";
 import materialTheme from "../theme";
-
-const sidebarRoots = new WeakMap<HTMLElement, Root>();
 
 function getCustomEventDetail(event: Event): unknown {
   return "detail" in event ? event.detail : undefined;
@@ -33,9 +31,7 @@ document.addEventListener("tinymce-iframe-loaded", (event: Event) => {
     return;
   }
 
-  const root = sidebarRoots.get(container) ?? createRoot(container);
-  sidebarRoots.set(container, root);
-  root.render(
+  getIslandRoot(container).render(
     <I18nRoot namespaces={["workspace", "common"]}>
       <StyledEngineProvider injectFirst enableCssLayer>
         <ThemeProvider theme={materialTheme}>

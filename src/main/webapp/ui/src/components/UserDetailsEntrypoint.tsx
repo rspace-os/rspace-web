@@ -1,9 +1,9 @@
 import Chip from "@mui/material/Chip";
 import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
-import { createRoot, type Root } from "react-dom/client";
 import I18nRoot from "@/modules/common/i18n/I18nRoot";
 import materialTheme from "@/theme";
+import { getIslandRoot, hasIslandRoot } from "@/util/islandRoots";
 import UserDetails from "./UserDetails";
 
 declare global {
@@ -17,8 +17,6 @@ declare global {
 }
 
 type Position = ["top" | "bottom", "right" | "left"];
-
-const mountedRoots = new WeakMap<Element, Root>();
 
 function getPosition(position?: string): Position {
   switch (position) {
@@ -77,7 +75,10 @@ function buildLabel({
 }
 
 function mountUserDetails(domContainer: Element): void {
-  if (mountedRoots.has(domContainer)) {
+  // A chip added and removed in one task is reported by the added-nodes
+  // observer after it has already left the page; mounting it would keep a
+  // detached root until the next removal.
+  if (!domContainer.isConnected || hasIslandRoot(domContainer)) {
     return;
   }
 
@@ -105,9 +106,7 @@ function mountUserDetails(domContainer: Element): void {
   });
   const position = getPosition(domContainer.getAttribute("data-position") ?? undefined);
 
-  const root = createRoot(domContainer);
-  mountedRoots.set(domContainer, root);
-  root.render(
+  getIslandRoot(domContainer).render(
     <StyledEngineProvider injectFirst enableCssLayer>
       <ThemeProvider theme={materialTheme}>
         <I18nRoot
