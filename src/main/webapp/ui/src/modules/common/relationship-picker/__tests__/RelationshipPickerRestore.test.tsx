@@ -63,16 +63,27 @@ describe("relationship picker restore", () => {
 
     expect(await screen.findByText("Target 42")).toBeVisible();
     act(() => {
-      queryClient.setQueryData(relationshipPickerQueryKeys.option(fixtureSource.id, "caller-one", "FX42"), {
-        globalId: "FX42",
-        name: "Updated target 42",
-      });
+      queryClient.setQueryData(
+        relationshipPickerQueryKeys.option(
+          fixtureSource.id,
+          JSON.stringify([["caller-one", null], "caller-one"]),
+          "FX42",
+        ),
+        {
+          globalId: "FX42",
+          name: "Updated target 42",
+        },
+      );
     });
     expect(await screen.findByText("Updated target 42")).toBeVisible();
 
     await act(async () => {
       await queryClient.invalidateQueries({
-        queryKey: relationshipPickerQueryKeys.optionBatch(fixtureSource.id, "caller-one", ["FX42"]),
+        queryKey: relationshipPickerQueryKeys.optionBatch(
+          fixtureSource.id,
+          JSON.stringify([["caller-one", null], "caller-one"]),
+          ["FX42"],
+        ),
       });
     });
     expect(await screen.findByText("Refreshed target 42")).toBeVisible();
@@ -83,10 +94,17 @@ describe("relationship picker restore", () => {
     const request = vi.fn();
     const source = fixtureSource;
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    queryClient.setQueryData(relationshipPickerQueryKeys.option(fixtureSource.id, "caller-one", "FX42"), {
-      globalId: "FX42",
-      name: "Cached target 42",
-    });
+    queryClient.setQueryData(
+      relationshipPickerQueryKeys.option(
+        fixtureSource.id,
+        JSON.stringify([["caller-one", null], "caller-one"]),
+        "FX42",
+      ),
+      {
+        globalId: "FX42",
+        name: "Cached target 42",
+      },
+    );
     server.use(
       http.get("/api/v2/relationship-fixtures", () => {
         request();
@@ -215,7 +233,7 @@ describe("relationship picker restore", () => {
         useSelectedRelationshipOptions({
           sources: [source],
           values,
-          labels: { idLinkLabel: (globalId) => globalId },
+          labels: {},
         }),
       { wrapper },
     );
