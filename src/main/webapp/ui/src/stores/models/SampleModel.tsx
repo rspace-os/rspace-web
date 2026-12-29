@@ -6,7 +6,6 @@ import SampleIllustration from "../../assets/graphics/RecordTypeGraphics/HeaderI
 import ApiService from "../../common/InvApiService";
 import { allAreValid, IsInvalid, IsValid, type ValidationResult } from "../../components/ValidatingSubmitButton";
 import { firstValue } from "../../util/ArrayUtils";
-import { blobToBase64 } from "../../util/files";
 import * as Parsers from "../../util/parsers";
 import Result from "../../util/result";
 import RsSet from "../../util/set";
@@ -38,6 +37,7 @@ import FieldModel, { type FieldModelAttrs } from "./FieldModel";
 import InventoryBaseRecord, {
   defaultEditableResultFields,
   defaultVisibleResultFields,
+  fullImageAsBase64,
   type InventoryBaseRecordEditableFields,
   type InventoryBaseRecordUneditableFields,
   RESULT_FIELDS,
@@ -601,11 +601,7 @@ export default class SampleModel
 
   // biome-ignore lint/complexity/noBannedTypes: initial biome migration
   async sampleCreationParams(includeContentForFields: Set<Id>): Promise<{}> {
-    const newBase64Image = this.image
-      ? await fetch(this.image)
-          .then((x) => x.blob())
-          .then(blobToBase64)
-      : null;
+    const newBase64Image = await fullImageAsBase64(await this.currentFullImage());
     /*
      * Note that not all data is copied over. This is intentional.
      * Tags in particular are not copied over because a highly specific tag on

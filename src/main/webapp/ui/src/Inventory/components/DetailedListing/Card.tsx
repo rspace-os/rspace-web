@@ -81,12 +81,18 @@ function RecordCard({ record }: CardArgs): React.ReactNode {
 
   const openPreview = () => {
     setFetching(true);
-    void record.fetchImage("image").then(() => {
-      if (record.image) {
-        setLink(record.image);
-      }
-      setFetching(false);
-    });
+    record
+      .fetchImage("image")
+      .then(() => {
+        if (record.image) {
+          setLink(record.image);
+        }
+        setFetching(false);
+      })
+      .catch((error: unknown) => {
+        console.warn(`Could not load the preview image of ${record.globalId ?? "UNKNOWN"}`, error);
+        setFetching(false);
+      });
   };
 
   const closePreview = () => {

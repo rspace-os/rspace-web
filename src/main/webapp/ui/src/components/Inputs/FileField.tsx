@@ -99,6 +99,13 @@ export type FileFieldArgs = {
   slotProps?: FileFieldSlotProps;
 
   /*
+   * Called when a file is chosen, before it is read. A read that finishes
+   * after the returned function turns false is dropped without calling
+   * onChange, so a slow read cannot reach a later editing session.
+   */
+  selectionGuard?: () => () => boolean;
+
+  /*
    * This overrides the default button that triggers the opening of the
    * operating system's file picker. If it is set, then some of the props
    * listed above are ignored:
@@ -131,6 +138,7 @@ function FileField({
   explanatoryText,
   containerProps,
   slotProps,
+  selectionGuard,
 }: FileFieldArgs): React.ReactNode {
   const { t } = useTranslation("common");
   const generatedId = React.useId();
@@ -146,8 +154,13 @@ function FileField({
     const file = event.target.files?.[0];
     if (!file) return;
 
+    const stillCurrent = selectionGuard?.();
     const reader = new FileReader();
     reader.onload = () => {
+      if (stillCurrent && !stillCurrent()) {
+        event.target.value = "";
+        return;
+      }
       setFailedToLoad(false);
       setSelectedFilename(file.name);
       onChange({ dataURL: reader.result as string, file });

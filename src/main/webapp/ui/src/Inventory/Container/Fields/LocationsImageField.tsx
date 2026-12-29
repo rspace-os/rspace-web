@@ -22,8 +22,11 @@ function LocationsImageField(): React.ReactNode {
   const [toast, setToast] = React.useState<Alert | null>(null);
 
   const storeImage = (newImageData: ImageData) => {
-    void activeResult.setImage("locationsImage")(newImageData);
-    if (activeResult.image) return;
+    const { stillCurrent = activeResult.uploadGuard() } = newImageData;
+    if (!stillCurrent()) return;
+    const image = { ...newImageData, stillCurrent };
+    void activeResult.setImage("locationsImage")(image);
+    if (activeResult.image || activeResult.imageLoading) return;
 
     if (toast) {
       uiStore.removeAlert(toast);
@@ -33,7 +36,9 @@ function LocationsImageField(): React.ReactNode {
       variant: "notice",
       isInfinite: true,
       actionLabel: "yes",
-      onActionClick: () => void activeResult.setImage("image")(newImageData),
+      onActionClick: () => {
+        if (stillCurrent()) void activeResult.setImage("image")(image);
+      },
     });
     setToast(newToast);
     activeResult.addScopedToast(newToast);
@@ -51,6 +56,7 @@ function LocationsImageField(): React.ReactNode {
           <>
             <ImageField
               storeImage={storeImage}
+              uploadGuard={() => activeResult.uploadGuard()}
               imageAsObjectURL={locationsImage}
               id={id}
               endAdornment={
@@ -73,7 +79,7 @@ function LocationsImageField(): React.ReactNode {
               }
               showPreview={false}
               warningAlert={
-                activeResult.loading
+                activeResult.loading || activeResult.locationsImageLoading
                   ? ""
                   : !locationsImage
                     ? t("container.fields.locationsImage.warningNoImage")

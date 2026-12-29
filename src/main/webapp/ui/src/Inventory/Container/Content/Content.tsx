@@ -67,6 +67,7 @@ function _Content() {
     <>
       {activeResult.cType === "IMAGE" &&
         !activeResult.loading &&
+        !activeResult.locationsImageLoading &&
         (!activeResult.locationsImage || !activeResult.locationsCount) && (
           <Alert severity="warning" sx={{ mb: 1 }}>
             {t("container.content.locationsAlert")}
