@@ -54,7 +54,6 @@ var tinymcesetup = {
 		"handsontable": "/scripts/externalTinymcePlugins/handsontable/plugin.min.js",
 		"tools": "/scripts/externalTinymcePlugins/tools/plugin.min.js",
 		"toolbar": "/scripts/externalTinymcePlugins/toolbar/plugin.js",
-		"lineheight": "/scripts/externalTinymcePlugins/lineheight/plugin.min.js",
 		"internallink": "/scripts/externalTinymcePlugins/internallink/plugin.min.js",
 		"snip": "/scripts/externalTinymcePlugins/snip/plugin.min.js",
 		"mention": "/scripts/externalTinymcePlugins/mention/plugin.min.js",
@@ -110,6 +109,13 @@ var tinymcesetup = {
 
 		ed.on('keypress', function () {
 			ed.setDirty(true);
+		});
+
+		// TinyMCE's own command toggles, so picking the value the selection starts
+		// with would clear it there instead of setting it on every selected block
+		ed.addCommand('LineHeight', function (ui, value) {
+			ed.formatter.apply('lineheight', { value: String(value) });
+			ed.nodeChanged();
 		});
 
 		ed.on("dblclick", function (e) {
@@ -725,16 +731,20 @@ function initTinyMCE(selector) {
 	var toolbarRequest, propertiesRequest, integrationsRequest;
 
 	// load toolbar configuration
-	toolbarRequest = $.getJSON("/scripts/externalTinymcePlugins/toolbar/config.json").then(function (json) {
+	toolbarRequest = $.getJSON(RS.withCacheVersion("/scripts/externalTinymcePlugins/toolbar/config.json")).then(function (json) {
 		let saved = JSON.parse(localStorage.getItem('custom_toolbar'));
 		if (!saved) {
 			return json;
 		}
-		// saved settings can name tools that were removed since
+		// saved settings can name tools that were renamed or removed since
+		let renamed = { lineheightselect: 'lineheight' };
 		let cleaned = {};
 		for (let key in saved) {
 			let row = saved[key].split(' | ')
-				.map(group => group.split(' ').filter(tool => tool in json.actions).join(' '))
+				.map(group => group.split(' ')
+					.map(tool => renamed[tool] || tool)
+					.filter(tool => tool in json.actions)
+					.join(' '))
 				.filter(group => group)
 				.join(' | ');
 			if (row) {

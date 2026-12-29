@@ -41,14 +41,13 @@ public class RecordPermissionAdapter extends AbstractEntityPermissionAdapter {
     }
 
     if (propertyName.equals("sharingACL")) {
-      return allowGroupPIToPublishIfSharedWithThemOrWithTheirGroup(propertyName, owner);
+      return allowGroupPIToPublishIfSharedWithThemOrWithTheirGroup(owner);
     }
 
     return null;
   }
 
-  private PropertyConstraint allowGroupPIToPublishIfSharedWithThemOrWithTheirGroup(
-      String propertyName, User owner) {
+  private PropertyConstraint allowGroupPIToPublishIfSharedWithThemOrWithTheirGroup(User owner) {
     StringBuffer sb = new StringBuffer();
     String acl = record.getSharingACL().getAcl();
     String[] userACls = acl.split("&");

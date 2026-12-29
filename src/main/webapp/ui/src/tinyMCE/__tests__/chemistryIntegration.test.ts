@@ -77,7 +77,7 @@ function loadChemistryConfiguration(enabled: boolean, available: boolean) {
     localStorage: { getItem: () => null },
     Promise,
     recordId: 1,
-    RS: { msg: (key: string) => key },
+    RS: { msg: (key: string) => key, withCacheVersion: (url: string) => url },
     Set,
     tinymce: { PluginManager: { add: () => {} } },
     window: {},

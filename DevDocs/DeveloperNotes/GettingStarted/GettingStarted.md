@@ -445,7 +445,7 @@ bare `mvn jetty:run`, use `rspace-dev up --mailpit` instead (see
 The commands above use `prod`, the wiring customers run. It is also the default
 when you pass no profile. Properties in `deployments/dev/deployment.properties`
 set the development differences, for example `email.enabled`,
-`license.server.active`, `aspose.enabled`, `rs.dev.groupcreation` and
+`aspose.enabled`, `rs.dev.groupcreation` and
 `rs.dev.seedData`. Set `rs.dev.seedData=true` and restart the app to give new
 users dev example content. RSpace creates missing shared forms and sample
 templates at startup, before it accepts user requests. You can set it before or
@@ -465,9 +465,6 @@ created under `prod`.
 
 `-Denvironment=drop-recreate-db` deletes the database and creates a new one. Use
 it only on a database you can lose, for example to get every example.
-
-Note that when running through jetty, the `defaultDeployment.properties` file is not used for some reason.
-That means deployment properties that are not explicitly set in your `deployment.properties` file may have unexpected values. 
 
 #### Compiling RSpace production mode package
 

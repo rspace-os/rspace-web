@@ -112,7 +112,6 @@ public class FormManagerImpl extends AbstractFormManagerImpl<RSForm> implements 
   @Override
   public RSForm updatePermissions(Long formid, FormSharingCommand config, User authUser) {
     RSForm form = formDao.get(formid);
-    boolean altered = false;
     permissionUtils.assertIsPermitted(form, PermissionType.SHARE, authUser, "share form");
     // only save if config is different
     if (config != null && !form.getAccessControl().equals(config.toAccessControl())) {

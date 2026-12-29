@@ -91,7 +91,7 @@ public class SysadminApiController extends BaseApiController implements Sysadmin
 
   protected static final Logger SECURITY_LOG = LoggerFactory.getLogger(SecurityLogger.class);
 
-  @Value("${sysadmin.nodeletenewerthan.days:366}")
+  @Value("${sysadmin.nodeletenewerthan.days}")
   private Integer ageLimit = 366;
 
   private @Autowired WhiteListIPChecker ipWhiteListChecker;

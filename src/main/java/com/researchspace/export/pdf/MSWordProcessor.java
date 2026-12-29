@@ -10,7 +10,6 @@ import com.researchspace.export.stoichiometry.StoichiometryHtmlGenerator;
 import com.researchspace.files.service.FileStore;
 import com.researchspace.model.FileProperty;
 import com.researchspace.model.core.IRSpaceDoc;
-import com.researchspace.service.UserLocaleService;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
@@ -44,8 +43,6 @@ public class MSWordProcessor extends AbstractExportProcessor implements ExportPr
   private @Autowired ImageRetrieverHelper imageHelper;
   @Autowired private StoichiometryHtmlGenerator stoichiometryHtmlGenerator;
   @Autowired private VelocityEngine velocityEngine;
-  @Autowired private PdfHtmlGenerator pdfHtmlGenerator;
-  @Autowired private UserLocaleService userLocaleService;
 
   public void setDocConverter(DocumentConversionService docConverter) {
     this.docConverter = docConverter;
@@ -102,8 +99,7 @@ public class MSWordProcessor extends AbstractExportProcessor implements ExportPr
               ExportFormat.WORD, exportConfig.getExportFormat()));
     }
     // this puts html and images in the same folder.
-    File htmlInput =
-        extractImagesAndReplaceSrcLinks(tempExportFile, exportInput, exportConfig, strucDoc);
+    File htmlInput = extractImagesAndReplaceSrcLinks(tempExportFile, exportInput, exportConfig);
     Convertible toconvert = new ConvertibleFile(htmlInput);
     ConversionResult result = docConverter.convert(toconvert, "doc", tempExportFile);
     if (!result.isSuccessful()) {
@@ -112,10 +108,7 @@ public class MSWordProcessor extends AbstractExportProcessor implements ExportPr
   }
 
   private File extractImagesAndReplaceSrcLinks(
-      File tempExportFile,
-      ExportProcessorInput exportInput,
-      ExportToFileConfig exportConfig,
-      IRSpaceDoc strucDoc)
+      File tempExportFile, ExportProcessorInput exportInput, ExportToFileConfig exportConfig)
       throws IOException, FileNotFoundException {
     String html = exportInput.getDocumentAsHtml();
     Document jsoup = Jsoup.parse(html);
@@ -130,14 +123,7 @@ public class MSWordProcessor extends AbstractExportProcessor implements ExportPr
       html = prepareExternalWorkflowTablesForWordExport(html);
     }
     String pageSize = exportConfig.getPageSize().equals("A4") ? "A4" : "LETTER";
-    String footerFormattedDate =
-        pdfHtmlGenerator.formatFooterDate(
-            strucDoc, exportConfig, userLocaleService.getLocaleFor(exportConfig.getExporter()));
-    html =
-        addStyleElement(
-            html,
-            makeHtmlStyleElement(
-                pageSize, !exportConfig.isIncludeFooterAtEndOnly(), footerFormattedDate));
+    html = addStyleElement(html, makeHtmlStyleElement(pageSize));
     File htmlInput =
         new File(tempExportFile.getParentFile(), getBaseName(tempExportFile.getName()) + ".html");
     FileUtils.write(htmlInput, html, "UTF-8");
@@ -155,7 +141,7 @@ public class MSWordProcessor extends AbstractExportProcessor implements ExportPr
     return document.toString();
   }
 
-  private String makeHtmlStyleElement(String pageSize, boolean footerEachPage, String footerDate) {
+  private String makeHtmlStyleElement(String pageSize) {
     Map<String, Object> context = new HashMap<>();
     context.put("pageSize", pageSize);
     return VelocityEngineUtils.mergeTemplateIntoString(

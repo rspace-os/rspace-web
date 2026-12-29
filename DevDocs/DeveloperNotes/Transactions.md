@@ -51,8 +51,8 @@ come with the pattern and are easy to lose in a later refactor:
   marks the caller's transaction rollback-only. Use `REQUIRES_NEW` when the
   point of the template is that this work has its own boundary.
 
-Older programmatic uses exist in `AbstractCustomLiquibaseUpdater` and
-`BlobMigrationBase`, which run outside the normal request lifecycle.
+An older programmatic use exists in `AbstractCustomLiquibaseUpdater`, which
+runs outside the normal request lifecycle.
 
 `UserManager.setPreference` runs at `READ_COMMITTED` (see `userManagerTxAdvice`)
 so its upsert reads back a row committed by a concurrent same-value write. This

@@ -24,13 +24,13 @@ public class DeploymentPropertyConfig {
   @Value("${ldap.authentication.enabled}")
   private String ldapAuthenticationEnabled;
 
-  @Value("${deployment.sso.adminLogin.enabled:false}")
+  @Value("${deployment.sso.adminLogin.enabled}")
   private boolean ssoAdminLoginEnabled;
 
-  @Value("${msoffice.wopi.enabled:false}")
+  @Value("${msoffice.wopi.enabled}")
   private boolean msOfficeEnabled;
 
-  @Value("${collabora.wopi.enabled:false}")
+  @Value("${collabora.wopi.enabled}")
   private boolean collaboraEnabled;
 
   boolean isStandalone() {

@@ -16,7 +16,6 @@ import com.researchspace.zenodo.client.ZenodoClient;
 import com.researchspace.zenodo.client.ZenodoClientImpl;
 import com.researchspace.zenodo.model.RelatedIdentifier;
 import com.researchspace.zenodo.model.ZenodoDeposition;
-import com.researchspace.zenodo.model.ZenodoFile;
 import com.researchspace.zenodo.model.ZenodoSubmission;
 import java.io.File;
 import java.io.IOException;
@@ -56,7 +55,7 @@ public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer
     try {
 
       ZenodoDeposition deposition = zenodoClient.createDeposition(submission);
-      ZenodoFile depositedFile = zenodoClient.depositFile(deposition, file.getName(), file);
+      zenodoClient.depositFile(deposition, file.getName(), file);
       return new RepositoryOperationResult(
           true,
           messages.getMessage("repository.deposit.uploaded", new Object[] {"Zenodo"}),

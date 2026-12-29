@@ -156,7 +156,7 @@ public class MessageOrRequestCreatorManagerImpl implements MessageOrRequestCreat
     User originator = userDao.getUserByUsername(originatorUserName);
     RSpaceDocView record = null;
     if (command.getRecordId() != null) {
-      record = isRecord(originator, command.getRecordId());
+      record = isRecord(command.getRecordId());
       // don't share folder
       if (MessageType.REQUEST_SHARE_RECORD.equals(command.getMessageType())
           && isFolderButNotNotebook(record)) {
@@ -184,7 +184,7 @@ public class MessageOrRequestCreatorManagerImpl implements MessageOrRequestCreat
   }
 
   // convenience method to ascertain if we're looking for a record or a folder
-  private RSpaceDocView isRecord(User user, Long id) {
+  private RSpaceDocView isRecord(Long id) {
     List<RSpaceDocView> docView = recordDao.getRecordViewsById(TransformerUtils.toSet(id));
     return docView.get(0);
   }

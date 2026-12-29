@@ -64,4 +64,8 @@ To solve this problem, JSPs should emit browser-cacheable resource URLs through
 the `rst:assetUrl` tag. The tag appends the shared cache-busting version query
 parameter so browsers re-download changed resources without requiring filename
 rewrites during packaging.
+
+JavaScript that builds a static file URL itself (dialogs, `$.getJSON` of a JSON
+file) should wrap it in `RS.withCacheVersion(url)` from `global.js`, which adds
+the same version token when the page sets `RS.cacheVersion`.
   

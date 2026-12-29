@@ -56,8 +56,7 @@ public abstract class AbstractTokenBucketThrottler {
       log.trace("interval (millis) between requests is: {} ms", interval);
       userTracker.setLastCheck(current);
       double allowance =
-          calculateAllowance(
-              current, interval, userTracker.getAllowance(pair.getKey()), pair.getValue());
+          calculateAllowance(interval, userTracker.getAllowance(pair.getKey()), pair.getValue());
       userTracker.getAllowances().put(pair.getKey(), allowance);
       log.debug(
           "allowance for  user {} for throttle definition {} is {} {}",
@@ -107,7 +106,7 @@ public abstract class AbstractTokenBucketThrottler {
       Map.Entry<ThrottleInterval, ThrottleLimitDefinition> pair);
 
   private double calculateAllowance(
-      DateTime current, long interval, double allowance, ThrottleLimitDefinition ratePer) {
+      long interval, double allowance, ThrottleLimitDefinition ratePer) {
     float time_passed = ((float) interval / 1000);
     allowance += time_passed * (ratePer.getLimitPerRatio());
     if (allowance > ratePer.getLimit()) {

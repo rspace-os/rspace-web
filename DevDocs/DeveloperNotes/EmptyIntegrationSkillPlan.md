@@ -13,10 +13,9 @@ It does **not** cover authentication (OAuth, API keys), per-user configuration
 options, deployment-level URLs, backend Java services/controllers/DAOs, or any
 domain logic. Those layers are added on top once an empty integration exists.
 
-The plan is derived from a detailed analysis of the seven Galaxy commits
-(`e0b2ab0e`, `33b42970`, `8a4c9719`, `3916c38b`, `e6c82abd`, `60021385`,
-`d8cb0495`), separating generic-integration scaffolding from Galaxy-specific
-work.
+The plan is derived from a detailed analysis of the seven Galaxy pull requests
+(#318, #433, #436, #442, #446, #448, #588), separating generic-integration
+scaffolding from Galaxy-specific work.
 
 It is intended to be implemented as an agent skill (see
 `.agents/skills/rspace-empty-integration/`) and read by humans adding

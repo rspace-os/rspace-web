@@ -139,7 +139,7 @@ public class SysAdminController extends BaseController {
   @Qualifier("emailBroadcast")
   private EmailBroadcast emailer;
 
-  @Value("${archive.folder.storagetime:48}")
+  @Value("${archive.folder.storagetime}")
   private String storageTimeProperty = "48";
 
   /** Basic get request for page */

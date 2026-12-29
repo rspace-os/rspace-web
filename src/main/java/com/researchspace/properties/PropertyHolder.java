@@ -97,7 +97,7 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Getter
   private Map<String, String> uiFooterUrls;
 
-  @Value("${ui.updateBanner.enabled:false}")
+  @Value("${ui.updateBanner.enabled}")
   @Getter
   private boolean updateBannerEnabled;
 
@@ -180,7 +180,7 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Value("${picreateGroupOnSignup.enabled}")
   private String picreateGroupOnSignupEnabled;
 
-  @Value("${slow.request.time:5000}")
+  @Value("${slow.request.time}")
   private Integer slowRequestTimeThreshold;
 
   @Value("${aspose.cacheConverted}")
@@ -195,7 +195,7 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Value("${importArchiveFromServer.enabled}")
   private String importArchiveFromServerEnabled;
 
-  @Value("${importArchiveFromServer.folder:}")
+  @Value("${importArchiveFromServer.folder}")
   private String importArchiveFromServerFolder;
 
   @Value("${sysadmin.limitedIpAddresses.enabled}")
@@ -242,12 +242,12 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Setter
   private String ownCloudUrl;
 
-  @Value("${owncloud.client.id:}")
+  @Value("${owncloud.client.id}")
   @Getter
   @Setter
   private String ownCloudClientId;
 
-  @Value("${owncloud.secret:}")
+  @Value("${owncloud.secret}")
   @Getter
   @Setter
   private String ownCloudSecret;
@@ -257,17 +257,17 @@ public class PropertyHolder implements IMutablePropertyHolder {
   @Setter
   private String nextCloudUrl;
 
-  @Value("${nextcloud.client.id:}")
+  @Value("${nextcloud.client.id}")
   @Getter
   @Setter
   private String nextCloudClientId;
 
-  @Value("${nextcloud.secret:}")
+  @Value("${nextcloud.secret}")
   @Getter
   @Setter
   private String nextCloudSecret;
 
-  @Value("${aspose.enabled:true}")
+  @Value("${aspose.enabled}")
   private String asposeEnabled;
 
   @Value("${chemistry.provider}")
@@ -289,7 +289,7 @@ public class PropertyHolder implements IMutablePropertyHolder {
     return this.jwtKey;
   }
 
-  @Value("${username.length.min:6}")
+  @Value("${username.length.min}")
   private Integer minUsernameLength;
 
   public void setWhiteListedIpsEnabled(String whiteListedIpsEnabled) {

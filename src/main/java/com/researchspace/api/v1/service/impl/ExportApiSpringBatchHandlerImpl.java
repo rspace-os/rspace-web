@@ -99,7 +99,7 @@ public class ExportApiSpringBatchHandlerImpl implements ExportApiHandler {
   private String preLaunch(
       ArchiveExportConfig internalConfig, ExportApiConfig clientCfg, User apiClient) {
     ExportSelection exportSelection = checkGlobalPermissions(internalConfig, clientCfg, apiClient);
-    checkQueue(internalConfig, clientCfg, apiClient);
+    checkQueue(apiClient);
     if (!diskSpaceChecker.canStartArchiveProcess()) {
       throw new IllegalStateException(messages.getMessage("export.errors.insufficientDiskSpace"));
     }
@@ -141,8 +141,7 @@ public class ExportApiSpringBatchHandlerImpl implements ExportApiHandler {
   }
 
   // don't allow concurrent requests per user.
-  private void checkQueue(
-      ArchiveExportConfig internalConfig, ExportApiConfig clientCfg, User apiClient) {
+  private void checkQueue(User apiClient) {
     Set<JobExecution> executions = explorer.findRunningJobExecutions(ExportTasklet.EXPORT_JOB_NAME);
     boolean alreadyRunning =
         executions.stream().anyMatch(e -> runningExecutionsForUser(apiClient, e));

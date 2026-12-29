@@ -1,4 +1,4 @@
-import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import type { Either } from "purify-ts/Either";
 import { type RestApiError, RestApiErrorSchema } from "@/modules/common/api/schema";
 import { parse, parseOrThrow } from "@/modules/common/queries/parseOrThrow";
@@ -26,7 +26,6 @@ export type ShareListingParams = {
 
 export const shareQueryKeys = {
   all: ["rspace.api.share"] as const,
-  listing: (params: ShareListingParams) => [...shareQueryKeys.all, "listing", params] as const,
   commonGroups: (params: ShareListingParams) => [...shareQueryKeys.all, "commonGroups", params] as const,
 };
 
@@ -81,13 +80,6 @@ export async function getShareListing(
   }
 
   return parseOrThrow(ShareSearchResponseSchema, data);
-}
-
-export function useShareListingQuery({ params, token }: { params?: ShareListingParams; token: string }) {
-  return useSuspenseQuery({
-    queryKey: shareQueryKeys.listing(params ?? {}),
-    queryFn: () => getShareListing(params ?? {}, { token }),
-  });
 }
 
 export function useCommonGroupsShareListingQuery({

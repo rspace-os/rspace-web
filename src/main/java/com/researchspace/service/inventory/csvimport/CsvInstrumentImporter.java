@@ -233,7 +233,7 @@ public class CsvInstrumentImporter extends InventoryItemCsvImporter {
                 csvProcessingResult.addResultNumberWithParentContainerImportId(resultCount, value);
               }
             } else {
-              setInstrumentFieldFromMappedColumn(apiInstrument, fieldName, value, user);
+              setInstrumentFieldFromMappedColumn(apiInstrument, fieldName, value);
             }
           } else {
             ApiInventoryEntityField instrumentField = new ApiInventoryEntityField();
@@ -274,7 +274,7 @@ public class CsvInstrumentImporter extends InventoryItemCsvImporter {
    * 'source', 'expiry date', and 'quantity' do not apply to instruments.
    */
   private void setInstrumentFieldFromMappedColumn(
-      ApiInstrument apiInstrument, String fieldName, String value, User user) {
+      ApiInstrument apiInstrument, String fieldName, String value) {
     if (StringUtils.isBlank(fieldName) || StringUtils.isBlank(value)) {
       return;
     }

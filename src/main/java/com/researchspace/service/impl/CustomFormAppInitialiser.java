@@ -58,7 +58,7 @@ public class CustomFormAppInitialiser extends AbstractAppInitializor {
     try {
       subject = SecurityUtils.getSubject();
       try {
-        User sysadmin1 = userdao.getUserByUsername("sysadmin1");
+        userdao.getUserByUsername("sysadmin1");
       } catch (ObjectRetrievalFailureException e) {
         log.info("Sysadmin1 user does not exist so custom form not created");
         return;
@@ -156,7 +156,6 @@ public class CustomFormAppInitialiser extends AbstractAppInitializor {
   public RSForm createOntologiesForm(String formName, String desc, User creator) {
     RSForm form = new RSForm(formName, desc, creator);
     form.setCurrent(true);
-    int colindx = 1;
     for (int i = 0; i < 20; i++) {
       FieldForm fld = new TextFieldForm("Ontologies for tag creation");
       fld.setColumnIndex(1 + i);

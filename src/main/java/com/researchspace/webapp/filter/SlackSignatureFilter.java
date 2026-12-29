@@ -32,7 +32,7 @@ public class SlackSignatureFilter extends OncePerRequestFilter {
   private final Clock clock;
 
   @Autowired
-  public SlackSignatureFilter(@Value("${slack.signing.secret:}") String signingSecret) {
+  public SlackSignatureFilter(@Value("${slack.signing.secret}") String signingSecret) {
     this(signingSecret, Clock.systemUTC());
   }
 

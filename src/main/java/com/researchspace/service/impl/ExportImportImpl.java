@@ -383,8 +383,7 @@ public class ExportImportImpl extends AbstractExporter implements ExportImport {
           ExportSelection.createUserExportSelection(toExport.getUsername());
       Supplier<ExportRecordList> rcdList =
           () -> archivePlanner.createExportRecordList(expCfg, userSelection);
-      ArchiveResult result =
-          doSynchUserArchive(expCfg, baseURL, postArchiveCompleter, userSelection, rcdList);
+      ArchiveResult result = doSynchUserArchive(expCfg, baseURL, postArchiveCompleter, rcdList);
       return CompletableFuture.completedFuture(result);
     } catch (Exception e) {
       String exportName = "user-" + toExport.getUsername();
@@ -404,19 +403,15 @@ public class ExportImportImpl extends AbstractExporter implements ExportImport {
       throws Exception {
 
     createTopLevelExportFolder(expCfg);
-    ExportSelection userSelection =
-        ExportSelection.createUserExportSelection(toExport.getUsername());
     expCfg.setExporter(exporter);
 
-    return doSynchUserArchive(
-        expCfg, baseURL, postArchiveCompleter, userSelection, exportIdSupplier);
+    return doSynchUserArchive(expCfg, baseURL, postArchiveCompleter, exportIdSupplier);
   }
 
   private ArchiveResult doSynchUserArchive(
       IArchiveExportConfig expCfg,
       URI baseURL,
       PostArchiveCompletion postArchiveCompleter,
-      ExportSelection userSelection,
       Supplier<ExportRecordList> rcdList)
       throws Exception {
     try {

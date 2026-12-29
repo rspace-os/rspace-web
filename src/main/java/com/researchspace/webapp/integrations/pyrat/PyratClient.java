@@ -50,7 +50,7 @@ public class PyratClient extends MultiInstanceBaseClient<PyratServerConfiguratio
 
   @Setter
   @Getter
-  @Value("${pyrat.server.config:}")
+  @Value("${pyrat.server.config}")
   private String configurationMap;
 
   private final RestTemplate restTemplate;

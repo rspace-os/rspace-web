@@ -153,7 +153,7 @@ public class DMPToolDMPProviderImpl extends AbstractDMPToolDMPProvider
       throws MalformedURLException, URISyntaxException {
     Optional<UserConnection> optConn = getUserConnection(user.getUsername());
     if (!optConn.isPresent()) {
-      return noAccessTokenFailure(DMPToolDMP.class);
+      return noAccessTokenFailure();
     }
     DMPToolDMP apiDMPlan = getPlanById(dmpId, optConn.get().getAccessToken());
     apiDMPlan = sanitizeDMPLinks(apiDMPlan);
@@ -218,7 +218,7 @@ public class DMPToolDMPProviderImpl extends AbstractDMPToolDMPProvider
       throws URISyntaxException, IOException {
     Optional<UserConnection> optConn = getUserConnection(user.getUsername());
     if (!optConn.isPresent()) {
-      return noAccessTokenFailure(DMPUser.class);
+      return noAccessTokenFailure();
     } else {
       DMPUser created = doJsonDownload(dmp, title, optConn.get().getAccessToken());
       if (created != null) {
@@ -233,7 +233,7 @@ public class DMPToolDMPProviderImpl extends AbstractDMPToolDMPProvider
     }
   }
 
-  private <T> ServiceOperationResult<T> noAccessTokenFailure(Class<T> clazz) {
+  private <T> ServiceOperationResult<T> noAccessTokenFailure() {
     return new ServiceOperationResult<>(null, false, noAccessTokenMsg());
   }
 

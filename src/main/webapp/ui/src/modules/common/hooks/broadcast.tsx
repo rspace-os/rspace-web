@@ -39,53 +39,6 @@ export function useBroadcastChannel<T extends BroadcastChannelData = string>(
   return React.useCallback((data: T) => channel?.postMessage(data), [channel]);
 }
 
-/**
- * React hook to manage state across browser windows. Has the similar signature as `React.useState`.
- *
- * @param channelName Static name of channel used across the browser windows.
- * @param initialState Initial state.
- * @returns Tuple of state and setter for the state.
- * @example
- * ```tsx
- * import {useBroadcastState} from 'react-broadcast-channel';
- *
- * function App () {
- *   const [count, setCount] = useBroadcastState('count', 0);
- *   return (
- *     <div>
- *       <button onClick={() => setCount(prev => prev - 1)}>Decrement</button>
- *       <span>{count}</span>
- *       <button onClick={() => setCount(prev => prev + 1)}>Increment</button>
- *     </div>
- *   );
- * }
- * ```
- * ---
- * Works in browser that support Broadcast Channel API natively. See [MDN](https://developer.mozilla.org/en-US/docs/Web/API/Broadcast_Channel_API#browser_compatibility).
- * To support other browsers, install and use [broadcastchannel-polyfill](https://www.npmjs.com/package/broadcastchannel-polyfill).
- */
-export function useBroadcastState<T extends BroadcastChannelData = string>(
-  channelName: string,
-  initialState: T,
-): [T, React.Dispatch<React.SetStateAction<T>>, boolean] {
-  const [isPending, startTransition] = React.useTransition();
-  const [state, setState] = React.useState<T>(initialState);
-  const broadcast = useBroadcastChannel<T>(channelName, (ev) => setState(ev.data));
-
-  const updateState: React.Dispatch<React.SetStateAction<T>> = React.useCallback(
-    (input) => {
-      setState((prev) => {
-        const newState = typeof input === "function" ? input(prev) : input;
-        startTransition(() => broadcast(newState));
-        return newState;
-      });
-    },
-    [broadcast],
-  );
-
-  return [state, updateState, isPending];
-}
-
 // Helpers
 
 /** Hook to subscribe/unsubscribe from channel events. */

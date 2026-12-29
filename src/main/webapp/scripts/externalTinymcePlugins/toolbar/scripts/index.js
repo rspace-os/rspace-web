@@ -10,7 +10,8 @@ var custom_toolbar = {
   init: function() {
     var $this = this;
     $.when(
-      $.getJSON("/scripts/externalTinymcePlugins/toolbar/config.json")
+      // the cache version is set on the editor page, not in this dialog
+      $.getJSON(parent.RS.withCacheVersion("/scripts/externalTinymcePlugins/toolbar/config.json"))
     ).done( function(json) {
       actions        = json.actions;
       default_config = json.default;

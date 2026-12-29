@@ -60,7 +60,7 @@ public class APIRequestThrottlingInterceptor extends AbstractThrottleInterceptor
       throws IOException {
     String identifier = assertApiAccess(request);
     if (isInventoryRequest(request)) {
-      setInvHeaderStats(request, response, identifier);
+      setInvHeaderStats(response, identifier);
       return inventoryThrottler.proceed(identifier);
     } else {
       setUsageHeaderStats(request, response, identifier);
@@ -68,8 +68,7 @@ public class APIRequestThrottlingInterceptor extends AbstractThrottleInterceptor
     }
   }
 
-  private void setInvHeaderStats(
-      HttpServletRequest request, HttpServletResponse response, String identifier) {
+  private void setInvHeaderStats(HttpServletResponse response, String identifier) {
     Optional<APIUsageStats> optionalHourStats =
         inventoryThrottler.getStats(identifier, ThrottleInterval.HOUR);
     if (optionalHourStats.isPresent()) {

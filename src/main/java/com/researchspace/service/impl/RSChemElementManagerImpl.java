@@ -121,7 +121,7 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
     rsChemElementDao.remove(id);
   }
 
-  @Value("${chemistry.search.chemIdsDbQuery.pageSize:1000}")
+  @Value("${chemistry.search.chemIdsDbQuery.pageSize}")
   @Setter
   private Integer chemSearchChemIdsPageSize = 1000;
 
@@ -199,8 +199,7 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
 
           if (isPermitted) {
             if (fieldParser.hasChemElement(rsChemElement.getId(), field.getFieldData())) {
-              addStructuredDocumentToSearchResults(
-                  user, searchResult, rsChemElement, structuredDocument);
+              addStructuredDocumentToSearchResults(searchResult, rsChemElement, structuredDocument);
             }
           }
         }
@@ -268,7 +267,6 @@ public class RSChemElementManagerImpl extends GenericManagerImpl<RSChemElement, 
   }
 
   private void addStructuredDocumentToSearchResults(
-      User user,
       List<ChemSearchedItem> lstChemSearchedItems,
       RSChemElement rsChemElement,
       StructuredDocument structuredDocument) {

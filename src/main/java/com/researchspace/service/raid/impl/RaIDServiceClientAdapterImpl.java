@@ -65,7 +65,7 @@ public class RaIDServiceClientAdapterImpl
 
   @Setter
   @Getter
-  @Value("${raid.server.config:}")
+  @Value("${raid.server.config}")
   protected String configurationMap;
 
   private final ObjectMapper objectMapper = new ObjectMapper();

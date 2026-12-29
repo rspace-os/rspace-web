@@ -37,6 +37,14 @@ pre-commit:
           echo 'Unstage them (git restore --staged <file>), or use --no-verify if intentional.' >&2
           exit 1
         fi
+    # The Zwibbler library was removed from this repository and must not come
+    # back. Single-quoted messages: see the Windows note above.
+    no-zwibbler:
+      run: |
+        if printf '%s\n' {staged_files} | grep -q '^src/main/webapp/scripts/zwibbler2/'; then
+          echo 'Zwibbler must not be committed to this repository.' >&2
+          exit 1
+        fi
     # Fail the commit if any staged Java file is not spotless-formatted.
     # spotlessFiles matches the absolute path via String#matches, so each
     # staged (repo-relative) path is prefixed with `.*` to anchor correctly.
@@ -84,3 +92,23 @@ pre-commit:
     i18n:
       glob: "src/main/webapp/ui/src/**/*.{ts,tsx,json}"
       run: pnpm run i18n:check && pnpm run i18n:types:check && pnpm run i18n:lint
+
+pre-push:
+  commands:
+    # Refuse to push a branch or tag that still has the removed Zwibbler folder
+    # in its history. Only for pushes to the public repository: {2} is the push
+    # URL. Each stdin line is one pushed ref; an all-zero id is a deletion.
+    # --full-history also finds a folder added on a side branch and dropped in
+    # the merge.
+    no-removed-history:
+      use_stdin: true
+      run: |
+        case "{2}" in *rspace-os/rspace-web*) ;; *) exit 0 ;; esac
+        while read -r ref sha rest; do
+          case "$sha" in *[!0]*) ;; *) continue ;; esac
+          if git rev-list -1 --full-history "$sha" -- src/main/webapp/scripts/zwibbler2/ | grep -q .; then
+            echo 'Refusing to push, the removed Zwibbler folder is in the history of:' >&2
+            echo "$ref" >&2
+            exit 1
+          fi
+        done

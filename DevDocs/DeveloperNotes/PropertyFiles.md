@@ -4,21 +4,16 @@
 
 Properties are loaded at runtime by Spring's Property Placeholder
 mechanism, defined in `applicationContext-resources.xml` and injected by
-@Value annotations. The 'order' attribute of the property declarations
-defines which property files are read first, in ascending order. 
-The first occurrence of a property 'wins' and is not overwritten by subsequent occurrences of that
-property in later files. However, within a property file, a property occurring more than once will take the last
-value. 
+@Value annotations. A single placeholder reads `defaultDeployment.properties`, then
+`deployment.properties`, then `rs.properties`; a property in a later file overrides the same
+property in an earlier one. Within a property file, a property occurring more than once takes the
+last value. System properties (`-Dkey=value`) and environment variables override all files.
+`defaultDeployment.properties` is always on the classpath; `deployment.properties` can be on the
+classpath or external.
 
-A `defaultDeployment.properties` file, always on the classpath provides default values for all properties.
-Properties can be overridden and customised in a second file, which can also be on the classpath, or external.
-
--- Note if spring el is used to give default values to properties using @Value annotations, those properties
-must not be defined in the defaultDeployment.properties file - they will be overriden by the default value
-set using Spring EL. For example, using `@Value(“${pyrat.server.config:#{null}}“)` will always override
-any value set for `pyrat.server.config` with null if pyrat.server.config` is defined in defaultDeployment.properties.
-For local rSpace use dev/deployment.properties. Properties defined here will override any value such as null in the above example.
-If you do not use a default value in spring-el, then you may define the property value in defaultDeployment.properties.
+An inline default in `@Value("${key:default}")` is used only when nothing above defines the key. For a
+property defined in `defaultDeployment.properties`, write `@Value("${key}")` so the file is the
+single place its default is set.
 
 Some properties are used in JSPs - for example, some UI features may
 only be accessible for particular deployments. These properties are

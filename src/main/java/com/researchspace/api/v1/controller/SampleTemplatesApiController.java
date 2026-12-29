@@ -219,14 +219,14 @@ public class SampleTemplatesApiController extends BaseApiInventoryController
     IconEntity iet = iconImageManager.saveIconEntity(ice, false);
     template.setIconId(iet.getId());
     template = sampleApiMgr.saveIconId(template, iet.getId());
-    ApiSampleInfo result = convertToApiSampleTemplateInfo(user, template);
+    ApiSampleInfo result = convertToApiSampleTemplateInfo(template);
     buildAndAddInventoryRecordLinks(result);
     return result;
   }
 
   // Intentionally returns the ApiSampleInfo shape (not ApiSampleTemplateInfo): this endpoint's
   // JSON payload has always been the info shape, and changing the class changes the payload.
-  private ApiSampleInfo convertToApiSampleTemplateInfo(User user, SampleEntity newTemplate) {
+  private ApiSampleInfo convertToApiSampleTemplateInfo(SampleEntity newTemplate) {
     ApiSampleInfo rc = new ApiSampleInfo(newTemplate);
     return rc;
   }

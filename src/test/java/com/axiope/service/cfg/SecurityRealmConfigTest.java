@@ -100,6 +100,16 @@ public class SecurityRealmConfigTest {
         SecurityProdConfig.class,
         DeploymentPropertyConfig.class,
       })
+  @TestPropertySource(
+      properties = {
+        "login.passwordVerification.maxConcurrent=8",
+        "login.passwordVerification.maxQueued=32",
+        "login.passwordVerification.waitSeconds=5",
+        "password.anonymousEncode.maxConcurrent=4",
+        "deployment.sso.adminLogin.enabled=false",
+        "msoffice.wopi.enabled=false",
+        "collabora.wopi.enabled=false"
+      })
   @WithSpringContext
   public static class ProdSecurityTestBase {
     @Autowired RealmSecurityManager realmMgr;

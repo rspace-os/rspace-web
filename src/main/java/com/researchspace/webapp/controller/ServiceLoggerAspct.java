@@ -25,7 +25,7 @@ public class ServiceLoggerAspct {
 
   private static final Logger log = LoggerFactory.getLogger(ServiceLoggerAspct.class);
 
-  @Value("${slow.transaction.time:1000}")
+  @Value("${slow.transaction.time}")
   private Integer slowTransactionTimeThreshold;
 
   private final int maxPrintedArgLength = 100;

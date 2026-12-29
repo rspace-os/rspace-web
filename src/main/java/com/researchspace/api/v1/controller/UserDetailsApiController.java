@@ -36,7 +36,7 @@ import org.springframework.web.bind.annotation.RequestAttribute;
 @ApiController
 public class UserDetailsApiController extends BaseApiController implements UserDetailsApi {
 
-  @Value("${api.userDetails.alwaysReturnFullDetails:false}")
+  @Value("${api.userDetails.alwaysReturnFullDetails}")
   private boolean isAlwaysReturnFullDetailsEnabled;
 
   private @Autowired UserManager userMgr;

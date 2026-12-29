@@ -488,7 +488,7 @@
         "confirmDeleteFileSystem": "Delete File System ''{0}''?",
         "deleting": "Deleting...",
         "fileSystemDeleted": "File System deleted",
-        "fileSystemDeleteFailed": "The File System ''{0}'' couldn''t be deleted.<br><br>That could happen if users already created some File Stores for this File System.",
+        "fileSystemDeleteFailed": "The File System ''{0}'' can''t be deleted because users have created filestores on it. RSpace keeps a filestore after its owner removes it from the Gallery, so that links to its files keep working.<br><br>To stop users from adding filestores on it, logging in to it, or opening its files from documents, open its Details and set its Status to Disabled.",
         "fileSystemSaved": "File System saved",
         "gettingFileSystemsPageAction": "Getting File Systems page",
         "irodsHostLabel": "iRODS Host",

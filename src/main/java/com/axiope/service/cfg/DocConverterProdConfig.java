@@ -46,16 +46,16 @@ public class DocConverterProdConfig {
   // this is needed to resolve properties set in tests.
   @Autowired Environment env;
 
-  @Value("${aspose.app:}")
+  @Value("${aspose.app}")
   private String asposeApp;
 
-  @Value("${aspose.license:}")
+  @Value("${aspose.license}")
   private String asposeLicense;
 
-  @Value("${aspose.web.url:}")
+  @Value("${aspose.web.url}")
   private String asposeWebAppUrl;
 
-  @Value("${aspose.enabled:true}")
+  @Value("${aspose.enabled}")
   private boolean asposeEnabled;
 
   @Value("${aspose.use.dummy.converter:false}")
@@ -139,7 +139,7 @@ public class DocConverterProdConfig {
       if (!StringUtils.isBlank(asposeWebAppUrl)) {
         delegates.add(asposeWebAppService());
       } else {
-        if (!isPathSet(licensePath, asposeLicensePathProperty) || !isReadable(licensePath)) {
+        if (!isPathSet(licensePath) || !isReadable(licensePath)) {
           log.warn(
               "Aspose License path specified by property '{}' is not set",
               asposeLicensePathProperty);
@@ -148,7 +148,7 @@ public class DocConverterProdConfig {
         } else {
           // if we set a property to an external application, then we use it, else use embedded
           String pathToAspose = getAppPath();
-          if (!isPathSet(pathToAspose, asposeAppPathProperty) || !isExecutable(pathToAspose)) {
+          if (!isPathSet(pathToAspose) || !isExecutable(pathToAspose)) {
             warnNoConversions();
             delegates.add(nullService());
           } else {
@@ -197,7 +197,7 @@ public class DocConverterProdConfig {
     return DocumentConversionService.NULL_SERVICE; // null
   }
 
-  private boolean isPathSet(String filePath, String propertyName) {
+  private boolean isPathSet(String filePath) {
     if (StringUtils.isEmpty(filePath)) {
       log.warn("No application path found for property '{}'", asposeAppPathProperty);
       return false;

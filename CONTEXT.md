@@ -444,6 +444,12 @@ resolved during design. This file is a glossary only — no implementation detai
 
 ## Filestore links
 
+- **Filestore** — a user's named entry point into an Institutional File System,
+  reached from the Gallery. Removing a filestore from the Gallery only hides it:
+  RSpace keeps it so that Filestore links made through it still resolve. So once
+  any user has created a filestore on an Institutional File System, a sysadmin
+  can no longer delete that file system, only disable it.
+  _Avoid_: File Store, net file store
 - **Filestore link** — a reference from the text of an ELN document to a
   Filestore item, a file or a folder. A document may hold several, and one item
   may be linked from many documents. An Inventory item refers to a Filestore
@@ -468,6 +474,10 @@ resolved during design. This file is a glossary only — no implementation detai
   (the zone's iRODS HTTP API server). A sysadmin chooses it when adding the file
   system and it cannot be changed afterwards.
   _Avoid_: iRODS client (the client type covers both), WebSocket
+- **Partial file** — the copy Move to iRODS writes in the destination folder,
+  under a temporary name, while a move is in progress. It becomes the moved file
+  only once it is complete, and a failed move removes it.
+  _Avoid_: temp file, staging file, partial object
 - **Metadata sidecar** — the DataCite-style YAML record RSpace composes for the
   files of an S3 folder and can save next to them; the Gallery action that
   creates it is labelled "Generate Data Record". It names, by their Global ID

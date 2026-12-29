@@ -56,12 +56,11 @@ public class CommunityPostSignupVerification implements IPostUserSignup {
               created.getEmail(),
               RequestUtil.remoteAddr(req),
               TokenBasedVerificationType.VERIFIED_SIGNUP);
-      notifyUser(created, origPwd, req, upc);
+      notifyUser(created, req, upc);
     }
   }
 
-  private void notifyUser(
-      User newUser, String origPwd, HttpServletRequest req, TokenBasedVerification upc) {
+  private void notifyUser(User newUser, HttpServletRequest req, TokenBasedVerification upc) {
 
     Map<String, Object> model = new HashMap<>();
     model.put("userUsername", newUser.getUsername());
