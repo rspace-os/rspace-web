@@ -10,6 +10,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.FilenameUtils;
@@ -18,6 +19,7 @@ import org.apache.lucene.document.Document;
 import org.apache.lucene.document.Field;
 import org.apache.lucene.document.StringField;
 import org.apache.lucene.document.TextField;
+import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.IndexFormatTooNewException;
 import org.apache.lucene.index.IndexFormatTooOldException;
 import org.apache.lucene.index.IndexWriter;
@@ -48,6 +50,8 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
     ".pptx", ".docx", ".xlsx", ".csv"
   };
 
+  private static final AtomicLong RESETS = new AtomicLong();
+
   private IndexWriter writer;
   private FileFilter filter;
   private Directory dir;
@@ -55,6 +59,15 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
 
   public FileIndexer() {
     filter = new IndexFileFilter();
+  }
+
+  /**
+   * Counts destructive resets of an attachment index in this JVM (a writer opened on a folder with
+   * no index, a delete-all rebuild, or a wipe of an incompatible index), so open readers know to
+   * reopen rather than refresh.
+   */
+  public static long resetCount() {
+    return RESETS.get();
   }
 
   // called outside of constructor so that properties from external property
@@ -66,17 +79,22 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
     setIndexFolder();
     File folder = getIndexFolder();
     dir = FSDirectory.open(folder.toPath());
+    boolean hadIndex = DirectoryReader.indexExists(dir);
 
     if (deleteIndex) {
       writer = openWriter(folder, OpenMode.CREATE);
       writer.deleteAll();
       writer.commit();
+      RESETS.incrementAndGet();
     } else {
       // CREATE_OR_APPEND (not APPEND) so a missing/empty index folder is created on the
       // fly rather than throwing IndexNotFoundException. APPEND requires a pre-existing
       // committed index, which breaks on a clean environment (e.g. fresh CI runner) where
       // onInitialAppDeployment hasn't created one yet.
       writer = openWriter(folder, OpenMode.CREATE_OR_APPEND);
+      if (!hadIndex) {
+        RESETS.incrementAndGet();
+      }
     }
 
     initialised = true;
@@ -98,7 +116,9 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
       dir.close();
       FileUtils.cleanDirectory(folder);
       dir = FSDirectory.open(folder.toPath());
-      return new IndexWriter(dir, newWriterConfig(openMode));
+      IndexWriter recovered = new IndexWriter(dir, newWriterConfig(openMode));
+      RESETS.incrementAndGet();
+      return recovered;
     }
   }
 

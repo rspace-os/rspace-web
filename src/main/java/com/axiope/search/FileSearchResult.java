@@ -12,7 +12,6 @@ public class FileSearchResult {
 
   private String fileName;
   private int score;
-  private String explain;
 
   /** The relative path wrt the file store root. */
   private String rspaceRelativePath;
