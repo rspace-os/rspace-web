@@ -12,6 +12,7 @@ import com.researchspace.model.Community;
 import com.researchspace.model.Group;
 import com.researchspace.model.GroupType;
 import com.researchspace.model.User;
+import com.researchspace.model.field.LocalizedIllegalArgumentException;
 import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.preference.HierarchicalPermission;
@@ -107,6 +108,7 @@ public class SystemPropertyManagerImpl extends GenericManagerImpl<SystemProperty
   @CachePut(key = "#spv.property.name + (#spv.community != null ? #spv.community.id : '')")
   @CacheEvict(allEntries = true, value = INTEGRATION_INFO)
   public SystemPropertyValue save(SystemPropertyValue spv, User subject) {
+    assertNotLanguageSettings(spv.getProperty() == null ? null : spv.getProperty().getName());
     assertMayChange(spv, subject);
     handlePropertyChanges(spv, subject);
     // Re-fetch the SystemProperty to ensure it is managed within the current session.
@@ -137,8 +139,19 @@ public class SystemPropertyManagerImpl extends GenericManagerImpl<SystemProperty
     }
   }
 
+  /**
+   * The language settings are read from memory by {@code LanguageSettingsHolder}, which a generic
+   * save would leave stale, so they are written only through their own settings.
+   */
+  private void assertNotLanguageSettings(String propertyName) {
+    if (SystemPropertyName.UI_LANGUAGES.getPropertyName().equalsIgnoreCase(propertyName)) {
+      throw new LocalizedIllegalArgumentException("system.settings.errors.languagesReadOnly");
+    }
+  }
+
   private SystemPropertyValue doSave(
       String propertyUniqueName, String newValue, SystemPropertyValue spv, User subject) {
+    assertNotLanguageSettings(propertyUniqueName);
     assertMayChange(spv, subject);
     if (spv == null) {
       log.warn("No value set for {}, creating new system property value.", propertyUniqueName);

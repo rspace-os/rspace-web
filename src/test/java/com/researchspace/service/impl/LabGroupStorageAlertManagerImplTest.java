@@ -487,7 +487,7 @@ class LabGroupStorageAlertManagerImplTest {
     boolean anyEnabled = Arrays.stream(users).anyMatch(User::isEnabled);
     if (anyEnabled) {
       when(userDao.getUserByUsername(Constants.SYSADMIN_UNAME)).thenReturn(sysadmin1);
-      when(userLocaleService.getLocale()).thenReturn(Locale.forLanguageTag("en-US"));
+      when(userLocaleService.getDefaultLocale()).thenReturn(Locale.forLanguageTag("en-US"));
     }
   }
 

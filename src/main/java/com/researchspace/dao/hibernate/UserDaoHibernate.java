@@ -143,6 +143,18 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
   }
 
   @Override
+  public Optional<UserPreference> getPreferenceForUsername(String username, Preference preference) {
+    return getSession()
+        .createQuery(
+            "from UserPreference up where up.user.username = :username"
+                + " and up.preference = :preference",
+            UserPreference.class)
+        .setParameter("username", username)
+        .setParameter("preference", preference)
+        .uniqueResultOptional();
+  }
+
+  @Override
   public String usernameLockKey(String name) {
     String trimmed = StringUtils.trimToEmpty(name);
     if (trimmed.isEmpty()) {

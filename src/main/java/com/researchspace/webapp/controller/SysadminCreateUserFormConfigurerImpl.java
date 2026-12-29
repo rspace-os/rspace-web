@@ -3,10 +3,10 @@ package com.researchspace.webapp.controller;
 import com.researchspace.model.User;
 import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.UserLocaleService;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.i18n.LocaleContextHolder;
 
 public class SysadminCreateUserFormConfigurerImpl implements SysadminCreateUserFormConfigurer {
 
@@ -15,7 +15,6 @@ public class SysadminCreateUserFormConfigurerImpl implements SysadminCreateUserF
 
   private IPropertyHolder properties;
   private @Autowired MessageSourceUtils messages;
-  private @Autowired UserLocaleService userLocaleService;
 
   public SysadminCreateUserFormConfigurerImpl(@Autowired IPropertyHolder propertyHolder) {
     this.properties = propertyHolder;
@@ -57,10 +56,10 @@ public class SysadminCreateUserFormConfigurerImpl implements SysadminCreateUserF
   public String getUsernamePatternTitle() {
     if (isStrictUsername()) {
       return messages.getMessageForLocale(
-          "system.createAccountForm.userName.strictTitle", userLocaleService.getLocale());
+          "system.createAccountForm.userName.strictTitle", LocaleContextHolder.getLocale());
     } else {
       return messages.getMessageForLocale(
-          "system.createAccountForm.userName.relaxedTitle", userLocaleService.getLocale());
+          "system.createAccountForm.userName.relaxedTitle", LocaleContextHolder.getLocale());
     }
   }
 

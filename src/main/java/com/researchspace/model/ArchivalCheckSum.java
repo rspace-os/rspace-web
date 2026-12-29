@@ -1,5 +1,6 @@
 package com.researchspace.model;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
@@ -42,6 +43,7 @@ public class ArchivalCheckSum implements Serializable {
   private String zipContentCheckSum;
   private User exporter;
   private boolean downloadTimeExpired;
+  private String language;
 
   /**
    * If true, the archive file will have been deleted.
@@ -135,5 +137,18 @@ public class ArchivalCheckSum implements Serializable {
 
   public void setZipContentCheckSum(String zipContentCheckSum) {
     this.zipContentCheckSum = zipContentCheckSum;
+  }
+
+  /**
+   * The BCP 47 tag of the language the archive's generated text is in; null for archives made
+   * before it was recorded.
+   */
+  @Column(length = 35)
+  public String getLanguage() {
+    return language;
+  }
+
+  public void setLanguage(String language) {
+    this.language = language;
   }
 }

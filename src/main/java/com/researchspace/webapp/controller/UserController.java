@@ -50,7 +50,8 @@ public class UserController extends BaseController {
     velocityModel.put("link", link);
     velocityModel.put("fullName", user.getFullName());
     EmailContent content =
-        contentGenerator.render(
+        contentGenerator.renderFor(
+            user,
             "email.account.genericAccountActivation.subject",
             "genericAccountActivation.vm",
             velocityModel);
@@ -73,8 +74,8 @@ public class UserController extends BaseController {
 
     rc.put("fullName", user.getFullName());
     EmailContent content =
-        contentGenerator.render(
-            "email.account.genericAccountDenial.subject", "genericAccountDenial.vm", rc);
+        contentGenerator.renderFor(
+            user, "email.account.genericAccountDenial.subject", "genericAccountDenial.vm", rc);
     emailer.sendEmail(content, List.of(user.getEmail()), null);
     return "accountDenied";
   }

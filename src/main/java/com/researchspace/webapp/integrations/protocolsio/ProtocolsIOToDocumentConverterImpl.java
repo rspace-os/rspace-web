@@ -88,7 +88,7 @@ public class ProtocolsIOToDocumentConverterImpl extends AbstractExternalDocImpor
   @Override
   public StructuredDocument generateFromProtocol(
       Protocol toImport, User subject, Long parentFolderId) {
-    String html = generateHtml(toImport);
+    String html = generateHtml(toImport, userLocaleService.getLocaleFor(subject));
 
     return saveDocument(toImport, html, subject, parentFolderId);
   }
@@ -265,10 +265,10 @@ public class ProtocolsIOToDocumentConverterImpl extends AbstractExternalDocImpor
     log.info("Downloaded file of size {} bytes", tempFile.length());
   }
 
-  String generateHtml(Protocol toImport) {
+  String generateHtml(Protocol toImport, Locale locale) {
     Map<String, Object> velocityModel = new HashMap<>();
     velocityModel.put("protocol", toImport);
-    velocityModel.put("msg", new LocaleBoundMessages(messages, userLocaleService.getLocale()));
+    velocityModel.put("msg", new LocaleBoundMessages(messages, locale));
 
     return VelocityEngineUtils.mergeTemplateIntoString(
         velocity, "protocols_io.vm", "UTF-8", velocityModel);

@@ -228,7 +228,18 @@ public enum Preference {
       "",
       SettingsType.TEXT,
       PreferenceCategory.UI,
-      "userProfile.preferences.bookingDisplayPreferences");
+      "userProfile.preferences.bookingDisplayPreferences"),
+
+  /**
+   * The user's UI language as a BCP 47 tag, or empty for Automatic. A tag that is no longer enabled
+   * is ignored but kept, so enabling it again restores the choice.
+   */
+  UI_LANGUAGE(
+      "",
+      SettingsType.STRING,
+      PreferenceCategory.UI,
+      "userProfile.preferences.uiLanguage",
+      new LanguageTagPreferenceValidator());
 
   private String defaultValue;
   private SettingsType prefType;

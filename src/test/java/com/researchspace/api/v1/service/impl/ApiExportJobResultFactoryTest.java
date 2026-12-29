@@ -10,6 +10,7 @@ import com.researchspace.model.ArchivalCheckSum;
 import com.researchspace.model.User;
 import com.researchspace.service.archive.ExportImport;
 import com.researchspace.testutils.TestFactory;
+import java.util.Locale;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -37,7 +38,8 @@ class ApiExportJobResultFactoryTest {
   void setUp() {
     user = TestFactory.createAnyUser("any");
     params =
-        ExportJobParamFactory.createJobParams(new ExportApiConfig("html", "user"), user, "abcde");
+        ExportJobParamFactory.createJobParams(
+            new ExportApiConfig("html", "user"), user, "abcde", Locale.US);
     exe = MetaDataInstanceFactory.createJobExecution("exportJob", 1L, jobId, params);
   }
 

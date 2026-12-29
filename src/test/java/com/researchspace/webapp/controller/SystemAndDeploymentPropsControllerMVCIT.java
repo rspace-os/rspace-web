@@ -4,6 +4,7 @@ import static com.researchspace.service.SystemPropertyName.IGSN_DATACITE_PASSWOR
 import static com.researchspace.service.SystemPropertyName.IGSN_DATACITE_USERNAME;
 import static com.researchspace.service.SystemPropertyName.PIDINST_B2INST_TOKEN;
 import static com.researchspace.service.SystemPropertyName.PIDINST_DATACITE_PASSWORD;
+import static com.researchspace.service.SystemPropertyName.UI_LANGUAGES;
 import static com.researchspace.testutils.RSpaceTestUtils.logout;
 import static org.apache.commons.lang3.StringUtils.isEmpty;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -38,7 +39,8 @@ public class SystemAndDeploymentPropsControllerMVCIT extends MVCTestBase {
           IGSN_DATACITE_USERNAME.getPropertyName(), // free text, so default-deny too
           IGSN_DATACITE_PASSWORD.getPropertyName(),
           PIDINST_DATACITE_PASSWORD.getPropertyName(),
-          PIDINST_B2INST_TOKEN.getPropertyName());
+          PIDINST_B2INST_TOKEN.getPropertyName(),
+          UI_LANGUAGES.getPropertyName()); // TEXT; read only through LanguageSettingsHolder
 
   @Value("${box.client.id}")
   private String boxClientId;

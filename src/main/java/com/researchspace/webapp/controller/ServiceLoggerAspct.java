@@ -39,8 +39,12 @@ public class ServiceLoggerAspct {
     this.licenseService = licenseService;
   }
 
-  // public methods in service API
-  @Pointcut("execution(public * com.researchspace.service.*.*(..))")
+  // Public methods in service API. The message source stays unproxied: as a parent of another
+  // context's message source, a proxy answers an unknown code with the code itself, so validation
+  // errors would show their first code instead of their text.
+  @Pointcut(
+      "execution(public * com.researchspace.service.*.*(..))"
+          + " && !execution(* com.researchspace.service.MessageCatalogs+.*(..))")
   private void serviceRequest() {}
 
   // public DAO methods

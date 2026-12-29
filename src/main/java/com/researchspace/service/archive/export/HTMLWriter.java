@@ -10,7 +10,6 @@ import com.researchspace.export.stoichiometry.StoichiometryHtmlGenerator;
 import com.researchspace.model.record.Record;
 import com.researchspace.service.LocaleBoundMessages;
 import com.researchspace.service.MessageSourceUtils;
-import com.researchspace.service.UserLocaleService;
 import com.researchspace.service.impl.LocaleAwareDateTool;
 import java.io.File;
 import java.io.IOException;
@@ -18,6 +17,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.apache.commons.io.FileUtils;
 import org.apache.velocity.app.VelocityEngine;
@@ -34,15 +34,14 @@ public class HTMLWriter implements ExportObjectWriter {
   @Autowired private StoichiometryHtmlGenerator stoichiometryHtmlGenerator;
   @Autowired private ExternalWorkflowHtmlGenerator externalWorkflowHtmlGenerator;
   @Autowired private MessageSourceUtils messages;
-  @Autowired private UserLocaleService userLocaleService;
 
   @Override
-  public void writeExportObject(File outputFile, ExportedRecord exported) {
+  public void writeExportObject(File outputFile, ExportedRecord exported, Locale locale) {
     String msg = null;
     if (exported.getArchivedRecord() != null) {
-      msg = createDocumentHTML(exported);
+      msg = createDocumentHTML(exported, locale);
     } else if (exported.getArchivedMedia() != null) {
-      msg = createMediaHTML(exported);
+      msg = createMediaHTML(exported, locale);
     }
     if (msg == null) {
       throw new IllegalStateException();
@@ -58,7 +57,7 @@ public class HTMLWriter implements ExportObjectWriter {
     }
   }
 
-  private String createMediaHTML(ExportedRecord exported) {
+  private String createMediaHTML(ExportedRecord exported, Locale locale) {
     ArchivalGalleryMetadata mediadata = exported.getArchivedMedia();
     Map<String, Object> velocityModel = new HashMap<String, Object>();
     velocityModel.put("document", mediadata);
@@ -67,8 +66,8 @@ public class HTMLWriter implements ExportObjectWriter {
       velocityModel.put("isImage", true);
     }
 
-    velocityModel.put("date", new LocaleAwareDateTool(userLocaleService.getLocale()));
-    velocityModel.put("msg", new LocaleBoundMessages(messages, userLocaleService.getLocale()));
+    velocityModel.put("date", new LocaleAwareDateTool(locale));
+    velocityModel.put("msg", new LocaleBoundMessages(messages, locale));
     addParentLink(velocityModel, exported.getExportedRecord());
     addTiffLinks(exported, velocityModel);
     String msg =
@@ -77,11 +76,11 @@ public class HTMLWriter implements ExportObjectWriter {
     return msg;
   }
 
-  private String createDocumentHTML(ExportedRecord exported) {
+  private String createDocumentHTML(ExportedRecord exported, Locale locale) {
     Map<String, Object> velocityModel = new HashMap<String, Object>();
     velocityModel.put("document", exported.getArchivedRecord());
-    velocityModel.put("date", new LocaleAwareDateTool(userLocaleService.getLocale()));
-    velocityModel.put("msg", new LocaleBoundMessages(messages, userLocaleService.getLocale()));
+    velocityModel.put("date", new LocaleAwareDateTool(locale));
+    velocityModel.put("msg", new LocaleBoundMessages(messages, locale));
     // get all nfsFiles in the document from all fields, to add as footer: RSPAC-1354
     List<ArchivalNfsFile> nfsFiles = new ArrayList<>();
     if (exported.getArchivedRecord() != null) {
@@ -89,6 +88,7 @@ public class HTMLWriter implements ExportObjectWriter {
     }
     velocityModel.put("nfsFiles", nfsFiles);
     velocityModel.put("externalWorkflowHtmlGenerator", externalWorkflowHtmlGenerator);
+    velocityModel.put("locale", locale);
 
     Record exportedRcd = exported.getExportedRecord();
     addParentLink(velocityModel, exportedRcd);
@@ -102,7 +102,7 @@ public class HTMLWriter implements ExportObjectWriter {
     if (htmlExtracted.contains("data-stoichiometry-table")) {
       htmlExtracted =
           stoichiometryHtmlGenerator.addStoichiometryLinks(
-              htmlExtracted, exported.getExportedRecord().getOwner());
+              htmlExtracted, exported.getExportedRecord().getOwner(), locale);
     }
     return htmlExtracted;
   }

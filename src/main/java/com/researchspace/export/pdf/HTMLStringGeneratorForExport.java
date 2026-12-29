@@ -32,6 +32,7 @@ import com.researchspace.service.EcatCommentManager;
 import com.researchspace.service.ExternalWorkFlowDataManager;
 import com.researchspace.service.NfsManager;
 import com.researchspace.service.UserExternalIdResolver;
+import com.researchspace.service.UserLocaleService;
 import com.researchspace.service.archive.export.ImageFieldExporter;
 import com.researchspace.session.SessionTimeZoneUtils;
 import java.text.SimpleDateFormat;
@@ -40,6 +41,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
@@ -96,6 +98,7 @@ public class HTMLStringGeneratorForExport implements HTMLStringGenerator {
   private @Autowired UserExternalIdResolver extIdResolver;
   private @Autowired ExternalWorkFlowDataManager externalWorkFlowDataManager;
   private @Autowired ExternalWorkflowHtmlGenerator externalWorkflowHtmlGenerator;
+  private @Autowired UserLocaleService userLocaleService;
 
   void setUrlPrefix(String urlPrefix) {
     this.urlPrefix = urlPrefix;
@@ -145,12 +148,13 @@ public class HTMLStringGeneratorForExport implements HTMLStringGenerator {
           externalWorkFlowDataManager.findAllExternalWorkFlowDataForFieldsAndServiceType(
               ExternalService.GALAXY, fieldIds);
     }
+    Locale locale = allExternalWorkFlowDataForDoc.isEmpty() ? null : exportLocale(exportConfig);
     for (Field field : flds) {
       try {
         String fieldName = escapeHtml4(field.getName());
         sbf.append("<h3>" + fieldName + "</h3>");
         if (exportConfig.isIncludeExternalWorkflowData()) {
-          appendExternalWorkflowData(sbf, field, allExternalWorkFlowDataForDoc);
+          appendExternalWorkflowData(sbf, field, allExternalWorkFlowDataForDoc, locale);
         }
         String fieldContent =
             !(field instanceof ChoiceField)
@@ -261,7 +265,10 @@ public class HTMLStringGeneratorForExport implements HTMLStringGenerator {
   }
 
   private void appendExternalWorkflowData(
-      StringBuffer sbf, Field field, Set<ExternalWorkFlowData> externalWorkFlowData) {
+      StringBuffer sbf,
+      Field field,
+      Set<ExternalWorkFlowData> externalWorkFlowData,
+      Locale locale) {
     if (field.getId() == null) {
       return;
     }
@@ -271,7 +278,14 @@ public class HTMLStringGeneratorForExport implements HTMLStringGenerator {
             .collect(java.util.stream.Collectors.toSet());
     sbf.append(
         externalWorkflowHtmlGenerator.getHtmlForExternalWorkflowData(
-            externalWorkFlowDataMatchingField));
+            externalWorkFlowDataMatchingField, locale));
+  }
+
+  /** The exporter's language for a file export; the default language otherwise. */
+  private Locale exportLocale(StructuredDocumentHTMLViewConfig exportConfig) {
+    return exportConfig instanceof ExportToFileConfig fileConfig
+        ? userLocaleService.getLocaleFor(fileConfig.getExporter())
+        : userLocaleService.getDefaultLocale();
   }
 
   private void replaceIframesWithEmbedCodeLink(Document doc) {

@@ -2,6 +2,7 @@ package com.axiope.service.cfg;
 
 import java.io.IOException;
 import java.net.URI;
+import java.util.Objects;
 import javax.cache.Caching;
 import javax.cache.spi.CachingProvider;
 import org.slf4j.Logger;
@@ -11,10 +12,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.cache.interceptor.CacheResolver;
-import org.springframework.cache.interceptor.SimpleCacheResolver;
 import org.springframework.cache.jcache.JCacheCacheManager;
 import org.springframework.cache.support.NoOpCacheManager;
-import org.springframework.cache.transaction.TransactionAwareCacheManagerProxy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.ClassPathResource;
@@ -59,9 +58,21 @@ public class CacheConfig {
     }
   }
 
+  /**
+   * For {@code @Cacheable} reads of user preferences and integration info: a read fills its entry
+   * only after its transaction commits, and only if the entry is still empty (see {@link
+   * FillAfterCommitCache}).
+   */
   @Bean
   public CacheResolver userPreferenceCacheResolver(CacheManager cacheManager) {
-    return new SimpleCacheResolver(new TransactionAwareCacheManagerProxy(cacheManager));
+    return context ->
+        context.getOperation().getCacheNames().stream()
+            .map(
+                name ->
+                    new FillAfterCommitCache(
+                        Objects.requireNonNull(
+                            cacheManager.getCache(name), () -> "No cache named " + name)))
+            .toList();
   }
 
   @Bean
