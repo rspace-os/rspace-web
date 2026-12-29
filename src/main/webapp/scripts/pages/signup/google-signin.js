@@ -1,11 +1,17 @@
 function onSignUp(googleUser) {
+	var terms = document.getElementById("termsAccepted");
+	if (terms && !terms.checked) {
+		terms.reportValidity();
+		return;
+	}
 	var id_token = googleUser.credential;
 	var device_tz = $('#timezone_field').val();
 	RS.blockPage(RS.msg("legacyjs.googleSignin.registeringAccount"));
 	$.post("/externalAuth/ajax/signup",
 		{
 			idTokenString : id_token,
-			timezone:device_tz
+			timezone:device_tz,
+			termsAccepted: !!terms && terms.checked
 		}, function(xhr) {
 			if (xhr.data != null) {
 				console.log(xhr);
