@@ -1959,6 +1959,9 @@ export default interface Resources {
       },
       "heading": "Linked Documents",
       "loadFailed": "Error loading linked documents.",
+      "loadFailedStatus": "Linked documents could not be loaded",
+      "loadedStatus": "{count, plural, =0 {No linked documents found} one {# linked document found} other {# linked documents found}}",
+      "loading": "Loading linked documents",
       "noRows": "No Linked Documents",
       "privateDocs": "{count, plural, one {# private doc belonging to {ownerFullName}} other {# private docs belonging to {ownerFullName}}}",
       "unknownOwner": "an unknown user"
@@ -2112,6 +2115,9 @@ export default interface Resources {
     },
     "referencingInventoryItems": {
       "loadFailed": "Error loading related inventory items.",
+      "loadFailedStatus": "Related inventory items could not be loaded",
+      "loadedStatus": "{count, plural, =0 {No related inventory items found} one {# related inventory item found} other {# related inventory items found}}",
+      "loading": "Loading related inventory items",
       "noRows": "No related inventory items",
       "privateItems": "{count, plural, one {# private item belonging to {ownerFullName}} other {# private items belonging to {ownerFullName}}}"
     },
