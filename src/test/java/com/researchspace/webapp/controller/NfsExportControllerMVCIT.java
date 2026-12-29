@@ -21,6 +21,7 @@ import com.researchspace.netfiles.NfsTarget;
 import com.researchspace.service.impl.NfsExportManagerImpl;
 import java.util.Collections;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -28,6 +29,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 public class NfsExportControllerMVCIT extends MVCTestBase {
 
@@ -35,9 +37,16 @@ public class NfsExportControllerMVCIT extends MVCTestBase {
 
   @Autowired private com.researchspace.service.MessageSourceUtils messageSource;
 
+  @Autowired private NfsController nfsController;
+
   @BeforeEach
   public void setup() throws Exception {
     super.setUp();
+  }
+
+  @AfterEach
+  public void restoreNfsController() {
+    controller.setNfsController(nfsController);
   }
 
   @Test
@@ -155,5 +164,69 @@ public class NfsExportControllerMVCIT extends MVCTestBase {
         .hasSameSizeAs(fullPlan.getCheckedNfsLinks());
     assertThat(fullPlanRegenerated.getFoundFileSystems().get(0).getCheckedNfsLinks())
         .hasSameSizeAs(fullPlan.getFoundFileSystems().get(0).getCheckedNfsLinks());
+  }
+
+  @Test
+  @SuppressWarnings("unchecked")
+  public void fullPlanForEvictedQuickPlanIsGoneUntilNewQuickPlanIsCreated() throws Exception {
+    User u = createAndSaveUser(getRandomAlphabeticString("nfsTest"));
+    initUser(u);
+    logoutAndLoginAs(u);
+    StructuredDocument doc = createBasicDocumentInRootFolderWithText(u, "any text");
+    addNfsFileStoreAndLink(doc.getFields().get(0), u, "/test.txt");
+    String requestContent =
+        new ObjectMapper().writeValueAsString(createExportArchiveConfigForUser(u.getUsername()));
+
+    NfsController mockNfsController = Mockito.mock(NfsController.class);
+    Mockito.when(mockNfsController.retrieveNfsClientsMapFromSession(any()))
+        .thenReturn(Collections.emptyMap());
+    controller.setNfsController(mockNfsController);
+
+    MockHttpSession mockSession = new MockHttpSession();
+    NfsExportPlan evictedPlan = createQuickPlan(u, mockSession, requestContent);
+    Map<String, NfsExportPlan> sessionPlans =
+        (Map<String, NfsExportPlan>)
+            mockSession.getAttribute(NfsExportController.SESSION_NFS_EXPORT_PLANS);
+    for (int i = 0; i < NfsExportController.NfsExportPlans.MAX_PLANS_PER_SESSION; i++) {
+      sessionPlans.put("newer" + i, new NfsExportPlan());
+    }
+
+    mockMvc
+        .perform(fullPlanRequest(u, mockSession, requestContent, evictedPlan.getPlanId()))
+        .andExpect(status().isGone());
+
+    NfsExportPlan freshPlan = createQuickPlan(u, mockSession, requestContent);
+    MvcResult fullPlanResult =
+        mockMvc
+            .perform(fullPlanRequest(u, mockSession, requestContent, freshPlan.getPlanId()))
+            .andExpect(status().isOk())
+            .andReturn();
+    NfsExportPlan fullPlan = getFromJsonResponseBody(fullPlanResult, NfsExportPlan.class);
+    assertEquals(freshPlan.getPlanId(), fullPlan.getPlanId());
+    assertThat(fullPlan.getFoundNfsLinks()).hasSize(1);
+  }
+
+  private NfsExportPlan createQuickPlan(User u, MockHttpSession mockSession, String requestContent)
+      throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(
+                post("/nfsExport/ajax/createQuickExportPlan")
+                    .principal(new MockPrincipal(u.getUsername()))
+                    .session(mockSession)
+                    .content(requestContent)
+                    .contentType(MediaType.APPLICATION_JSON_UTF8))
+            .andExpect(status().isOk())
+            .andReturn();
+    return getFromJsonResponseBody(result, NfsExportPlan.class);
+  }
+
+  private MockHttpServletRequestBuilder fullPlanRequest(
+      User u, MockHttpSession mockSession, String requestContent, String planId) {
+    return post("/nfsExport/ajax/createFullExportPlan?planId=" + planId)
+        .principal(new MockPrincipal(u.getUsername()))
+        .session(mockSession)
+        .content(requestContent)
+        .contentType(MediaType.APPLICATION_JSON_UTF8);
   }
 }

@@ -1,10 +1,12 @@
+import Alert from "@mui/material/Alert";
+import Button from "@mui/material/Button";
 import Card from "@mui/material/Card";
 import Stack from "@mui/material/Stack";
 import { observable, runInAction } from "mobx";
 import type React from "react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import axios from "@/common/axios";
+import axios, { isAxiosError } from "@/common/axios";
 import { useConfirm } from "../components/ConfirmProvider";
 import LoadingFade from "../components/LoadingFade";
 import { formatFileSize } from "../util/files";
@@ -104,6 +106,8 @@ export default function ExportFileStore({
   const [scanResultsOmittedCount, setScanResultsOmittedCount] = useState(0);
   const [scanResultsAvailableCount, setScanResultsAvailableCount] = useState(0);
   const [scanResultsTotalFileSize, setScanResultsTotalFileSize] = useState(0);
+  // set when a scan finds its plan evicted: "refreshed" once a new plan with links arrives, "refreshFailed" if fetching it failed
+  const [planExpired, setPlanExpired] = useState<"refreshed" | "refreshFailed" | null>(null);
 
   const [validationData] = useState(
     observable({
@@ -166,7 +170,8 @@ export default function ExportFileStore({
     });
   }, [confirm, t, validationData, validator]);
 
-  const fileStoreCheck = async () => {
+  /** Resolves to the number of links found, or null if the check failed. */
+  const fileStoreCheck = async (): Promise<number | null> => {
     const url = "/nfsExport/ajax/createQuickExportPlan";
     setLoadingQuickPlan(true);
 
@@ -188,8 +193,10 @@ export default function ExportFileStore({
       });
 
       setPlanId(response.data.planId);
+      return newTotalFilesFound;
     } catch (error) {
       console.log(error);
+      return null;
     } finally {
       setLoadingQuickPlan(false);
     }
@@ -246,10 +253,21 @@ export default function ExportFileStore({
     });
   };
 
-  const fileStoreScan = async () => {
+  const refreshExpiredPlan = async () => {
+    const linksFound = await fileStoreCheck();
+    if (linksFound === null) setPlanExpired("refreshFailed");
+    else setPlanExpired(linksFound > 0 ? "refreshed" : null);
+  };
+
+  const fileStoreScan = async (): Promise<boolean> => {
     const url = `/nfsExport/ajax/createFullExportPlan?planId=${planId}`;
     setLoadingFullPlan(true);
     setCheckedFileSystems([]);
+    setScanResultsPresent(false);
+    runInAction(() => {
+      validationData.scanResultsPresent = false;
+      validationData.scanResultsTotalFileSize = 0;
+    });
     try {
       const response = await axios.post<FullExportPlan>(url, {
         exportConfig,
@@ -259,13 +277,20 @@ export default function ExportFileStore({
       calculateFullScanSummary(response.data);
       setCheckedFileSystems(response.data.foundFileSystems);
       setScanResultsPresent(true);
+      setPlanExpired(null);
       runInAction(() => {
         validationData.scanResultsPresent = true;
         validationData.maxArchiveSizeBytes = response.data.maxArchiveSizeMBProp * 1024 * 1024;
         validationData.currentlyAllowedArchiveSizeBytes = response.data.currentlyAllowedArchiveSizeMB * 1024 * 1024;
       });
+      return true;
     } catch (error) {
       console.error(error);
+      // the server only keeps a session's most recent plans, so fetch a new one to scan
+      if (isAxiosError(error) && error.response?.status === 410) {
+        await refreshExpiredPlan();
+      }
+      return false;
     } finally {
       setLoadingFullPlan(false);
     }
@@ -277,6 +302,19 @@ export default function ExportFileStore({
 
   return (
     <Stack spacing={1}>
+      {planExpired === "refreshed" && <Alert severity="warning">{t("export.fileStore.scan.planExpired")}</Alert>}
+      {planExpired === "refreshFailed" && !loadingQuickPlan && (
+        <Alert
+          severity="error"
+          action={
+            <Button color="inherit" size="small" onClick={() => void refreshExpiredPlan()}>
+              {t("export.fileStore.scan.retryCheckButton")}
+            </Button>
+          }
+        >
+          {t("export.fileStore.scan.planExpiredCheckFailed")}
+        </Alert>
+      )}
       {/* whilst loading, showing loading animation */}
       {loadingQuickPlan && (
         <Card sx={{ p: 1 }}>
@@ -319,7 +357,7 @@ export default function ExportFileStore({
             scanResultsAvailableCount={scanResultsAvailableCount}
             scanResultsTotalFileSize={scanResultsTotalFileSize}
             scanResultsOmittedCount={scanResultsOmittedCount}
-            fileStoreScan={() => void fileStoreScan()}
+            fileStoreScan={fileStoreScan}
             loadingScanResults={loadingFullPlan}
             checkedFileSystems={checkedFileSystems}
           />
