@@ -72,12 +72,6 @@ test.describe(`Inventory permissions: edit and transfer rights`, { tag: [tags.IN
     clientSysadmin,
     apiContext,
   }) => {
-    test.fixme(
-      true,
-      "Sample edits typed straight after clicking Edit are lost when the record reload lands: RSDEV-1615",
-    );
-    test.slow();
-
     const { bob, charlie } = await test.step("Given Bob owns a Sample shared with groupmate Charlie", () =>
       createSampleSharedWithGroupmate(clientSysadmin, apiContext));
     const newName = alphaNumericUnique("e2ePermRenamed");
