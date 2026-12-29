@@ -3,9 +3,11 @@ import userEvent from "@testing-library/user-event";
 import MockAdapter from "axios-mock-adapter";
 import { describe, expect, test } from "vitest";
 import axios from "@/common/axios";
-import { mkValidator } from "../../util/Validator";
-import ExportFileStore from "../ExportFileStore";
+import ConfirmProvider from "@/components/ConfirmProvider";
+import ExportFileStore, { useFileStoreExportConfirmation } from "../ExportFileStore";
+import type { ExportForm } from "../exportForm";
 import CREATE_QUICK_EXPORT_PLAN from "./createQuickExportPlan.json";
+import WithExportForm from "./WithExportForm";
 
 const mockAxios = new MockAdapter(axios);
 describe("ExportFileStore", () => {
@@ -17,28 +19,24 @@ describe("ExportFileStore", () => {
     await act(
       () =>
         void render(
-          <ExportFileStore
-            nfsConfig={{
-              maxFileSizeInMB: 1,
-              excludedFileExtensions: "",
-              includeNfsFiles: false,
+          <WithExportForm
+            values={{
+              nfsConfig: {
+                maxFileSizeInMB: 1,
+                excludedFileExtensions: "",
+                includeNfsFiles: false,
+              },
+              exportSelection: {
+                type: "selection",
+                exportTypes: [],
+                exportNames: [],
+                exportIds: [],
+              },
+              exportDetails: { maxLinkLevel: 1, archiveType: "html", description: "", allVersions: false },
             }}
-            exportSelection={{
-              type: "selection",
-              exportTypes: [],
-              exportNames: [],
-              exportIds: [],
-            }}
-            exportConfig={{
-              archiveType: "pdf",
-              repository: false,
-              fileStores: true,
-              allVersions: false,
-              repoData: [],
-            }}
-            updateFilters={() => {}}
-            validator={mkValidator()}
-          />,
+          >
+            {(form) => <ExportFileStore form={form} />}
+          </WithExportForm>,
         ),
     );
     expect(screen.getByText("workspace:export.fileStore.noLinks.message")).toBeVisible();
@@ -52,28 +50,24 @@ describe("ExportFileStore", () => {
     await act(
       () =>
         void render(
-          <ExportFileStore
-            nfsConfig={{
-              maxFileSizeInMB: 1,
-              excludedFileExtensions: "",
-              includeNfsFiles: false,
+          <WithExportForm
+            values={{
+              nfsConfig: {
+                maxFileSizeInMB: 1,
+                excludedFileExtensions: "",
+                includeNfsFiles: false,
+              },
+              exportSelection: {
+                type: "selection",
+                exportTypes: [],
+                exportNames: [],
+                exportIds: [],
+              },
+              exportDetails: { maxLinkLevel: 1, archiveType: "html", description: "", allVersions: false },
             }}
-            exportSelection={{
-              type: "selection",
-              exportTypes: [],
-              exportNames: [],
-              exportIds: [],
-            }}
-            exportConfig={{
-              archiveType: "pdf",
-              repository: false,
-              fileStores: true,
-              allVersions: false,
-              repoData: [],
-            }}
-            updateFilters={() => {}}
-            validator={mkValidator()}
-          />,
+          >
+            {(form) => <ExportFileStore form={form} />}
+          </WithExportForm>,
         ),
     );
     void (await waitFor(async () => {
@@ -103,28 +97,24 @@ describe("ExportFileStore", () => {
     await act(
       () =>
         void render(
-          <ExportFileStore
-            nfsConfig={{
-              maxFileSizeInMB: 1,
-              excludedFileExtensions: "",
-              includeNfsFiles: false,
+          <WithExportForm
+            values={{
+              nfsConfig: {
+                maxFileSizeInMB: 1,
+                excludedFileExtensions: "",
+                includeNfsFiles: false,
+              },
+              exportSelection: {
+                type: "selection",
+                exportTypes: [],
+                exportNames: [],
+                exportIds: [],
+              },
+              exportDetails: { maxLinkLevel: 1, archiveType: "html", description: "", allVersions: false },
             }}
-            exportSelection={{
-              type: "selection",
-              exportTypes: [],
-              exportNames: [],
-              exportIds: [],
-            }}
-            exportConfig={{
-              archiveType: "pdf",
-              repository: false,
-              fileStores: true,
-              allVersions: false,
-              repoData: [],
-            }}
-            updateFilters={() => {}}
-            validator={mkValidator()}
-          />,
+          >
+            {(form) => <ExportFileStore form={form} />}
+          </WithExportForm>,
         ),
     );
     void (await waitFor(async () => {
@@ -142,5 +132,60 @@ describe("ExportFileStore", () => {
       within(within(screen.getByRole("dialog")).getByRole("table")).getByRole("cell", { name: "sambatest" }),
     ).toBeVisible();
     await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "common:actions.ok" }));
+  });
+  test("A scan answered after the pane has closed does not write into the form.", async () => {
+    let answer!: () => void;
+    mockAxios.onPost("/nfsExport/ajax/createQuickExportPlan").reply(
+      () =>
+        new Promise((resolve) => {
+          answer = () => resolve([200, CREATE_QUICK_EXPORT_PLAN]);
+        }),
+    );
+    const formRef: { current: ExportForm | null } = { current: null };
+    const pane = (showPane: boolean) => (
+      <WithExportForm formRef={formRef}>{(form) => showPane && <ExportFileStore form={form} />}</WithExportForm>
+    );
+    const { rerender } = render(pane(true));
+    await waitFor(() => expect(answer).toBeDefined());
+
+    rerender(pane(false));
+    await act(async () => {
+      answer();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(formRef.current?.state.values.fileStoreScan.totalFilesFound).toBe(0);
+  });
+
+  test("A scan that finishes while the user confirms exporting without one is still checked against the size limit.", async () => {
+    const user = userEvent.setup();
+    const formRef: { current: ExportForm | null } = { current: null };
+    const ConfirmExportButton = ({ form }: { form: ExportForm }) => {
+      const confirmFileStoreExport = useFileStoreExportConfirmation(form);
+      return <button type="button" aria-label="Export" onClick={() => void confirmFileStoreExport()} />;
+    };
+    render(
+      <ConfirmProvider>
+        <WithExportForm formRef={formRef}>{(form) => <ConfirmExportButton form={form} />}</WithExportForm>
+      </ConfirmProvider>,
+    );
+    await user.click(screen.getByRole("button", { name: "Export" }));
+    const confirmation = await screen.findByRole("dialog");
+    expect(within(confirmation).getByText("workspace:export.fileStore.validation.scanNotPerformed")).toBeVisible();
+
+    act(() => {
+      formRef.current?.setFieldValue("fileStoreScan", (scan) => ({
+        ...scan,
+        scanResultsPresent: true,
+        scanResultsTotalFileSize: 2048,
+        maxArchiveSizeBytes: 1024,
+        currentlyAllowedArchiveSizeBytes: 1024,
+      }));
+    });
+    await user.click(
+      within(confirmation).getByRole("button", { name: "workspace:export.fileStore.validation.proceedButton" }),
+    );
+
+    expect(await screen.findByText(/export\.fileStore\.validation\.exceedsGlobalLimit/)).toBeVisible();
   });
 });

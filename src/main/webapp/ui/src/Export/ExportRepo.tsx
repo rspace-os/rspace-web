@@ -7,14 +7,15 @@ import Grid from "@mui/material/Grid";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
 import Switch from "@mui/material/Switch";
-import { observer } from "mobx-react-lite";
+import { useStore } from "@tanstack/react-form";
 import type React from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import * as v from "valibot";
 import type { DMPUserInternalId } from "@/eln-dmp-integration/linkedPlan";
 import DMPTableSmall from "../eln-dmp-integration/DMPTool/DMPTableSmall";
 import { mapNullable } from "../util/Util";
-import type { Validator } from "../util/Validator";
+import { type ExportForm, validateWith } from "./exportForm";
 import { chosenLicense, chosenSubject } from "./repositories/buildRepositoryConfig";
 import { type Person, REPOS_WITHOUT_PEOPLE_OR_SUBJECT, type Repo, type RepositoryForm } from "./repositories/common";
 import RepositoryFields from "./repositories/RepositoryFields";
@@ -23,80 +24,109 @@ import useCrossrefFunders from "./useCrossrefFunders";
 
 type RepositoryFormField = "repoChoice" | "title" | "description" | "subject" | "license" | "publish";
 
-const STANDARD_VALIDATIONS = {
-  description: false,
-  title: false,
-  author: false,
-  contact: false,
-  subject: false,
+const atLeastThreeCharacters = v.pipe(v.string(), v.minLength(3));
+
+/**
+ * The rules for the answers given for a deposit to the given repository.
+ */
+const repositoryFormSchema = (repo: Repo) => {
+  const needsPeopleAndSubject = !REPOS_WITHOUT_PEOPLE_OR_SUBJECT.has(repo.repoName);
+  const people = needsPeopleAndSubject ? v.pipe(v.array(v.unknown()), v.nonEmpty()) : v.array(v.unknown());
+  return v.object({
+    title: atLeastThreeCharacters,
+    description: atLeastThreeCharacters,
+    subject: needsPeopleAndSubject ? v.pipe(v.string(), v.nonEmpty()) : v.string(),
+    authors: people,
+    contacts: people,
+    funder: repo.repoName === "app.dryad" ? v.pipe(v.string(), v.nonEmpty()) : v.string(),
+  });
 };
 
-const DRYAD_VALIDATIONS = {
-  ...STANDARD_VALIDATIONS,
-  crossrefFunder: false,
-};
+export type RepositoryFormErrors = v.FlatErrors<ReturnType<typeof repositoryFormSchema>>;
+
+/**
+ * Validates the Repository step's answers against the rules of the chosen
+ * repository. The subject counts only when that repository lists it, as only
+ * then is it sent.
+ *
+ * @param repoList The repositories that the user can choose from.
+ */
+export const repositoryFormValidator =
+  (repoList: ReadonlyArray<Repo>) =>
+  ({ value }: { value: RepositoryForm }): RepositoryFormErrors | undefined => {
+    const repo: Repo | undefined = repoList[value.repoChoice];
+    // nothing is chosen when the chosen repository left a refreshed list
+    if (!repo) return { root: ["No repository is chosen"] };
+    return validateWith(repositoryFormSchema(repo))({
+      value: {
+        title: value.title,
+        description: value.description,
+        subject: chosenSubject(value, repo),
+        authors: value.authors,
+        contacts: value.contacts,
+        funder: value.otherProperties.funder ?? "",
+      },
+    });
+  };
 
 type ExportRepoArgs = {
-  validator: Validator;
-  repoList: Array<Repo>;
-  form: RepositoryForm;
-  onFormChange: (changes: Partial<RepositoryForm>) => void;
+  form: ExportForm;
+  // the issues found when the user last tapped Next on this pane, if any
+  errors: RepositoryFormErrors | undefined;
   loadTags: () => Promise<void>;
 };
 
-const DmpSelector = observer(
-  ({
-    form,
-    onFormChange,
-    repo,
-  }: {
-    form: RepositoryForm;
-    onFormChange: (changes: Partial<RepositoryForm>) => void;
-    repo: Repo;
-  }) => {
-    const { t } = useTranslation("workspace");
-    const addSelectedPlan = (id: DMPUserInternalId) => {
-      if (!form.selectedPlans.includes(id)) onFormChange({ selectedPlans: [...form.selectedPlans, id] });
-    };
+const DmpSelector = ({
+  form,
+  onFormChange,
+  repo,
+}: {
+  form: RepositoryForm;
+  onFormChange: (changes: Partial<RepositoryForm>) => void;
+  repo: Repo;
+}) => {
+  const { t } = useTranslation("workspace");
+  const addSelectedPlan = (id: DMPUserInternalId) => {
+    if (!form.selectedPlans.includes(id)) onFormChange({ selectedPlans: [...form.selectedPlans, id] });
+  };
 
-    const removeSelectedPlan = (id: DMPUserInternalId) => {
-      onFormChange({ selectedPlans: form.selectedPlans.filter((planId) => planId !== id) });
-    };
+  const removeSelectedPlan = (id: DMPUserInternalId) => {
+    onFormChange({ selectedPlans: form.selectedPlans.filter((planId) => planId !== id) });
+  };
 
-    return mapNullable(
-      (dmps) => (
-        <Grid container sx={{ width: "100%" }}>
-          <Grid size={12}>
-            <FormControlLabel
-              control={
-                <Switch
-                  checked={form.linkDMP}
-                  onChange={({ target: { checked } }) => onFormChange({ linkDMP: checked })}
-                  value="link DMP"
-                  color="primary"
-                  data-test-id="link DMP"
-                  slotProps={{ input: { role: "checkbox" } }}
-                />
-              }
-              label={t("export.repositories.dmp.associateLabel")}
-            />
-          </Grid>
-          <Grid size={12}>
-            <Collapse in={form.linkDMP} component="div" collapsedSize={0}>
-              <DMPTableSmall
-                plans={dmps}
-                selectedPlans={form.selectedPlans}
-                addSelectedPlan={addSelectedPlan}
-                removeSelectedPlan={removeSelectedPlan}
+  return mapNullable(
+    (dmps) => (
+      <Grid container sx={{ width: "100%" }}>
+        <Grid size={12}>
+          <FormControlLabel
+            control={
+              <Switch
+                checked={form.linkDMP}
+                onChange={({ target: { checked } }) => onFormChange({ linkDMP: checked })}
+                value="link DMP"
+                color="primary"
+                data-test-id="link DMP"
+                slotProps={{ input: { role: "checkbox" } }}
               />
-            </Collapse>
-          </Grid>
+            }
+            label={t("export.repositories.dmp.associateLabel")}
+          />
         </Grid>
-      ),
-      repo.linkedDMPs,
-    );
-  },
-);
+        <Grid size={12}>
+          <Collapse in={form.linkDMP} component="div" collapsedSize={0}>
+            <DMPTableSmall
+              plans={dmps}
+              selectedPlans={form.selectedPlans}
+              addSelectedPlan={addSelectedPlan}
+              removeSelectedPlan={removeSelectedPlan}
+            />
+          </Collapse>
+        </Grid>
+      </Grid>
+    ),
+    repo.linkedDMPs,
+  );
+};
 
 /**
  * The repositories that the user can deposit the export to.
@@ -154,11 +184,12 @@ const parseFunder = (funder: string | undefined): { name: string } | null => {
   }
 };
 
-function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: ExportRepoArgs): React.ReactNode {
-  const [inputValidations, setInputValidations] = useState<typeof STANDARD_VALIDATIONS | typeof DRYAD_VALIDATIONS>(
-    STANDARD_VALIDATIONS,
-  );
-  const [submitAttempt, setSubmitAttempt] = useState(false);
+function ExportRepo({ form: exportForm, errors, loadTags }: ExportRepoArgs): React.ReactNode {
+  const form = useStore(exportForm.store, (state) => state.values.repositoryForm);
+  const repoList = useStore(exportForm.store, (state) => state.values.exportConfig.repoData);
+  const onFormChange = (changes: Partial<RepositoryForm>) => {
+    exportForm.setFieldValue("repositoryForm", (answers) => ({ ...answers, ...changes }));
+  };
   const { crossrefFunders, handleFetchCrossrefFunder } = useCrossrefFunders();
   // a new object on every render would make the funder field discard what the user is typing
   const funder = useMemo(() => parseFunder(form.otherProperties.funder), [form.otherProperties.funder]);
@@ -167,30 +198,16 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
     void loadTags();
   }, []);
 
-  useEffect(() => {
-    validator.setValidFunc(() => {
-      const repo: Repo | undefined = repoList[form.repoChoice];
-      if (!repo) return Promise.resolve(false);
-      let validations: Record<string, boolean> = { ...STANDARD_VALIDATIONS };
-
-      if (repo.repoName === "app.dryad") {
-        validations = { ...DRYAD_VALIDATIONS };
-        if (form.otherProperties.funder) validations.crossrefFunder = true;
-      }
-
-      const needsPeopleAndSubject = !REPOS_WITHOUT_PEOPLE_OR_SUBJECT.has(repo.repoName);
-      if (form.description.length > 2) validations.description = true;
-      if (!needsPeopleAndSubject || chosenSubject(form, repo) !== "") validations.subject = true;
-      if (form.title.length > 2) validations.title = true;
-      if (!needsPeopleAndSubject || form.authors.length) validations.author = true;
-      if (!needsPeopleAndSubject || form.contacts.length) validations.contact = true;
-
-      setInputValidations(validations as typeof STANDARD_VALIDATIONS | typeof DRYAD_VALIDATIONS);
-      setSubmitAttempt(true);
-
-      return Promise.resolve(Object.values(validations).every((b) => b));
-    });
-  }, [validator, repoList, form]);
+  const fieldErrors = errors?.nested ?? {};
+  const submitAttempt = errors !== undefined;
+  const inputValidations = {
+    title: !fieldErrors.title,
+    description: !fieldErrors.description,
+    subject: !fieldErrors.subject,
+    author: !fieldErrors.authors,
+    contact: !fieldErrors.contacts,
+    crossrefFunder: !fieldErrors.funder,
+  };
 
   // Only these names are accepted, so a repository form that sends any other field fails to type-check
   const handleChange = ({ target: { name, value } }: { target: { name: RepositoryFormField; value: string } }) => {
@@ -294,4 +311,4 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
   );
 }
 
-export default observer(ExportRepo);
+export default ExportRepo;

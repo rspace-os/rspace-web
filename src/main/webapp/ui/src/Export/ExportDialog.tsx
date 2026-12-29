@@ -2,12 +2,10 @@ import Dialog from "@mui/material/Dialog";
 import DialogTitle from "@mui/material/DialogTitle";
 import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
-import { action, observable, runInAction, toJS } from "mobx";
-import { observer } from "mobx-react-lite";
-import React, { startTransition, useEffect, useState } from "react";
+import { useStore } from "@tanstack/react-form";
+import React, { startTransition, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios, { isAxiosError } from "@/common/axios";
-import { DEFAULT_STATE, type ExportConfig } from "@/Export/constants";
 import ExportDialogRaid from "@/Export/ExportDialogRaid";
 import { useOauthTokenQuery } from "@/modules/common/hooks/auth";
 import type { GroupInfo } from "@/modules/groups/schema";
@@ -19,26 +17,18 @@ import useViewportDimensions from "../hooks/browser/useViewportDimensions";
 import AlertContext, { mkAlert } from "../stores/contexts/Alert";
 import AnalyticsContext from "../stores/contexts/Analytics";
 import materialTheme from "../theme";
-import type { ExportSelection } from "./common";
-import ExportFileStore from "./ExportFileStore";
-import ExportRepo from "./ExportRepo";
-import FormatChoice, { type ArchiveType } from "./FormatChoice";
-import FormatSpecificOptions from "./FormatSpecificOptions";
+import type { ExportSelection, PageSize } from "./common";
+import ExportFileStore, { useFileStoreExportConfirmation } from "./ExportFileStore";
+import ExportRepo, { repositoryFormValidator } from "./ExportRepo";
+import { type ExportConfig, type ExportFormValues, tagsRequestKey, useExportForm, validateWith } from "./exportForm";
+import FormatChoice from "./FormatChoice";
+import FormatSpecificOptions, { exportDetailsSchema } from "./FormatSpecificOptions";
 import { fetchExportTags } from "./fetchExportTags";
-import type { HtmlXmlExportDetails } from "./HtmlXmlExport";
-import type { PdfExportDetails } from "./PdfExport";
 import { buildRepositoryConfig, tagsAfterLoad } from "./repositories/buildRepositoryConfig";
-import {
-  DEFAULT_REPOSITORY_FORM,
-  NO_REPOSITORY_CHOSEN,
-  type Repo,
-  type RepoDetails,
-  type RepositoryForm,
-} from "./repositories/common";
+import type { RepoDetails, RepositoryForm } from "./repositories/common";
 import type { Tag } from "./repositories/Tags";
 import WizardFrame from "./WizardFrame";
 import { appendPane, getIndexOfPane, getPaneByKey, makePane, numberOfPanes } from "./WizardPanes";
-import type { WordExportDetails } from "./WordExport";
 
 /*
  * This react component implements the entire export flow for ELN documents.
@@ -50,6 +40,11 @@ import type { WordExportDetails } from "./WordExport";
  * repositories that we integrate with. It is therefore the basis for a lot of
  * the value that RSpace delivers for our users as it is one of the major
  * outflows of their data from our system.
+ *
+ * Every value the user sets is kept in one TanStack form (see ./exportForm).
+ * Each pane is wrapped in a FormGroup over its slice of the values, so that
+ * tapping Next validates only the current pane. The export request is built
+ * from the form's values when the user taps Export on the last pane.
  */
 
 type ExportDialogArgs = {
@@ -59,17 +54,24 @@ type ExportDialogArgs = {
   allowFileStores: boolean;
 };
 
-const isArchiveExport = (archiveType: (typeof DEFAULT_STATE)["exportConfig"]["archiveType"]) => {
+const isArchiveExport = (archiveType: ExportConfig["archiveType"]) => {
   return archiveType === "html" || archiveType === "xml" || archiveType === "eln";
 };
 
-function ExportDialog({ open, onClose, exportSelection, allowFileStores }: ExportDialogArgs): React.ReactNode {
+function ExportWizard({ open, onClose, exportSelection, allowFileStores }: ExportDialogArgs): React.ReactNode {
   const { t } = useTranslation(["workspace", "common"]);
   const { data: token } = useOauthTokenQuery();
   const { addAlert } = React.useContext(AlertContext);
   const { isViewportSmall } = useViewportDimensions();
   const { trackEvent } = React.useContext(AnalyticsContext);
-  const [state, setState] = useState<typeof DEFAULT_STATE>(observable(DEFAULT_STATE));
+  const form = useExportForm();
+  const confirmFileStoreExport = useFileStoreExportConfirmation(form);
+  const [isOpen, setIsOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [defaultPageSize, setDefaultPageSize] = useState<PageSize>("A4");
+  const [resetPending, setResetPending] = useState(false);
+  // counts the tag requests, so that only the latest one's response is kept
+  const tagsRequest = useRef(0);
 
   const { data: raidData } = useRaidIntegrationInfoAjaxQuery();
   const raidEnabled = raidData.success ? raidData.data.enabled : false;
@@ -81,116 +83,105 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
     params: { sharedItemIds: exportIds as string[] },
     enabled: shouldFetchCommonGroups,
   });
+  const raidExportStatus = shouldFetchCommonGroups ? getRaidExportEligibility(commonGroups) : null;
+  const projectGroupId = raidExportStatus?.isEligible ? raidExportStatus.projectGroup.id : null;
 
-  useEffect(() => {
-    if (!shouldFetchCommonGroups) {
-      updateProjectGroupId(null);
-      return;
-    }
-    const raidExportStatus = getRaidExportEligibility(commonGroups);
-
-    const projectGroupId = raidExportStatus.isEligible ? raidExportStatus.projectGroup.id : null;
-
-    updateProjectGroupId(projectGroupId);
-  }, [commonGroups, shouldFetchCommonGroups]);
-
-  const [firstPane, setFirstPane] = useState(makePane("FormatChoice", t("export.dialog.panes.export")));
+  const [firstPane, setFirstPane] = useState(() => makePane("FormatChoice", t("export.dialog.panes.export")));
   const [activePane, setActivePane] = useState(firstPane);
 
-  const createWizardPanes = () => {
+  const { archiveType, repository, fileStores, repoData } = useStore(form.store, (state) => state.values.exportConfig);
+
+  /*
+   * The format and destination switches change which panes are reachable, so
+   * the list of panes is rebuilt whenever they change.
+   */
+  useEffect(() => {
     const newListOfPanes = makePane("FormatChoice", t("export.dialog.panes.export"));
     appendPane(newListOfPanes, makePane("FormatSpecificOptions", t("export.dialog.panes.export")));
 
-    if (state.exportConfig.repository) {
+    if (repository) {
       if (raidEnabled) {
         appendPane(newListOfPanes, makePane("ExportDialogRaid", t("export.dialog.panes.raid")));
       }
       appendPane(newListOfPanes, makePane("ExportRepo", t("export.dialog.panes.setupRepository")));
     }
 
-    if (state.exportConfig.fileStores) {
+    if (fileStores) {
       appendPane(newListOfPanes, makePane("ExportFileStore", t("export.dialog.panes.filestoreExportConfiguration")));
     }
 
     setFirstPane(newListOfPanes);
     setActivePane(newListOfPanes);
-  };
+  }, [archiveType, repository, fileStores]);
 
   useEffect(() => {
-    createWizardPanes();
-  }, [state.exportConfig.archiveType]);
-
-  useEffect(() => {
-    setInitialDocPDF(exportSelection);
-    runInAction(() => {
-      state.open = open;
-      state.exportSelection = exportSelection;
-    });
+    setIsOpen(open);
+    form.setFieldValue("exportSelection", exportSelection);
   }, [open, exportSelection]);
-
-  const setInitialDocPDF = (exportSelection: ExportSelection) => {
-    // Add initial export name data to the loaded dialog (it is used in PDF and WORD exports)
-    // biome-ignore lint/suspicious/noImplicitAnyLet: initial biome migration
-    let initialExportName;
-
-    if (exportSelection.type === "selection" && exportSelection.exportNames.length > 0) {
-      initialExportName = exportSelection.exportNames[0].trimStart();
-    } else if (exportSelection.type === "user") {
-      initialExportName = t("export.dialog.defaultExportName.userAllWork", { username: exportSelection.username });
-    } else if (exportSelection.type === "group") {
-      initialExportName = t("export.dialog.defaultExportName.groupAllWork", { groupName: exportSelection.groupName });
-    } else {
-      initialExportName = t("export.dialog.defaultExportName.exportData");
-    }
-
-    pdfConfig.exportName = initialExportName;
-    docConfig.exportName = initialExportName;
-  };
 
   useEffect(() => {
     axios
-      .get<{ data: { pageSize: string; defaultPDFConfig: string } }>("/export/ajax/defaultPDFConfig")
+      .get<{ data: { pageSize: PageSize; defaultPDFConfig: string } }>("/export/ajax/defaultPDFConfig")
       .then((response) => {
-        const format = response.data.data.pageSize;
-
-        pdfConfig.pageSize = format;
-        pdfConfig.defaultPageSize = format;
-        docConfig.pageSize = format;
-        docConfig.defaultPageSize = format;
+        setDefaultPageSize(response.data.data.pageSize);
       })
       .catch((error) => {
         console.log(error);
       });
   }, []);
 
-  const handleClose = () => {
-    setState(observable(DEFAULT_STATE));
+  /*
+   * Resetting the form re-renders the mounted panes straight away, even within
+   * a transition, and a later pane cannot render the default values. The reset
+   * therefore waits until the first pane has replaced it.
+   */
+  useEffect(() => {
+    if (!resetPending) return;
+    form.reset();
+    setResetPending(false);
+  }, [resetPending]);
+
+  const closeAndReset = () => {
+    setIsOpen(false);
+    setLoading(false);
     setActivePane(firstPane);
+    setResetPending(true);
+  };
+
+  const handleClose = () => {
+    closeAndReset();
     onClose?.();
   };
 
-  const handleNext = async () => {
-    if (!(await activePane.validator.isValid())) return;
-
-    if (!activePane.next) {
-      const repositoryConfig = state.exportConfig.repository
-        ? buildRepositoryConfig(state.repositoryForm, state.exportConfig.repoData)
-        : {};
+  // Called once the current pane's values are valid.
+  const goToNextPane = () => {
+    const nextPane = activePane.next;
+    if (!nextPane) {
+      const values = form.state.values;
+      let repositoryConfig: RepoDetails | Record<string, never> | null;
+      try {
+        repositoryConfig = values.exportConfig.repository
+          ? buildRepositoryConfig(values.repositoryForm, values.exportConfig.repoData)
+          : {};
+      } catch (error) {
+        console.error(error);
+        addAlert(mkAlert({ variant: "error", message: t("common:apiErrors.unknown") }));
+        return;
+      }
       if (!repositoryConfig) {
         setActivePane(getPaneByKey(firstPane, "ExportRepo"));
         return;
       }
-      if (state.exportConfig.repository && state.repositoryForm.tagsStatus === "loading") {
+      if (values.exportConfig.repository && values.repositoryForm.tagsStatus === "loading") {
         console.warn("Exporting before the record tags finished loading; sending the tags shown so far");
       }
-      submitExport(repositoryConfig);
+      submitExport(values, repositoryConfig);
       startTransition(() => {
         handleClose();
       });
     } else {
       startTransition(() => {
-        // biome-ignore lint/style/noNonNullAssertion: initial biome migration
-        setActivePane(activePane.next!);
+        setActivePane(nextPane);
       });
     }
   };
@@ -199,32 +190,22 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
     if (activePane.prev) setActivePane(activePane.prev);
   };
 
-  const prepareExportData = (repositoryConfig: RepoDetails | Record<string, never>) => {
-    return {
-      exportSelection: { ...state.exportSelection },
-      exportConfig: { ...state.exportDetails },
-      repositoryConfig,
-      nfsConfig: { ...state.nfsConfig },
-      ...(raidEnabled ? { projectGroupId: state.projectGroupId } : {}),
-    };
-  };
+  const exportRequest = (values: ExportFormValues, repositoryConfig: RepoDetails | Record<string, never>) => ({
+    exportSelection: { ...values.exportSelection },
+    exportConfig: { ...values.exportDetails },
+    repositoryConfig,
+    nfsConfig: { ...values.nfsConfig },
+    ...(raidEnabled ? { projectGroupId } : {}),
+  });
 
-  const submitExport = (repositoryConfig: RepoDetails | Record<string, never>) => {
-    const archiveType = state.exportConfig.archiveType;
-    runInAction(() => {
-      state.loading = true;
-    });
+  const submitExport = (values: ExportFormValues, repositoryConfig: RepoDetails | Record<string, never>) => {
+    setLoading(true);
 
-    const url = isArchiveExport(archiveType) ? "/export/ajax/exportArchive" : "/export/ajax/export";
-    const data = prepareExportData(repositoryConfig);
+    const url = isArchiveExport(values.exportConfig.archiveType) ? "/export/ajax/exportArchive" : "/export/ajax/export";
     axios
-      .post<string>(url, data)
+      .post<string>(url, exportRequest(values, repositoryConfig))
       .then((response) => {
-        setState(
-          observable({
-            ...DEFAULT_STATE,
-          }),
-        );
+        closeAndReset();
         addAlert(
           mkAlert({
             variant: "success",
@@ -247,252 +228,159 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
       });
   };
 
-  /** The record tags, or null when the request fails or its reply cannot be read. */
-  const fetchTags = async (): Promise<Array<Tag> | null> => {
-    runInAction(() => {
-      state.loading = true;
-    });
-
+  /** The record tags of the records that the given values export, or null when they cannot be fetched or read. */
+  const fetchTags = async (values: ExportFormValues): Promise<Array<Tag> | null> => {
+    setLoading(true);
     try {
-      return await fetchExportTags(state.exportConfig.archiveType, prepareExportData({}));
+      return await fetchExportTags(values.exportConfig.archiveType, exportRequest(values, {}));
     } finally {
-      runInAction(() => {
-        state.loading = false;
-      });
+      setLoading(false);
     }
   };
 
   /*
-   * Loads the record tags once per repository export, and again after a
-   * format, versions or depth change or a failed load. The answers object is captured
-   * before the request, so a response arriving after it was replaced, or the
-   * dialog closed, lands on a discarded object.
+   * Loads the record tags once for the records being exported, and again
+   * after a change of format, selection, link depth or versions, or after a
+   * failed load. Tags loaded for other records are dropped before the request,
+   * so that they cannot be sent with this export. A response is kept only if
+   * no later request was made and the answers still describe the same records,
+   * so one arriving after the dialog was reset, or repository export was
+   * switched off, is discarded.
    */
   const loadTags = async () => {
-    const form = state.repositoryForm;
-    if (form.tagsStatus !== "notLoaded") return;
-    runInAction(() => {
-      form.tagsStatus = "loading";
-    });
-    const tags = await fetchTags();
-    runInAction(() => {
-      if (tags === null) {
-        form.tagsStatus = "notLoaded";
-        return;
-      }
-      form.tags = tagsAfterLoad(form.tags, tags);
-      form.tagsStatus = "loaded";
-    });
+    const values = form.state.values;
+    const requestKey = tagsRequestKey(values);
+    const answers = values.repositoryForm;
+    if (answers.tagsRequestKey === requestKey && answers.tagsStatus !== "notLoaded") return;
+    tagsRequest.current += 1;
+    const request = tagsRequest.current;
+    form.setFieldValue(
+      "repositoryForm",
+      (current): RepositoryForm => ({
+        ...current,
+        // tags the user added after a failed load are kept for the same records
+        tags: current.tagsRequestKey === requestKey ? current.tags : [],
+        tagsStatus: "loading",
+        tagsRequestKey: requestKey,
+      }),
+    );
+    const tags = await fetchTags(values);
+    if (request !== tagsRequest.current || form.state.values.repositoryForm.tagsRequestKey !== requestKey) return;
+    form.setFieldValue(
+      "repositoryForm",
+      (current): RepositoryForm =>
+        tags === null
+          ? { ...current, tagsStatus: "notLoaded" }
+          : { ...current, tags: tagsAfterLoad(current.tags, tags), tagsStatus: "loaded" },
+    );
   };
 
-  // a new object, so a tag response still in flight lands on the old one
-  const withTagsToReload = (form: RepositoryForm): RepositoryForm => ({
-    ...toJS(form),
-    tags: [],
-    tagsStatus: "notLoaded",
-  });
+  const renderPane = (pane: React.ReactNode, validateAndContinue: () => Promise<void>) => (
+    <WizardFrame
+      loading={loading}
+      steps={numberOfPanes(firstPane)}
+      activeStep={getIndexOfPane(firstPane, activePane)}
+      isFirstPane={!activePane.prev}
+      isLastPane={!activePane.next}
+      nextDisabled={archiveType === ""}
+      onCancel={handleClose}
+      onBack={handleBack}
+      onNext={() => {
+        void validateAndContinue();
+      }}
+    >
+      {pane}
+    </WizardFrame>
+  );
 
-  function exportConfigUpdate(itemToUpdate: "archiveType", value: ArchiveType): void;
-  function exportConfigUpdate(itemToUpdate: "repository", value: boolean): void;
-  function exportConfigUpdate(itemToUpdate: "allVersions", value: boolean): void;
-  function exportConfigUpdate(itemToUpdate: "fileStores", value: boolean): void;
-  function exportConfigUpdate(itemToUpdate: "repoData", value: ReadonlyArray<Repo>): void;
-  function exportConfigUpdate(
-    itemToUpdate: "archiveType" | "repository" | "allVersions" | "fileStores" | "repoData",
-    value: ArchiveType | boolean | ReadonlyArray<Repo>,
-  ) {
-    action((newState: typeof DEFAULT_STATE) => {
-      if (itemToUpdate === "archiveType") {
-        // @ts-expect-error Impossible to typecheck
-        newState.exportDetails = { ...exportConfigSwitch(value) };
-        newState.repositoryForm = withTagsToReload(newState.repositoryForm);
-      } else if (itemToUpdate === "repository") {
-        newState.repositoryForm = DEFAULT_REPOSITORY_FORM;
-      } else if (itemToUpdate === "allVersions") {
-        newState.exportDetails.allVersions = value as boolean;
-        newState.repositoryForm = withTagsToReload(newState.repositoryForm);
-      } else if (itemToUpdate === "repoData") {
-        // the list is fetched again on each visit to the format step, so find the chosen repository by identity
-        // and leave nothing chosen when it is gone, so the user must choose again
-        const chosen = newState.exportConfig.repoData[newState.repositoryForm.repoChoice];
-        if (chosen) {
-          const index = (value as ReadonlyArray<Repo>).findIndex(
-            (repo) => repo.repoName === chosen.repoName && String(repo.repoCfg) === String(chosen.repoCfg),
-          );
-          newState.repositoryForm.repoChoice = index === -1 ? NO_REPOSITORY_CHOSEN : index;
-        } else if (newState.repositoryForm.repoChoice !== NO_REPOSITORY_CHOSEN) {
-          newState.repositoryForm.repoChoice = 0;
-        }
-      }
-      // @ts-expect-error Impossible to typecheck
-      newState.exportConfig[itemToUpdate] = value;
-
-      // some of the switches change which panes are reachable so recreate panes
-      if (itemToUpdate === "repository" || itemToUpdate === "fileStores") createWizardPanes();
-    })(state);
-  }
-
-  const exportConfigSwitch = (type: ArchiveType) => {
-    switch (type) {
-      case "html":
-        return htmlConfig;
-      case "eln":
-        return elnConfig;
-      case "xml":
-        return xmlConfig;
-      case "pdf":
-        return pdfConfig;
-      case "doc":
-        return docConfig;
+  /*
+   * Each pane's FormGroup is returned from this one place, so that React keeps
+   * the dialog's buttons when the pane changes and only the pane is replaced.
+   */
+  const renderActivePane = () => {
+    switch (activePane.key) {
+      case "FormatChoice":
+        return (
+          <form.FormGroup name="exportConfig" onGroupSubmit={goToNextPane}>
+            {(group) =>
+              renderPane(
+                <FormatChoice form={form} allowFileStores={allowFileStores} defaultPageSize={defaultPageSize} />,
+                () => group.handleSubmit(),
+              )
+            }
+          </form.FormGroup>
+        );
+      case "FormatSpecificOptions":
+        return (
+          <form.FormGroup
+            name="exportDetails"
+            validators={{ onSubmit: validateWith(exportDetailsSchema) }}
+            onGroupSubmit={goToNextPane}
+          >
+            {(group) =>
+              renderPane(archiveType !== "" && <FormatSpecificOptions form={form} />, () => group.handleSubmit())
+            }
+          </form.FormGroup>
+        );
+      case "ExportDialogRaid":
+        return (
+          <form.FormGroup name="repositoryForm.exportToRaid" onGroupSubmit={goToNextPane}>
+            {(group) => renderPane(<ExportDialogRaid form={form} />, () => group.handleSubmit())}
+          </form.FormGroup>
+        );
+      case "ExportRepo":
+        return (
+          <form.FormGroup
+            name="repositoryForm"
+            validators={{ onSubmit: repositoryFormValidator(repoData) }}
+            onGroupSubmit={goToNextPane}
+          >
+            {(group) =>
+              renderPane(
+                <ExportRepo
+                  form={form}
+                  // the group's errors outlive it, so only those from a Next tapped on this visit are shown
+                  errors={group.state.meta.submissionAttempts > 0 ? group.state.meta.errorMap.onSubmit : undefined}
+                  loadTags={loadTags}
+                />,
+                () => group.handleSubmit(),
+              )
+            }
+          </form.FormGroup>
+        );
+      case "ExportFileStore":
+        return (
+          <form.FormGroup
+            name="fileStoreScan"
+            validators={{ onSubmitAsync: () => confirmFileStoreExport() }}
+            onGroupSubmit={goToNextPane}
+          >
+            {(group) => renderPane(<ExportFileStore form={form} />, () => group.handleSubmit())}
+          </form.FormGroup>
+        );
+      default:
+        return null;
     }
   };
 
-  const updateFileStoreFilters = <Key extends keyof typeof state.nfsConfig>(
-    name: Key,
-    value: (typeof state.nfsConfig)[Key],
-  ) => {
-    runInAction(() => {
-      state.nfsConfig[name] = value;
-    });
-  };
+  return (
+    <Dialog open={isOpen} fullWidth={true} maxWidth="sm" onClose={handleClose} fullScreen={isViewportSmall}>
+      <DialogTitle data-test-id="modalTitle">{activePane.title}</DialogTitle>
+      {renderActivePane()}
+    </Dialog>
+  );
+}
 
-  function updateExportDetails<Key extends keyof PdfExportDetails>(name: Key, value: PdfExportDetails[Key]): void;
-  function updateExportDetails<Key extends keyof HtmlXmlExportDetails>(
-    name: Key,
-    value: HtmlXmlExportDetails[Key],
-  ): void;
-  function updateExportDetails<Key extends keyof WordExportDetails>(name: Key, value: WordExportDetails[Key]): void;
-  function updateExportDetails<Key extends keyof ExportConfig>(name: Key, value: (typeof state.exportDetails)[Key]) {
-    runInAction(() => {
-      state.exportDetails[name] = value;
-      if ((name as string) === "maxLinkLevel") state.repositoryForm = withTagsToReload(state.repositoryForm);
-    });
-  }
-
-  const updateRepositoryForm = (changes: Partial<RepositoryForm>) => {
-    runInAction(() => {
-      Object.assign(state.repositoryForm, changes);
-    });
-  };
-
-  const updateProjectGroupId = (groupId: number | null) => {
-    runInAction(() => {
-      state.projectGroupId = groupId;
-    });
-  };
-
+function ExportDialog(props: ExportDialogArgs): React.ReactNode {
   return (
     <StyledEngineProvider injectFirst enableCssLayer>
       <ThemeProvider theme={materialTheme}>
         <Confirm>
-          <Dialog open={state.open} fullWidth={true} maxWidth="sm" onClose={handleClose} fullScreen={isViewportSmall}>
-            <DialogTitle data-test-id="modalTitle">{activePane.title}</DialogTitle>
-            <WizardFrame
-              loading={state.loading}
-              steps={numberOfPanes(firstPane)}
-              activeStep={getIndexOfPane(firstPane, activePane)}
-              isFirstPane={!activePane.prev}
-              isLastPane={!activePane.next}
-              nextDisabled={state.exportConfig.archiveType === ""}
-              onCancel={handleClose}
-              onBack={handleBack}
-              onNext={() => {
-                void handleNext();
-              }}
-            >
-              {activePane.key === "FormatChoice" && (
-                <FormatChoice
-                  exportSelection={state.exportSelection}
-                  exportConfigUpdate={exportConfigUpdate}
-                  archiveType={state.exportConfig.archiveType}
-                  allowFileStores={allowFileStores}
-                  repoSelected={state.exportConfig.repository}
-                  fileStoresSelected={state.exportConfig.fileStores}
-                  allVersions={state.exportConfig.allVersions}
-                  updateFileStores={updateFileStoreFilters}
-                  validator={getPaneByKey(firstPane, "FormatChoice").validator}
-                />
-              )}
-              {activePane.key === "FormatSpecificOptions" && state.exportConfig.archiveType !== "" && (
-                <FormatSpecificOptions
-                  exportType={state.exportConfig.archiveType}
-                  // @ts-expect-error Impossible to type check this
-                  exportDetails={state.exportDetails}
-                  updateExportDetails={updateExportDetails}
-                  validator={getPaneByKey(firstPane, "FormatSpecificOptions").validator}
-                />
-              )}
-              {activePane.key === "ExportRepo" && (
-                <ExportRepo
-                  repoList={state.exportConfig.repoData}
-                  form={state.repositoryForm}
-                  onFormChange={updateRepositoryForm}
-                  validator={getPaneByKey(firstPane, "ExportRepo").validator}
-                  loadTags={loadTags}
-                />
-              )}
-              {activePane.key === "ExportDialogRaid" && (
-                <ExportDialogRaid state={state} updateRepositoryForm={updateRepositoryForm} />
-              )}
-              {activePane.key === "ExportFileStore" && (
-                <ExportFileStore
-                  exportConfig={state.exportDetails}
-                  exportSelection={state.exportSelection}
-                  nfsConfig={state.nfsConfig}
-                  updateFilters={updateFileStoreFilters}
-                  validator={getPaneByKey(firstPane, "ExportFileStore").validator}
-                />
-              )}
-            </WizardFrame>
-          </Dialog>
+          <ExportWizard {...props} />
         </Confirm>
       </ThemeProvider>
     </StyledEngineProvider>
   );
 }
 
-const htmlConfig = {
-  maxLinkLevel: 1,
-  archiveType: "html",
-  description: "",
-  allVersions: false,
-};
-
-const elnConfig = {
-  maxLinkLevel: 1,
-  archiveType: "eln",
-  description: "",
-  allVersions: false,
-};
-
-const xmlConfig = {
-  maxLinkLevel: 1,
-  archiveType: "xml",
-  description: "",
-  allVersions: false,
-};
-
-const pdfConfig = {
-  exportFormat: "PDF",
-  exportName: "",
-  provenance: true,
-  comments: true,
-  annotations: true,
-  restartPageNumberPerDoc: true,
-  pageSize: "A4",
-  defaultPageSize: "A4",
-  dateType: "EXP",
-  includeFooterAtEndOnly: true,
-  setPageSizeAsDefault: false,
-  includeFieldLastModifiedDate: true,
-};
-
-const docConfig = {
-  exportFormat: "WORD",
-  exportName: "",
-  pageSize: "A4",
-  defaultPageSize: "A4",
-  setPageSizeAsDefault: false,
-};
-
-export default observer(ExportDialog);
+export default ExportDialog;

@@ -1,5 +1,3 @@
-import { mkValidator, type Validator } from "../util/Validator";
-
 // A unique identifier for each pane
 type Key = string;
 
@@ -12,9 +10,6 @@ type Pane = {
   prev: Pane | null; // null means it is the first pane
   next: Pane | null; // null means it is the last pane
 
-  // for validating that the next pane can be moved to
-  validator: Validator;
-
   // title displayed at the top of the dialog
   title: string;
 };
@@ -23,7 +18,6 @@ export const makePane = (key: Key, title: string): Pane => ({
   key,
   prev: null,
   next: null,
-  validator: mkValidator(),
   title,
 });
 
