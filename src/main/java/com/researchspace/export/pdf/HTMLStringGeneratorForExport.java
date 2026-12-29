@@ -137,7 +137,7 @@ public class HTMLStringGeneratorForExport implements HTMLStringGenerator {
     sbf.append(nameLink);
     List<Field> flds = strucDoc.getFields();
     Set<String> igsnInventoryLinkedItems = new HashSet<>();
-    Set<ExternalWorkFlowData> allExternalWorkFlowDataForDoc = Collections.emptySet();
+    List<ExternalWorkFlowData> allExternalWorkFlowDataForDoc = Collections.emptyList();
     if (exportConfig.isIncludeExternalWorkflowData() && !flds.isEmpty()) {
       List<Long> fieldIds =
           flds.stream().map(Field::getId).collect(java.util.stream.Collectors.toList());
@@ -261,7 +261,7 @@ public class HTMLStringGeneratorForExport implements HTMLStringGenerator {
   }
 
   private void appendExternalWorkflowData(
-      StringBuffer sbf, Field field, Set<ExternalWorkFlowData> externalWorkFlowData) {
+      StringBuffer sbf, Field field, List<ExternalWorkFlowData> externalWorkFlowData) {
     if (field.getId() == null) {
       return;
     }

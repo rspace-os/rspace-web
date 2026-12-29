@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Filter;
 import org.hibernate.envers.Audited;
 import org.hibernate.search.mapper.pojo.mapping.definition.annotation.FullTextField;
@@ -206,6 +207,7 @@ public abstract class Field extends AbstractField implements Serializable, Uniqu
   @OneToMany(mappedBy = "elnField", cascade = CascadeType.ALL)
   @JsonIgnore
   @OrderBy(value = "id")
+  @BatchSize(size = 50)
   public List<ListOfMaterials> getListsOfMaterials() {
     return listsOfMaterials;
   }

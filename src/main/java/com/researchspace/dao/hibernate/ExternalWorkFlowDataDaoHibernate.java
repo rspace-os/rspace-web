@@ -34,21 +34,20 @@ public class ExternalWorkFlowDataDaoHibernate
   }
 
   @Override
-  public Set<ExternalWorkFlowData> findAllExternalWorkFlowDataForFieldsAndServiceType(
+  public List<ExternalWorkFlowData> findAllExternalWorkFlowDataForFieldsAndServiceType(
       ExternalService externalService, List<Long> ids) {
     if (ids == null || ids.isEmpty()) {
-      return new HashSet<>();
+      return List.of();
     }
-    return new HashSet<>(
-        sessionFactory
-            .getCurrentSession()
-            .createQuery(
-                "select efd from ExternalWorkFlowData efd left join fetch"
-                    + " efd.externalWorkflowInvocations where efd.rspacecontainerid in"
-                    + " (:ids) and efd.externalService = (:type)",
-                ExternalWorkFlowData.class)
-            .setParameterList("ids", ids)
-            .setParameter("type", externalService)
-            .list());
+    return sessionFactory
+        .getCurrentSession()
+        .createQuery(
+            "select efd from ExternalWorkFlowData efd left join fetch"
+                + " efd.externalWorkflowInvocations where efd.rspacecontainerid in"
+                + " (:ids) and efd.externalService = (:type)",
+            ExternalWorkFlowData.class)
+        .setParameterList("ids", ids)
+        .setParameter("type", externalService)
+        .list();
   }
 }

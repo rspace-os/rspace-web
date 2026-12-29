@@ -10,6 +10,10 @@ public interface ExternalWorkFlowDataDao extends GenericDao<ExternalWorkFlowData
   Set<ExternalWorkFlowData> findWorkFlowDataByRSpaceContainerIdAndServiceType(
       long rspaceContainerId, ExternalService type);
 
-  Set<ExternalWorkFlowData> findAllExternalWorkFlowDataForFieldsAndServiceType(
+  /**
+   * Returns one entry per row, not a set: rows of different fields can be equal by {@link
+   * ExternalWorkFlowData#equals}, so callers must group by container id before deduplicating.
+   */
+  List<ExternalWorkFlowData> findAllExternalWorkFlowDataForFieldsAndServiceType(
       ExternalService externalService, List<Long> ids);
 }

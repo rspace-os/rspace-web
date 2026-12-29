@@ -24,6 +24,12 @@ public interface ExternalWorkFlowDataManager {
 
   ExternalWorkFlow findWorkFlowByExtIdAndName(String extId, String name);
 
-  Set<ExternalWorkFlowData> findAllExternalWorkFlowDataForFieldsAndServiceType(
+  /**
+   * Finds the workflow data of all the given fields for one service.
+   *
+   * @return one entry per row; rows of different fields can be equal by {@link
+   *     ExternalWorkFlowData#equals}, so group by container id before putting them in a set
+   */
+  List<ExternalWorkFlowData> findAllExternalWorkFlowDataForFieldsAndServiceType(
       ExternalService externalService, List<Long> ids);
 }

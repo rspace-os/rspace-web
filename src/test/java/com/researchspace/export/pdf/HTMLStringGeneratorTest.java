@@ -8,17 +8,22 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.export.externalworkflows.ExternalWorkflowHtmlGenerator;
+import com.researchspace.integrations.galaxy.service.ExternalWorkFlowTestMother;
 import com.researchspace.linkedelements.FieldContents;
 import com.researchspace.linkedelements.FieldParser;
 import com.researchspace.linkedelements.RichTextUpdater;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
 import com.researchspace.model.elninventory.ListOfMaterials;
+import com.researchspace.model.externalWorkflows.ExternalWorkFlowData;
+import com.researchspace.model.externalWorkflows.ExternalWorkFlowData.ExternalService;
 import com.researchspace.model.field.ChoiceFieldForm;
 import com.researchspace.model.field.TextFieldForm;
 import com.researchspace.model.inventory.DigitalObjectIdentifier;
@@ -44,6 +49,7 @@ import com.researchspace.testutils.VelocityTestUtils;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.velocity.app.VelocityEngine;
 import org.jsoup.Jsoup;
@@ -68,6 +74,7 @@ public class HTMLStringGeneratorTest {
   private @Mock FieldParser fieldParser;
   private @Mock UserExternalIdResolver resolver;
   private @Mock ExternalWorkFlowDataManager externalWorkFlowDataManagerMock;
+  private @Mock ExternalWorkflowHtmlGenerator externalWorkflowHtmlGeneratorMock;
 
   @InjectMocks HTMLStringGeneratorForExport htmlGenerator;
   ExportToFileConfig cfg;
@@ -320,6 +327,49 @@ public class HTMLStringGeneratorTest {
                 + "  <p><i>&lt;embedded code from <a"
                 + " href=\"https://dummy.source/a?b=c&amp;d=e\">"
                 + "https://dummy.source/a?b=c&amp;d=e</a>&gt;</i></p>");
+  }
+
+  @Test
+  void eachFieldKeepsItsOwnWorkflowRowWhenRowsOfDifferentFieldsAreEqual() {
+    stubDefaults();
+    RSForm form = new RSForm("form", "desc", createAnyUser("user"));
+    List<String> fieldNames = List.of("firstField", "secondField");
+    for (int i = 0; i < fieldNames.size(); i++) {
+      TextFieldForm fieldForm = new TextFieldForm();
+      fieldForm.setName(fieldNames.get(i));
+      fieldForm.setColumnIndex(i);
+      form.addFieldForm(fieldForm);
+    }
+    StructuredDocument doc = createAnySD(form);
+    doc.setId(1L);
+    doc.getFields().get(0).setId(1L);
+    doc.getFields().get(1).setId(2L);
+    ExternalWorkFlowData field1Data = workFlowData(1L);
+    ExternalWorkFlowData field2Data = workFlowData(2L);
+    assertEquals(field1Data, field2Data);
+    when(externalWorkFlowDataManagerMock.findAllExternalWorkFlowDataForFieldsAndServiceType(
+            ExternalService.GALAXY, List.of(1L, 2L)))
+        .thenReturn(List.of(field1Data, field2Data));
+    when(externalWorkflowHtmlGeneratorMock.getHtmlForExternalWorkflowData(anySet()))
+        .thenAnswer(
+            invocation ->
+                invocation.<Set<ExternalWorkFlowData>>getArgument(0).stream()
+                    .map(data -> "<p>workflow-of-field-" + data.getRspacecontainerid() + "</p>")
+                    .collect(Collectors.joining()));
+
+    String html = htmlGenerator.extractHtmlStr(doc, makeConfig()).getDocumentAsHtml();
+
+    assertThat(html)
+        .containsSubsequence(
+            "firstField", "workflow-of-field-1", "secondField", "workflow-of-field-2");
+  }
+
+  private static ExternalWorkFlowData workFlowData(long fieldId) {
+    return ExternalWorkFlowTestMother.getBuilderWithNonNullValuesSet()
+        .rspacecontainerId(fieldId)
+        .rspacedataid(10L)
+        .extId("sameExtId")
+        .build();
   }
 
   /** Tests that XSS doesn't work in the document's name & field names on export / preview */
