@@ -1,29 +1,25 @@
-import { renderHook } from "@testing-library/react";
-import type React from "react";
+import { renderHook, waitFor } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
 import { beforeEach, describe, expect, test } from "vitest";
-import { deploymentPropertyQueryClient, deploymentPropertyQueryKeys } from "@/hooks/api/deploymentPropertyQueryClient";
+import { server } from "@/__tests__/mswServer";
+import {
+  deploymentPropertyQueryClient,
+  deploymentPropertyQueryKeys,
+  wopiSupportedExtsQueryKeys,
+} from "@/hooks/api/deploymentPropertyQueryClient";
 import { galleryFile } from "../components/VersionHistoryDialog.story";
 import { HistoricalGalleryFile } from "../historicalGalleryFile";
 import usePrimaryAction from "../primaryActionHooks";
-import { CollaboraContext } from "../useCollabora";
 import type { GalleryFile } from "../useGalleryListing";
-import { OfficeOnlineContext } from "../useOfficeOnline";
 
 /*
  * The primary action is the second way to reach an editor, alongside the Actions menu. It is
  * reached by double-clicking a tile, by the InfoPanel's action button, and from the tree and
  * carousel views, so a refusal that only the menu honours is not a refusal at all.
  *
- * Both integrations are injected through their contexts rather than mocked over the network:
- * useCollabora and useOfficeOnline read a context first and only fetch when it is empty.
+ * Both integrations' supported extensions are seeded in the shared query client rather than
+ * mocked over the network.
  */
-function wrapper({ children }: { children: React.ReactNode }) {
-  return (
-    <CollaboraContext.Provider value={{ supportedExts: new Set(["docx"]) }}>
-      <OfficeOnlineContext.Provider value={{ supportedExts: new Set() }}>{children}</OfficeOnlineContext.Provider>
-    </CollaboraContext.Provider>
-  );
-}
 
 beforeEach(() => {
   for (const [name, value] of [
@@ -33,9 +29,11 @@ beforeEach(() => {
   ] as const) {
     deploymentPropertyQueryClient.setQueryData(deploymentPropertyQueryKeys.property(name), value);
   }
+  deploymentPropertyQueryClient.setQueryData(wopiSupportedExtsQueryKeys.collabora, new Set(["docx"]));
+  deploymentPropertyQueryClient.setQueryData(wopiSupportedExtsQueryKeys.officeOnline, new Set<string>());
 });
 
-const primaryActionFor = (file: GalleryFile) => renderHook(() => usePrimaryAction(), { wrapper }).result.current(file);
+const primaryActionFor = (file: GalleryFile) => renderHook(() => usePrimaryAction()).result.current(file);
 
 const docx = (overrides: Partial<GalleryFile> = {}) =>
   galleryFile({ name: "protocol.docx", extension: "docx", ...overrides });
@@ -89,5 +87,39 @@ describe("usePrimaryAction", () => {
     const action = primaryActionFor(pinnedVersionOf(dna()));
 
     expect(action.isError).toBe(true);
+  });
+});
+
+describe("usePrimaryAction with a cold extension cache", () => {
+  /*
+   * Each editor's extensions are fetched only when its own deployment flag is on, so swapping the
+   * flags would hide the enabled editor and fetch the disabled one's extensions.
+   */
+  test.each([
+    { enabledFlag: "collabora.wopi.enabled", tag: "collabora", url: "/collaboraOnline/GL42/edit" },
+    { enabledFlag: "msoffice.wopi.enabled", tag: "officeonline", url: "/officeOnline/GL42/view" },
+  ] as const)("$enabledFlag alone fetches only its editor's extensions", async ({ enabledFlag, tag, url }) => {
+    for (const name of ["collabora.wopi.enabled", "msoffice.wopi.enabled"]) {
+      deploymentPropertyQueryClient.setQueryData(deploymentPropertyQueryKeys.property(name), name === enabledFlag);
+    }
+    deploymentPropertyQueryClient.setQueryData(deploymentPropertyQueryKeys.property("aspose.enabled"), false);
+    deploymentPropertyQueryClient.removeQueries({ queryKey: wopiSupportedExtsQueryKeys.collabora });
+    deploymentPropertyQueryClient.removeQueries({ queryKey: wopiSupportedExtsQueryKeys.officeOnline });
+    const calls = { collabora: 0, officeonline: 0 };
+    server.use(
+      http.get("/collaboraOnline/supportedExts", () => {
+        calls.collabora++;
+        return HttpResponse.json({ docx: {} });
+      }),
+      http.get("/officeOnline/supportedExts", () => {
+        calls.officeonline++;
+        return HttpResponse.json({ docx: {} });
+      }),
+    );
+
+    const { result } = renderHook(() => usePrimaryAction());
+
+    await waitFor(() => expect(result.current(docx()).orElseGet(() => ({ tag: "none" }))).toEqual({ tag, url }));
+    expect(calls).toEqual({ collabora: tag === "collabora" ? 1 : 0, officeonline: tag === "officeonline" ? 1 : 0 });
   });
 });

@@ -63,7 +63,9 @@ export function useImagePreviewOfGalleryFile(): (file: GalleryFile) => Result<()
  */
 export function useCollaboraEdit(): (file: GalleryFile) => Result<string> {
   const collaboraEnabled = useDeploymentProperty("collabora.wopi.enabled");
-  const { supportedExts: supportedCollaboraExts } = useCollabora();
+  const { supportedExts: supportedCollaboraExts } = useCollabora({
+    enabled: FetchingData.getSuccessValue(collaboraEnabled).flatMap(Parsers.isBoolean).orElse(false),
+  });
   return (file) => {
     /*
      * canBeEdited is enforced here, not just in the Actions menu: this opens the live document,
@@ -96,7 +98,9 @@ export function useCollaboraEdit(): (file: GalleryFile) => Result<string> {
  */
 export function useOfficeOnlineEdit(): (file: GalleryFile) => Result<string> {
   const officeOnlineEnabled = useDeploymentProperty("msoffice.wopi.enabled");
-  const { supportedExts: supportedOfficeOnlineExts } = useOfficeOnline();
+  const { supportedExts: supportedOfficeOnlineExts } = useOfficeOnline({
+    enabled: FetchingData.getSuccessValue(officeOnlineEnabled).flatMap(Parsers.isBoolean).orElse(false),
+  });
   return (file) => {
     // as for Collabora above: this opens the live document, so a past version must be refused
     return FetchingData.getSuccessValue(officeOnlineEnabled)
