@@ -273,6 +273,16 @@
   align-items: center;
 }
 
+/* A long group name wraps the heading instead of squeezing and clipping the action buttons. */
+#groupBlockLeft > h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+#groupBlockLeft > :not(h2) {
+  flex-shrink: 0;
+}
+
 #groupBlockRight {
   padding: 8px 0 0 0;
   color: #507594;

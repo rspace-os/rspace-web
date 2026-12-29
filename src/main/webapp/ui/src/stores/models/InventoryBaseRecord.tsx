@@ -663,14 +663,16 @@ export default class InventoryBaseRecord
     const editLockExpired = Date.now() >= this.lockExpiry.getTime();
     const dialogOpen = getRootStore().uiStore.confirmationDialogProps !== null;
     if (runningOut && !dialogOpen) {
-      if (
+      const continueEditing =
         getRootStore().uiStore.recentBatchEditExpiryCheck ??
         (await getRootStore().uiStore.confirm(
           i18n.t("inventory:baseRecord.editSessionExpiring.title"),
           i18n.t("inventory:baseRecord.editSessionExpiring.body"),
           i18n.t("common:actions.continue"),
-        ))
-      ) {
+        ));
+      // The lock expired while the dialog was open: the expiry notice closed it and handles the record.
+      if (this.lockExpired) return;
+      if (continueEditing) {
         /*
          * by setting this flag, we only display the above dialog once
          * every 4 minutes, refreshing every lock for that period
