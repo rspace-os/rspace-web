@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { expectNoAxeViolations } from "@/__tests__/e2e/assertions/accessibility";
 import { dynamicUserTest as test } from "@/__tests__/e2e/fixtures/dynamicUser";
 import { uniqueName } from "@/__tests__/e2e/testData";
 
@@ -135,6 +136,14 @@ test.describe("publishing notebooks", () => {
     await expect(publicPage.entryThumbnail(secondEntryName)).toBeVisible();
     await publicPage.clickEntry(firstEntryName, 2);
     await publicPage.clickEntry(secondEntryName, 2);
+
+    // Keyboard: the guest page uses the same template and handler under the public URL prefix.
+    await publicPage.card(firstEntryName).focus();
+    await publicPage.activateEntry(firstEntryName, 2, "Enter");
+    await publicPage.browserPage.keyboard.press("Tab");
+    await expect(publicPage.card(secondEntryName)).toBeFocused();
+    await publicPage.activateEntry(secondEntryName, 2, "Space");
+    await expectNoAxeViolations(publicPage.browserPage, "#journalEntriesRibbon");
   });
 
   test("As a user, an entry explicitly published on its own remains public after its parent notebook is unpublished", async ({

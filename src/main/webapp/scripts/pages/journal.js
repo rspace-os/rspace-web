@@ -13,8 +13,9 @@ const default_extensions = {
   loadPageModify: () => {
   },
   selectFileTreeBrowserRecordById: (dataID) => {
-    //call fileTreeBrowser, imported by jsp
-    selectFileTreeBrowserRecordById(dataID);
+    //call fileTreeBrowser, imported by jsp. Syncing the tree to the loaded entry
+    //must not take focus from the ribbon card or toolbar button that loaded it.
+    selectFileTreeBrowserRecordById(dataID, { noFocus: true });
   },
   isFileTreeBrowserVisible: () => {
     //call fileTreeBrowser, imported by jsp
@@ -91,10 +92,11 @@ function journal($, extensions = default_extensions) {
       $(".journalToolbarButton").button();
 
       RS.emulateKeyboardClick('#entriesButton');
-      $(document).on('keyup', '.journalEntry', function(e) {
-        if (RS.isKeypressEquivalentToClick(e)) {
-          $(this).mousedown();
-          $(this).mouseup();
+      // Ribbon cards are buttons. Focus returns to the card after each redraw, so a held
+      // Enter would keep reopening the entry; ignore the key repeats.
+      $(document).on('keydown', '.journalEntry', function(e) {
+        if (e.key === "Enter" && e.originalEvent && e.originalEvent.repeat) {
+          e.preventDefault();
         }
       });
 
@@ -593,6 +595,7 @@ function journal($, extensions = default_extensions) {
       journalPrivateVars.searchModeOn = false;
       $('#journalSearch').val('');
       var ribbonHtml = methods._generateRibbonHtml(0);
+      methods._rememberRibbonFocus();
       $("#journalEntriesRibbon").html(ribbonHtml);
       methods.loadEntriesRibbon(true);
     },
@@ -621,6 +624,10 @@ function journal($, extensions = default_extensions) {
         success: function(data, status, xhr) {
           journalPrivateVars.moreItemsAvailable = xhr.getResponseHeader('moreItemsAvailable') == 'true';
           methods._generateRibbonHtmlForEntryList(data);
+        },
+        error: function() {
+          // No redraw follows, so a later unrelated redraw must not pull focus back to a card.
+          delete journalPrivateVars.ribbonFocusCardId;
         }
       });
     },
@@ -628,6 +635,7 @@ function journal($, extensions = default_extensions) {
     _generateRibbonHtmlForEntryList: function(entryList) {
         // Reload ribbon now that we know if there are more items
         var ribbonHtml = methods._generateRibbonHtml(0);
+        methods._rememberRibbonFocus();
         $("#journalEntriesRibbon").html(ribbonHtml);
 
         $("#journalEntriesRibbonContent").html(""); // remove loading gif
@@ -638,12 +646,13 @@ function journal($, extensions = default_extensions) {
           var date = new Date(entry.creationDate);
           var minutes = (date.getMinutes() < 10) ? "0" + date.getMinutes() : date.getMinutes();
           var dateString = date.toISOString().split('T')[0] + " " + date.getHours() + ":" + minutes;
-          var selectedEntryClass = (journalPrivateVars.selectedRecordId == entry.id) ? "journalSelectedEntry" : "";
+          var selected = journalPrivateVars.selectedRecordId == entry.id;
           var entryData = {
             id: "journalEntry" + entry.id,
             name: entry.name,
             dateString: dateString,
-            selectedEntryClass: selectedEntryClass,
+            selected: selected,
+            selectedEntryClass: selected ? "journalSelectedEntry" : "",
             formIconId: entry.formIconId,
             formName: entry.formName,
             imgPrefix: extensions.springMVCUrlReroutePrefix,
@@ -658,11 +667,39 @@ function journal($, extensions = default_extensions) {
             methods._journalEntryInRibbonClickHandler(this.id);
           });
         }
+        methods._restoreRibbonFocus();
         if (!$("#journalEntriesRibbon").is(":visible")) {
           // Re-position ribbon when height of header changes
           var top = $(".rs-record-info-panel").outerHeight();
           $("#journalEntriesRibbon").css("top", top).show("blind", 400, function() { $(this).css("top", "100%"); });
         }
+    },
+
+    /*
+     * Each ribbon redraw replaces the cards. If a card has focus, remember it so
+     * _restoreRibbonFocus can put focus back once the new cards are drawn.
+     */
+    _rememberRibbonFocus: function() {
+      var active = document.activeElement;
+      if (active && $(active).is(".journalEntry")) {
+        journalPrivateVars.ribbonFocusCardId = active.id;
+      }
+    },
+
+    /*
+     * Focuses the same card again, or the current card if it is gone, unless the
+     * user has moved focus elsewhere while the ribbon was reloading.
+     */
+    _restoreRibbonFocus: function() {
+      var cardId = journalPrivateVars.ribbonFocusCardId;
+      delete journalPrivateVars.ribbonFocusCardId;
+      if (!cardId || (document.activeElement && document.activeElement !== document.body)) {
+        return;
+      }
+      var card = document.getElementById(cardId) || $('#journalEntriesRibbonContent .journalEntry[aria-current="true"]')[0];
+      if (card) {
+        card.focus({ preventScroll: true });
+      }
     },
 
     _journalEntryInRibbonClickHandler: function(recordId) {
