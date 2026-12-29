@@ -519,7 +519,7 @@ export function useGalleryActions(): {
       {
         inProgress: t("actions.inProgress.uploading"),
         success: (count) => t("actions.upload.success", { count }),
-        failure: (count) => t("actions.upload.failed", { count }),
+        failure: (count) => t("actions.upload.remoteFailed", { count, total: files.length }),
       },
       async (api, file) => {
         const formData = new FormData();
@@ -535,11 +535,14 @@ export function useGalleryActions(): {
         }
       },
     );
+    trackEvent("user:uploaded:file:filestore");
     if (renamed.length > 0) {
       addAlert(
         mkAlert({
           variant: "notice",
           message: t("actions.upload.renamed", { count: renamed.length, names: formatList(renamed, language) }),
+          // stays until dismissed, so a long list of new names can be read
+          isInfinite: true,
         }),
       );
     }

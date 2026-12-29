@@ -431,7 +431,7 @@ describe("useGalleryActions", () => {
         expect(
           await screen.findByText("This name was already taken, so the file was saved as: a.txt → a (1).txt"),
         ).toBeVisible();
-        expect(screen.getByText("Failed to upload file.")).toBeVisible();
+        expect(screen.getByText("Failed to upload 1 of 2 files.")).toBeVisible();
       });
     });
 
@@ -456,7 +456,7 @@ describe("useGalleryActions", () => {
       await user.click(screen.getByRole("button", { name: "click me" }));
 
       const toast = await screen.findByRole("alert");
-      expect(toast).toMatchTextContent("gallery:actions.upload.failed");
+      expect(toast).toMatchTextContent("gallery:actions.upload.remoteFailed");
       expect(toast).toMatchTextContent(
         "b.txt: The name and its numbered names are all taken in this folder, or the name is too long to add a number",
       );

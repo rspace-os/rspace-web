@@ -381,7 +381,7 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
       throw e;
     } catch (IOException e) {
       log.error("Error uploading local file to filestore: ", e);
-      errors.addError(new ObjectError("file", e.getMessage()));
+      addError(errors, "file", "netFileStores.write.upload.failed");
       throw new BindException(errors);
     } finally {
       if (tempDir != null) {

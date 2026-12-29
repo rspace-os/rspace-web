@@ -1,6 +1,8 @@
 package com.researchspace.service.aws.impl;
 
+import com.researchspace.service.archive.export.ExportFailureException;
 import java.io.File;
+import java.io.IOException;
 import java.util.Collections;
 import java.util.Map;
 import java.util.function.Function;
@@ -10,6 +12,7 @@ import org.apache.commons.lang3.ObjectUtils;
 import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
+import software.amazon.awssdk.utils.Md5Utils;
 
 @Slf4j
 public class S3PutUploader extends AbstractS3Uploader implements Function<File, SdkHttpResponse> {
@@ -41,11 +44,14 @@ public class S3PutUploader extends AbstractS3Uploader implements Function<File, 
       if (newOnly) {
         putObjectRequestBuilder.ifNoneMatch("*");
       }
-      // integrity is checked by S3 against the CRC32 checksum the SDK sends; comparing the ETag
-      // with the file's MD5 afterwards fails on SSE-KMS buckets, where the ETag is not the MD5
+      // verified by the store itself; the ETag is not the MD5 on SSE-KMS buckets
+      putObjectRequestBuilder.contentMD5(Md5Utils.md5AsBase64(file));
       return s3Client
           .putObject(putObjectRequestBuilder.build(), file.getAbsoluteFile().toPath())
           .sdkHttpResponse();
+    } catch (IOException e) {
+      log.error("Encountered IO Error for file {} during export to S3", file.getName(), e);
+      throw new ExportFailureException("IO Error for file " + file.getName(), e);
     } catch (RuntimeException e) {
       if (!refusedAsTaken(e)) {
         log.error("Failed to export file to S3: {}", file.getName(), e);

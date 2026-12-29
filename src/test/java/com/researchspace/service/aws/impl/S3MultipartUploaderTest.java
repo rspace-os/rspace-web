@@ -100,6 +100,21 @@ public class S3MultipartUploaderTest {
     verify(client).abortMultipartUpload(Mockito.any(AbortMultipartUploadRequest.class));
   }
 
+  @Test
+  public void newOnlyUpload_keyTakenAndAbortFails_stillRethrowsTheRefusal() {
+    uploader = new S3MultipartChunkedUploader(client, "MyBucket", "archivePath", 5, Map.of(), true);
+    createMultiPartUploadRequest();
+    when(client.uploadPart(Mockito.any(UploadPartRequest.class), Mockito.any(RequestBody.class)))
+        .thenReturn(createSuccessfulPartUploadResponse());
+    S3Exception refused = (S3Exception) S3Exception.builder().statusCode(412).build();
+    when(client.completeMultipartUpload(Mockito.any(CompleteMultipartUploadRequest.class)))
+        .thenThrow(refused);
+    when(client.abortMultipartUpload(Mockito.any(AbortMultipartUploadRequest.class)))
+        .thenThrow(S3Exception.builder().statusCode(500).build());
+
+    assertSame(refused, assertThrows(S3Exception.class, () -> uploader.apply(largeS3Upload)));
+  }
+
   private void setUpUploadCompletionSuccess() {
     SdkHttpResponse resp2 = SdkHttpResponse.builder().statusCode(200).build();
     CompleteMultipartUploadResponse finalResp =

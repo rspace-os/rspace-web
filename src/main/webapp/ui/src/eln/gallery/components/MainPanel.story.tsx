@@ -14,7 +14,7 @@ import { DisableDragAndDropByDefault } from "@/hooks/ui/useFileImportDragAndDrop
 import { incrementForever, take } from "@/util/iterators";
 import { Optional } from "@/util/optional";
 import { ACCENT_COLOR } from "../../../assets/branding/rspace/gallery";
-import { Description, Filestore, LocalGalleryFile } from "../useGalleryListing";
+import { Description, Filestore, LocalGalleryFile, RemoteFile } from "../useGalleryListing";
 import { GallerySelection } from "../useGallerySelection";
 import MainPanel from "./MainPanel";
 import OpenFolderProvider from "./OpenFolderProvider";
@@ -288,17 +288,25 @@ export function NestedFoldersWithImageFile(): React.ReactNode {
 }
 
 /**
- * The empty root of an S3 filestore, while the folder id is still that of the Gallery folder browsed
- * before.
+ * The root of an S3 filestore, empty unless folders are named, while the folder id is still that of
+ * the Gallery folder browsed before.
  */
-export function EmptyS3FilestoreRoot({ directUploadEnabled }: { directUploadEnabled: boolean }): React.ReactNode {
+export function S3FilestoreRoot({
+  directUploadEnabled,
+  canWrite = true,
+  folderNames = [],
+}: {
+  directUploadEnabled: boolean;
+  canWrite?: boolean;
+  folderNames?: ReadonlyArray<string>;
+}): React.ReactNode {
   const filestore = new Filestore({
     id: 42,
     name: "My Filestore",
     filesystemId: 10,
     filesystemName: "My S3 Filesystem",
     filesystemType: "S3",
-    canWrite: true,
+    canWrite,
     directUploadEnabled,
     ownerName: "user1",
   });
@@ -319,7 +327,29 @@ export function EmptyS3FilestoreRoot({ directUploadEnabled }: { directUploadEnab
                           setSelectedSection={() => {}}
                           galleryListing={{
                             tag: "success",
-                            value: { tag: "empty", reason: "This folder is empty.", refreshing: false },
+                            value:
+                              folderNames.length === 0
+                                ? { tag: "empty", reason: "This folder is empty.", refreshing: false }
+                                : {
+                                    tag: "list",
+                                    list: folderNames.map(
+                                      (name) =>
+                                        new RemoteFile({
+                                          nfsId: null,
+                                          name,
+                                          folder: true,
+                                          fileSize: 0,
+                                          modificationDate: new Date(),
+                                          path: [filestore],
+                                          logicPath: `42:/${name}`,
+                                          token: "",
+                                          ownerName: "user1",
+                                        }),
+                                    ),
+                                    totalHits: folderNames.length,
+                                    loadMore: Optional.empty<() => Promise<void>>(),
+                                    refreshing: false,
+                                  },
                           }}
                           folderId={{ tag: "success", value: -1 }}
                           refreshListing={async () => {}}

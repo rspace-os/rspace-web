@@ -65,6 +65,7 @@ following deployment properties. Any properties not set will remain as defaults.
 #### Setting file upload limits (RSpace 1.45 and later, using API v1.1 or later)
 
 You can optionally choose to restrict the rate of file upload per user.
+The limit covers Gallery uploads and direct uploads to S3 filestores.
 By default, there is no restriction, subject to the maximum size of an
 individual file, configured by the `files.maxUploadSize` property.
 

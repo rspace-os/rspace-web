@@ -1331,7 +1331,11 @@ function GalleryMainPanel({
     onDrop: (files) => {
       void (async () => {
         const destination = directUploadDestination(path?.[path.length - 1]);
-        if (destination?.canWrite) {
+        if (destination) {
+          if (!destination.canWrite) {
+            addAlert(mkAlert({ variant: "error", message: t("mainPanel.cannotDropNoWriteAccess") }));
+            return;
+          }
           await uploadFilesToFilestore(destination.filestoreId, destination.folderPath, files);
           void refreshListing();
           return;

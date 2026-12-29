@@ -1765,6 +1765,7 @@ export default interface Resources {
       },
       "upload": {
         "failed": "{count, plural, one {Failed to upload file.} other {Failed to upload files.}}",
+        "remoteFailed": "{total, plural, one {Failed to upload file.} other {Failed to upload {count} of {total} files.}}",
         "renamed": "{count, plural, one {This name was already taken, so the file was saved as: {names}} other {These names were already taken, so the files were saved as: {names}}}",
         "renamedFile": "{from} → {to}",
         "success": "{count, plural, one {Successfully uploaded file.} other {Successfully uploaded files.}}"
@@ -1989,6 +1990,7 @@ export default interface Resources {
       "breadcrumbsLabel": "Breadcrumbs",
       "cancelDrag": "Cancel",
       "cannotDropFiles": "Cannot drop files to upload here.",
+      "cannotDropNoWriteAccess": "Cannot drop files here: you do not have write access to this filestore.",
       "carouselView": "Carousel",
       "carouselViewDesc": "Flick through all files to find one.",
       "clearSearch": "Clear",
@@ -7207,6 +7209,9 @@ export default interface Resources {
           "sameFilestore": "Within-filestore transfers are not supported by this endpoint (source and destination filestore ids are identical)",
           "sameS3Key": "Source and destination resolve to the same S3 key: {0}",
           "unsupportedBackend": "Filestore-to-filestore transfer currently supports only S3↔S3; source and destination filestores must both be S3"
+        },
+        "upload": {
+          "failed": "The file could not be saved to the filestore. Please try again or contact your System Admin"
         }
       }
     }

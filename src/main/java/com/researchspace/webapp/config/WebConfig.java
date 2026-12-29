@@ -106,7 +106,9 @@ public class WebConfig extends WebMvcConfigurationSupport {
     }
     registry.addInterceptor(requestThrottle).addPathPatterns("/api/**");
     if ("true".equals(fileuploadRateLimitEnabled)) {
-      registry.addInterceptor(fileUploadThrottle).addPathPatterns("/api/**/files");
+      registry
+          .addInterceptor(fileUploadThrottle)
+          .addPathPatterns("/api/**/files", "/api/v1/gallery/filestores/*/upload");
     }
     registry
         .addInterceptor(defaultConfig.apiAuthenticationInterceptor())

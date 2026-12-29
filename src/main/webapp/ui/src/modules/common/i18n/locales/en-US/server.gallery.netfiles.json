@@ -141,6 +141,9 @@
         "sameFilestore": "Within-filestore transfers are not supported by this endpoint (source and destination filestore ids are identical)",
         "sameS3Key": "Source and destination resolve to the same S3 key: {0}",
         "unsupportedBackend": "Filestore-to-filestore transfer currently supports only S3↔S3; source and destination filestores must both be S3"
+      },
+      "upload": {
+        "failed": "The file could not be saved to the filestore. Please try again or contact your System Admin"
       }
     }
   }

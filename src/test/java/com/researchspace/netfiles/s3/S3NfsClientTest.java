@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -186,6 +187,7 @@ public class S3NfsClientTest {
   @ValueSource(ints = {409, 412})
   public void uploadFile_s3RefusesAKeyTakenSinceTheCheck_throwsFileAlreadyExists(int status) {
     // 412: the key was written meanwhile; 409: another conditional write to it is in progress
+    // and the retry also met one
     when(s3Utilities.uploadNewToS3(any(), any(), any()))
         .thenThrow(S3Exception.builder().statusCode(status).build());
     File source = new File("Picture1.png");
@@ -194,6 +196,28 @@ public class S3NfsClientTest {
         assertThrows(
             FileAlreadyExistsException.class, () -> client.uploadFile(source, "dest/folder"));
     assertThat(ex.getMessage()).contains("dest/folder/Picture1.png");
+  }
+
+  @Test
+  public void uploadFile_concurrentWriteConflictOnce_retriesUnderTheSameName() throws IOException {
+    File source = new File("Picture1.png");
+    when(s3Utilities.uploadNewToS3("dest", source, Map.of()))
+        .thenThrow(S3Exception.builder().statusCode(409).build())
+        .thenReturn(SdkHttpResponse.builder().statusCode(200).build());
+
+    assertEquals("dest/Picture1.png", client.uploadFile(source, "dest"));
+    verify(s3Utilities, times(2)).uploadNewToS3("dest", source, Map.of());
+  }
+
+  @Test
+  public void uploadFile_keyTaken_doesNotRetry() {
+    when(s3Utilities.uploadNewToS3(any(), any(), any()))
+        .thenThrow(S3Exception.builder().statusCode(412).build());
+
+    assertThrows(
+        FileAlreadyExistsException.class,
+        () -> client.uploadFile(new File("Picture1.png"), "dest"));
+    verify(s3Utilities).uploadNewToS3(any(), any(), any());
   }
 
   @Test

@@ -221,7 +221,7 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
     assertNameFree(key);
     SdkHttpResponse response;
     try {
-      response = s3Utilities.uploadNewToS3(normalizedDir, source, metadata);
+      response = uploadNewRetryingOnConflict(normalizedDir, source, metadata);
     } catch (S3Exception e) {
       if (S3Utilities.isConditionalWriteRefused(e)) {
         throw new FileAlreadyExistsException(null, null, "A file already exists at: " + key);
@@ -233,6 +233,21 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
       throw new IOException("S3 upload of " + key + " failed with status " + response.statusCode());
     }
     return key;
+  }
+
+  /**
+   * A 409 means a concurrent write to the key was in progress and may still fail, so retry once.
+   */
+  private SdkHttpResponse uploadNewRetryingOnConflict(
+      String dir, File source, Map<String, String> metadata) {
+    try {
+      return s3Utilities.uploadNewToS3(dir, source, metadata);
+    } catch (S3Exception e) {
+      if (e.statusCode() != 409) {
+        throw e;
+      }
+      return s3Utilities.uploadNewToS3(dir, source, metadata);
+    }
   }
 
   /**

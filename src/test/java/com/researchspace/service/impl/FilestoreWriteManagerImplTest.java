@@ -335,7 +335,9 @@ class FilestoreWriteManagerImplTest {
             () ->
                 manager.uploadLocalFileToFilestore(
                     FS_ID, "dir", "data.csv", content("x"), errors, user));
-    assertEquals("file", exception.getBindingResult().getGlobalError().getObjectName());
+    ObjectError error = exception.getBindingResult().getGlobalError();
+    assertEquals("file", error.getObjectName());
+    assertEquals("netFileStores.write.upload.failed", error.getCode());
     assertFalse(uploaded.get(0).getParentFile().exists());
   }
 
@@ -443,7 +445,9 @@ class FilestoreWriteManagerImplTest {
     "data.csv, data (1).csv",
     "README, README (1)",
     ".env, .env (1)",
-    "a.tar.gz, a.tar (1).gz"
+    "a.tar.gz, a.tar (1).gz",
+    // as browsers name repeated downloads
+    "'report (1).pdf', 'report (1) (1).pdf'"
   })
   void uploadLocalFile_nameTaken_uploadedUnderANumberedName(String name, String renamed)
       throws Exception {

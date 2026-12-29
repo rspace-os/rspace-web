@@ -14,18 +14,25 @@ import static org.mockito.Mockito.when;
 import com.researchspace.service.aws.impl.S3UtilitiesImpl.S3FolderContentItem;
 import com.researchspace.testutils.RSpaceTestUtils;
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.util.DigestUtils;
 import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.CommonPrefix;
+import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CompleteMultipartUploadResponse;
 import software.amazon.awssdk.services.s3.model.CopyObjectRequest;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadRequest;
+import software.amazon.awssdk.services.s3.model.CreateMultipartUploadResponse;
 import software.amazon.awssdk.services.s3.model.DeleteObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
@@ -35,6 +42,8 @@ import software.amazon.awssdk.services.s3.model.MetadataDirective;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.model.PutObjectResponse;
 import software.amazon.awssdk.services.s3.model.S3Object;
+import software.amazon.awssdk.services.s3.model.UploadPartRequest;
+import software.amazon.awssdk.services.s3.model.UploadPartResponse;
 
 @Slf4j
 public class S3UtilitiesTest {
@@ -90,6 +99,46 @@ public class S3UtilitiesTest {
   @Test
   public void uploadToS3_conditionalWritesOn_stillOverwrites() {
     assertNull(putRequestSentBy(true, false).ifNoneMatch());
+  }
+
+  @Test
+  public void uploadToS3_sendsTheFileMd5ForTheStoreToVerify() throws Exception {
+    byte[] content = Files.readAllBytes(RSpaceTestUtils.getResource("adrenaline.smiles").toPath());
+    String expected = Base64.getEncoder().encodeToString(DigestUtils.md5Digest(content));
+
+    assertEquals(expected, putRequestSentBy(true, true).contentMD5());
+    assertEquals(expected, putRequestSentBy(false, false).contentMD5());
+  }
+
+  @Test
+  public void uploadNewToS3_largeFileWithConditionalWritesOn_asksS3ToRefuseATakenKey() {
+    S3Client mockS3Client = mock(S3Client.class);
+    when(mockS3Client.createMultipartUpload(any(CreateMultipartUploadRequest.class)))
+        .thenReturn(CreateMultipartUploadResponse.builder().uploadId("upload1").build());
+    when(mockS3Client.uploadPart(any(UploadPartRequest.class), any(RequestBody.class)))
+        .thenReturn(
+            (UploadPartResponse)
+                UploadPartResponse.builder()
+                    .eTag("etag1")
+                    .sdkHttpResponse(SdkHttpResponse.builder().statusCode(200).build())
+                    .build());
+    when(mockS3Client.completeMultipartUpload(any(CompleteMultipartUploadRequest.class)))
+        .thenReturn(
+            (CompleteMultipartUploadResponse)
+                CompleteMultipartUploadResponse.builder()
+                    .sdkHttpResponse(SdkHttpResponse.builder().statusCode(200).build())
+                    .build());
+    S3UtilitiesImpl impl = s3UtilitiesWithMockClient(mockS3Client, "bucket");
+    impl.setChunkedUploadMbThreshold(1);
+    impl.setChunkedUploadMbSize(5);
+    impl.setConditionalWritesEnabled(true);
+
+    impl.uploadNewToS3("", RSpaceTestUtils.getResource("weather_data2.csv"), Map.of());
+
+    ArgumentCaptor<CompleteMultipartUploadRequest> request =
+        ArgumentCaptor.forClass(CompleteMultipartUploadRequest.class);
+    verify(mockS3Client).completeMultipartUpload(request.capture());
+    assertEquals("*", request.getValue().ifNoneMatch());
   }
 
   private static PutObjectRequest putRequestSentBy(boolean conditionalWrites, boolean newOnly) {
