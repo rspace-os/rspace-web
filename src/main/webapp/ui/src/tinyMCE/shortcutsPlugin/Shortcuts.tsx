@@ -72,6 +72,21 @@ class Shortcuts extends React.Component<any, ShortcutsState> {
 
     // handle submit
     parent.document.addEventListener("shortcuts-submit", this.saveSettings);
+
+    // TinyMCE removes the dialog iframe without unmounting React, so the
+    // plugin signals the close on the parent document.
+    parent.document.addEventListener("shortcuts-closed", this.removeParentListeners);
+  };
+
+  componentWillUnmount = () => {
+    this.removeParentListeners();
+  };
+
+  removeParentListeners = () => {
+    parent.document.removeEventListener("shortcuts-reset", this.applyCurrentConfig);
+    parent.document.removeEventListener("shortcuts-resetDefault", this.applyDefaultConfig);
+    parent.document.removeEventListener("shortcuts-submit", this.saveSettings);
+    parent.document.removeEventListener("shortcuts-closed", this.removeParentListeners);
   };
 
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration

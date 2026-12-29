@@ -13,4 +13,14 @@ document.addEventListener("DOMContentLoaded", () => {
       </MuiCssLayerProvider>
     </I18nRoot>,
   );
+  // Fallback for the plugin's shortcuts-closed event: some engines fire
+  // pagehide when TinyMCE removes the dialog iframe. A persisted pagehide puts
+  // the page in the back/forward cache and pageshow restores it, so keep the
+  // dialog mounted then.
+  const onPageHide = (event: PageTransitionEvent) => {
+    if (event.persisted) return;
+    window.removeEventListener("pagehide", onPageHide);
+    root.unmount();
+  };
+  window.addEventListener("pagehide", onPageHide);
 });
