@@ -976,7 +976,6 @@
       },
       "elnPicker": {
         "choose": "Choose",
-        "label": "Browse the ELN for a link target",
         "title": "Browse ELN",
         "workspaceTreeLabel": "Workspace tree"
       },
@@ -1008,7 +1007,6 @@
         "uploadNewVersion": "Upload new version"
       },
       "infoDialog": {
-        "label": "Info for {globalId}",
         "versionNote": "The information below describes <strong>version {versionPin}</strong> of {globalId}, which may not be the latest version.",
         "versionNotFound": "Version {versionPin} of {globalId} cannot be found. It may never have existed, or its history may have been removed."
       },
@@ -1037,7 +1035,6 @@
         "title": "Related inventory items"
       },
       "targetBrowser": {
-        "label": "Browse Inventory for link target",
         "title": "Browse Inventory"
       },
       "targetValidation": {
@@ -1048,7 +1045,6 @@
       },
       "versionLock": {
         "cannotResolve": "Cannot resolve version history for {globalId}.",
-        "label": "Version history for {globalId}",
         "lockToSelectedVersion": "Lock to selected version",
         "title": "Version history",
         "titleFor": "Version history for {globalId}"
