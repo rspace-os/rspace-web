@@ -1,7 +1,5 @@
 package com.researchspace.api.v1.controller;
 
-import static com.researchspace.service.FolderManager.API_INBOX_LOCK;
-
 import com.researchspace.api.v1.FilesApi;
 import com.researchspace.api.v1.model.ApiFile;
 import com.researchspace.api.v1.model.ApiFileSearchResult;
@@ -20,9 +18,9 @@ import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.BaseRecord;
 import com.researchspace.model.record.EditInfo;
 import com.researchspace.model.record.Folder;
-import com.researchspace.service.FolderManager;
 import com.researchspace.service.MediaManager;
 import com.researchspace.service.RSChemElementManager;
+import com.researchspace.service.impl.ApiUploadTargetFolderLocator;
 import com.researchspace.webapp.controller.ResponseHeaders;
 import jakarta.servlet.ServletOutputStream;
 import jakarta.servlet.http.HttpServletResponse;
@@ -55,7 +53,7 @@ public class FilesApiController extends BaseApiController implements FilesApi {
   private @Autowired FilesAPIHandler fileHandler;
   private @Autowired MediaManager mediaMgr;
   private @Autowired RSChemElementManager rsChemElementManager;
-  private @Autowired FolderManager folderMgr;
+  private @Autowired ApiUploadTargetFolderLocator folderLocator;
   private @Autowired ApiAccountInitialiser contentInit;
   private @Autowired IPermissionUtils permUtils;
 
@@ -146,10 +144,7 @@ public class FilesApiController extends BaseApiController implements FilesApi {
     // RA for dev/test, not prod.
     ensureUserInitialised(user);
     String contentType = MediaUtils.extractFileTypeFromPath(originalFileName);
-    Folder targetFolder = null;
-    synchronized (API_INBOX_LOCK) {
-      targetFolder = folderMgr.getApiUploadTargetFolder(contentType, user, folderId);
-    }
+    Folder targetFolder = folderLocator.getApiUploadTargetFolder(contentType, user, folderId);
     EcatMediaFile emf =
         mediaMgr.saveMediaFile(
             inputStream,
