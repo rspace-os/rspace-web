@@ -10,6 +10,11 @@ export const apiV2Operations: Record<
     responses: Record<string, Record<string, v.GenericSchema>>;
   }
 > = {
+  getAdminLanguageSettings: { responses: { "200": { "application/json": native.GetAdminLanguageSettingsResponse } } },
+  patchAdminLanguageSettings: {
+    request: native.PatchAdminLanguageSettingsBody,
+    responses: { "200": { "application/json": native.PatchAdminLanguageSettingsResponse } },
+  },
   searchCalendarEvents: { responses: { "200": { "application/json": native.SearchCalendarEventsResponse } } },
   searchBookingCatalogue: { responses: { "200": { "application/json": native.SearchBookingCatalogueResponse } } },
   countBookingCatalogueAvailability: {
@@ -176,6 +181,11 @@ export const apiV2Operations: Record<
   replaceMyBookingPreferences: {
     request: native.ReplaceMyBookingPreferencesBody,
     responses: { "200": { "application/json": native.ReplaceMyBookingPreferencesResponse } },
+  },
+  getMyLanguagePreference: { responses: { "200": { "application/json": native.GetMyLanguagePreferenceResponse } } },
+  replaceMyLanguagePreference: {
+    request: native.ReplaceMyLanguagePreferenceBody,
+    responses: { "200": { "application/json": native.ReplaceMyLanguagePreferenceResponse } },
   },
   getCurrentUserProfileImage: { responses: {} },
   getUser: { responses: { "200": { "application/json": native.GetUserResponse } } },

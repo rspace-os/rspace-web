@@ -52,6 +52,8 @@ import type {
   CountUsersParams,
   ForbiddenResponse,
   GetUserParams,
+  LanguagePreference,
+  LanguagePreferenceReplacement,
   ListUserAuditEventsParams,
   ListUsers200,
   ListUsersParams,
@@ -2398,6 +2400,358 @@ export const useReplaceMyBookingPreferences = <
   const backupQueryClient = useQueryClient();
   return useMutation(
     getReplaceMyBookingPreferencesMutationOptions(queryClient ?? backupQueryClient, options),
+    queryClient,
+  );
+};
+export const getGetMyLanguagePreferenceUrl = () => {
+  return `/api/v2/users/me/language-preference`;
+};
+
+/**
+ * Returns the caller's language choice, the language their pages use and the languages they may choose from.
+ * @summary Get the UI language preference
+ */
+export const getMyLanguagePreference = async (
+  options?: Parameters<typeof apiV2Fetch>[1],
+): Promise<LanguagePreference> => {
+  return apiV2Fetch<LanguagePreference>(getGetMyLanguagePreferenceUrl(), {
+    operationId: "getMyLanguagePreference",
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getGetMyLanguagePreferenceQueryKey = () => {
+  return [`/api/v2/users/me/language-preference`] as const;
+};
+
+export const getGetMyLanguagePreferenceQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyLanguagePreference>>,
+  TError = ErrorType<UnauthenticatedResponse>,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyLanguagePreference>>, TError, TData>>;
+  request?: SecondParameter<typeof apiV2Fetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyLanguagePreferenceQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyLanguagePreference>>> = ({ signal }) =>
+    getMyLanguagePreference({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyLanguagePreference>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetMyLanguagePreferenceQueryResult = NonNullable<Awaited<ReturnType<typeof getMyLanguagePreference>>>;
+export type GetMyLanguagePreferenceQueryError = ErrorType<UnauthenticatedResponse>;
+
+/**
+ * Returns the caller's language choice, the language their pages use and the languages they may choose from.
+ * @summary Get the UI language preference
+ */
+export function useGetMyLanguagePreference<
+  TData = Awaited<ReturnType<typeof getMyLanguagePreference>>,
+  TError = ErrorType<UnauthenticatedResponse>,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyLanguagePreference>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyLanguagePreference>>,
+          TError,
+          Awaited<ReturnType<typeof getMyLanguagePreference>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof apiV2Fetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * Returns the caller's language choice, the language their pages use and the languages they may choose from.
+ * @summary Get the UI language preference
+ */
+export function useGetMyLanguagePreference<
+  TData = Awaited<ReturnType<typeof getMyLanguagePreference>>,
+  TError = ErrorType<UnauthenticatedResponse>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyLanguagePreference>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyLanguagePreference>>,
+          TError,
+          Awaited<ReturnType<typeof getMyLanguagePreference>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof apiV2Fetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * Returns the caller's language choice, the language their pages use and the languages they may choose from.
+ * @summary Get the UI language preference
+ */
+export function useGetMyLanguagePreference<
+  TData = Awaited<ReturnType<typeof getMyLanguagePreference>>,
+  TError = ErrorType<UnauthenticatedResponse>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyLanguagePreference>>, TError, TData>>;
+    request?: SecondParameter<typeof apiV2Fetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * Returns the caller's language choice, the language their pages use and the languages they may choose from.
+ * @summary Get the UI language preference
+ */
+export function useGetMyLanguagePreference<
+  TData = Awaited<ReturnType<typeof getMyLanguagePreference>>,
+  TError = ErrorType<UnauthenticatedResponse>,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getMyLanguagePreference>>, TError, TData>>;
+    request?: SecondParameter<typeof apiV2Fetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetMyLanguagePreferenceQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+/**
+ * @summary Invalidates the {@link useGetMyLanguagePreference} query
+ */
+export const invalidateGetMyLanguagePreference = async (
+  queryClient: QueryClient,
+  options?: InvalidateOptions,
+): Promise<QueryClient> => {
+  await queryClient.invalidateQueries({ queryKey: getGetMyLanguagePreferenceQueryKey() }, options);
+
+  return queryClient;
+};
+
+export const getGetMyLanguagePreferenceSuspenseQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyLanguagePreference>>,
+  TError = ErrorType<UnauthenticatedResponse>,
+>(options?: {
+  query?: Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getMyLanguagePreference>>, TError, TData>>;
+  request?: SecondParameter<typeof apiV2Fetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyLanguagePreferenceQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyLanguagePreference>>> = ({ signal }) =>
+    getMyLanguagePreference({ signal, ...requestOptions });
+
+  return queryOptionsBuilder({
+    queryKey,
+    ...queryOptions,
+    queryFn: queryOptions?.queryFn ?? queryFn,
+  }) as UseSuspenseQueryOptions<Awaited<ReturnType<typeof getMyLanguagePreference>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  } & { throwOnError?: ((this: never, error: TError) => boolean) & { readonly __inferenceOnly: never } };
+};
+
+export type GetMyLanguagePreferenceSuspenseQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMyLanguagePreference>>
+>;
+export type GetMyLanguagePreferenceSuspenseQueryError = ErrorType<UnauthenticatedResponse>;
+
+/**
+ * Returns the caller's language choice, the language their pages use and the languages they may choose from.
+ * @summary Get the UI language preference
+ */
+export function useGetMyLanguagePreferenceSuspense<
+  TData = Awaited<ReturnType<typeof getMyLanguagePreference>>,
+  TError = ErrorType<UnauthenticatedResponse>,
+>(
+  options: {
+    query: Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getMyLanguagePreference>>, TError, TData>>;
+    request?: SecondParameter<typeof apiV2Fetch>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * Returns the caller's language choice, the language their pages use and the languages they may choose from.
+ * @summary Get the UI language preference
+ */
+export function useGetMyLanguagePreferenceSuspense<
+  TData = Awaited<ReturnType<typeof getMyLanguagePreference>>,
+  TError = ErrorType<UnauthenticatedResponse>,
+>(
+  options?: {
+    query?: Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getMyLanguagePreference>>, TError, TData>>;
+    request?: SecondParameter<typeof apiV2Fetch>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * Returns the caller's language choice, the language their pages use and the languages they may choose from.
+ * @summary Get the UI language preference
+ */
+export function useGetMyLanguagePreferenceSuspense<
+  TData = Awaited<ReturnType<typeof getMyLanguagePreference>>,
+  TError = ErrorType<UnauthenticatedResponse>,
+>(
+  options?: {
+    query?: Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getMyLanguagePreference>>, TError, TData>>;
+    request?: SecondParameter<typeof apiV2Fetch>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+/**
+ * Returns the caller's language choice, the language their pages use and the languages they may choose from.
+ * @summary Get the UI language preference
+ */
+export function useGetMyLanguagePreferenceSuspense<
+  TData = Awaited<ReturnType<typeof getMyLanguagePreference>>,
+  TError = ErrorType<UnauthenticatedResponse>,
+>(
+  options?: {
+    query?: Partial<UseSuspenseQueryOptions<Awaited<ReturnType<typeof getMyLanguagePreference>>, TError, TData>>;
+    request?: SecondParameter<typeof apiV2Fetch>;
+  },
+  queryClient?: QueryClient,
+): UseSuspenseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetMyLanguagePreferenceSuspenseQueryOptions(options);
+
+  const query = useSuspenseQuery(queryOptions, queryClient) as UseSuspenseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getReplaceMyLanguagePreferenceUrl = () => {
+  return `/api/v2/users/me/language-preference`;
+};
+
+/**
+ * Stores the caller's language choice; null or an omitted language chooses Automatic. Pages already open keep their language until they reload.
+ * @summary Replace the UI language preference
+ */
+export const replaceMyLanguagePreference = async (
+  languagePreferenceReplacement: LanguagePreferenceReplacement,
+  options?: Parameters<typeof apiV2Fetch>[1],
+): Promise<LanguagePreference> => {
+  return apiV2Fetch<LanguagePreference>(getReplaceMyLanguagePreferenceUrl(), {
+    operationId: "replaceMyLanguagePreference",
+    ...options,
+    method: "PUT",
+    headers: getHeaders({ "Content-Type": "application/json" }, options?.headers),
+    body: JSON.stringify(languagePreferenceReplacement),
+  });
+};
+
+export const getReplaceMyLanguagePreferenceMutationKey = () => ["replaceMyLanguagePreference"] as const;
+
+export const getReplaceMyLanguagePreferenceMutationOptions = <
+  TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | ForbiddenResponse>,
+  TContext = unknown,
+>(
+  queryClient: QueryClient,
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof replaceMyLanguagePreference>>,
+      TError,
+      ReplaceMyLanguagePreferenceMutationVariables,
+      TContext
+    >;
+    skipInvalidation?: boolean;
+    request?: SecondParameter<typeof apiV2Fetch>;
+  },
+): UseMutationOptions<
+  Awaited<ReturnType<typeof replaceMyLanguagePreference>>,
+  TError,
+  ReplaceMyLanguagePreferenceMutationVariables,
+  TContext
+> => {
+  const mutationKey = getReplaceMyLanguagePreferenceMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof replaceMyLanguagePreference>>,
+    ReplaceMyLanguagePreferenceMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return replaceMyLanguagePreference(data, requestOptions);
+  };
+
+  const onSuccess = (
+    data: Awaited<ReturnType<typeof replaceMyLanguagePreference>>,
+    variables: ReplaceMyLanguagePreferenceMutationVariables,
+    onMutateResult: TContext,
+    context: MutationFunctionContext,
+  ) => {
+    if (!options?.skipInvalidation) {
+      queryClient.invalidateQueries({
+        predicate: (query) =>
+          [getListUsersQueryKey(), getCountUsersQueryKey(), getGetMyLanguagePreferenceQueryKey()].some((queryKey) =>
+            matchQuery({ queryKey }, query),
+          ),
+      });
+    }
+    mutationOptions?.onSuccess?.(data, variables, onMutateResult, context);
+  };
+
+  return { ...mutationOptions, mutationFn, onSuccess };
+};
+
+export type ReplaceMyLanguagePreferenceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof replaceMyLanguagePreference>>
+>;
+export type ReplaceMyLanguagePreferenceMutationBody = BodyType<LanguagePreferenceReplacement>;
+export type ReplaceMyLanguagePreferenceMutationError = ErrorType<
+  BadRequestResponse | UnauthenticatedResponse | ForbiddenResponse
+>;
+export type ReplaceMyLanguagePreferenceMutationVariables = { data: BodyType<LanguagePreferenceReplacement> };
+
+/**
+ * Stores the caller's language choice; null or an omitted language chooses Automatic. Pages already open keep their language until they reload.
+ * @summary Replace the UI language preference
+ */
+export const useReplaceMyLanguagePreference = <
+  TError = ErrorType<BadRequestResponse | UnauthenticatedResponse | ForbiddenResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof replaceMyLanguagePreference>>,
+      TError,
+      ReplaceMyLanguagePreferenceMutationVariables,
+      TContext
+    >;
+    skipInvalidation?: boolean;
+    request?: SecondParameter<typeof apiV2Fetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof replaceMyLanguagePreference>>,
+  TError,
+  ReplaceMyLanguagePreferenceMutationVariables,
+  TContext
+> => {
+  const backupQueryClient = useQueryClient();
+  return useMutation(
+    getReplaceMyLanguagePreferenceMutationOptions(queryClient ?? backupQueryClient, options),
     queryClient,
   );
 };

@@ -1273,6 +1273,81 @@
       }
     },
     "schemas" : {
+      "AdminLanguage" : {
+        "properties" : {
+          "enabled" : {
+            "description" : "Whether people may use the language.",
+            "type" : "boolean"
+          },
+          "englishName" : {
+            "description" : "The language's name in English.",
+            "type" : "string"
+          },
+          "nativeName" : {
+            "description" : "The language's name in itself.",
+            "type" : "string"
+          },
+          "required" : {
+            "description" : "Whether the language must stay enabled, as the fallback language.",
+            "type" : "boolean"
+          },
+          "tag" : {
+            "description" : "BCP 47 tag.",
+            "example" : "en-US",
+            "type" : "string"
+          }
+        },
+        "required" : [ "tag", "englishName", "nativeName", "enabled", "required" ],
+        "type" : "object"
+      },
+      "AdminLanguageSettings" : {
+        "properties" : {
+          "browserLanguageDetection" : {
+            "description" : "Whether Automatic follows the browser's language. Always false when people may not choose.",
+            "type" : "boolean"
+          },
+          "defaultLanguage" : {
+            "description" : "The institution's default language.",
+            "type" : "string"
+          },
+          "languages" : {
+            "description" : "Every language whose catalog ships, English (United States) first, then by English name.",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminLanguage"
+            },
+            "type" : "array"
+          },
+          "userChoiceEnabled" : {
+            "description" : "Whether people may choose their own language.",
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "languages", "defaultLanguage", "userChoiceEnabled", "browserLanguageDetection" ],
+        "type" : "object"
+      },
+      "AdminLanguageSettingsPatch" : {
+        "properties" : {
+          "browserLanguageDetection" : {
+            "description" : "Stored as false when people may not choose.",
+            "type" : [ "boolean", "null" ]
+          },
+          "defaultLanguage" : {
+            "description" : "The institution's default language; must be enabled.",
+            "type" : [ "string", "null" ]
+          },
+          "enabledLanguages" : {
+            "description" : "Every language people may use, as BCP 47 tags; must include en-US and the default language.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "userChoiceEnabled" : {
+            "type" : [ "boolean", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "ApiV2AuditEvent" : {
         "properties" : {
           "action" : {
@@ -4221,6 +4296,80 @@
           "type" : "object"
         } ]
       },
+      "LanguageOption" : {
+        "properties" : {
+          "englishName" : {
+            "description" : "The language's name in English.",
+            "type" : "string"
+          },
+          "nativeName" : {
+            "description" : "The language's name in itself.",
+            "type" : "string"
+          },
+          "tag" : {
+            "description" : "BCP 47 tag.",
+            "example" : "en-US",
+            "type" : "string"
+          }
+        },
+        "required" : [ "tag", "englishName", "nativeName" ],
+        "type" : "object"
+      },
+      "LanguagePreference" : {
+        "properties" : {
+          "automaticLanguage" : {
+            "description" : "The language Automatic resolves to for this request.",
+            "type" : "string"
+          },
+          "automaticSource" : {
+            "description" : "Where Automatic's language comes from.",
+            "enum" : [ "browser", "default" ],
+            "type" : "string"
+          },
+          "available" : {
+            "description" : "The enabled languages, English (United States) first.",
+            "items" : {
+              "$ref" : "#/components/schemas/LanguageOption"
+            },
+            "type" : "array"
+          },
+          "defaultLanguage" : {
+            "description" : "The institution's default language.",
+            "type" : "string"
+          },
+          "effectiveLanguage" : {
+            "description" : "The language the caller's next page load uses, from this request's Accept-Language.",
+            "type" : "string"
+          },
+          "language" : {
+            "description" : "The chosen language, or null for Automatic. A chosen language that is no longer enabled, or any choice while people cannot choose, reads as null but stays stored.",
+            "type" : [ "string", "null" ]
+          },
+          "suggested" : {
+            "description" : "Up to four enabled languages to offer first: the browser's, then the default.",
+            "items" : {
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "userChoiceEnabled" : {
+            "description" : "Whether people may choose their own language.",
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "language", "effectiveLanguage", "automaticLanguage", "automaticSource", "defaultLanguage", "available", "suggested", "userChoiceEnabled" ],
+        "type" : "object"
+      },
+      "LanguagePreferenceReplacement" : {
+        "properties" : {
+          "language" : {
+            "description" : "An enabled language as a BCP 47 tag, or null (or omitted) for Automatic.",
+            "example" : "en-US",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "MaintenancesBulkResult" : {
         "properties" : {
           "docs" : {
@@ -5717,6 +5866,117 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/v2/admin/language-settings" : {
+      "get" : {
+        "operationId" : "getAdminLanguageSettings",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminLanguageSettings"
+                }
+              }
+            },
+            "description" : "The current UI language settings.",
+            "headers" : {
+              "ETag" : {
+                "description" : "Current settings version.",
+                "schema" : {
+                  "type" : "string"
+                },
+                "style" : "simple"
+              }
+            }
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthenticated"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "apiKey" : [ ]
+        }, {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Get the UI language settings",
+        "tags" : [ "admin" ],
+        "x-rspace-operation" : "CUSTOM"
+      },
+      "patch" : {
+        "description" : "Changes the UI language settings without a restart. Omitted or null members keep their values. Pages already open keep their language until they reload.",
+        "operationId" : "patchAdminLanguageSettings",
+        "parameters" : [ {
+          "$ref" : "#/components/parameters/IfMatch"
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminLanguageSettingsPatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminLanguageSettings"
+                }
+              }
+            },
+            "description" : "The saved UI language settings.",
+            "headers" : {
+              "ETag" : {
+                "$ref" : "#/components/headers/ETag"
+              }
+            }
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthenticated"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          },
+          "412" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiV2Problem"
+                }
+              }
+            },
+            "description" : "The settings changed since they were read."
+          },
+          "428" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiV2Problem"
+                }
+              }
+            },
+            "description" : "If-Match is required."
+          }
+        },
+        "security" : [ {
+          "apiKey" : [ ]
+        }, {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Patch the UI language settings",
+        "tags" : [ "admin" ],
+        "x-rspace-operation" : "CUSTOM"
+      }
+    },
     "/api/v2/booking-calendar/events" : {
       "get" : {
         "operationId" : "searchCalendarEvents",
@@ -11143,6 +11403,78 @@
         "x-rspace-operation" : "CUSTOM"
       }
     },
+    "/api/v2/users/me/language-preference" : {
+      "get" : {
+        "description" : "Returns the caller's language choice, the language their pages use and the languages they may choose from.",
+        "operationId" : "getMyLanguagePreference",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LanguagePreference"
+                }
+              }
+            },
+            "description" : "The UI language preference."
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthenticated"
+          }
+        },
+        "security" : [ {
+          "apiKey" : [ ]
+        }, {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Get the UI language preference",
+        "tags" : [ "users" ],
+        "x-rspace-operation" : "CUSTOM"
+      },
+      "put" : {
+        "description" : "Stores the caller's language choice; null or an omitted language chooses Automatic. Pages already open keep their language until they reload.",
+        "operationId" : "replaceMyLanguagePreference",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LanguagePreferenceReplacement"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LanguagePreference"
+                }
+              }
+            },
+            "description" : "The stored UI language preference."
+          },
+          "400" : {
+            "$ref" : "#/components/responses/BadRequest"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/Unauthenticated"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/Forbidden"
+          }
+        },
+        "security" : [ {
+          "apiKey" : [ ]
+        }, {
+          "bearerAuth" : [ ]
+        } ],
+        "summary" : "Replace the UI language preference",
+        "tags" : [ "users" ],
+        "x-rspace-operation" : "CUSTOM"
+      }
+    },
     "/api/v2/users/me/profile-image" : {
       "get" : {
         "description" : "Returns the uploaded PNG image with Cache-Control: no-store. Returns 404 until the user uploads an image, so fetch it and show a placeholder on 404 instead of pointing an image element at this route.",
@@ -11321,6 +11653,9 @@
     "url" : "/"
   } ],
   "tags" : [ {
+    "description" : "Settings a system administrator controls for the whole installation.",
+    "name" : "admin"
+  }, {
     "description" : "Calendar event searches and availability views.",
     "name" : "booking-calendar"
   }, {
@@ -11389,6 +11724,6 @@
     "tags" : [ "maintenances" ]
   }, {
     "name" : "Platform",
-    "tags" : [ "config", "feature-flags", "oauth", "openapi", "users" ]
+    "tags" : [ "admin", "config", "feature-flags", "oauth", "openapi", "users" ]
   } ]
 }
