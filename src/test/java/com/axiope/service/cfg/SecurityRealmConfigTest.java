@@ -9,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 
 import com.researchspace.auth.AnonymousGuestRealm;
+import com.researchspace.auth.AuthorizationCacheVersions;
 import com.researchspace.auth.GlobalInitSysadminRealm;
 import com.researchspace.auth.LdapRealm;
 import com.researchspace.auth.ShiroRealm;
@@ -85,6 +86,11 @@ public class SecurityRealmConfigTest {
     @Bean
     UserLdapRepo userLdapRepo() {
       return mock(UserLdapRepo.class);
+    }
+
+    @Bean
+    AuthorizationCacheVersions authorizationCacheVersions() {
+      return new AuthorizationCacheVersions();
     }
 
     @Bean

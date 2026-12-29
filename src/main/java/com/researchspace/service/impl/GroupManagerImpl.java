@@ -1004,13 +1004,16 @@ public class GroupManagerImpl implements GroupManager {
     }
 
     Collection<User> toRemove = CollectionUtils.intersection(allUsers, collabGroup.getMembers());
-    for (User removeme : toRemove) {
-      removeUserFromGroup(removeme.getUsername(), collabGroupId, pi);
-    }
-    // delete group if this is the last collab group to be deleted
-    if (collabGroup.isEmpty()) {
+    // Each removal checks the PI's permission on the group, and a removal is seen by later checks
+    // in this transaction (RSDEV-2023), so the PI must leave last.
+    if (toRemove.containsAll(collabGroup.getMembers())) {
+      // every member leaves: delete the group, which removes the PI last
       removeGroup(collabGroup.getId(), pi);
+      return;
     }
+    toRemove.stream()
+        .sorted(Comparator.comparing(member -> member.equals(pi)))
+        .forEach(member -> removeUserFromGroup(member.getUsername(), collabGroupId, pi));
   }
 
   @Override

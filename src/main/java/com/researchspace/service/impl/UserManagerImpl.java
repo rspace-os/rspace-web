@@ -342,6 +342,8 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   @Override
   public void addPermission(ConstraintBasedPermission permission, String username) {
     User u = getUserByUsername(username, true);
+    // record before the change, so no check in this transaction shares it (RSDEV-2023)
+    permissnUtils.notifyUserOrGroupToRefreshCache(u);
     u.addPermission(permission);
     dao.save(u);
     permissnUtils.refreshCache();
@@ -350,9 +352,23 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   @Override
   public void removePermission(ConstraintBasedPermission permission, String username) {
     User u = getUserByUsername(username);
+    // record before the change, so no check in this transaction shares it (RSDEV-2023)
+    permissnUtils.notifyUserOrGroupToRefreshCache(u);
     u.removePermission(permission);
     dao.save(u);
     permissnUtils.refreshCache();
+  }
+
+  @Override
+  public User revokeGlobalPiRole(User user) {
+    // record before the change, so no check in this transaction shares it (RSDEV-2023)
+    permissnUtils.notifyUserOrGroupToRefreshCache(user);
+    // add the user role first: removeRole keeps a user's only role
+    if (!user.hasRole(Role.USER_ROLE)) {
+      user.addRole(roleDao.getRoleByName(Constants.USER_ROLE));
+    }
+    user.removeRole(roleDao.getRoleByName(Constants.PI_ROLE));
+    return dao.save(user);
   }
 
   @Override
