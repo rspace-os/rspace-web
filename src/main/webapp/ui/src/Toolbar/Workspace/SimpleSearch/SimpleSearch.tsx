@@ -15,11 +15,12 @@ import { inputLabelClasses } from "@mui/material/InputLabel";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import Paper from "@mui/material/Paper";
+import Skeleton from "@mui/material/Skeleton";
 import { textFieldClasses } from "@mui/material/TextField";
 import Tooltip from "@mui/material/Tooltip";
 import React from "react";
 import axios from "@/common/axios";
-import DateField from "../../../components/Inputs/DateField";
+import ErrorBoundary from "../../../components/ErrorBoundary";
 import i18n from "../../../modules/common/i18n";
 import AnalyticsContext from "../../../stores/contexts/Analytics";
 import { truncateIsoTimestamp } from "../../../stores/definitions/Units";
@@ -27,8 +28,10 @@ import TagSelect from "../AdvancedSearch/TagSelect/TagSelect";
 import UserSelect from "../AdvancedSearch/UserSelect/UserSelect";
 import { SEARCH_INPUT_ID } from "../DefaultSearch/workspaceGlobals";
 import type { SearchOption } from "../DefaultSearch/workspaceSearchUrl";
-import ChemicalSearcher from "./ChemicalSearcher";
 import ScopeDialog from "./SimpleSearchScopeDialog";
+
+const DateField = React.lazy(() => import("../../../components/Inputs/DateField"));
+const ChemicalSearcher = React.lazy(() => import("./ChemicalSearcher"));
 
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
 declare const workspaceSettings: any;
@@ -79,8 +82,6 @@ const DEFAULT_STATE = {
   from: null,
   to: null,
   chemicalSearchDialogOpen: false,
-  chemistryProvider: "",
-  chemicalEnabled: false,
 };
 
 // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
@@ -90,7 +91,14 @@ class SimpleSearch extends React.Component<any, any> {
   // biome-ignore lint/suspicious/noExplicitAny: initial biome migration
   constructor(props: any) {
     super(props);
-    this.state = DEFAULT_STATE;
+    this.state = {
+      ...DEFAULT_STATE,
+      // Not reset with the search: the chemistry settings come from the server once, and the lazily loaded
+      // chemical searcher stays mounted after its first use.
+      chemicalSearchRequested: false,
+      chemistryProvider: "",
+      chemicalEnabled: false,
+    };
   }
 
   resetState = () => {
@@ -170,7 +178,7 @@ class SimpleSearch extends React.Component<any, any> {
       this.props.hideIcons(false);
     } else if (key === "chemical") {
       if (this.state.chemistryProvider === "indigo") {
-        this.setState({ chemicalSearchDialogOpen: true }, () => {
+        this.setState({ chemicalSearchDialogOpen: true, chemicalSearchRequested: true }, () => {
           this.handleClose();
         });
       }
@@ -426,34 +434,43 @@ class SimpleSearch extends React.Component<any, any> {
                 />
               )}
               {DATE_FILTERS.includes(this.state.filter) && (
-                <>
-                  <Tooltip title={formatDateForTooltip(this.state.from)}>
-                    <Box sx={dateFieldShrinks}>
-                      <DateField
-                        value={this.state.from}
-                        onChange={({ target: { value } }) => this.handleDateChange("from", value)}
-                        maxDate={this.state.to || new Date()}
-                        disableFuture
-                        placeholder={i18n.t("workspace:toolbar.advancedSearch.datePlaceholderFrom")}
-                        label={i18n.t("workspace:toolbar.advancedSearch.dateFrom")}
-                        data-test-id="s-search-input-from"
-                      />
-                    </Box>
-                  </Tooltip>
-                  <Tooltip title={formatDateForTooltip(this.state.to)}>
-                    <Box sx={dateFieldShrinks}>
-                      <DateField
-                        value={this.state.to}
-                        onChange={({ target: { value } }) => this.handleDateChange("to", value)}
-                        minDate={this.state.from || new Date(1990, 1, 1)}
-                        disableFuture
-                        placeholder={i18n.t("workspace:toolbar.advancedSearch.datePlaceholderTo")}
-                        label={i18n.t("workspace:toolbar.advancedSearch.dateTo")}
-                        data-test-id="s-search-input-to"
-                      />
-                    </Box>
-                  </Tooltip>
-                </>
+                <ErrorBoundary message={i18n.t("workspace:toolbar.workspaceToolbar.featureLoadFailed")}>
+                  <React.Suspense
+                    fallback={
+                      <>
+                        <Skeleton variant="rounded" width="10em" height={48} />
+                        <Skeleton variant="rounded" width="10em" height={48} />
+                      </>
+                    }
+                  >
+                    <Tooltip title={formatDateForTooltip(this.state.from)}>
+                      <Box sx={dateFieldShrinks}>
+                        <DateField
+                          value={this.state.from}
+                          onChange={({ target: { value } }) => this.handleDateChange("from", value)}
+                          maxDate={this.state.to || new Date()}
+                          disableFuture
+                          placeholder={i18n.t("workspace:toolbar.advancedSearch.datePlaceholderFrom")}
+                          label={i18n.t("workspace:toolbar.advancedSearch.dateFrom")}
+                          data-test-id="s-search-input-from"
+                        />
+                      </Box>
+                    </Tooltip>
+                    <Tooltip title={formatDateForTooltip(this.state.to)}>
+                      <Box sx={dateFieldShrinks}>
+                        <DateField
+                          value={this.state.to}
+                          onChange={({ target: { value } }) => this.handleDateChange("to", value)}
+                          minDate={this.state.from || new Date(1990, 1, 1)}
+                          disableFuture
+                          placeholder={i18n.t("workspace:toolbar.advancedSearch.datePlaceholderTo")}
+                          label={i18n.t("workspace:toolbar.advancedSearch.dateTo")}
+                          data-test-id="s-search-input-to"
+                        />
+                      </Box>
+                    </Tooltip>
+                  </React.Suspense>
+                </ErrorBoundary>
               )}
               <IconButton
                 aria-label={i18n.t("workspace:toolbar.simpleSearch.searchPlaceholder")}
@@ -488,10 +505,16 @@ class SimpleSearch extends React.Component<any, any> {
             searchEverywhere={this.searchEverywhere}
           />
         </Paper>
-        <ChemicalSearcher
-          isOpen={this.state.chemicalSearchDialogOpen}
-          onClose={() => this.setState({ chemicalSearchDialogOpen: false })}
-        />
+        {this.state.chemicalSearchRequested && (
+          <ErrorBoundary message={i18n.t("workspace:toolbar.workspaceToolbar.featureLoadFailed")}>
+            <React.Suspense fallback={null}>
+              <ChemicalSearcher
+                isOpen={this.state.chemicalSearchDialogOpen}
+                onClose={() => this.setState({ chemicalSearchDialogOpen: false })}
+              />
+            </React.Suspense>
+          </ErrorBoundary>
+        )}
       </>
     );
   }
