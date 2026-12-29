@@ -41,6 +41,8 @@
   <axt:paginate paginationList="${paginationList}" />
 </div>
 <input type="hidden" id="timeOfListing" value="${timeOfListing}" />
+<%-- EscapeXmlELResolver XML-escapes every EL string here; c:out or fn:escapeXml would escape the URL twice. --%>
+<input type="hidden" class="messagingListing" data-listing-url="${receivedMessageListingUrl}" data-total="${receivedMessageTotal}" data-badge-id="messagesBadge" />
 <div id="messageListContents">
   <c:choose>
     <c:when test="${empty messages}">

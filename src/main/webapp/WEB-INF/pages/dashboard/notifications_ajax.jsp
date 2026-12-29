@@ -10,6 +10,8 @@ Reusable tag for incorporating a notifications section into a page.
   <axt:paginate paginationList="${paginationList}" />
 </div>
 <input type="hidden" id="timeOfListing" value="${timeOfListing}" />
+<%-- EscapeXmlELResolver XML-escapes every EL string here; c:out or fn:escapeXml would escape the URL twice. --%>
+<input type="hidden" class="messagingListing" data-listing-url="${notificationListingUrl}" data-total="${notificationTotal}" data-badge-id="notificationsBadge" />
 <div id=notificationListContents>
 	<c:choose>
 		<c:when test="${empty notificationList}">
