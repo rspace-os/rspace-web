@@ -194,7 +194,7 @@ public class WorkspaceListingConfig implements Serializable {
 
   /**
    * Replaces this config's search with the search of {@code previous}, keeping this config's
-   * folder, view and paging. Used when this config's own search was rejected.
+   * folder, view and paging. Used so a saved listing keeps the search that produced it.
    */
   public void keepSearchFrom(WorkspaceListingConfig previous) {
     setSrchOptions(previous.getSrchOptions());
