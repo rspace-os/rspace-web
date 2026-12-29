@@ -20,6 +20,7 @@ import com.researchspace.model.record.Record;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.JournalEntry;
 import com.researchspace.model.views.NotebookEntryLookup;
+import com.researchspace.model.views.NotebookPositionLookup;
 import com.researchspace.service.RecordSigningManager;
 import com.researchspace.service.SystemPropertyPermissionManager;
 import jakarta.servlet.http.HttpSession;
@@ -27,7 +28,6 @@ import java.io.IOException;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import org.apache.commons.text.StringEscapeUtils;
 import org.apache.shiro.authz.AuthorizationException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -108,45 +108,25 @@ public class JournalController extends BaseController {
   private JournalEntry retrieveEntryByPosition(
       Long notebookId, int position, int positionModifier, User user) {
 
-    // this only retrieves structured documents
-    List<Long> allRecordIds = recordManager.getDescendantRecordIdsExcludeFolders(notebookId);
-    List<Record> readableRecords = recordManager.getLoadableNotebookEntries(user, allRecordIds);
+    // index of the requested entry among the entries the user can read
+    int requestedEntryPosition = position + positionModifier;
+    boolean countAllOnMiss = positionModifier == THIS_DOC || positionModifier == NEXT_DOC;
+    NotebookPositionLookup lookup =
+        recordManager.findNotebookEntryAtReadableIndex(
+            user, notebookId, requestedEntryPosition, countAllOnMiss);
+    if (lookup.entry() != null) {
+      return retrieveJournalEntry(lookup.entry(), user, lookup.notebookIndex());
+    }
 
     // this is returned if user is unauthorised but not sure why?
     // mk: this is used for new notebook too
-    if (readableRecords == null || readableRecords.isEmpty()) {
+    if (lookup.readableSeen() == 0) {
       return new JournalEntry("EMPTY", "");
-    }
-
-    // index of the requested entry among the entries the user can read
-    int requestedEntryPosition = position + positionModifier;
-
-    // this is the counter of readable documents that were processed
-    int readableRecordPosition = 0;
-
-    // need to iterate from the beginning, to skip entries that user can't access;
-    // stop after the last readable entry, unreadable ids may follow it
-    for (int allRecordPosition = 0;
-        allRecordPosition < allRecordIds.size() && readableRecordPosition < readableRecords.size();
-        allRecordPosition++) {
-      Record currentRecord = readableRecords.get(readableRecordPosition);
-      // iterate over unreadable records
-      if (!Objects.equals(allRecordIds.get(allRecordPosition), currentRecord.getId())) {
-        continue;
-      }
-      if (requestedEntryPosition == readableRecordPosition) {
-        return retrieveJournalEntry(currentRecord, user, allRecordPosition);
-      }
-      readableRecordPosition++;
     }
 
     // entry not found
     JournalEntry noResultEntry = new JournalEntry("NO_RESULT", "");
-    if (positionModifier == THIS_DOC || positionModifier == NEXT_DOC) {
-      noResultEntry.setPosition(readableRecords.size());
-    } else {
-      noResultEntry.setPosition(-1);
-    }
+    noResultEntry.setPosition(countAllOnMiss ? lookup.readableSeen() : -1);
     return noResultEntry;
   }
 

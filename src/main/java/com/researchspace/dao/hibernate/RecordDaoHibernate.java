@@ -914,4 +914,12 @@ public class RecordDaoHibernate extends GenericDaoHibernate<Record, Long> implem
         .setParameter("mediaIds", mediaIds)
         .executeUpdate();
   }
+
+  @Override
+  public List<Record> getRecordsByIdsInOrder(List<Long> ids) {
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    return getSession().byMultipleIds(Record.class).withBatchSize(50).multiLoad(ids);
+  }
 }

@@ -3,6 +3,7 @@ package com.researchspace.dao;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,9 +22,15 @@ import com.researchspace.model.record.RecordFactory;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.model.views.RecordTypeFilter;
 import com.researchspace.testutils.TestFactory;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectRetrievalFailureException;
@@ -206,5 +213,62 @@ public class RecordDaoTest extends BaseDaoTestCase {
     } else {
       dao.save((Record) newTransientChild);
     }
+  }
+
+  @Test
+  public void getRecordsByIdsInOrderKeepsRequestOrder() {
+    User u = createInitAndLoginAnyUser();
+    List<Long> ids = new ArrayList<>();
+    for (int i = 0; i < 120; i++) {
+      ids.add(createBasicDocumentInRootFolderWithText(u, "doc" + i).getId());
+    }
+    // the database returns primary-key order, so only a shuffled request shows the reordering
+    Collections.shuffle(ids, new Random(42));
+
+    AtomicReference<List<Record>> loaded = new AtomicReference<>();
+    AtomicLong allIdsStatements = new AtomicLong();
+    long docLoads =
+        entityStatisticsFor(
+                StructuredDocument.class,
+                () -> {
+                  loaded.set(dao.getRecordsByIdsInOrder(ids));
+                  allIdsStatements.set(statementsSoFar());
+                })
+            .getLoadCount();
+    AtomicLong oneWindowStatements = new AtomicLong();
+    entityStatisticsFor(
+        StructuredDocument.class,
+        () -> {
+          dao.getRecordsByIdsInOrder(ids.subList(0, 50));
+          oneWindowStatements.set(statementsSoFar());
+        });
+
+    assertEquals(ids, loaded.get().stream().map(Record::getId).toList());
+    assertEquals(120, docLoads);
+    assertThat(allIdsStatements.get())
+        .isLessThanOrEqualTo(3 * oneWindowStatements.get())
+        .isLessThan(120);
+  }
+
+  @Test
+  public void getRecordsByIdsInOrderReturnsNullForMissingRow() {
+    User u = createInitAndLoginAnyUser();
+    Long a = createBasicDocumentInRootFolderWithText(u, "a").getId();
+    Long b = createBasicDocumentInRootFolderWithText(u, "b").getId();
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+
+    List<Record> loaded = dao.getRecordsByIdsInOrder(Arrays.asList(a, -1000L, b));
+
+    assertEquals(3, loaded.size());
+    assertEquals(a, loaded.get(0).getId());
+    assertNull(loaded.get(1));
+    assertEquals(b, loaded.get(2).getId());
+    assertThrows(ObjectRetrievalFailureException.class, () -> dao.get(-1000L));
+  }
+
+  /** Statements prepared since the statistics were cleared, before the flush that ends a test. */
+  private long statementsSoFar() {
+    return sessionFactory.getStatistics().getPrepareStatementCount();
   }
 }
