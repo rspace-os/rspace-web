@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import "@/__tests__/__mocks__/matchMedia";
 import { ThemeProvider } from "@mui/material/styles";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 import { makeMockInstrument } from "@/stores/models/__tests__/InstrumentModel/mocking";
 import materialTheme from "@/theme";
@@ -107,5 +107,24 @@ describe("TemplateFields -- link field", () => {
     expect(screen.getByTestId("link-field-display")).toBeInTheDocument();
     expect(screen.getByText("References")).toBeInTheDocument();
     expect(screen.getByText("SA20")).toBeInTheDocument();
+  });
+});
+
+describe("TemplateFields -- time field", () => {
+  it("accepts a time entered in the field", () => {
+    const instrument = makeMockInstrument({
+      fields: [{ ...LINK_FIELD_ATTRS, type: "time" as const, name: "MyTime", content: "00:00" }],
+    });
+    instrument.currentlyEditableFields.add("fields");
+    const onErrorStateChange = vi.fn();
+    render(
+      <ThemeProvider theme={materialTheme}>
+        <TemplateFields onErrorStateChange={onErrorStateChange} instrument={instrument} />
+      </ThemeProvider>,
+    );
+
+    fireEvent.change(screen.getByDisplayValue("00:00"), { target: { value: "12:30" } });
+
+    expect(onErrorStateChange).toHaveBeenLastCalledWith("template_MyTime", false);
   });
 });

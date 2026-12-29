@@ -1,7 +1,7 @@
 import { describe, expect, test, vi } from "vitest";
 import "@/__tests__/__mocks__/matchMedia";
 import { ThemeProvider } from "@mui/material/styles";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { makeMockSample } from "../../../../../stores/models/__tests__/SampleModel/mocking";
 import materialTheme from "../../../../../theme";
@@ -70,5 +70,36 @@ describe("Fields", () => {
       const input = screen.getByDisplayValue(INITIAL_VALUE);
       expect(input).toHaveAttribute("step", "any");
     });
+  });
+  test("Accepts a time entered in a time field", () => {
+    const sample = makeMockSample({
+      fields: [
+        {
+          attachment: null,
+          columnIndex: 1,
+          content: "00:00",
+          definition: null,
+          globalId: "SF20",
+          id: 20,
+          mandatory: false,
+          name: "MyTime",
+          selectedOptions: null,
+          type: "time",
+        },
+      ],
+    });
+    sample.setFieldEditable("fields", true);
+    vi.spyOn(sample, "setAttributesDirty").mockImplementation(() => {});
+    const onErrorStateChange = vi.fn();
+    render(
+      <ThemeProvider theme={materialTheme}>
+        <Fields onErrorStateChange={onErrorStateChange} sample={sample} />
+      </ThemeProvider>,
+    );
+
+    fireEvent.change(screen.getByDisplayValue("00:00"), { target: { value: "12:30" } });
+
+    expect(onErrorStateChange).toHaveBeenLastCalledWith("template_MyTime", false);
+    expect(screen.queryByText("Invalid value. Please enter a valid value.")).not.toBeInTheDocument();
   });
 });

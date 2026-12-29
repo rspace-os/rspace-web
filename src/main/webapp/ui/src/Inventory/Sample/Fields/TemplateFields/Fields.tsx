@@ -255,7 +255,7 @@ function Fields({ onErrorStateChange, sample }: FieldsArgs): React.ReactNode {
                 field.setAttributesDirty({
                   content: target.value,
                 });
-                field.setError(target.value ? Number.isNaN(Number(target.value)) : false);
+                field.setError(false); // TimeField emits only valid "HH:mm" times, or null
                 onErrorStateChange(`template_${field.name}`, (field.mandatory && !field.hasContent) || field.error);
               }}
             />
