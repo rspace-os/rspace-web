@@ -1,0 +1,42 @@
+{
+  "email": {
+    "collabGroupInvitation": {
+      "response": "{0, select, COMPLETED {{1} a accepté votre invitation à rejoindre le {2} {3}.} REJECTED {{1} a rejeté votre invitation à rejoindre le {2} {3}.} other {}}"
+    },
+    "common": {
+      "aboutRSpaceDescription": "Conçu en collaboration avec l'Université du Wisconsin au terme de trois années de développement, RSpace est un cahier de laboratoire électronique pensé pour les laboratoires universitaires. C'est aussi un « espace » de recherche où les laboratoires peuvent collaborer avec d'autres laboratoires, au sein de votre établissement ou partout dans le monde.<br/>Et il est entièrement gratuit !",
+      "aboutRSpaceIntro": "RSpace Community est un nouveau concept.",
+      "dontReply": "Veuillez ne pas répondre à cet e-mail : il a été généré automatiquement.",
+      "greeting": "Bonjour {0},",
+      "greetingDefault": "Bonjour,",
+      "notificationPrefNewUser": "Lorsque vous vous connectez à RSpace pour la première fois, toutes les options de notification sont activées par défaut.<br>Si vous ne souhaitez pas recevoir de notifications de RSpace, vous pouvez définir vos préférences de notification dans Mon RSpace > Mon profil. Les paramètres de notification se trouvent en bas de la page.",
+      "notificationPrefSuffix": "Trop de notifications ? Définissez vos préférences de messagerie dans Mon RSpace -> Mon profil",
+      "signatureSignOff": "Cordialement,",
+      "signatureTeam": "L'équipe RSpace",
+      "sourceIpFooter": "Cette demande a été générée depuis l''adresse IP {0}. Pour en savoir plus sur cette adresse IP, veuillez consulter <a href=\"{1}\">ip-lookup.net</a>."
+    },
+    "group": {
+      "type": {
+        "collaborationGroup": "Groupe de Collaboration",
+        "labGroup": "Groupe de Laboratoire",
+        "projectGroup": "Groupe de Projet"
+      }
+    },
+    "groupInvitation": {
+      "response": "{0, select, COMPLETED {{1} a accepté votre invitation à rejoindre le {2} {3}.} REJECTED {{1} a refusé votre invitation à rejoindre le {2} {3}.} other {}}"
+    },
+    "message": {
+      "subject": "Message RSpace"
+    },
+    "recordWitnessed": {
+      "response": "{0, select, COMPLETED {{1} a cosigné, en tant que témoin, votre signature du document {3}.} REJECTED {{1} ({2}) a refusé de cosigner, en tant que témoin, votre signature du document {3}.} other {}}"
+    },
+    "request": {
+      "subject": "Demande RSpace"
+    },
+    "requestStatus": {
+      "generationFailed": "La notification de statut de la demande n'a pas pu être générée.",
+      "updated": "{0} a modifié le statut de la demande de {1} à {2}"
+    }
+  }
+}

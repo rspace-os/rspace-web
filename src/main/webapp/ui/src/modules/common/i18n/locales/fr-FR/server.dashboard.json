@@ -1,0 +1,177 @@
+{
+  "dashboard": {
+    "createMessage": {
+      "label": "Créer un message"
+    },
+    "errors": {
+      "invalidSession": "Aucune session valide",
+      "replySaveFailed": "Impossible d'enregistrer la réponse au message. L'erreur a été consignée."
+    },
+    "message": {
+      "completionDateLabel": "Date d'échéance ?",
+      "optionalMessageLabel": "Message facultatif",
+      "recipientsLabel": "À",
+      "requestTypeLabel": "Type de demande"
+    },
+    "messages": {
+      "header": "Paramètres des messages"
+    },
+    "new": {
+      "calendar": {
+        "entry": "Créer un événement de calendrier"
+      }
+    },
+    "received": {
+      "header": "Demandes et messages reçus"
+    },
+    "sent": {
+      "header": "Demandes envoyées en cours"
+    }
+  },
+  "messages": {
+    "calendar": {
+      "requestFrom": "Demande RSpace de {0}"
+    },
+    "completionBy": {
+      "label": "Échéance :"
+    },
+    "concerning": {
+      "label": "Concerne :"
+    },
+    "empty": "Il n'y a aucun message ni aucune demande en cours.",
+    "from": {
+      "label": "De :"
+    },
+    "joinLabGroup": {
+      "warning": "Si vous acceptez, le ou la PI du groupe pourra voir toutes vos données"
+    },
+    "joinProjectGroup": {
+      "warning": "Les Groupes de Projet n'ont pas de PI : vos documents ne seront visibles<br/>par les autres membres du groupe qu'une fois que vous les aurez explicitement partagés."
+    },
+    "joinRequest": {
+      "toJoin": "Groupe à rejoindre : {0}"
+    },
+    "moreInfo": {
+      "witnessDocumentSigning": "Pour continuer, suivez le lien ci-dessus vers le document, puis cliquez sur le bouton « Cosigner »."
+    },
+    "orderBy": {
+      "completionDate": "| Date d'échéance",
+      "label": "Trier par",
+      "sender": "| Expéditeur(-trice)",
+      "time": "Date"
+    },
+    "recipients": {
+      "allUsers": "Destinataires : toutes les Personnes Utilisatrices",
+      "count": "{0} destinataires :"
+    },
+    "reply": {
+      "label": "Répondre",
+      "placeholder": "Ajouter un message (facultatif)"
+    },
+    "sent": {
+      "label": "Envoyé le :"
+    },
+    "setStatus": {
+      "label": "Définir le statut de la demande :"
+    },
+    "status": {
+      "accepted": "ACCEPTÉE",
+      "acceptedShareWithPi": "ACCEPTÉE - partager les données avec le ou la PI",
+      "cancelled": "ANNULÉE",
+      "completed": "TERMINÉE",
+      "new": "NOUVELLE",
+      "rejected": "REFUSÉE",
+      "replied": "RÉPONSE ENVOYÉE"
+    },
+    "title": "Mes messages",
+    "types": {
+      "basic": "Message simple",
+      "createCollaborationGroup": "Créer un Groupe de Collaboration",
+      "createLabGroupAsPi": "Créer un Groupe de Laboratoire en tant que PI",
+      "global": "Message à toutes les Personnes Utilisatrices",
+      "joinExistingCollaborationGroup": "Rejoindre un Groupe de Collaboration existant",
+      "joinLabGroup": "Rejoindre un Groupe de Laboratoire",
+      "joinProjectGroup": "Rejoindre un Groupe de Projet",
+      "reviewDocument": "Relire le document",
+      "shareDocument": "Partager le document",
+      "witnessDocumentSigning": "Cosigner le document"
+    },
+    "type": {
+      "global": "Global",
+      "globalMessageRequest": "Demande de message global",
+      "message": "Message",
+      "messageRequest": "Demande de message",
+      "request": "Demande : {0}"
+    },
+    "updateReply": {
+      "label": "Mettre à jour et répondre"
+    }
+  },
+  "messaging": {
+    "errors": {
+      "completionDateNotFuture": "La date d'échéance doit être une date future",
+      "invalidCompletionDateFormat": "Format de date non valide : utilisez [{0}]",
+      "invalidRecipient": {
+        "deliveryFailure": "Impossible d''envoyer le message à la Personne Utilisatrice {0} : {1}"
+      },
+      "noRecipients": {
+        "emptyRecipientList": "Aucun destinataire valide pour le type de message : {0}"
+      },
+      "sendFailed": "Impossible d'envoyer le message"
+    },
+    "newNotificationsTitle": "Mes nouvelles notifications",
+    "request": {
+      "cancelled": "Demande annulée",
+      "cancelledBy": "Demande annulée par {0}"
+    },
+    "sendMessageLinkHelpText": "Envoyez un nouveau message à partir du lien ci-dessus, ou utilisez l'icône de message depuis n'importe quelle page de l'application.",
+    "sendMessageLinkLabel": "Envoyer un message"
+  },
+  "myrequests": {
+    "cancelRequest": "Annuler la demande",
+    "empty": "Il n'y a aucune demande envoyée.",
+    "orderBy": {
+      "completionDate": "Date d'échéance",
+      "label": "Trier par :",
+      "timeSent": "Date d'envoi"
+    },
+    "request": {
+      "sentLabel": "Demande<br>envoyée le :"
+    },
+    "sentToAllUsers": "Envoyée à toutes les Personnes Utilisatrices",
+    "status": {
+      "label": "Statut :"
+    },
+    "summary": {
+      "basic": "Vous avez envoyé une demande « {0} »",
+      "withDueDate": "Vous avez envoyé une demande « {0} » à terminer avant le {1}",
+      "withRecord": "Vous avez envoyé une demande « {0} » concernant {1}",
+      "withRecordAndDueDate": "Vous avez envoyé une demande « {0} » concernant {1}, à terminer avant le {2}"
+    },
+    "title": "Mes demandes envoyées"
+  },
+  "notificationType": {
+    "archiveExportCompleted": "Exportation terminée",
+    "documentDeleted": "Document supprimé",
+    "documentEdited": "Document modifié",
+    "documentShared": "Document partagé",
+    "documentUnshared": "Partage du document annulé",
+    "processCompleted": "Processus terminé",
+    "processFailed": "Échec du processus",
+    "requestStatusChange": "Changement de statut de la demande"
+  },
+  "notifications": {
+    "concerning": "concernant",
+    "deleteAll": "Tout supprimer",
+    "deleteDisplayed": "Supprimer toutes les notifications affichées",
+    "empty": "Il n'y a aucune nouvelle notification.",
+    "generatedEvent": "{0} a généré un événement « {1} ».",
+    "markAsRead": "Marquer comme lu",
+    "orderBy": "Trier par :",
+    "sender": "Expéditeur(-trice)",
+    "sent": "Notification<br>envoyée le :",
+    "timeSent": "Date d'envoi",
+    "title": "Mes notifications",
+    "withMessage": "avec le message :"
+  }
+}

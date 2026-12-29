@@ -1,0 +1,31 @@
+{
+  "document": {
+    "sign": {
+      "confirm": {
+        "label": "Processus de confirmation",
+        "lockWarning": "Ce document sera signé et verrouillé.",
+        "willBeWitnessed": "Ce document sera cosigné par un témoin.",
+        "willNotBeWitnessed": "Ce document ne sera pas cosigné par un témoin."
+      },
+      "noWitness": {
+        "shareDocumentHelp": "Si vous ne trouvez pas votre témoin dans la liste ci-dessous, veuillez d'abord partager le document avec cette personne."
+      },
+      "optionChoice": {
+        "declineReason": "Je refuse d'ajouter une déclaration de témoin pour le moment, pour la raison suivante :",
+        "label": "Choisissez une option :",
+        "workRecordAffirmation": "Je certifie que ce document représente fidèlement les travaux réalisés par {0} au moment indiqué dans les registres du système et/ou je confirme que le document est complet et doit être verrouillé pour empêcher toute autre modification."
+      },
+      "password": {
+        "label": "Mot de passe :"
+      },
+      "statement": {
+        "chooseLabel": "Choisissez une déclaration de signature :",
+        "finalVersionAffirmation": "Ceci est la version finale de ce document et je l'ai verrouillé pour empêcher toute autre modification.",
+        "workRecordAffirmation": "J'atteste que ce document décrit de manière exacte et fidèle les travaux que j'ai réalisés aux dates indiquées dans les registres du système."
+      },
+      "witness": {
+        "label": "Si vous le souhaitez, choisissez un ou plusieurs témoins :"
+      }
+    }
+  }
+}

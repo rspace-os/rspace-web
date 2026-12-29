@@ -6,7 +6,7 @@ import { defineConfig } from "i18next-cli";
  * authored directly in the catalogs (code carries keys only).
  */
 export default defineConfig({
-  locales: ["en-US"],
+  locales: ["en-US", "fr-FR"],
   extract: {
     input: ["src/**/*.{ts,tsx}"],
     ignore: [

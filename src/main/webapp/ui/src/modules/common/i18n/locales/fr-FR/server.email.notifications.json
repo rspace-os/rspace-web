@@ -1,0 +1,65 @@
+{
+  "email": {
+    "notification": {
+      "dmpUpdateCompleteNotification": {
+        "doiLink": "Le lien DOI de ce dépôt est <a href=\"{0}\">{0}</a>.",
+        "failedNoValue": "Le plan n''a pas pu être mis à jour. {0}",
+        "identifierLink": "Le lien pérenne de ce dépôt est <a href=\"{0}\">{0}</a>.",
+        "intro": "RSpace a tenté d''ajouter votre dépôt dans l''entrepôt « {0} » {1, plural, one {au plan que vous avez sélectionné} other {aux plans que vous avez sélectionnés}}.",
+        "notConnected": "{0} n''est pas connecté, le plan n''a donc pas été mis à jour.",
+        "notSupported": "RSpace ne peut pas encore mettre à jour les plans sur {0}, le plan n''a donc pas été mis à jour.",
+        "nothingToSend": "{0} n''a renvoyé aucun lien que RSpace puisse ajouter au plan, rien n''a donc été ajouté.",
+        "planHeading": "{0} ({1})",
+        "plansNotFound": "{0, plural, one {Un plan que vous avez sélectionné n''existe plus, il n''a donc pas été mis à jour.} other {# plans que vous avez sélectionnés n''existent plus, ils n''ont donc pas été mis à jour.}}",
+        "platformOff": "{0} est désactivé, le plan n''a donc pas été mis à jour.",
+        "repositoryLink": "Vous pouvez ouvrir votre dépôt sur {0} à l''adresse <a href=\"{1}\">{1}</a>.",
+        "unexpectedError": "Une erreur inattendue s'est produite.",
+        "unknownSource": "RSpace ne sait pas de quel service provient ce plan, il n'a donc pas été mis à jour.",
+        "updateFailed": "RSpace n''a pas pu mettre à jour {1, plural, one {le plan que vous avez sélectionné} other {les plans que vous avez sélectionnés}} après votre dépôt dans l''entrepôt « {0} ». Vous pouvez ajouter le dépôt {1, plural, one {à ce plan} other {à ces plans}} manuellement.",
+        "valueFailed": "<a href=\"{0}\">{0}</a> n''a pas pu être ajouté. {1} Vous pouvez ajouter ce lien au plan manuellement.",
+        "valueWritten": "<a href=\"{0}\">{0}</a> a été ajouté au plan."
+      },
+      "exportCompleteNotification": {
+        "archiveSummary": "{0, plural, =0 {Aucun élément n''a été exporté.} one {L''archive contient # élément.} other {L''archive contient # éléments.}}",
+        "archiveSummaryWithNfs": "{0, plural, =0 {Aucun élément n''a été exporté} one {L''archive contient # élément} other {L''archive contient # éléments}}{1, plural, =0 {. Aucun lien vers un Serveur de Fichiers n''a été inclus} one { et # élément lié d''un Serveur de Fichiers} other { et # éléments liés de Serveurs de Fichiers}}{2, plural, =0 {.} one {.<br/><br/># lien vers un Serveur de Fichiers n''a pas été inclus.} other {.<br/><br/># liens vers un Serveur de Fichiers n''ont pas été inclus.}}",
+        "clickOrCopy": "Veuillez cliquer sur le lien, ou le copier dans un navigateur, pour accéder à l'exportation :",
+        "completedWithSize": "Votre exportation {0} est terminée et a généré une archive d''une taille de {1}.",
+        "moreDetails": "Plus de détails sont disponibles sur la <a href=\"{0}\">page du rapport d''exportation</a>.",
+        "removalPolicyAfterHours": "{0, plural, one {L''exportation pourra être supprimée après # heure.} other {L''exportation pourra être supprimée après # heures.}}",
+        "removalPolicyNever": "Cette archive ne sera jamais supprimée.",
+        "removalPolicyNow": "Cette archive peut désormais être supprimée."
+      },
+      "message": {
+        "concerningDocument": "Ce message concerne le document <a href=\"{0}\">{1}</a>.",
+        "replyInRSpace": "Pour répondre à la personne qui vous a envoyé ce message, veuillez passer par <a href=\"{0}\">RSpace</a>.",
+        "rspaceMessageFrom": "Message RSpace de {0}",
+        "sentMessage": "<a href=\"{0}\">{1}</a> vous a envoyé un message le {2} à {3}."
+      },
+      "notification": {
+        "concerning": "Cette notification concerne le {0, select, notebook {Cahier} other {document}} {1}.",
+        "generatedNotification": "<a href=\"{0}\">{1}</a> a généré une notification pour vous le {2} à {3}.",
+        "generatedNotificationWithType": "<a href=\"{0}\">{1}</a> a généré une notification de type [{2}] pour vous le {3} à {4}.",
+        "moreDetails": "Plus de détails :",
+        "notificationFromRSpace": "Notification de RSpace"
+      },
+      "raidUpdateCompleteNotification": {
+        "doiNotFound": "Votre production de recherche récemment déposée sur « {0} » avec le DOI <a href=\"{1}\">{1}</a> n''a pas pu être ajoutée à votre enregistrement RAiD <a href=\"{2}\">{3}</a>.<br/>RAiD a refusé le DOI, car il ne l''a pas trouvé. Cette instance RAiD n''accepte que les DOI déjà publiés.",
+        "response": "{0, select, true {Votre production de recherche récemment déposée sur « {1} » avec le DOI <a href=\"{2}\">{2}</a> a été ajoutée à votre enregistrement RAiD <a href=\"{3}\">{4}</a>.} other {Votre production de recherche récemment déposée sur « {1} » avec le DOI <a href=\"{2}\">{2}</a> n''a pas pu être ajoutée à votre enregistrement RAiD <a href=\"{3}\">{4}</a>.}}"
+      },
+      "repoDepositCompleteNotification": {
+        "hereIsMessage": "Voici le message de l'entrepôt :",
+        "noUrlRetrieved": "Aucune URL n'a pu être récupérée pour l'entrepôt",
+        "response": "{0, select, true {Votre dépôt dans l''entrepôt {1} est terminé.} other {Votre dépôt dans l''entrepôt {1} a échoué.}}"
+      },
+      "request": {
+        "concerningDocument": "Cette demande concerne le document <a href=\"{0}\">{1}</a>.",
+        "concerningNotebook": "Cette demande concerne le Cahier <a href=\"{0}\">{1}</a>.",
+        "joinInstruction": "Pour rejoindre le {0, select, labGroup {Groupe de Laboratoire} other {Groupe de Projet}} « <b>{1}</b> », cliquez pour <a href=\"{2}\" rel=\"nofollow\" target=\"_blank\" class=\"word-wrap\">ACCEPTER</a> ou <a href=\"{3}\" rel=\"nofollow\" target=\"_blank\" class=\"word-wrap\">REFUSER</a> cette invitation, puis connectez-vous à RSpace avec vos identifiants.",
+        "joinPermissionNote": "{0, select, labGroup {Si vous acceptez, le ou la PI du groupe pourra voir vos documents.} other {Les Groupes de Projet n''ont pas de PI : vos documents ne seront pas visibles par les autres membres du groupe tant que vous ne les aurez pas explicitement partagés.}}",
+        "rspaceRequestFromUser": "Demande RSpace de « {0} » (identifiant « {1} »)",
+        "sentRequest": "La {0, select, pi {Personne Investigatrice Principale} other {Personne Utilisatrice}} RSpace « <b>{1}</b> » vous a envoyé une demande le {2} à {3}."
+      },
+      "subject": "Notification RSpace"
+    }
+  }
+}

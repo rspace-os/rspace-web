@@ -1,0 +1,302 @@
+{
+  "apps": {
+    "box": {
+      "errors": {
+        "apiException": "Exception de l''API Box : {0}",
+        "authorization": "Problème d'autorisation",
+        "download": "Un problème est survenu lors du téléchargement du fichier depuis Box. Veuillez fermer cette fenêtre et réessayer."
+      }
+    },
+    "deposit": {
+      "errors": {
+        "noFile": "Aucun fichier à déposer"
+      }
+    },
+    "dmp": {
+      "errors": {
+        "import": "Impossible d'importer le PGD",
+        "invalidLicenseUrl": "{0} n''est pas une URL valide",
+        "list": "Impossible de lister les PGD"
+      },
+      "platformName": {
+        "argos": "Argos",
+        "dmpAssistant": "Assistant PGD",
+        "dmpOnline": "DMPonline",
+        "dmpTool": "DMPTool",
+        "dsw": "DSW / FAIR Wizard"
+      }
+    },
+    "dmpAssistant": {
+      "errors": {
+        "connect": "Erreur de connexion à l'Assistant PGD.",
+        "importBatchTooLarge": "Vous pouvez importer au maximum {0} plans par requête.",
+        "refresh": "Votre connexion à l'Assistant PGD a expiré et n'a pas pu être renouvelée. Veuillez vous reconnecter à l'Assistant PGD depuis la page Applications.",
+        "upstream": "L''Assistant PGD a renvoyé une erreur : {0}."
+      }
+    },
+    "dmpOnline": {
+      "errors": {
+        "connect": "Erreur de connexion à DMPonline.",
+        "invalidPlanUrl": "L'identifiant du plan n'est pas une URL de plan DMPonline."
+      }
+    },
+    "dmpTool": {
+      "errors": {
+        "alreadyExists": "Un PGD avec l''ID {0} et le titre {1} existe déjà",
+        "download": "Impossible de télécharger le PGD avec l''ID : {0}. {1}",
+        "downloadFile": "Impossible de télécharger le fichier du PGD avec l''ID : {0}",
+        "getDetails": "Impossible d''obtenir les détails du PGD avec l''ID : {0}",
+        "loadUnavailable": "Impossible de charger vos PGD. Pour en savoir plus, consultez {0}",
+        "noAccessToken": "Le jeton d'accès n'est pas activé : la Personne Utilisatrice doit se connecter depuis la page Applications.",
+        "relatedIdentifierRefused": "DMPTool a refusé la mise à jour (erreur {0}).",
+        "relatedIdentifierUnauthorised": "DMPTool a refusé la mise à jour, car RSpace n'est plus autorisé. Reconnectez DMPTool depuis la page Applications.",
+        "relatedIdentifierUnreachable": "Impossible de joindre DMPTool."
+      },
+      "update": {
+        "success": "PGD mis à jour"
+      }
+    },
+    "dsw": {
+      "errors": {
+        "credentials": "Impossible d'accéder au serveur avec la clé API fournie",
+        "project": "Erreur lors de la récupération du projet DSW",
+        "projects": "Erreur lors de la récupération des projets DSW",
+        "redirect": "L'URL DSW enregistrée redirige vers une autre adresse. Vérifiez-la (par exemple, http au lieu de https).",
+        "serverUrl": "Impossible d'accéder à l'URL de serveur indiquée",
+        "versionCheck": "Impossible de vérifier la version du serveur DSW à l'URL enregistrée. Vérifiez l'URL ou réessayez plus tard."
+      }
+    },
+    "dialogTitles": {
+      "clustermarket": "Insérer depuis Clustermarket",
+      "galaxy": "Utiliser un workflow Galaxy",
+      "ketcher": "Insérer depuis Ketcher",
+      "omero": "Insérer depuis OMERO",
+      "shortcuts": "Configurer les raccourcis clavier"
+    },
+    "errors": {
+      "cannotUpdateThisWay": "Cette Application ne peut pas être mise à jour de cette façon",
+      "configPropertiesWrongApp": "Les propriétés de configuration n'appartiennent pas à l'Application demandée",
+      "configSetWrongApp": "Les options {0} n''appartiennent pas à {1}",
+      "deleteConfigSetNotPermitted": "Vous n'êtes pas autorisé(e) à supprimer ce jeu AppConfig",
+      "invalidChoice": "L''Application [{0}] n''est pas un choix valide : elle doit être de type {1}",
+      "invalidIntegrationName": "Nom d''intégration non valide : {0}. Valeurs possibles : [{1}]",
+      "newConfigMissingCredential": "Une nouvelle configuration doit inclure ses identifiants",
+      "newConfigSetMissingSecret": "Un nouveau jeu de configuration n'a aucun secret enregistré à conserver",
+      "noneValid": "Aucune Application valide : {0}",
+      "notFoundByName": "Aucune Application nommée [{0}]",
+      "notFoundByProperty": "Impossible d''identifier l''Application pour la propriété {0}",
+      "requestSupport": "Un problème est survenu avec votre demande. Veuillez contacter RSpace Support.",
+      "updateConfigSetNotPermitted": "Vous n'êtes pas autorisé(e) à mettre à jour ce jeu AppConfig"
+    },
+    "fieldmark": {
+      "errors": {
+        "createIgsnCandidateFields": "Erreur lors de la création des champs IGSN candidats pour le notebook « {0} »",
+        "createIgsnCandidateFieldsUnsupported": "Impossible de créer des champs IGSN candidats pour le notebook « {0} », car {1}",
+        "fetchNotebooks": "Erreur lors de la récupération des notebooks due au serveur Fieldmark",
+        "importNotebook": "Erreur lors de l''importation du notebook « {0} » depuis Fieldmark : {1}",
+        "notebookIdRequired": "Erreur lors de l'importation du notebook : la requête contenait un « notebookId » vide"
+      }
+    },
+    "github": {
+      "errors": {
+        "getFolderContents": "Erreur lors de la récupération du contenu du dossier GitHub",
+        "oauthConnectionRequired": "Une connexion OAuth à GitHub est requise",
+        "parseTreeRequest": "Erreur lors de l'analyse de la requête"
+      }
+    },
+    "nextcloud": {
+      "errors": {
+        "notConfigured": "Nextcloud ne peut pas être activé, car il n'a pas été entièrement configuré pour ce déploiement. Une URL de serveur et des identifiants OAuth (ID client et secret) sont requis. Veuillez contacter votre Admin Système."
+      }
+    },
+    "oauth": {
+      "errors": {
+        "accessDenied": "Accès refusé à {0}",
+        "connection": "Erreur de connexion à {0}",
+        "general": "Erreur générale",
+        "repositoryList": "Échec de la récupération de la liste des entrepôts",
+        "tokenCreation": "Erreur lors de la création du jeton",
+        "tokenCreationWithDetails": "Erreur lors de la création du jeton : {0}",
+        "tokenExchange": "Exception lors de l'échange de jeton",
+        "tokenRefresh": "Erreur lors du renouvellement du jeton",
+        "tokenRefreshWithDetails": "Erreur lors du renouvellement du jeton : {0}",
+        "unknown": "Erreur inconnue"
+      }
+    },
+    "owncloud": {
+      "errors": {
+        "notConfigured": "ownCloud ne peut pas être activé, car il n'a pas été entièrement configuré pour ce déploiement. Une URL de serveur et des identifiants OAuth (ID client et secret) sont requis. Veuillez contacter votre Admin Système."
+      }
+    },
+    "omero": {
+      "errors": {
+        "blankCredentials": "Un identifiant et un mot de passe OMERO sont tous deux requis.",
+        "credentialsDelimiter": "Un identifiant ou un mot de passe OMERO ne peut pas contenir « {0} ».",
+        "login": "Impossible de se connecter à OMERO : {0}",
+        "notConnected": "Vous n'êtes pas connecté(e) à OMERO. Connectez-vous depuis la page Applications.",
+        "rejectedCredentials": "OMERO a refusé ces identifiants. Vérifiez votre identifiant et votre mot de passe.",
+        "unknownServer": "RSpace est configuré pour un serveur OMERO nommé « {0} », que cette instance OMERO ne propose pas. Veuillez contacter une personne chargée de l''administration."
+      }
+    },
+    "protocolsio": {
+      "errors": {
+        "disabled": "protocols.io n'est pas activé."
+      }
+    },
+    "raid": {
+      "errors": {
+        "associateGroup": "Impossible d''associer le RAiD au groupe : {0}",
+        "connection": "Aucune connexion à RAiD pour l''alias de serveur « {0} »",
+        "disassociateGroup": "Impossible de dissocier le RAiD du groupe : {0}",
+        "folderLookup": "Impossible d''obtenir le RAiD associé au Groupe de Projet dont l''ID de dossier est « {0} » pour la Personne Utilisatrice « {1} »",
+        "folderNotProjectGroup": "Impossible d''obtenir le RAiD associé au Groupe de Projet dont l''ID de dossier est « {0} » pour la Personne Utilisatrice « {1} », car il ne s''agit pas d''un dossier partagé de Groupe de Projet",
+        "listForUser": "Impossible d''obtenir la liste des RAiD de la Personne Utilisatrice « {0} »",
+        "noAssociationForGroup": "Aucun RAiD n''est associé au groupe dont le projectGroupId est {0}."
+      }
+    },
+    "slack": {
+      "errors": {
+        "channelOnlyLabelEditable": "Seul le libellé d'un canal Slack peut être modifié",
+        "channelsAddedByConnecting": "Les canaux Slack sont ajoutés en se connectant à Slack",
+        "missingResponseField": "Le champ obligatoire {0} est absent de la réponse de Slack",
+        "noAccessToken": "Veuillez ajouter à nouveau ce canal Slack dans RSpace (aucun jeton d'accès trouvé).",
+        "noConnectedUser": "Aucune Personne Utilisatrice RSpace n'est associée à ce compte Slack ! Veuillez vous connecter à Slack depuis l'onglet Applications de RSpace.",
+        "noWebhook": "Veuillez ajouter à nouveau ce canal Slack dans RSpace (aucune URL de webhook trouvée).",
+        "tooManyConnectedUsers": "Plusieurs Personnes Utilisatrices RSpace sont associées à ce compte Slack ! [{0}, {1}...]",
+        "verificationCodeMismatch": "Le jeton de vérification ne correspond pas !"
+      },
+      "saveConversation": {
+        "done": "Terminé. {0} messages enregistrés depuis Slack.",
+        "error": "Erreur lors de l''enregistrement de la conversation Slack [{0}]",
+        "genericDefault": "Veuillez indiquer une période valide, par exemple « 7 days » ou « 7d »",
+        "help": "La commande `/rs-save-conversation [période]` crée dans RSpace un document contenant les messages Slack du canal Slack actuel. Par exemple, `/rs-save-conversation 5 days` enregistre les messages des 5 derniers jours. Autres formats de période acceptés : 1d 5h 10min, from 2017-06-01 to 2017-06-02T14:12:00, to 2018, from 2017. Si ce n'est pas déjà fait, connectez RSpace à Slack depuis l'onglet Applications de RSpace pour configurer cette fonctionnalité.",
+        "maxTimePeriod": "Désolé, veuillez indiquer une période de {0} jours au maximum.",
+        "noMessages": "Aucun message trouvé dans la période sélectionnée.",
+        "ok": "Création du document « {0} »..."
+      },
+      "search": {
+        "help": "La commande `/rs-search [terme de recherche]` recherche votre terme avec la recherche simple de RSpace et publie les cinq premiers résultats. Le terme de recherche peut être un nom de document, une étiquette ou un Global ID. Par exemple : `/rs-search Example*`. Si ce n'est pas déjà fait, connectez RSpace à Slack depuis l'onglet Applications de RSpace pour configurer cette fonctionnalité."
+      }
+    }
+  },
+  "connect": {
+    "authorizationError": {
+      "closeWindowNotice": "Vous pouvez fermer cette fenêtre.",
+      "detailsHeading": "Détails",
+      "notAuthorizedNotice": "RSpace n''a pas été autorisé à utiliser {0} : {1}.",
+      "retryPrompt": "Veuillez réessayer ou contacter votre Admin Système.",
+      "stateMismatch": "Le paramètre OAuth2 « state » est absent ou ne correspond pas.",
+      "title": "Erreur d'autorisation"
+    },
+    "box": {
+      "connectedNotice": "La connexion à l'API Box est établie. Cette fenêtre va se fermer dans quelques instants."
+    },
+    "connected": {
+      "closeWindowNotice": "Vous pouvez maintenant fermer cette fenêtre.",
+      "defaultTitle": "Résultat de la connexion RSpace",
+      "title": "Connecté"
+    },
+    "msoffice": {
+      "officeView": {
+        "convertFilePrompt": "Voulez-vous convertir le fichier <strong>{0}</strong> pour pouvoir le modifier dans Office.com ?",
+        "convertHeading": "Voulez-vous convertir ce fichier RSpace ?",
+        "convertNotice": "Office.com ne peut pas modifier un fichier avec l''extension <strong>.{0}</strong>, mais peut le convertir en <strong>.{1}</strong>, qui sera modifiable. La conversion ne devrait pas entraîner de perte de contenu, mais cela reste possible."
+      },
+      "unsupportedView": {
+        "heading": "Action non prise en charge",
+        "notice": "RSpace ne parvient pas à déterminer comment ouvrir le fichier <strong>{0}</strong> (type .{1}) pour <strong>{2}</strong> dans Office.com.<br/>Ce n''est pas normal. Veuillez réessayer ou contacter votre Admin Système."
+      }
+    },
+    "msteams": {
+      "domainConfig": {
+        "connectHeading": "Connectez-vous à votre serveur RSpace :",
+        "noAccountHeading": "Vous n'avez pas encore de compte ?",
+        "signupLinkText": "https://community.researchspace.com",
+        "signupPrompt": "Inscrivez-vous gratuitement sur {0}",
+        "title": "Écran de configuration initiale de l'onglet MS Teams - Sélection du domaine"
+      },
+      "rspaceAuthentication": {
+        "title": "Écran d'authentification RSpace pour MS Teams"
+      },
+      "simpleDocView": {
+        "loggedInAs": "Connexion en tant que : {0}",
+        "signOut": "Se déconnecter",
+        "title": "Affichage simple de document pour MS Teams"
+      },
+      "tabConfig": {
+        "currentServerLabel": "Serveur RSpace actuel :",
+        "title": "Configuration de l'onglet MS Teams"
+      }
+    },
+    "oneDrive": {
+      "redirectPageTitle": "Page de redirection OneDrive"
+    },
+    "orcid": {
+      "connectedId": "Connexion réussie : votre ORCID iD est {0}.",
+      "connectedSuffix": "Cette fenêtre va se fermer dans quelques instants."
+    },
+    "snapgene": {
+      "errors": {
+        "fileTooLarge": "La taille de fichier maximale prise en charge par le serveur SnapGene est de {0} octets, mais ce fichier fait {1} octets",
+        "unsupportedFileType": "Ce fichier a une extension incorrecte ou n''est pas un fichier ADN pris en charge. L''extension doit être l''une des suivantes : {0}",
+        "webserviceFailed": "Échec de l''appel au service web SnapGene : {0} - {1}",
+        "webserviceNoDetails": "Échec de l'appel au service web SnapGene"
+      }
+    }
+  },
+  "oauth": {
+    "errors": {
+      "apiDisabled": "L'accès à l'API a été désactivé par l'Admin Système de RSpace.",
+      "authenticationDisabled": "L'authentification OAuth a été désactivée par l'Admin Système de RSpace.",
+      "clientIdRequired": "Le paramètre client_id est obligatoire !",
+      "clientSecretRequired": "Le paramètre client_secret est obligatoire !",
+      "invalidCredentials": "Identifiants non valides.",
+      "passwordGrantMissingCredentials": "L'octroi par mot de passe nécessite les paramètres `username` et `password`.",
+      "refreshGrantMissingToken": "L'octroi par jeton de renouvellement nécessite le paramètre `refresh_token`.",
+      "serverBusy": "Le serveur est occupé ; réessayez après le délai indiqué dans Retry-After.",
+      "tokenCreationFailed": "Impossible de créer le jeton OAuth.",
+      "unsupportedGrantType": "Seuls l'octroi par mot de passe et le renouvellement de jeton sont actuellement pris en charge pour OAuth.",
+      "userApiAccessDisabled": "La Personne Utilisatrice « {0} » n''a pas accès à l''API",
+      "userLockedOrDisabled": "Le compte de la Personne Utilisatrice « {0} » est verrouillé ou désactivé."
+    }
+  },
+  "external": {
+    "messaging": {
+      "send": {
+        "failedDefault": "Impossible d'envoyer le message.",
+        "failedStatus": "Impossible d''envoyer le message : le webhook a renvoyé « {0} ».",
+        "msTeamsUnauthorized": "Microsoft Teams a refusé le message comme non autorisé (401). Cela signifie généralement que le workflow Teams n'accepte que des expéditeurs authentifiés, ce que les publications par webhook de RSpace ne peuvent pas être. Dans Teams, vérifiez que le workflow est activé et qu'il a été créé à partir d'un modèle comme « Envoyer des alertes webhook à un canal », et non d'un modèle limité à des personnes spécifiques ou aux personnes de votre organisation."
+      }
+    }
+  },
+  "repository": {
+    "connection": {
+      "checkSettings": "Échec du test de connexion : veuillez vérifier les paramètres.",
+      "failed": "Échec ! {0}",
+      "failedWithReason": "Échec du test de connexion : {0}",
+      "ok": "Test de connexion réussi !",
+      "success": "Réussite ! {0}"
+    },
+    "deposit": {
+      "failed": "Échec du dépôt dans {0} : {1}",
+      "figshareArticleNotCreated": "Échec du dépôt dans Figshare : Figshare n'a pas pu créer l'article.",
+      "published": "Le dépôt a réussi et l'élément a été publié.",
+      "publishFailed": "Le dépôt a réussi, mais la publication a échoué : {0}",
+      "submitFailed": "Échec de l''envoi du dépôt : {0}",
+      "succeeded": "Le dépôt a réussi.",
+      "unexplainedError": "une erreur inattendue s'est produite. Demandez à votre Admin Système de consulter les journaux du serveur.",
+      "uploaded": "L''exportation a bien été chargée dans {0}.",
+      "uploadedPlanLinksNotAdded": "L''exportation a bien été chargée dans {0}, mais {1, plural, one {# lien vers un plan n''a pas pu être ajouté} other {# liens vers des plans n''ont pas pu être ajoutés}} au jeu de données. Vous pouvez {1, plural, one {l''ajouter} other {les ajouter}} manuellement au jeu de données."
+    },
+    "errors": {
+      "appConfigElementSetNotFound": "Aucun jeu d''éléments de configuration trouvé pour l''Application {0}",
+      "invalidAppId": "ID d'Application non valide",
+      "noUserConnection": "Aucune UserConnection n''existe pour : {0}",
+      "unknownIntegration": "Intégration inconnue ou non définie",
+      "urlCreationFailed": "Impossible de créer l''URL d''entrepôt {0} : {1}"
+    }
+  },
+  "search": {
+    "noResults": "Votre recherche n'a renvoyé aucun résultat"
+  }
+}

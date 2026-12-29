@@ -1,0 +1,47 @@
+{
+  "errors": {
+    "gallery": {
+      "unsupportedConversionFormat": "La conversion vers le format demandé n'est pas prise en charge.",
+      "filestore": {
+        "validation": {
+          "destFilestoreIdRequired": "destFilestoreId est obligatoire",
+          "destPathRequired": "destPath est obligatoire",
+          "nameRequired": "name est obligatoire",
+          "pathRequired": "path est obligatoire",
+          "recordIdsRequired": "recordIds est obligatoire",
+          "sourcePathRequired": "sourcePath est obligatoire"
+        }
+      },
+      "invalidContentType": "contentType doit être vide (pour le Bureau) ou correspondre, pour les fichiers, à l''une des valeurs suivantes : {0}"
+    }
+  },
+  "gallery": {
+    "api": {
+      "noTopLevelFolder": "Vous ne pouvez pas créer de dossier de premier niveau dans la Galerie. Créez le dossier dans l'une des sections de la Galerie, par exemple Images ou Documents"
+    },
+    "filestore": {
+      "folder": {
+        "uploadRejected": "Impossible de déplacer des dossiers vers les Serveurs de Fichiers."
+      },
+      "mediaFileRequired": "Seuls les fichiers multimédias peuvent être déplacés vers les Serveurs de Fichiers."
+    },
+    "errors": {
+      "accessDenied": "Accès refusé",
+      "extensionChangeNotAllowed": "Impossible de remplacer un fichier .{0} par un fichier .{1}",
+      "fileLocked": "Le fichier est actuellement verrouillé et ne peut pas être mis à jour",
+      "folderNotInGallery": "L'ID de dossier fourni ne correspond pas à un dossier de la Galerie",
+      "imageFileNotRetrievable": "Impossible de récupérer le fichier image {0}",
+      "notAMediaRecord": "{0} n''est pas un élément multimédia",
+      "revisionsIdsMismatch": "Les révisions et les ID doivent avoir la même longueur",
+      "saveFailed": "Échec de l''enregistrement [{0}]",
+      "saveFailedFile": "Impossible d''enregistrer le fichier multimédia : {0}",
+      "selectedMediaIdAndFieldIdBothProvided": "selectedMediaId et fieldId ne doivent pas être fournis en même temps"
+    },
+    "snippet": {
+      "creation": {
+        "failed": "Des problèmes sont survenus lors de la création de l'Extrait. Veuillez réessayer.",
+        "ok": "Un nouvel Extrait « {0} » a été ajouté à la Galerie."
+      }
+    }
+  }
+}

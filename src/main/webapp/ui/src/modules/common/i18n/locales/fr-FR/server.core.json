@@ -1,0 +1,439 @@
+{
+  "api": {
+    "errors": {
+      "authentication": {
+        "accountDisabled": "Accès à l''API refusé : le compte de la Personne Utilisatrice « {0} », associé au jeton d''authentification fourni, est verrouillé ou désactivé",
+        "apiDisabled": "L'accès à l'API a été désactivé par l'Admin Système de RSpace.",
+        "apiKeyInvalid": "Clé API non valide : elle doit correspondre à l''expression régulière {0}",
+        "apiKeyMissing": "La clé API est manquante : veuillez inclure votre apiKey dans un en-tête au format « apiKey:myAPikey ».",
+        "credentialsMissing": "Les informations d'authentification de l'API sont manquantes : veuillez inclure votre apiKey dans un en-tête au format « apiKey:myAPikey », ou utiliser OAuth au format « Authorization: Bearer <myAccessToken> ».",
+        "oauthHeaderInvalid": "L'en-tête Authorization pour OAuth doit être au format « Bearer <myAccessToken> »",
+        "oauthTokenInvalid": "Le jeton OAuth n'est pas valide ou a expiré.",
+        "tokenUnknown": "Impossible d''authentifier la Personne Utilisatrice pour le jeton {0}...",
+        "userApiDisabled": "L''accès à l''API a été désactivé pour la Personne Utilisatrice « {0} »",
+        "userOAuthDisabled": "L''accès par jetons OAuth a été désactivé pour la Personne Utilisatrice « {0} »"
+      },
+      "detected": "Erreurs détectées : {0}"
+    },
+    "pubchem": {
+      "errors": {
+        "unexpected": "Une erreur inattendue s'est produite."
+      }
+    }
+  },
+  "errors": {
+    "concurrentChange": "Cet élément a été modifié par quelqu'un d'autre au même moment. Rechargez la page et réessayez.",
+    "upload": {
+      "imageContentMismatch": "Le fichier {0} a été refusé : son contenu ne correspond pas au type {1} indiqué par son extension."
+    },
+    "form": {
+      "invalidFieldIds": "Au moins un ID des champs de Formulaire reçus n''existe pas dans le Formulaire [{0}]. ID des champs enregistrés : [{1}] ; ID fournis : [{2}]."
+    },
+    "ajax": {
+      "unauthenticated": {
+        "refreshRequired": "Vous n'êtes plus authentifié(e) : veuillez actualiser la page et vous reconnecter."
+      }
+    },
+    "ajaxFragment": {
+      "notice": "Une erreur s'est produite lors du traitement de cette demande. Elle a été consignée.",
+      "refLabel": "Réf. : {0}"
+    },
+    "allFields": {
+      "required": "Veuillez remplir tous les champs."
+    },
+    "authorization": {
+      "apiError": "Erreur d'autorisation",
+      "audit": {
+        "community": "Tentative non autorisée d'audit d'une Communauté",
+        "groupOrCommunity": "Tentative non autorisée d'audit d'un groupe ou d'une Communauté"
+      },
+      "communityAddGroup": "Tentative non autorisée d'ajout d'un groupe à une Communauté",
+      "formIconUpdate": "Tentative non autorisée de mise à jour de l'icône d'un Formulaire",
+      "document": {
+        "signed": "Ce document a déjà été signé."
+      },
+      "failed": "Tentative d''accès à la ressource de type {0} identifiée par {1}, par la Personne Utilisatrice {2}, pour effectuer l''action {3}",
+      "failure": {
+        "accessMediaFile": "Tentative non autorisée de {0} d''accéder au fichier multimédia [{1}]",
+        "addToFolder": "Tentative non autorisée de {0} d''ajouter un élément à un dossier",
+        "changeGroupMemberRole": "Tentative non autorisée de {0} de modifier le rôle de la Personne Utilisatrice {1} dans le groupe {2}",
+        "changeGroupPiEditPermission": "Tentative non autorisée de {0} de modifier l''autorisation de modification de tout le travail de {1} dans le groupe {2}",
+        "changePiEditAllSetting": "Tentative non autorisée de {0} de modifier le paramètre de modification de tout le travail par le ou la PI dans le groupe {1}",
+        "changeSharePermission": "Tentative non autorisée de {0} de modifier l''autorisation de partage [{1}]",
+        "changeUserEnabledState": "Tentative non autorisée de {0} de modifier l''état d''activation d''un compte",
+        "createFolderIn": "Tentative non autorisée de {0} de créer un dossier dans [{1}]",
+        "createGroupWithoutCommunity": "Tentative non autorisée de {0} de créer un groupe. Veuillez demander à être rattaché(e) à une Communauté.",
+        "createRequest": "Tentative non autorisée de {0} de créer une demande de type {1}",
+        "downloadSignedExports": "Tentative non autorisée de {0} de télécharger des exportations signées",
+        "editFirstName": "Tentative non autorisée de {0} de modifier son prénom",
+        "editFormDescription": "Tentative non autorisée de {0} de modifier la description d''un Formulaire",
+        "editGroup": "Tentative non autorisée de {0} de modifier un groupe",
+        "editLastName": "Tentative non autorisée de {0} de modifier son nom",
+        "exportSelection": "Tentative non autorisée de {0} d''exporter une sélection",
+        "exportRecordsOfUser": "Tentative non autorisée de {0} d''exporter des éléments appartenant à {1}",
+        "exportUserOrGroup": "Tentative non autorisée de {0} d''exporter une Personne Utilisatrice ou un groupe",
+        "grantGlobalPiRole": "Tentative non autorisée de {0} d''attribuer le rôle PI global",
+        "insertComment": "Tentative non autorisée de {0} d''insérer un commentaire",
+        "listAllUsers": "Tentative non autorisée de {0} de lister toutes les Personnes Utilisatrices",
+        "listLinkedDocuments": "Tentative non autorisée de {0} de lister les documents liés au fichier multimédia [{1}]",
+        "openDeletedFolder": "Tentative non autorisée de {0} d''ouvrir un dossier supprimé",
+        "openNotebook": "Tentative non autorisée de {0} d''ouvrir le Cahier [{1}]",
+        "openUnauthorisedFolder": "Tentative non autorisée de {0} d''ouvrir un dossier non autorisé",
+        "polite": "Désolé, vous n''avez pas l''autorisation de {0}",
+        "promoteUserToPi": "Tentative non autorisée de {0} de promouvoir une Personne Utilisatrice au rôle PI",
+        "readCommunication": "Tentative non autorisée de {0} de consulter une communication",
+        "readDraftFields": "Tentative non autorisée de {0} de lire les champs de brouillon de l''élément [{1}]",
+        "readFields": "Tentative non autorisée de {0} de lire les champs de l''élément [{1}]",
+        "readMediaFile": "Tentative non autorisée de {0} de lire un fichier multimédia",
+        "readRecord": "Tentative non autorisée de {0} de lire un élément",
+        "removePiFromGroup": "Tentative non autorisée de {0} de retirer un ou une PI d''un groupe. Seuls les PI, les Admins de Communauté et les Admins Système peuvent retirer d''un groupe une autre personne ayant le rôle PI.",
+        "removeUserFromGroup": "Tentative non autorisée de {0} de retirer une Personne Utilisatrice d''un groupe",
+        "renameRecord": "Tentative non autorisée de {0} de renommer {1} [id={2}]",
+        "renameForm": "Tentative non autorisée de {0} de renommer un Formulaire",
+        "restoreRevisionOfSignedDocument": "Tentative non autorisée de {0} de restaurer une révision antérieure d''un document signé",
+        "retrieveJobById": "Tentative non autorisée de {0} de récupérer une tâche par ID",
+        "revokeGlobalPiRole": "Tentative non autorisée de {0} de retirer le rôle PI global",
+        "saveChemicalStructure": "Tentative non autorisée de {0} d''enregistrer une structure chimique",
+        "saveMathEquation": "Tentative non autorisée de {0} d''enregistrer une équation mathématique",
+        "sendExternalMessage": "Tentative non autorisée de {0} d''envoyer un message externe",
+        "shareFolder": "Tentative non autorisée de {0} de partager le dossier {1}",
+        "swapGroupPis": "Tentative non autorisée de {0} d''échanger les PI de groupes",
+        "unlockUserAccount": "Tentative non autorisée de {0} de déverrouiller un compte",
+        "viewComments": "Tentative non autorisée de {0} de consulter des commentaires"
+      },
+      "inventoryOauthToken": {
+        "loginRequired": "Les jetons d'accès à l'Inventaire ne sont disponibles que pour les Personnes Utilisatrices RSpace connectées."
+      },
+      "maintenanceSysadminOnly": "Seuls les Admins Système peuvent gérer les maintenances planifiées",
+      "signing": "Seule la personne propriétaire de l'élément peut le signer.",
+      "sysadminApiOnly": "Seuls les Admins Système peuvent utiliser cette API",
+      "sysadminCreateSysadminOnly": "Seul un Admin Système peut créer un autre Admin Système !",
+      "sysadminIpRequired": "Les opérations d'administration nécessitent le rôle Admin Système et une adresse IP valide",
+      "userCreationSysadminOnly": "La création de comptes nécessite le rôle Admin Système",
+      "versionHistory": {
+        "loginRequired": "Désolé, l'historique des versions d'un élément de la Galerie n'est disponible que lorsque vous êtes connecté(e)."
+      }
+    },
+    "captcha": {
+      "response": {
+        "missing": "Veuillez confirmer que vous n'êtes pas un robot."
+      },
+      "verification": {
+        "failed": "Réponse au captcha non valide. Veuillez réessayer."
+      }
+    },
+    "date": "{0} n''est pas une date.",
+    "dateOutsideAllowedRange": "La date par défaut est en dehors de la plage autorisée.",
+    "detail": "{0}",
+    "disorderedRange": "La valeur par défaut est en dehors de la plage min/max.",
+    "email": {
+      "format": "« ${validatedValue} » n'est pas une adresse e-mail valide."
+    },
+    "emptyString": {
+      "generic": "Le champ ne peut pas être vide.",
+      "polite": "Veuillez saisir une valeur pour {0}."
+    },
+    "existing": {
+      "user": "Cet identifiant ({0}) ou cette adresse e-mail ({1}) existe déjà. Veuillez essayer un autre identifiant et/ou une autre adresse e-mail.",
+      "username": "Cet identifiant ({0}) existe déjà. Veuillez essayer un autre identifiant.",
+      "usernameAlias": "Cet identifiant ({0}) est déjà enregistré comme alias d''identifiant. Veuillez essayer un autre identifiant, ou contactez l''Admin Système si vous pensez que cet identifiant ne devrait pas être pris par un alias"
+    },
+    "fromDateLaterThanToDate": "La date de début doit être antérieure à la date de fin.",
+    "invalid": "{0} n''est pas valide.",
+    "invalidChars": "{0} n''est pas un caractère autorisé pour {1}",
+    "invalidDateFormat": "Format de date non valide.",
+    "invalidDateFormattingString": "Chaîne de formatage de date non valide.",
+    "invalidOrderByClause": "Clause de tri non valide : {0}. Valeurs possibles : {1}",
+    "invalidPassword": "Le mot de passe doit comporter entre {0} et {1} caractères. Les chiffres, les lettres, les espaces et les caractères spéciaux suivants sont autorisés : !\"#$%&''()*+,-./:;<=>?@[]^_`'{'|'}'~",
+    "invalidRole": "{0} n''est pas un nom de rôle valide. Valeurs possibles : {1}",
+    "invalidStringFormat": "Format de chaîne non valide {0} pour le paramètre {1} ; il doit correspondre à {2}",
+    "invalidUsername": {
+      "relaxed": "L'identifiant doit être composé de caractères alphanumériques.",
+      "strict": "L'identifiant doit comporter au moins 6 caractères alphanumériques."
+    },
+    "invalidXml": {
+      "content": "Le contenu XML du champ {0} n''est pas valide : {1}",
+      "namespace": "Le contenu XML de la propriété {0} a un espace de noms non valide : il devrait être {1}, mais est {2}."
+    },
+    "login": {
+      "adminLogin": {
+        "wrongSignupSource": "Le compte auquel vous essayez de vous connecter n'est accessible que directement par SSO, et non par la connexion Admin Système."
+      },
+      "busy": "Le serveur est occupé et n'a pas pu vérifier votre mot de passe. Veuillez réessayer dans un instant.",
+      "credentials": {
+        "wrong": "Identifiant ou mot de passe non valide. Veuillez réessayer."
+      },
+      "lockout": {
+        "policyDescription": "Après quatre tentatives de connexion infructueuses, le compte est temporairement verrouillé. Réessayez dans 10 minutes."
+      }
+    },
+    "maxLength": "{0} ne peut pas dépasser {1} caractères.",
+    "minDateLaterThanMaxDate": "La date minimale est postérieure à la date maximale.",
+    "minGtMax": "La valeur minimale est supérieure à la valeur maximale",
+    "minLength": "{0} doit comporter au moins {1} caractères.",
+    "noOptions": "Aucune option de recherche fournie",
+    "noTerms": "Aucun terme de recherche fourni",
+    "noValue": {
+      "multipleChoice": "Aucune valeur fournie pour l'option à choix multiples.",
+      "name": "Aucune valeur fournie pour le champ Nom."
+    },
+    "noWildcards": "Les caractères génériques ne sont pas autorisés pour la recherche Admin Système, mais la recherche était {0}",
+    "notUnique": "{0} n''est pas une valeur unique. Veuillez en essayer une autre.",
+    "number": {
+      "decimalPlaces": "Le nombre de décimales doit être un nombre entier compris entre 0 et 127.",
+      "invalidNumber": "Format de nombre non valide"
+    },
+    "operation": {
+      "failed": {
+        "message": "Échec de l''opération {0} pour les raisons suivantes : {1}"
+      }
+    },
+    "rateLimitExceeded": "Vous avez dépassé le nombre de demandes de {0}. Veuillez contacter RSpace Support.",
+    "passwordReset": {
+      "rateLimited": "Trop de réinitialisations de mot de passe sont en cours de traitement. Veuillez réessayer dans un instant."
+    },
+    "signup": {
+      "rateLimited": "Trop d'inscriptions sont en cours de traitement. Veuillez réessayer dans un instant."
+    },
+    "invalidFormFields": "Votre demande n'a pas pu être traitée. Veuillez l'envoyer à l'aide du formulaire.",
+    "composedId": {
+      "missing": "Aucun ID à récupérer",
+      "invalidFormat": "Format d''ID incorrect : il devrait être « \\d+-\\d+ », mais était « {0} »"
+    },
+    "globalId": {
+      "invalidSyntax": "Syntaxe d''OID non valide [{0}]",
+      "unsupported": "Cet OID [{0}] n''est pas pris en charge actuellement."
+    },
+    "pagination": {
+      "invalidSortParameter": "Problème lors de l''analyse du paramètre de tri : [{0}]. Valeurs possibles : {1}."
+    },
+    "page": {
+      "contactSupportNotice": "Veuillez consulter le détail du message ci-dessous. Si vous pensez qu'il s'agit d'une erreur du serveur, veuillez contacter RSpace Support. Vous pouvez aussi demander à la personne propriétaire de la ressource de la partager avec vous.",
+      "databaseUnavailable": "Exception de base de données : la requête n'a pas pu être exécutée.",
+      "genericServerError": "Une erreur s'est produite sur le serveur.",
+      "idAtTimestamp": "ID - {0} à {1}",
+      "insufficientPermissions": "Vous n'avez pas les autorisations suffisantes pour consulter la ressource, ou vous avez demandé une ressource non autorisée ou inexistante.",
+      "reasonsIntro": "Cela se produit généralement pour l'une des raisons suivantes",
+      "unauthorizedOperation": "Vous avez tenté d'effectuer une opération non autorisée ou qui ne vous est pas accessible.",
+      "unavailableResource": "Une ressource attendue n'était pas disponible (null). Il s'agit probablement d'une erreur du serveur : veuillez la signaler à RSpace Support.",
+      "unhandledExceptionNotice": "Une exception s'est produite sur le serveur. Si le problème persiste, veuillez contacter RSpace Support."
+    },
+    "password": {
+      "conflict": "Les champs Mot de passe et Confirmer le mot de passe ne sont pas identiques.",
+      "insecurePassword": "Veuillez choisir un mot de passe plus sûr.",
+      "invalid": "Mot de passe non valide.",
+      "notEqualUsername": "Veuillez utiliser un mot de passe différent de votre identifiant."
+    },
+    "reauthentication": {
+      "busy": "Le serveur est occupé et n'a pas pu vérifier votre mot de passe. Veuillez réessayer dans un instant. Aucune modification n'a été effectuée.",
+      "failed": "Échec de la réauthentification. Veuillez réessayer."
+    },
+    "recordFilterMustIncludeTerm": "Le filtrage par ID de dossier ou de document doit aussi inclure un terme de recherche",
+    "required": "Le champ {0} est obligatoire.",
+    "resource": {
+      "inaccessible": "Impossible de récupérer l''élément {0} avec l''ID [{1}] : il a peut-être été supprimé, n''existe pas, ou vous n''avez pas l''autorisation d''y accéder."
+    },
+    "searchOptionBlank": "Option de recherche vide",
+    "searchTermBlank": "Terme de recherche vide",
+    "searchTermMinLength": "Le terme de recherche doit comporter au moins {0} caractères",
+    "searchTermTooLong": "Le terme de recherche à l''index {2} est trop long ({0} caract.) : la longueur maximale est de {1} caract.",
+    "signupCode": {
+      "failed": "Veuillez saisir le bon code d'inscription (sensible à la casse)."
+    },
+    "signing": {
+      "failed": "Échec de la signature",
+      "structuredDocumentRequired": "Seuls les Documents Structurés peuvent être signés"
+    },
+    "termCannotParse": "Impossible d''analyser le terme de recherche {0}",
+    "termTooPermissive": "Le terme de recherche [{0}] est trop large : veuillez utiliser un terme plus précis",
+    "termsOptionsMismatch": "Le nombre de termes ({0}) doit être égal au nombre d''options ({1})",
+    "textQueryWildcardStartDisallowed": "Le terme de recherche [{0}] ne doit pas commencer par un caractère générique (* ou ?).",
+    "unknownSearchOption": "Option de recherche inconnue : {0}",
+    "username": "L'identifiant indiqué n'est pas valide",
+    "valueCount": {
+      "tooMany": "Seules {0} valeurs peuvent être traitées à la fois. Veuillez choisir moins d''éléments."
+    }
+  },
+  "label": {
+    "affiliation": "Affiliation",
+    "caption": "légende",
+    "choosingAdministrator": "Admin de Communauté",
+    "comment": "Commentaire",
+    "confirmPassword": "Confirmer le mot de passe",
+    "defaultValue": "valeur par défaut",
+    "description": "description",
+    "deleteDocumentAction": "supprimer ce document",
+    "displayName": "Nom d'affichage",
+    "editDescriptionAction": "modifier la description",
+    "email": "E-mail",
+    "firstName": "Prénom",
+    "groupName": "nom du groupe",
+    "ipAddress": "Adresse IP",
+    "latex": "LaTeX",
+    "lastName": "Nom",
+    "link": "lien",
+    "message": "message",
+    "name": "Nom",
+    "nameLowercase": "nom",
+    "password": "Mot de passe",
+    "pdfName": "Nom du PDF",
+    "recipients": "Destinataires",
+    "repository": "Entrepôt",
+    "renameRecordAction": "renommer cet élément",
+    "svg": "SVG",
+    "svgContent": "Contenu SVG",
+    "tag": "Étiquette",
+    "tagLowercase": "étiquette",
+    "tagFilter": "filtre d'étiquettes",
+    "token": "Jeton",
+    "uniqueName": "Nom unique",
+    "username": "Identifiant",
+    "yourComment": "votre commentaire"
+  },
+  "pagination": {
+    "first": "Première",
+    "last": "Dernière"
+  },
+  "requestType": {
+    "passwordReminder": "rappel de mot de passe",
+    "usernameReminder": "rappel d'identifiant"
+  },
+  "relativeDate": {
+    "daysAgo": "{0, plural, one {Il y a # jour à {1}} other {Il y a # jours à {1}}}",
+    "today": "Aujourd''hui à {0}",
+    "yesterday": "Hier à {0}"
+  },
+  "resourceType": {
+    "community": "Communauté",
+    "dataverseConfiguration": "Configuration Dataverse",
+    "exportPlan": "Plan d'exportation",
+    "property": "Propriété"
+  },
+  "validation": {
+    "barcode": {
+      "qrTextRequired": "Le texte du code QR ne peut pas être vide",
+      "textRequired": "Le texte du code-barres ne peut pas être vide"
+    },
+    "community": {
+      "adminRoleRequired": "Un Admin de Communauté doit avoir un rôle Admin"
+    },
+    "dateRange": {
+      "fromAfterTo": "La date de début doit être antérieure à la date de fin",
+      "invalidFormat": "Impossible d''analyser [{0}]. L''argument doit correspondre à l''un ou aux deux formats {1}, ou à {2}"
+    },
+    "imageData": {
+      "invalidEncoding": "La chaîne d'image ne semble pas être encodée en base64",
+      "required": "Une chaîne d'image web en base64 était attendue, mais la valeur était nulle ou vide.",
+      "separatorRequired": "La chaîne d'image web en base64 doit contenir une virgule."
+    },
+    "fieldData": {
+      "dateAfterMaximum": "La date saisie [{0}] est postérieure au maximum [{1}]",
+      "dateBeforeMinimum": "La date saisie [{0}] est antérieure au minimum [{1}]",
+      "invalidChoice": "Données non valides pour le champ de choix [{0}]",
+      "invalidDateFormat": "Format de date non valide [{0}]",
+      "invalidGlobalIdPrefix": "Le préfixe {0} n''est pas un globalIdPrefix. Il doit appartenir à l''ensemble GlobalIdPrefix",
+      "invalidNumberFormat": "Format de nombre non valide [{0}].",
+      "invalidRadio": "Données non valides pour le champ radio [{0}]",
+      "invalidReference": "Données non valides ({0}) pour le champ source [{1}] : elles doivent pouvoir être converties en Global ID",
+      "invalidUri": "Syntaxe d''URI non valide ; {0}",
+      "numberAboveMaximum": "Les données [{0}] sont supérieures au maximum [{1}]",
+      "numberBelowMinimum": "Les données [{0}] sont inférieures au minimum [{1}]",
+      "tooManyDecimalPlaces": "Les données [{0}] ont trop de décimales (maximum [{1}])."
+    },
+    "imageConversion": {
+      "conversionFailed": "Impossible de convertir {0} au format PNG",
+      "destinationInvalid": "destinationFolder doit être un répertoire accessible en lecture{0}",
+      "filesRequired": "files ne peut pas être nul",
+      "sourceNotTiff": "{0} n''est pas un fichier TIFF ?",
+      "sourceUnreadable": "Impossible de lire le fichier : {0}"
+    },
+    "globalIdentifier": {
+      "invalidFormat": "L''OID {0} ne correspond pas au modèle {1}",
+      "required": "L'OID ne peut pas être nul ou vide"
+    },
+    "inventoryField": {
+      "invalidData": "{0}",
+      "invalidDate": "{0} n''est pas un format de date valide. Le format valide est yyyy-MM-dd.",
+      "extraNumberInvalid": "« {0} » ne peut pas être converti en nombre",
+      "invalidForFieldType": "[{0}] n''est pas valide pour le type de champ {1} : {2}",
+      "invalidIgsn": "Format IGSN non valide : [{0}]",
+      "invalidNumber": "Nombre non valide : {0}",
+      "invalidTime": "{0} n''est pas un format d''heure valide (24 h). Le format valide est HH:mm.",
+      "invalidForLatestTemplate": "Le champ « {0} » a la valeur « {1} », que la dernière version du Modèle n''autorise plus. Modifiez la valeur avant de mettre à jour vers la dernière version du Modèle.",
+      "mandatoryContentMissing": "Le champ [{0}] est obligatoire, mais aucun contenu n''est fourni",
+      "mandatoryInLatestTemplate": "Le champ [{0}] est vide, mais il est obligatoire dans la définition de champ de la dernière version du Modèle",
+      "noConnectedTemplate": "Le champ [{0}] n''est lié à aucun champ de Modèle",
+      "optionsNotAllowed": "Certaines valeurs fournies ne font pas partie des options autorisées",
+      "radioSingleOptionOnly": "Une seule option peut être sélectionnée dans un champ radio"
+    },
+    "form": {
+      "fieldCountMismatch": "L''ordre des champs doit contenir {0} champs, mais en contient {1}",
+      "inactiveFieldId": "L''ID de champ [{0}] n''est pas actif dans ce Formulaire ; ID de champs actifs : [{1}]"
+    },
+    "netFile": {
+      "linkTypeInvalid": "type de lien inattendu : {0}"
+    },
+    "oauthApp": {
+      "nameRequired": "Le nom ne doit pas être vide"
+    },
+    "preference": {
+      "unknownEnumValue": "Valeur inconnue [{0}] pour [{1}] ; valeurs possibles : {2}"
+    },
+    "pagination": {
+      "negativePageNumber": "Le numéro de page ne peut pas être négatif ; valeur reçue : [{0}]",
+      "negativeResultsPerPage": "Le nombre de résultats par page ne peut pas être négatif ; valeur reçue : [{0}]",
+      "sortOrderRequired": "L'ordre de tri ne peut pas être nul !"
+    },
+    "quantity": {
+      "incomparableUnits": "Les éléments à additionner ne sont pas comparables : ils ont des catégories d'unités différentes",
+      "parseFailed": "Impossible d''analyser la quantité [{0}]",
+      "temperatureAboveAbsoluteZero": "Température non valide : la température doit être supérieure au zéro absolu",
+      "unitIdInvalid": "ID d'unité non valide",
+      "unitUnrecognized": "Impossible d''analyser la quantité, car l''unité [{0}] n''est pas reconnue",
+      "unsupportedUnitType": "Type d''unité non pris en charge : {0}",
+      "subtractionCategoryMismatch": "Les éléments à soustraire ne sont pas comparables : ils ont des catégories d'unités différentes"
+    },
+    "settings": {
+      "invalidBoolean": "[{0}] n''est pas une valeur booléenne",
+      "invalidNumber": "[{0}] n''est pas un nombre",
+      "textTooLong": "La valeur texte comporte {0} caractères ; le maximum est de {1}",
+      "valueTooLong": "La valeur comporte {0} caractères ; le maximum est de {1}"
+    },
+    "errors": {
+      "allVersionsRequired": "allVersions est un champ obligatoire.",
+      "archiveTypeInvalid": "archiveType doit être xml, html ou eln.",
+      "archiveTypeRequired": "archiveType est un champ obligatoire.",
+      "authorsCollectionRange": "La liste des auteurs et autrices doit contenir entre {min} et {max} entrées.",
+      "authorsRequired": "Les auteurs et autrices sont obligatoires.",
+      "contactsCollectionRange": "La liste des contacts doit contenir entre {min} et {max} entrées.",
+      "contactsRequired": "Les contacts sont obligatoires.",
+      "choiceOptionsRequired": "Les options de choix sont obligatoires.",
+      "dateFormatRequired": "Le format de date est obligatoire.",
+      "descriptionRequired": "La description est un champ obligatoire.",
+      "descriptionStringMax": "La description « ${validatedValue} » doit comporter moins de {max} caractères.",
+      "emailRequired": "L'adresse e-mail est un champ obligatoire.",
+      "exportFormatInvalid": "Le format doit être xml ou html.",
+      "exportFormatRequired": "Le format est un champ obligatoire.",
+      "exportScopeInvalid": "La portée doit être user, group ou selection.",
+      "exportScopeRequired": "La portée est un champ obligatoire.",
+      "exportTypeRequired": "Le type est un champ obligatoire.",
+      "invalidEmail": "« ${validatedValue} » n'est pas une adresse e-mail valide.",
+      "licenseNameRequired": "Le nom de la licence est un champ obligatoire.",
+      "licenseNameStringRange": "Le nom de la licence « ${validatedValue} » doit comporter entre {min} et {max} caractères.",
+      "licenseUrlRequired": "L'URL de la licence est un champ obligatoire.",
+      "licenseUrlStringMax": "L'URL de la licence « ${validatedValue} » doit comporter moins de {max} caractères.",
+      "maintenanceEndDateRequired": "La date de fin est obligatoire.",
+      "maintenanceStartDateRequired": "La date de début est obligatoire.",
+      "maintenanceMessageStringMax": "Le message ne doit pas dépasser {max} caractères.",
+      "maxLinkLevelRequired": "maxLinkLevel est un champ obligatoire.",
+      "nameRequired": "Le nom est un champ obligatoire.",
+      "nameRange": "Le nom « ${validatedValue} » doit comporter entre {min} et {max} caractères.",
+      "pdfNameRequired": "Le nom du PDF est un champ obligatoire.",
+      "radioOptionsRequired": "Les options radio sont obligatoires.",
+      "subjectRequired": "Le sujet est un champ obligatoire.",
+      "subjectStringMax": "Le sujet « ${validatedValue} » doit comporter moins de {max} caractères.",
+      "titleRequired": "Le titre est un champ obligatoire.",
+      "titleStringRange": "Le titre « ${validatedValue} » doit comporter entre {min} et {max} caractères."
+    }
+  }
+}

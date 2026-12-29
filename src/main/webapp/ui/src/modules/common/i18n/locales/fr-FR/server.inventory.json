@@ -1,0 +1,383 @@
+{
+  "errors": {
+    "inventory": {
+      "notEnabled": "L'Inventaire n'est pas activé sur cette instance RSpace.",
+      "barcode": {
+        "contentRequired": "Le paramètre content est obligatoire",
+        "heightNonNegative": "La hauteur demandée ne peut pas être inférieure à zéro",
+        "type": {
+          "invalid": "Valeurs de barcodeType prises en charge : 'BARCODE' ou 'QR'"
+        },
+        "unsupportedCodeType": "Type de code non pris en charge : {0}",
+        "widthNonNegative": "La largeur demandée ne peut pas être inférieure à zéro"
+      },
+      "bulk": {
+        "moveUnsupportedType": "Le déplacement par lot ne prend pas en charge les éléments de type : {0}",
+        "updateUnsupportedType": "La modification par lot ne prend pas en charge les éléments de type : {0}",
+        "deleteUnsupportedType": "La suppression par lot ne prend pas en charge les éléments de type : {0}",
+        "restoreUnsupportedType": "La restauration par lot ne prend pas en charge les éléments de type : {0}",
+        "duplicateUnsupportedType": "La duplication par lot ne prend pas en charge les éléments de type : {0}",
+        "templateUpdateUnsupportedType": "La mise à jour vers la dernière version du Modèle ne prend pas en charge les éléments de type : {0}",
+        "ownerChangeUnsupportedType": "Le changement de propriétaire par lot ne prend pas en charge les éléments de type : {0}",
+        "rollbackUnsupported": "Le type d''opération {0} ne permet pas l''option de restauration (rollback)",
+        "creationUnsupportedType": "La création par lot ne prend en charge que les éléments dont le champ « type » vaut {0} ; valeur reçue : {1}.",
+        "operationTypeRequired": "Une opération par lot doit indiquer operationType",
+        "recordCount": "Une opération par lot doit porter sur 1 à 100 éléments",
+        "recordsRequired": "Une opération par lot doit indiquer la liste des éléments"
+      },
+      "globalId": {
+        "unsupportedType": "Type de Global ID non pris en charge : {0}",
+        "unsupportedParent": "Global ID parent inconnu : {0}",
+        "unsupportedParentPrefix": "Préfixe d''OID parent non pris en charge : {0}"
+      },
+      "container": {
+        "directLocationUnsupported": "Impossible d''ajouter directement des emplacements à un Contenant de type {0}",
+        "deletion": {
+          "notEmpty": "Le Contenant {0} n''est pas vide et ne peut pas être supprimé"
+        },
+        "gridLayoutInvalidSize": "La taille de grille indiquée ({0}x{1}) est incorrecte : elle doit être comprise entre 1x1 et 24x24.",
+        "notFound": "Aucun Contenant avec l''ID : {0}",
+        "gridLayoutMissingOptions": "La disposition en grille doit indiquer les propriétés columnsNumber et rowsNumber.",
+        "gridLayoutRequired": "Un Contenant Grille doit avoir une disposition en grille.",
+        "imageTooLarge": "L'image du Contenant ne peut pas dépasser 10 Mo",
+        "invalidCanStoreFlags": "Les indicateurs 'canStoreSamples', 'canStoreContainers' et 'canStoreInstruments' ne peuvent pas tous valoir 'false'.",
+        "locationsImageTooLarge": "L'image des emplacements du Contenant ne peut pas dépasser 10 Mo",
+        "noCoordinatesRequired": "Un Contenant de type {0} ne peut pas stocker de contenu sans coordonnées précises",
+        "explicitCoordinatesNotAllowed": "Un Contenant de type {0} ne peut pas utiliser de coordonnées d''emplacement explicites",
+        "imageContainerLocationRequired": "Un Contenant Visuel doit indiquer l'ID de l'emplacement cible, et non des coordonnées",
+        "typeRequired": "Le type de Contenant (cType) est obligatoire et doit être l''un des suivants : {0}."
+      },
+      "editLock": {
+        "heldBy": "{0} est en cours de modification par {1}."
+      },
+      "export": {
+        "exportMode": {
+          "invalid": "exportMode doit valoir 'FULL' ou 'COMPACT'"
+        },
+        "requestHasBothIdsAndUsers": "L'exportation nécessite d'indiquer soit des éléments, soit des Personnes Utilisatrices, mais la requête POST contenait à la fois 'globalIds' et 'users'",
+        "requestHasNoIdsNoUsers": "L'exportation nécessite d'indiquer soit des éléments, soit des Personnes Utilisatrices, mais la requête POST ne contenait ni 'globalIds' ni 'users'",
+        "requestInvalidGlobalIds": "Certains globalIds demandés ne sont pas des Global ID valides : [{0}]",
+        "resultFileType": {
+          "invalid": "resultFileType doit valoir 'ZIP' ou 'SINGLE_CSV'"
+        },
+        "unexportableGlobalIds": "Impossible d''exporter les éléments ayant le Global ID [{0}] : éléments introuvables ou autorisation manquante",
+        "unexportableUsers": "Impossible d''exporter les données des Personnes Utilisatrices [{0}] : comptes introuvables ou autorisation manquante"
+      },
+      "field": {
+        "attachmentUnsupported": "Les champs de type {0} ne prennent pas en charge les pièces jointes",
+        "deleteRequestIdMissing": "Propriété 'id' manquante pour un champ ayant l'indicateur 'deleteFieldRequest'.",
+        "deleteRequestIdUnknown": "L''ID de champ {0} ne correspond à aucun champ existant.",
+        "duplicateName": "Le nom de champ « {0} » est utilisé plusieurs fois. Les noms de champs d''un élément doivent être uniques.",
+        "link": {
+          "defaultRelationTypeNotPermitted": "Le champ « {1} » a un lien par défaut qui utilise le type de relation « {0} » : ce type ne peut donc pas être retiré des types de relation autorisés. Modifiez ou supprimez d''abord le lien par défaut.",
+          "selfLinkForbidden": "Un élément ne peut pas avoir de lien vers lui-même : « {0} »."
+        },
+        "linkFilestoreTargetOnTemplate": "Le lien par défaut d'un Modèle ne peut pas cibler un élément d'un Serveur de Fichiers.",
+        "linkRelationTypeInvalid": "Le type de relation « {0} » ne fait pas partie du vocabulaire contrôlé DataCite.",
+        "linkRelationTypeNotPermitted": "Le type de relation « {0} » n''est pas autorisé pour le champ « {1} ».",
+        "linkTargetAmbiguous": "Un lien désigne soit un Global ID, soit un élément d'un Serveur de Fichiers, mais pas les deux.",
+        "linkTargetKindUnsupported": "La cible du lien doit être un élément de l''Inventaire (Échantillon, Sous-échantillon, Contenant ou Instrument) ou un document, Cahier ou fichier de la Galerie de l''ELN ; « {0} » n''est pas pris en charge.",
+        "linkTargetNotFound": "La cible du lien « {0} » est introuvable, ou vous n''avez pas l''autorisation de la consulter.",
+        "linkTargetVersionNotFound": "La cible du lien « {0} » n''a pas de version {1}.",
+        "mandatoryFieldEmpty": "Le champ « {0} » est obligatoire, mais la valeur fournie était vide",
+        "mandatoryFieldNoSelection": "Le champ « {0} » est obligatoire, mais aucune option n''a été choisie",
+        "notFound": "Aucun champ d''élément de l''Inventaire avec l''ID : {0}",
+        "validation": "{0}"
+      },
+      "file": {
+        "imagesNotSupported": "La récupération d'images pour les fichiers généraux n'est pas encore prise en charge"
+      },
+      "icon": {
+        "imageParseFailure": "Impossible de lire le fichier [{0}] comme une image."
+      },
+      "identifier": {
+        "assignTypeMismatch": "Un identifiant de type {0} ne peut pas être attribué à l''élément de l''Inventaire [{1}]",
+        "b2instAcceptedRecordUnavailable": "B2INST a accepté cette soumission, mais son enregistrement n'est pas encore disponible : le PID de l'Instrument ne peut donc pas être affiché. Veuillez réessayer dans quelques instants.",
+        "b2instDeleteFailed": "Impossible de supprimer le PID de l''Instrument dans B2INST. {0}",
+        "b2instHttpStatus": "B2INST a renvoyé le code HTTP {0} {1}.",
+        "b2instNoCommunity": "B2INST n'est pas entièrement configuré pour la publication, car aucune communauté n'a été définie.",
+        "b2instNoSubmitAction": "B2INST n'a proposé aucune action de soumission pour cet enregistrement.",
+        "b2instPublishFailed": "Impossible de publier le PID de l''Instrument dans B2INST. {0}",
+        "b2instRecordGone": "B2INST ne détient plus cet enregistrement : il n'y a donc aucun état à actualiser. L'enregistrement a été supprimé du côté du fournisseur.",
+        "b2instRefreshFailed": "Impossible d''actualiser l''état du PID de l''Instrument depuis B2INST. {0}",
+        "b2instRegisterFailed": "Impossible d''enregistrer un nouveau PID d''Instrument auprès de B2INST. {0}",
+        "b2instRegisterNoDraft": "Impossible d'enregistrer un nouveau PID d'Instrument auprès de B2INST : le service a accepté la requête, mais n'a renvoyé aucun enregistrement à l'état Brouillon (Draft).",
+        "b2instRetractUnsupported": "Les PID d'Instrument enregistrés auprès de B2INST ne peuvent pas être retirés depuis RSpace.",
+        "b2instSubmitActionOtherHost": "B2INST a proposé une action de soumission sur un autre serveur : l'enregistrement n'a donc pas été soumis.",
+        "b2instUnreachable": "Impossible de joindre B2INST.",
+        "bulkMaxExceeded": "impossible d''attribuer plus de {0} IGSN ID en une seule requête",
+        "bulkPositiveRequired": "nombre d''IGSN ID à attribuer non valide : « {0} ». Le nombre doit être supérieur à 0",
+        "dataCiteRegisterNoDraft": "Impossible d'enregistrer un nouvel identifiant auprès de DataCite : le service a accepté la requête, mais n'a renvoyé aucun enregistrement à l'état Brouillon (Draft).",
+        "dataCitePublishFailed": "Erreur lors de la publication du DOI dans DataCite. Si le problème persiste, veuillez contacter votre Admin Système",
+        "dataCiteRetractFailed": "Erreur lors du retrait du DOI dans DataCite. Si le problème persiste, veuillez contacter votre Admin Système",
+        "deleteNotOwner": "Vous ne pouvez supprimer que les identifiants dont vous êtes propriétaire.",
+        "deleteWrongState": "Vous ne pouvez supprimer que les identifiants à l'état Brouillon (Draft), ou les PID d'Instrument B2INST dont l'examen par la communauté est à l'état Refusé (Declined), Annulé (Cancelled) ou Expiré (Expired).",
+        "externalUpdateFailed": "Impossible de mettre à jour les métadonnées de l''Instrument détenues par {0}. L''Instrument lui-même a été enregistré : l''enregistrer à nouveau relancera la mise à jour. {1}",
+        "externalUpdateNotPossibleB2inst": "Les métadonnées de l''Instrument détenues par {0} n''ont pas pu être mises à jour, car l''examen par la communauté est à l''état Accepté (Accepted) : l''enregistrement n''a donc plus de brouillon ouvert aux modifications. L''Instrument lui-même a été enregistré.",
+        "externalUpdateNotPossibleDataCite": "Les métadonnées de l''Instrument détenues par {0} n''ont pas pu être mises à jour, car son identifiant n''est plus à l''état Brouillon (Draft). La publication ou republication de l''identifiant envoie ses métadonnées actuelles. L''Instrument lui-même a été enregistré.",
+        "integrationNotEnabled": "L''intégration {0} n''est pas activée sur cette instance RSpace.",
+        "linkedReadOnly": "Cet identifiant a été créé en dehors de RSpace et est seulement lié à cet Instrument. Il ne peut pas être publié, retiré ni actualisé depuis RSpace ; supprimez-le pour retirer le lien.",
+        "mintingUnsupportedType": "type non pris en charge pour la création d''identifiant : {0}",
+        "pidinstAlreadyLinked": "Ce PID est déjà lié à l''Instrument {0}.",
+        "pidinstAlreadyLinkedNoAccess": "Ce PID est déjà lié à un Instrument dans RSpace auquel vous n'avez pas accès.",
+        "pidinstImportPidRequired": "Un PID est obligatoire pour importer un Instrument.",
+        "pidinstImportProviderRequired": "Le registre auquel appartient le PID est obligatoire pour importer un Instrument : PIDINST_DATACITE ou PIDINST_B2INST.",
+        "pidinstMandatoryMissing": "L''enregistrement du registre ne contient pas de {0}, qui est obligatoire pour le Modèle « Instrument (PIDINST 1.0) » : il ne peut donc pas être importé.",
+        "pidinstNotFound": "Aucun enregistrement d''Instrument publié n''a été trouvé pour « {0} » dans le registre public.",
+        "pidinstPageOutOfRange": "Seules les {0} premières pages de résultats peuvent être affichées. Affinez la recherche pour en voir plus.",
+        "pidinstQueryTooShort": "Saisissez au moins {0} caractères pour rechercher dans les registres de PID.",
+        "pidinstRegistryRequired": "Choisissez au moins un registre dans lequel rechercher : PIDINST_DATACITE ou PIDINST_B2INST.",
+        "pidinstTemplateMissing": "Cette instance RSpace n''a pas de Modèle « {0} », nécessaire pour importer un Instrument. Demandez à votre Admin Système de vérifier l''installation.",
+        "refreshNoIdentifier": "Cet élément n'a aucun identifiant à actualiser. Enregistrez un identifiant avant d'actualiser son état.",
+        "typeUnsupported": "les identifiants de type {0} ne sont pas encore pris en charge"
+      },
+      "import": {
+        "csvColumnsMatchingSameTemplateField": "Les colonnes CSV {0} correspondent au même champ de Modèle « {1} ». Chaque champ de Modèle ne peut être rempli qu''à partir d''une seule colonne.",
+        "csvLineUnexpectedColumnCount": "Nombre de champs inattendu dans une ligne CSV : {0, plural, one {# valeur attendue} other {# valeurs attendues}}, mais {1, plural, one {# valeur trouvée} other {# valeurs trouvées}}.",
+        "databaseError": "La base de données a refusé l'importation, et rien n'a été importé. Vérifiez si des lignes contiennent des valeurs plus longues que ce que leurs champs autorisent, puis réessayez.",
+        "fieldMappingsMissingName": "La propriété 'fieldMappings' doit être fournie et contenir au moins une correspondance pour le champ 'name'",
+        "unrecognizedFileType": "fileType non reconnu : {0}",
+        "importIdentifierAlreadyUsed": "La valeur « Import Id » {0} a déjà été utilisée à la ligne {1}",
+        "instrumentColumnCountMismatch": "{0, plural, one {Il y a # colonne CSV sans correspondance} other {Il y a # colonnes CSV sans correspondance}}, mais le Modèle d''Instrument a {1, plural, one {# champ} other {# champs}}. Le fichier CSV doit faire correspondre exactement tous les champs du Modèle.",
+        "instrumentTemplateIdAndTemplateInfoConflict": "Indiquez soit « templateId » pour utiliser un Modèle d'Instrument existant, soit « templateInfo » pour en créer un nouveau, mais pas les deux.",
+        "instrumentUnrecognizedFieldMapping": "Correspondance de champ non reconnue pour l''importation d''Instruments : {0}",
+        "linkValueInvalid": "La valeur de lien « {0} » doit être un type de relation DataCite suivi d''une URL de lien sur ce serveur, par exemple « IsDerivedFrom https://your-rspace/globalId/SA123v2 »",
+        "parentContainerImportIdWithGlobalId": "Le Contenant parent doit être défini soit par « Parent Container Import Id », soit par « Parent Container Global Id », mais pas les deux à la fois",
+        "parentContainerNotEditable": "Le Contenant parent ayant le Global ID « {0} » n''existe pas, ou vous n''avez pas l''autorisation d''y déplacer des éléments",
+        "parentContainerNotFound": "Le Contenant parent ayant l''Import Id « {0} » est introuvable",
+        "parentContainerGlobalIdInvalid": "« {0} » (colonne « Parent Container Global Id ») n''est pas un Global ID valide de Contenant de l''Inventaire",
+        "parentContainerNotListContainer": "Le Contenant parent ayant le Global ID « {0} » est un Contenant de type {1}, mais l''importation CSV ne prend en charge que les Contenants Liste",
+        "parentSampleImportIdWithGlobalId": "L'Échantillon parent doit être défini soit par « Parent Sample Import Id », soit par « Parent Sample Global Id », mais pas les deux à la fois",
+        "parentSampleNotEditable": "L''Échantillon parent ayant le Global ID « {0} » n''existe pas, ou vous n''avez pas l''autorisation d''y ajouter de nouveaux Sous-échantillons",
+        "parentSampleNotFound": "L''Échantillon parent ayant l''Import Id « {0} » est introuvable",
+        "parentSampleNotSet": "« Parent Sample Import Id » ou « Parent Sample Global Id » doit être défini, mais les deux étaient vides",
+        "subSampleImportRequiresParentSampleMapping": "L'importation de Sous-échantillons nécessite une conversion en « Parent Sample Global Id » ou « Parent Sample Import Id »",
+        "subSampleImportRequiresSamplesImport": "L'importation de Sous-échantillons avec la conversion « Parent Sample Import Id » nécessite une importation d'Échantillons, mais sampleSettings était vide",
+        "templateInfoEmpty": "La propriété 'templateInfo' doit être fournie et décrire un Modèle pour les Échantillons importés"
+      },
+      "imageTooLarge": "L'image ne peut pas dépasser 10 Mo",
+      "instrument": {
+        "fieldCountMismatch": "Le nombre de champs d''Instrument reçus [{0}] ne correspond pas au nombre de champs du Modèle [{1}]",
+        "nameExists": "Un Instrument nommé [{0}] existe déjà",
+        "notFound": "Aucun Instrument avec l''ID : {0}",
+        "templateNotFound": "Aucun Modèle d''Instrument avec l''ID : {0}",
+        "templateRequired": "Cet élément ne semble pas être un Modèle d'Instrument. Veuillez utiliser le point de terminaison /instruments pour les actions sur les Instruments"
+      },
+      "listOfMaterials": {
+        "descriptionTooLong": "La description ne peut pas dépasser 255 caractères",
+        "elnFieldIdRequired": "elnFieldId ne peut pas être null",
+        "nameRequired": "Le nom ne peut pas être vide",
+        "nameTooLong": "Le nom ne peut pas dépasser 255 caractères",
+        "negativeQuantity": "La quantité de l''élément ne peut pas être négative : {0}"
+      },
+      "location": {
+        "occupied": "L''emplacement {0} est déjà occupé par l''élément {1}",
+        "outsideGridDimensions": "L''emplacement ({0},{1}) est en dehors des dimensions de la grille du Contenant (colonnes : {2}, lignes : {3}).",
+        "outsideNewGridDimensions": "Le Contenant a un emplacement ({0},{1}) qui serait en dehors des nouvelles dimensions de la grille (colonnes : {2}, lignes : {3})."
+      },
+      "move": {
+        "containerDeleted": "Impossible de déplacer des éléments dans un Contenant supprimé",
+        "containerIntoItself": "Impossible de déplacer un Contenant dans lui-même",
+        "containerIntoSubcontainer": "Impossible de déplacer un Contenant dans l'un de ses sous-Contenants",
+        "targetContainer": {
+          "unavailable": "Impossible de trouver le Contenant cible à partir du Contenant et de l'emplacement cibles indiqués"
+        },
+        "targetLocation": {
+          "notFoundInImageContainer": "Emplacement cible introuvable.",
+          "requiredForGridOrImageContainer": "Pour un déplacement vers un Contenant Grille ou Visuel, la requête doit indiquer l'emplacement cible"
+        },
+        "unsupportedRecordType": "Le Contenant {0} ne peut pas contenir d''éléments de type : {1}",
+        "workbenchIntoContainer": "Une Paillasse ne peut pas être déplacée dans un autre Contenant"
+      },
+      "operation": {
+        "inProgress": "Une autre opération sur {0} est encore en cours. Attendez qu''elle se termine, puis actualisez la page et réessayez.",
+        "amountTakenCategoryMismatch": "La quantité prélevée doit utiliser la catégorie de mesure de l'origine (par exemple, des millilitres pour une origine en volume).",
+        "amountTakenExceedsOrigin": "Impossible de prélever plus que ce que contient actuellement l'origine.",
+        "amountTakenInvalid": "Chaque origine doit indiquer une quantité positive ou nulle, avec une unité, à prélever.",
+        "amountTakenNotApplicable": "Cette opération détermine elle-même ce qu'elle prélève sur chaque origine : aucune quantité prélevée ne doit donc être envoyée.",
+        "amountTakenNotSubtractable": "La quantité prélevée est trop faible pour être enregistrée sur cette origine : elle ne peut être exprimée dans aucune unité de sa catégorie.",
+        "amountTakenNotWithTakeAll": "takeAll prélève la quantité totale de chaque origine : aucune quantité prélevée ne doit donc être envoyée avec cette option.",
+        "amountTakenPositive": "Cette opération prélève sur chaque origine : la quantité prélevée doit donc être supérieure à zéro.",
+        "amountTakenTooPrecise": "La quantité prélevée accepte au maximum 3 décimales.",
+        "countNotWhole": "Doit être un nombre entier.",
+        "createdAmountNotPositive": "Chaque Sous-échantillon créé doit avoir une quantité supérieure à zéro.",
+        "documentationLinkTargetInvalid": "Un lien de documentation doit cibler un document, un Cahier ou un fichier de la Galerie de l'ELN.",
+        "duplicateOrigin": "Un Sous-échantillon d'origine ne peut apparaître qu'une seule fois dans une opération.",
+        "inputAboveMaximum": "Doit être au maximum {value}.",
+        "inputBelowMinimum": "Doit être au minimum {value}.",
+        "inputNotStorable": "Accepte au maximum 3 décimales.",
+        "inputRequired": "Obligatoire pour cette opération.",
+        "inputTooLong": "Ce champ accepte au maximum {max} caractères.",
+        "mustEmptyOrigin": "Cette opération doit prélever toute la quantité restante de l'origine.",
+        "originCategoryMismatch": "Tous les Sous-échantillons d'origine doivent utiliser la même catégorie de mesure (par exemple, tous en volume ou tous en masse).",
+        "originCountMinimum": "Cette opération nécessite au moins deux Sous-échantillons d'origine.",
+        "originEmpty": "Impossible d'effectuer une opération sur un Sous-échantillon d'origine qui ne contient actuellement rien.",
+        "originFieldNameClash": "Le Sous-échantillon d''origine a déjà un champ nommé {0} d''un autre type. Renommez ou supprimez ce champ, puis réessayez.",
+        "originGlobalIdInvalid": "Chaque origine doit être identifiée par le Global ID d''un Sous-échantillon (SS suivi d''un nombre) ; valeur reçue : [{0}].",
+        "originIdRequired": "Chaque origine doit identifier un Sous-échantillon par son ID.",
+        "originsRequired": "Au moins un Sous-échantillon d'origine doit être fourni pour l'opération.",
+        "passageLimitReached": "L''Échantillon parent est déjà au passage {0}, le plus élevé pris en charge : il ne peut donc plus être repiqué.",
+        "passageNumberUnreadable": "Le numéro de passage « {0} » de l''Échantillon parent n''est pas un nombre entier compris entre 0 et 9999. Corrigez-le dans l''Échantillon parent, puis réessayez.",
+        "storageTempAboveMax": "Pour cette opération, la température de stockage ne doit pas dépasser {0} °C.",
+        "storageTempBelowMin": "Pour cette opération, la température de stockage doit être d''au moins {0} °C.",
+        "subSampleCategoryMismatch": "Chaque nouveau Sous-échantillon doit utiliser la catégorie de mesure de l'origine (par exemple, tous en volume ou tous en masse).",
+        "tooManyOrigins": "Cette opération accepte au maximum {max} Sous-échantillons d'origine.",
+        "totalNotStorable": "Le total des nouveaux Sous-échantillons dépasse ce qu'une quantité peut stocker. Réduisez la quantité ou le nombre de Sous-échantillons."
+      },
+      "operations": {
+        "notEnabled": "L'API des opérations de l'Inventaire n'est pas activée sur cette instance RSpace (inventory.operations.available=DENIED)."
+      },
+      "publicLink": {
+        "unavailable": "L'élément que vous essayez de voir n'est pas accessible publiquement pour le moment."
+      },
+      "quantity": {
+        "negative": "La quantité 'numericValue' doit être positive",
+        "unitInvalid": "L''ID d''unité de quantité [{0}] n''est pas valide",
+        "unitNotAmount": "L''ID d''unité de quantité [{0}] ne désigne pas une unité de quantité : il doit s''agir de l''ID d''une unité de masse, de volume ou sans dimension."
+      },
+      "sample": {
+        "deletion": {
+          "hasStoredSubsamples": "L'Échantillon a au moins un Sous-échantillon placé dans un Contenant"
+        },
+        "nameExists": "Un Échantillon nommé [{0}] existe déjà",
+        "notFound": "Aucun Échantillon avec l''ID : {0}",
+        "subSamplesArrayNotEmpty": "Le tableau subSamples doit être vide si newSampleSubSamplesCount est fourni",
+        "tooManySubSamples": "Un Échantillon peut être créé avec au maximum {max} Sous-échantillons",
+        "subSamplesCountOutOfRange": "Valeurs prises en charge pour {0} : de 1 à 100 ; valeur reçue : [{1}]",
+        "templateActionsNotAllowed": "Veuillez utiliser le point de terminaison /sampleTemplates pour les actions sur les Modèles",
+        "templateNotFound": "Aucun Modèle d''Échantillon avec l''ID : {0}",
+        "unitIncompatibleWithTemplate": "L''unité de quantité de l''Échantillon {0} ({1}) n''est pas compatible avec l''unité de quantité du Modèle {2} ({3})"
+      },
+      "sampleRequest": {
+        "notEnabled": "Les demandes d'Échantillon ne sont pas activées sur cette instance RSpace (ou dans votre Communauté).",
+        "illegalTransition": "Une demande d''Échantillon ne peut pas passer de l''état {0} à l''état {1}.",
+        "notRequestable": "L''Échantillon {0} n''est pas disponible sur demande.",
+        "reasonNotAllowed": "Aucun motif ne peut être indiqué lorsqu''une demande passe à l''état {0}.",
+        "reasonRequired": "Un motif est obligatoire pour refuser une demande.",
+        "requestableNotPermitted": "Seuls la personne propriétaire de l'Échantillon et les PI ou Admins de Laboratoire de son groupe peuvent modifier sa disponibilité sur demande.",
+        "statusNotSettable": "Une demande d''Échantillon ne peut pas passer à l''état {0}.",
+        "wrongActor": "Vous n'avez pas l'autorisation d'apporter cette modification à la demande.",
+        "ownSample": "Vous ne pouvez pas demander de matériel provenant d'un Échantillon dont vous êtes propriétaire.",
+        "transferredSampleNotAllowed": "Un Échantillon transféré ne peut être indiqué que lors du traitement d''une demande, et non lorsqu''elle passe à l''état {0}.",
+        "requesterDeleted": "Le compte de la personne demandeuse n'existe plus : aucun Échantillon ne peut donc lui être transféré.",
+        "ownedByRequester": "La personne demandeuse est déjà propriétaire de l''Échantillon {0}.",
+        "role": {
+          "invalid": "Le rôle demandé doit être l'un des suivants : REQUESTER ou OWNER"
+        },
+        "status": {
+          "invalid": "L'état demandé doit être l'un des suivants : PENDING, APPROVED, REJECTED, FULFILLED ou CANCELLED"
+        }
+      },
+      "search": {
+        "deletedItems": {
+          "invalid": "L'option deletedItems demandée doit être l'une des suivantes : EXCLUDE, INCLUDE ou DELETED_ONLY"
+        },
+        "maxQueryLength": "La longueur maximale de la requête est de {max}",
+        "parentGlobalId": {
+          "invalid": "Le parentGlobalId demandé est incorrect : il doit s'agir du Global ID d'un Contenant, d'une Paillasse, d'un Échantillon, d'un Modèle d'Échantillon, d'un Modèle d'Instrument ou d'un Panier"
+        },
+        "resultType": {
+          "invalid": "Le type de résultat demandé doit être l'un des suivants : SAMPLE, SUBSAMPLE, CONTAINER, SAMPLE_TEMPLATE, INSTRUMENT ou INSTRUMENT_TEMPLATE"
+        },
+        "usernameTooLong": "La valeur fournie est trop longue pour un identifiant"
+      },
+      "settings": {
+        "providerRequired": "Un 'provider' doit être indiqué pour savoir quels paramètres d'identifiant modifier (IGSN_DATACITE, PIDINST_DATACITE ou PIDINST_B2INST)."
+      },
+      "stoichiometry": {
+        "actualAmountRequired": "La quantité réelle de la molécule doit être définie pour la déduction",
+        "alreadyLinked": "La molécule stœchiométrique a déjà un lien vers l'Inventaire",
+        "deductionFailed": "Une erreur interne s'est produite lors de la déduction du stock",
+        "insufficientStock": "Stock insuffisant pour effectuer cette action. Tentative d''utiliser {0} sur une quantité en stock de {1} pour {2}",
+        "linkNotFound": "Lien stœchiométrique introuvable : id={0}",
+        "linkNotInStoichiometry": "Le lien ayant l''ID {0} n''appartient pas à la stœchiométrie ayant l''ID {1}",
+        "notAccessible": "Ressource stœchiométrique introuvable ou inaccessible (autorisation {0} manquante)",
+        "unsupportedLinkTarget": "{0} est un Modèle d''Échantillon. Seuls les Contenants, Échantillons et Sous-échantillons peuvent être liés."
+      },
+      "subsample": {
+        "notFound": "Aucun Sous-échantillon avec l''ID : {0}",
+        "unitIncompatibleWithSample": "La quantité du Sous-échantillon « {0} » n''est pas compatible avec l''unité de quantité de l''Échantillon parent ({1})"
+      },
+      "temperature": {
+        "belowAbsoluteZero": "La température est inférieure au zéro absolu.",
+        "invalidUnit": "L'ID d'unité n'est pas une unité de température valide.",
+        "minGreaterThanMax": "La température minimale est supérieure à la température maximale.",
+        "notStorable": "La température doit être comprise dans la plage que le système peut stocker, avec au maximum 3 décimales.",
+        "unitsNotComparable": "Les unités de température ne sont pas comparables entre elles.",
+        "valueRequired": "Une température nécessite une valeur numérique."
+      },
+      "validation": {
+        "failed": "La validation de l'élément fourni a échoué"
+      },
+      "name": {
+        "tooLong": "Le nom est trop long ({0} caractères maximum)",
+        "validationTooLong": "Le nom ne peut pas dépasser 255 caractères"
+      },
+      "template": {
+        "deleted": "Le Modèle d''Échantillon {0} est dans la corbeille et ne peut pas être utilisé pour créer un Échantillon. Restaurez-le ou choisissez un autre Modèle.",
+        "choiceDefinitionRequired": "Un champ de choix doit fournir une définition",
+        "emptyFieldName": "Le nom du champ ne peut pas être vide",
+        "emptyFieldType": "Le type de champ ne peut pas être vide",
+        "fieldNameTooLong": "{0} est trop long pour un nom de champ de Modèle (longueur maximale : {1})",
+        "invalidFieldContent": "Erreur de validation du champ : {0}",
+        "invalidRelationType": "{0} n''est pas un type de relation DataCite valide",
+        "invalidUnitIdDefault": "L''ID d''unité reçu ({0}) doit être l''ID d''une unité (voir /units)",
+        "invalidUnitIdNotAmount": "L''ID d''unité {0} n''est pas une unité par défaut valide pour un Modèle d''Échantillon : il doit s''agir d''une unité de masse, de volume ou sans dimension (« items ») (voir /units)",
+        "radioDefinitionRequired": "Un champ à boutons radio doit fournir une définition",
+        "reservedFieldName": "{0} est un nom de champ réservé. Veuillez choisir un nom autre que {1}"
+      },
+      "attachment": {
+        "sampleTemplateUnsupported": "Les Modèles d'Échantillon ne prennent pas encore en charge les pièces jointes",
+        "workbenchUnsupported": "Impossible de joindre des fichiers à une Paillasse"
+      }
+    }
+  },
+  "inventory": {
+    "audit": {
+      "listOfMaterials": {
+        "added": "Liste du Matériel {0} ajoutée.",
+        "deleted": "Liste du Matériel {0} supprimée.",
+        "edited": "Liste du Matériel {0} modifiée.",
+        "itemsAdded": "Éléments de l''Inventaire ajoutés : {0}.",
+        "itemsRemoved": "Éléments de l''Inventaire retirés : {0}."
+      },
+      "sampleRequest": {
+        "sent": "Destinataire : {0}"
+      }
+    },
+    "identifier": {
+      "externalUpdated": "Les métadonnées de l''Instrument détenues par {0} ont été mises à jour."
+    },
+    "listOfMaterials": {
+      "label": "Liste du Matériel"
+    },
+    "sampleRequest": {
+      "autoFulfilledReason": "Cette demande a été traitée en transférant l'Échantillon à la personne demandeuse.",
+      "autoRejectedReason": "Cette demande a été refusée, car l'Échantillon a été transféré à une autre Personne Utilisatrice. Si vous en avez toujours besoin, faites une nouvelle demande auprès de la nouvelle personne propriétaire."
+    }
+  },
+  "export": {
+    "inventory": {
+      "csv": {
+        "commentHeader": "Exportation de l'Inventaire RSpace",
+        "headerCanStoreContainers": "Peut stocker des Contenants (O/N)",
+        "headerCanStoreSubsamples": "Peut stocker des Sous-échantillons (O/N)",
+        "headerContainerGlobalId": "Contenant parent (Global ID)",
+        "headerLomGlobalId": "Liste du Matériel (Global ID)",
+        "headerLomName": "Liste du Matériel (nom)",
+        "headerMaterialGlobalId": "Matériel utilisé (Global ID)",
+        "headerMaterialName": "Matériel utilisé (nom)",
+        "headerMaterialType": "Matériel utilisé (type)",
+        "headerSampleGlobalId": "Échantillon parent (Global ID)",
+        "headerSampleSource": "Source de l'Échantillon",
+        "headerStorageTemperatureMax": "Température de stockage (max.)",
+        "headerStorageTemperatureMin": "Température de stockage (min.)",
+        "headerStoredContainersCount": "Nombre de Contenants stockés",
+        "headerStoredSubsamplesCount": "Nombre de Sous-échantillons stockés",
+        "headerTemplateGlobalId": "Modèle parent (Global ID)",
+        "headerTemplateName": "Modèle parent (nom)",
+        "headerUsedQuantity": "Quantité utilisée"
+      }
+    }
+  }
+}

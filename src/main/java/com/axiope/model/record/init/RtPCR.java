@@ -93,6 +93,18 @@ public class RtPCR extends BuiltinContent implements IBuiltinContent {
       log.warn("Can't create example from form " + getFormName() + " - does not exist!");
       return examples;
     }
+    if (!formHasFields(
+        "form.rtpcr.date",
+        "form.rtpcr.template",
+        "form.rtpcr.masterMix",
+        "form.rtpcr.cyclingParameters",
+        "form.rtpcr.primers",
+        "form.rtpcr.results",
+        "form.rtpcr.positives",
+        "form.rtpcr.discussion",
+        "form.rtpcr.toDo")) {
+      return examples;
+    }
 
     StructuredDocument example =
         recordFactory.createStructuredDocument(

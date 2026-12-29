@@ -132,6 +132,16 @@ public class Elisa extends BuiltinContent implements IBuiltinContent {
       log.warn("Can't create example from form {} - does not exist!", getFormName());
       return examples;
     }
+    if (!formHasFields(
+        "inventory:recordTypes.sample.plural",
+        "form.elisa.cytokines.label",
+        "form.elisa.volumesAntibodyUsed",
+        "form.elisa.platePlan",
+        "form.elisa.protocol",
+        "form.elisa.changes",
+        "form.elisa.results")) {
+      return examples;
+    }
     StructuredDocument example =
         recordFactory.createStructuredDocument(
             resources.getString("form.elisaE1.name"), createdBy, m_form);
