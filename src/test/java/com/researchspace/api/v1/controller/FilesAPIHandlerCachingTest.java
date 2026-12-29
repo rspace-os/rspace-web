@@ -1,7 +1,10 @@
 package com.researchspace.api.v1.controller;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.api.v1.model.ApiFile;
 import com.researchspace.model.EcatImage;
@@ -41,7 +44,8 @@ public class FilesAPIHandlerCachingTest extends SpringTransactionalTest
 
     ApiFile file = handler.getFile(galleryImage.getId(), anyUser);
     ApiFile cached = handler.getFile(galleryImage.getId(), anyUser);
-    assertSame(file, cached);
+    assertNotSame(file, cached);
+    assertEquals(file, cached);
     // force transaction commit so that transactional event listener is enabled
     TestTransaction.flagForCommit();
     recordMgr.renameRecord("newname", galleryImage.getId(), anyUser);
@@ -50,6 +54,50 @@ public class FilesAPIHandlerCachingTest extends SpringTransactionalTest
     TestTransaction.start();
     TestTransaction.flagForRollback();
     ApiFile reloaded = handler.getFile(galleryImage.getId(), anyUser);
-    assertNotSame(file, reloaded);
+    assertEquals("newname", reloaded.getName());
+  }
+
+  @Test
+  public void cachedFileDoesNotBypassPermissionCheck() throws IOException {
+    User owner = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(owner);
+    User otherUser = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(otherUser);
+    logoutAndLoginAs(owner);
+
+    EcatImage galleryImage = addImageToGallery(owner);
+
+    assertNotNull(handler.getFile(galleryImage.getId(), owner));
+    assertNull(handler.getFile(galleryImage.getId(), otherUser));
+  }
+
+  @Test
+  public void unauthorisedMissIsNotCached() throws IOException {
+    User owner = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(owner);
+    User otherUser = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(otherUser);
+    logoutAndLoginAs(owner);
+
+    EcatImage galleryImage = addImageToGallery(owner);
+
+    assertNull(handler.getFile(galleryImage.getId(), otherUser));
+    assertNotNull(handler.getFile(galleryImage.getId(), owner));
+  }
+
+  @Test
+  public void returnedFileCanBeLinkedWithoutMutatingCache() throws IOException {
+    User owner = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(owner);
+    logoutAndLoginAs(owner);
+
+    EcatImage galleryImage = addImageToGallery(owner);
+
+    ApiFile first = handler.getFile(galleryImage.getId(), owner);
+    first.addSelfLink("https://example.com/files/" + galleryImage.getId());
+
+    ApiFile second = handler.getFile(galleryImage.getId(), owner);
+    assertNotSame(first, second);
+    assertTrue(second.getLinks().isEmpty());
   }
 }
