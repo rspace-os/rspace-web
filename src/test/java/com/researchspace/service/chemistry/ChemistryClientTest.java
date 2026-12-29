@@ -1,9 +1,13 @@
 package com.researchspace.service.chemistry;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.researchspace.model.RSChemElement;
@@ -13,7 +17,9 @@ import com.researchspace.model.dtos.chemistry.ChemicalSearchResultsDTO;
 import com.researchspace.model.dtos.chemistry.ElementalAnalysisDTO;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
+import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -24,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -37,6 +44,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestTemplate;
 
@@ -105,6 +114,81 @@ class ChemistryClientTest {
 
     String expectedErrorMsg = messages.getMessage("errors.chemistry.convertFailed");
     assertEquals(expectedErrorMsg, resolve(exception));
+  }
+
+  @Test
+  public void whenServiceCannotConvertInput_thenThrowConversionRejected() {
+    when(restTemplate.postForEntity(anyString(), any(), any()))
+        .thenThrow(serverError("Unable to perform conversion to ket."));
+
+    ChemistryClientException exception =
+        assertThrows(
+            ChemistryClientException.class,
+            () -> chemistryClient.convert("some chemical", EMPTY_INPUT_FORMAT, "ket"));
+
+    assertInstanceOf(ChemistryConversionRejectedException.class, exception);
+    assertEquals(messages.getMessage("errors.chemistry.convertFailed"), resolve(exception));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "Unable to perform conversion to mol.",
+        "Unable to perform conversion to ket",
+        "Problem while converting.",
+        "{\"status\":500,\"error\":\"Internal Server Error\"}"
+      })
+  public void whenServiceFailsWithAnotherBody_thenConversionIsNotRejected(String body) {
+    when(restTemplate.postForEntity(anyString(), any(), any())).thenThrow(serverError(body));
+
+    ChemistryClientException exception =
+        assertThrows(
+            ChemistryClientException.class,
+            () -> chemistryClient.convert("some chemical", EMPTY_INPUT_FORMAT, "ket"));
+
+    assertFalse(exception instanceof ChemistryConversionRejectedException);
+  }
+
+  @Test
+  public void whenServiceUnreachable_thenConversionIsNotRejected() {
+    when(restTemplate.postForEntity(anyString(), any(), any()))
+        .thenThrow(new ResourceAccessException("Connection refused"));
+
+    ChemistryClientException exception =
+        assertThrows(
+            ChemistryClientException.class,
+            () -> chemistryClient.convert("some chemical", EMPTY_INPUT_FORMAT, "ket"));
+
+    assertFalse(exception instanceof ChemistryConversionRejectedException);
+  }
+
+  @Test
+  public void whenServiceAcceptsButNeverAnswers_thenConvertWithTimeoutGivesUp() throws Exception {
+    try (ServerSocket stalledService = new ServerSocket(0)) {
+      ChemistryClient client =
+          ChemistryClient.withConvertTimeout(restTemplate, Duration.ofMillis(300));
+      ReflectionTestUtils.setField(
+          client, "chemistryServiceUrl", "http://127.0.0.1:" + stalledService.getLocalPort());
+      long start = System.nanoTime();
+
+      ChemistryClientException exception =
+          assertThrows(
+              ChemistryClientException.class,
+              () -> client.convertWithTimeout("some chemical", EMPTY_INPUT_FORMAT, "mol"));
+
+      assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(5));
+      assertFalse(exception instanceof ChemistryConversionRejectedException);
+      verifyNoInteractions(restTemplate);
+    }
+  }
+
+  private static HttpServerErrorException serverError(String body) {
+    return HttpServerErrorException.create(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        "Internal Server Error",
+        HttpHeaders.EMPTY,
+        body.getBytes(StandardCharsets.UTF_8),
+        StandardCharsets.UTF_8);
   }
 
   @Test

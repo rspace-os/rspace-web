@@ -51,6 +51,12 @@ public class IndigoChemistryProvider implements ChemistryProvider {
   }
 
   @Override
+  public String convertToDefaultFormatWithTimeout(String chemical, String inputFormat) {
+    String format = StringUtils.isBlank(inputFormat) ? "" : inputFormat;
+    return chemistryClient.convertWithTimeout(chemical, format, defaultFormat().getLabel());
+  }
+
+  @Override
   public Optional<ElementalAnalysisDTO> getProperties(String chemical) {
     return chemistryClient.extract(chemical);
   }
