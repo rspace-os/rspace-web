@@ -178,6 +178,9 @@ function _convertAuditTrailResults (xhr){
 		// A server-side audit decorator may word the action, type, link and description.
 		result.event.displayAction = result.event.displayAction || result.event.action;
 		result.event.displayDomain = result.event.displayDomain || result.event.domain;
+		// A snapshot without a name may get one from the decorator.
+		var payload = result.event.data && result.event.data.data;
+		result.event.displayName = result.event.displayName || (payload && payload.name);
 		result.event.resourceHref = result.event.resourceHref || _getAuditResourceHref(result.event);
 		if (result.event.details != null) {
 			result.event.description = result.event.details;

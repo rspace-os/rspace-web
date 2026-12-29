@@ -1,6 +1,5 @@
 package com.researchspace.webapp.controller;
 
-import static java.util.Map.entry;
 import static java.util.stream.Collectors.joining;
 
 import com.researchspace.core.util.JacksonUtil;
@@ -13,61 +12,76 @@ import com.researchspace.model.core.GlobalIdPrefix;
 import com.researchspace.service.MessageSourceUtils;
 import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.time.format.TextStyle;
-import java.util.ArrayList;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
 /**
- * Readable "Label: value" details of a booking audit snapshot for the My RSpace audit table and its
- * CSV export. Labels and value formatting match the bookable item's audit history.
+ * Readable "Label: value" details and a display name of a booking audit snapshot for the My RSpace
+ * audit table and its CSV export. Labels and value formatting match the bookable item's audit
+ * history; instants are shown to the second.
  */
+@Slf4j
 final class BookingAuditDetails {
 
-  private static final String LABEL_PREFIX = "booking:bookableItemDetails.audit.values.";
+  private static final Pattern ISO_INSTANT =
+      Pattern.compile("\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?Z");
 
   private static final Pattern PERMANENT_DELETE =
       Pattern.compile("(?:^|;)\\s*permanent=true(?:;|$)");
-  private static final String PERMANENT_DELETE_MARKER = "permanent=true";
-  private static final String SUBJECT_PREFIX = "subject=";
+  private static final String LABEL_PREFIX = "booking:bookableItemDetails.audit.values.";
   private static final Pattern BOOKING_ID = Pattern.compile("bookings:([1-9][0-9]*)");
   private static final Pattern CONFIGURATION_ID =
       Pattern.compile("booking-configurations:([1-9][0-9]*)");
 
-  // Snapshot key to label key, in display order; other keys follow alphabetically, unlabelled.
-  private static final List<Map.Entry<String, String>> LABELS =
+  private static final List<String> LABEL_ORDER =
       List.of(
-          entry("start", "start"),
-          entry("end", "end"),
-          entry("kind", "kind"),
-          entry("purpose", "purpose"),
-          entry("state", "state"),
-          entry("target", "target"),
-          entry("targetName", "targetName"),
-          entry("bookingConfigurationId", "configuration"),
-          entry("enabled", "enabled"),
-          entry("timezone", "timezone"),
-          entry("openingHours", "openingHours"),
-          entry("slotGranularityMinutes", "increment"),
-          entry("maxBookingDurationMinutes", "maximumDuration"),
-          entry("bufferBeforeMinutes", "bufferBefore"),
-          entry("bufferAfterMinutes", "bufferAfter"),
-          entry("allowDoubleBooking", "allowDoubleBooking"),
-          entry("availabilityWindowStart", "availabilityWindowStart"),
-          entry("availabilityWindowEnd", "availabilityWindowEnd"),
-          entry("timezoneMode", "timezoneMode"),
-          entry("customTimezone", "customTimezone"),
-          entry("timeFormat", "timeFormat"),
-          entry("configurationVersion", "configurationVersion"),
-          entry("removedBookings", "removedBookings"),
-          entry("removedSubscriptions", "removedSubscriptions"),
-          entry("deletedAt", "deletedAt"));
+          "start",
+          "end",
+          "kind",
+          "purpose",
+          "state",
+          "cancellationReason",
+          "target",
+          "targetName",
+          "bookingConfigurationId",
+          "enabled",
+          "timezone",
+          "openingHours",
+          "slotGranularityMinutes",
+          "maxBookingDurationMinutes",
+          "bufferBeforeMinutes",
+          "bufferAfterMinutes",
+          "allowDoubleBooking",
+          "availabilityWindowStart",
+          "availabilityWindowEnd",
+          "timezoneMode",
+          "customTimezone",
+          "timeFormat",
+          "configurationVersion",
+          "removedBookings",
+          "removedSubscriptions",
+          "deletedAt");
+
+  private static final Map<String, String> RENAMED_LABELS =
+      Map.of(
+          "bookingConfigurationId", "configuration",
+          "slotGranularityMinutes", "increment",
+          "maxBookingDurationMinutes", "maximumDuration",
+          "bufferBeforeMinutes", "bufferBefore",
+          "bufferAfterMinutes", "bufferAfter");
+
+  private static final Set<String> LABEL_KEYS = Set.copyOf(LABEL_ORDER);
 
   // Recorded enum values, worded with the phrases the booking UI already uses.
   private static final Map<Object, String> DISPLAY_VALUES =
@@ -81,33 +95,40 @@ final class BookingAuditDetails {
 
   private BookingAuditDetails() {}
 
-  static boolean isBookingEvent(HistoricData event) {
-    return AuditDomain.BOOKING.equals(event.getDomain());
-  }
-
   /**
-   * The action of a booking event: a permanent delete, an archived configuration or a cancelled
-   * booking gets the label {@code label} returns for "PermanentlyDeleted", "Archived" or
-   * "Cancelled"; any other action stays the raw action, as in other domains.
+   * The action of a booking event: a permanent delete, an archived configuration, a cancelled
+   * booking, or a created, changed, deleted or restored record gets the label {@code label} returns
+   * for "PermanentlyDeleted", "Archived", "Cancelled", "Created", "Changed", "Deleted" or
+   * "Restored"; any other action, or one {@code label} has no word for (null), stays the raw
+   * action.
    */
   static String displayAction(
       HistoricData event, Map<String, Object> data, Function<String, String> label) {
     AuditAction action = event.getAction();
-    if (isPermanentDelete(event)) {
-      return label.apply("PermanentlyDeleted");
-    }
     Object state = data.get("state");
-    if (AuditAction.WRITE.equals(action)
+    String name;
+    if (isPermanentDelete(event)) {
+      name = "PermanentlyDeleted";
+    } else if (AuditAction.WRITE.equals(action)
         && state != null
         && BookingState.CANCELLED.name().equals(state.toString())) {
-      return label.apply("Cancelled");
-    }
-    if (AuditAction.DELETE.equals(action)
+      name = "Cancelled";
+    } else if (AuditAction.DELETE.equals(action)
         && state != null
         && BookingConfigurationState.ARCHIVED.name().equals(state.toString())) {
-      return label.apply("Archived");
+      name = "Archived";
+    } else {
+      name =
+          switch (action) {
+            case CREATE -> "Created";
+            case WRITE -> "Changed";
+            case DELETE -> "Deleted";
+            case RESTORE -> "Restored";
+            default -> null;
+          };
     }
-    return action.toString();
+    String word = name == null ? null : label.apply(name);
+    return word == null ? action.toString() : word;
   }
 
   private static boolean isPermanentDelete(HistoricData event) {
@@ -117,36 +138,10 @@ final class BookingAuditDetails {
   }
 
   /**
-   * The recorded description for display: a delegated change's {@code subject=<username>} reads "On
-   * behalf of", and the permanent-delete marker, which the action already states, is dropped.
+   * The page link of a booking, or of a configuration whose target is an instrument and which was
+   * not permanently deleted; null for any other recorded resource.
    */
-  static String readableDescription(
-      String description, MessageSourceUtils messages, Locale locale) {
-    if (StringUtils.isEmpty(description)) {
-      return description;
-    }
-    String subject = null;
-    List<String> parts = new ArrayList<>();
-    for (String raw : description.split(";")) {
-      String part = raw.trim();
-      if (part.startsWith(SUBJECT_PREFIX)) {
-        subject = part.substring(SUBJECT_PREFIX.length());
-      } else if (!part.isEmpty() && !PERMANENT_DELETE_MARKER.equals(part)) {
-        parts.add(part);
-      }
-    }
-    if (subject != null) {
-      parts.add(
-          messages.getMessage("export.audit.booking.onBehalfOf", new Object[] {subject}, locale));
-    }
-    return String.join("; ", parts);
-  }
-
-  /**
-   * The page link of a booking or of a configuration whose target is an instrument, or null for any
-   * other recorded resource.
-   */
-  static String resourceHref(Map<String, Object> data) {
+  static String resourceHref(HistoricData event, Map<String, Object> data) {
     if (!(data.get("id") instanceof String id)) {
       return null;
     }
@@ -157,6 +152,8 @@ final class BookingAuditDetails {
     Matcher configuration = CONFIGURATION_ID.matcher(id);
     if (configuration.matches()
         && isLongId(configuration.group(1))
+        // a permanently deleted configuration's page no longer exists
+        && !isPermanentDelete(event)
         && data.get("target") instanceof Map<?, ?> target
         && "INSTRUMENT".equals(target.get("type"))) {
       String targetId = positiveLongId(target.get("id"));
@@ -185,6 +182,29 @@ final class BookingAuditDetails {
         || (digits.length() == 19 && digits.compareTo(Long.toString(Long.MAX_VALUE)) <= 0);
   }
 
+  static boolean isBookingEvent(HistoricData event) {
+    return AuditDomain.BOOKING.equals(event.getDomain());
+  }
+
+  /**
+   * What the Name column shows for a booking snapshot, which has no {@code name}: the recorded
+   * {@code targetName} (permanent-deletion snapshots), else the target's global ID such as {@code
+   * IN5}, else a booking's configuration ID; {@code null} when the snapshot has none of these.
+   */
+  static String displayName(Map<String, Object> data) {
+    if (data.get("targetName") instanceof String name && StringUtils.isNotBlank(name)) {
+      return name;
+    }
+    String target = targetGlobalId(data.get("target"));
+    if (target != null) {
+      return target;
+    }
+    return data.get("bookingConfigurationId") instanceof String configuration
+            && StringUtils.isNotBlank(configuration)
+        ? configuration
+        : null;
+  }
+
   static Map<String, Object> payload(HistoricData event) {
     return event.getData() == null || event.getData().getData() == null
         ? Map.of()
@@ -203,25 +223,24 @@ final class BookingAuditDetails {
   static String format(
       Map<String, Object> data, MessageSourceUtils messages, Locale locale, boolean forDisplay) {
     Stream<String> known =
-        LABELS.stream()
-            .filter(label -> data.containsKey(label.getKey()))
+        LABEL_ORDER.stream()
+            .filter(
+                key ->
+                    data.containsKey(key)
+                        && (!"cancellationReason".equals(key) || data.get(key) != null))
             .map(
-                label ->
-                    messages.getMessageForLocale(LABEL_PREFIX + label.getValue(), locale)
+                key ->
+                    messages.getMessageForLocale(
+                            LABEL_PREFIX + RENAMED_LABELS.getOrDefault(key, key), locale)
                         + ": "
-                        + value(
-                            label.getKey(),
-                            data.get(label.getKey()),
-                            locale,
-                            messages,
-                            forDisplay));
+                        + value(key, data.get(key), locale, messages, forDisplay));
     Stream<String> other =
         data.keySet().stream()
             .filter(
                 key ->
                     !"id".equals(key)
                         && !"defaultSharedWith".equals(key)
-                        && LABELS.stream().noneMatch(label -> label.getKey().equals(key)))
+                        && !LABEL_KEYS.contains(key))
             .sorted()
             .map(key -> key + ": " + value(key, data.get(key), locale, messages, forDisplay));
     return Stream.concat(known, other).collect(joining("; "));
@@ -247,13 +266,19 @@ final class BookingAuditDetails {
       return messages.getMessageForLocale(DISPLAY_VALUES.get(value), locale);
     }
     if (("start".equals(key) || "end".equals(key)) && value instanceof Number epochMillis) {
-      return Instant.ofEpochMilli(epochMillis.longValue()).toString();
+      return Instant.ofEpochMilli(epochMillis.longValue())
+          .truncatedTo(ChronoUnit.SECONDS)
+          .toString();
     }
-    if ("target".equals(key)
-        && value instanceof Map<?, ?> target
-        && "INSTRUMENT".equals(target.get("type"))
-        && target.get("id") instanceof Number id) {
-      return "IN" + id;
+    if (!"purpose".equals(key)
+        && !"cancellationReason".equals(key)
+        && value instanceof String text
+        && ISO_INSTANT.matcher(text).matches()) {
+      return toSeconds(text);
+    }
+    String targetGlobalId = "target".equals(key) ? targetGlobalId(value) : null;
+    if (targetGlobalId != null) {
+      return targetGlobalId;
     }
     if ("openingHours".equals(key)
         && value instanceof List<?> openingHours
@@ -274,6 +299,25 @@ final class BookingAuditDetails {
     return value instanceof Map || value instanceof List
         ? JacksonUtil.toJson(value)
         : value.toString();
+  }
+
+  private static String targetGlobalId(Object value) {
+    return value instanceof Map<?, ?> target
+            && "INSTRUMENT".equals(target.get("type"))
+            && target.get("id") instanceof Number id
+        ? "IN" + id
+        : null;
+  }
+
+  // Snapshots record Instant.toString(), which keeps every fraction down to nanoseconds.
+  private static String toSeconds(String instant) {
+    try {
+      return Instant.parse(instant).truncatedTo(ChronoUnit.SECONDS).toString();
+    } catch (DateTimeParseException ex) {
+      log.warn(
+          "Audit value {} looks like an instant but does not parse; shown as recorded", instant);
+      return instant;
+    }
   }
 
   // Read-outs print a closing midnight as 00:00.

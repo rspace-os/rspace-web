@@ -55,7 +55,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
 
   const closeCreation = () => {
     release();
-    endCreation(creation.ownerId);
+    endCreation(creation);
   };
 
   const closeAfterNavigation = React.useEffectEvent((pathChanged: boolean, destinationPathname: string) => {
@@ -143,6 +143,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
     },
     creation: true,
   });
+
   // Keeps the policy's identity, so the timeline editor's adjuster is rebuilt only when the item or kind changes.
   const policy = React.useMemo(
     () =>
@@ -205,6 +206,7 @@ export function ActiveBookingCreationDialog({ creation }: { creation: BookingCre
             size="icon-sm"
             className="absolute top-3 right-3"
             aria-label={commonT("actions.close")}
+            disabled={mutation.isPending}
             onClick={requestClose}
           >
             <XIcon aria-hidden="true" />

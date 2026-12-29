@@ -1,7 +1,7 @@
 import { type QueryClient, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "@tanstack/react-router";
 import { SaveIcon, XIcon } from "lucide-react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useBookableItemConfiguration } from "@/modules/booking/creation/BookableItemPicker";
 import { BookingDayTimelineAside } from "@/modules/booking/creation/BookingDayTimelineAside";
@@ -116,18 +116,21 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
         await refreshBooking();
       }
       await editOptions.onError(error);
-      // The mutation renders its error and re-enables Save only after this callback settles.
-      requestAnimationFrame(() => {
-        if (!isBookingConflictError(error)) {
-          saveButtonRef.current?.focus();
-          return;
-        }
-        const alert = panelRef.current?.querySelector<HTMLElement>("[role='alert']");
-        alert?.setAttribute("tabindex", "-1");
-        alert?.focus();
-      });
     },
   });
+
+  // Runs once the failure has rendered, so the alert exists and Save is enabled again.
+  const failure = conflict ? null : mutation.error;
+  useEffect(() => {
+    if (!failure) return;
+    if (!isBookingConflictError(failure)) {
+      saveButtonRef.current?.focus();
+      return;
+    }
+    const alert = panelRef.current?.querySelector<HTMLElement>("[role='alert']");
+    alert?.setAttribute("tabindex", "-1");
+    alert?.focus();
+  }, [failure]);
 
   const dirty = Boolean(draftBridge.formState?.dirty || draftBridge.adjustmentPending || draftBridge.interactionActive);
 
@@ -160,7 +163,7 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
   }
   if (!editable(base)) return null;
 
-  const saveError = conflict ? undefined : mutation.error;
+  const saveError = failure ?? undefined;
   const problem = bookingProblemFeedback(saveError, bookingT, {
     displayTimezone: displayTimeZone,
     target: configuration.data ?? undefined,
@@ -186,7 +189,7 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
 
   return (
     <>
-      <div ref={panelRef} className="@4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1">
+      <div ref={panelRef} className="min-w-0 @4xl:col-start-1 @4xl:row-span-2 @4xl:row-start-1">
         <Panel
           heading={t(
             base.kind === "MAINTENANCE" ? "bookings.details.edit.maintenanceTitle" : "bookings.details.edit.title",
@@ -259,7 +262,6 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
               submissionBlocked={blocked}
               windowAdjustment={draftBridge.windowAdjustment}
               windowAdjustmentTarget={draftBridge.windowAdjustmentTarget}
-              onWindowAdjustmentApplied={draftBridge.onWindowAdjustmentApplied}
               onDraftChange={draftBridge.onDraftChange}
               onStateChange={handleStateChange}
               onSubmit={(submission) => mutation.mutateAsync(submission)}
@@ -273,9 +275,10 @@ function BookingInlineEditSession({ onDiscard }: { onDiscard: () => void }) {
         </Panel>
       </div>
       {configuration.data ? (
-        <div className="@4xl:col-start-2 @4xl:row-start-2">
+        <div className="min-w-0 @4xl:col-start-2 @4xl:row-start-2">
           <BookingDayTimelineAside
             target={configuration.data}
+            formContainerRef={panelRef}
             draft={draftBridge.draft ?? originalDraft}
             timezone={displayTimeZone}
             disabledReason={

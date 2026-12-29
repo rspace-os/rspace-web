@@ -18,9 +18,12 @@ public interface AuditResultDecorator {
    */
   void decorate(AuditTrailSearchResult result, Locale locale);
 
-  /** The CSV action, type and description of a supported result. */
+  /** The CSV action, type, name and description of a supported result. */
   CsvColumns csvColumns(AuditTrailSearchResult result, Locale locale);
 
-  /** CSV columns a decorator words; the description is used only when the event recorded data. */
-  record CsvColumns(String action, String type, String description) {}
+  /**
+   * CSV columns a decorator words. The name (when not blank) and description are used only when the
+   * event recorded data.
+   */
+  record CsvColumns(String action, String type, String name, String description) {}
 }
