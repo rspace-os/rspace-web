@@ -92,7 +92,7 @@ describe("API v2 filter expansion", () => {
     await view.addFilter();
     await view.addFilter();
     await view.addFilter();
-    await view.chooseField(1, "State");
+    await view.chooseField(1, "Status");
     await view.chooseField(2, "Bookable item");
     await view.chooseField(3, "Bookable item → Name");
 

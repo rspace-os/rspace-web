@@ -156,7 +156,6 @@ export function AddBookableItemForm({
       enabled: true,
       timezone: defaults.institutionTimezone,
       ...pick(defaults, schedulingSettingsFieldNames),
-      openingHours: defaults.openingHours.map((entry) => ({ ...entry })),
     },
   });
   const fields = useMemo(() => withInstitutionTimeZone(defaults.institutionTimezone), [defaults.institutionTimezone]);
