@@ -18,6 +18,7 @@ import com.researchspace.model.inventory.field.FieldValueInvalidForLatestTemplat
 import com.researchspace.model.record.LocalizedIllegalAddChildOperation;
 import com.researchspace.service.DocumentAlreadyEditedException;
 import com.researchspace.service.FilestoreOperationForbiddenException;
+import com.researchspace.service.FormVersionSupersededException;
 import com.researchspace.service.MediaContentMismatchException;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.archive.export.ExportFailureException;
@@ -121,6 +122,16 @@ public class ApiControllerAdvice extends RestControllerAdvice {
     final ApiError apiError =
         new ApiError(HttpStatus.CONFLICT, ApiErrorCodes.EDIT_CONFLICT.getCode(), message, "");
     return new ResponseEntity<Object>(apiError, new HttpHeaders(), apiError.getStatus());
+  }
+
+  @ResponseStatus(HttpStatus.CONFLICT)
+  @ExceptionHandler(FormVersionSupersededException.class)
+  protected ResponseEntity<Object> handleFormVersionSuperseded(
+      final FormVersionSupersededException ex, final WebRequest request) {
+    log.warn("edit of superseded form version: {}", ex.getMessage());
+    return conflict(
+        messages.getMessage(
+            "form.errors.versionSuperseded", new Object[] {String.valueOf(ex.getFormId())}));
   }
 
   @ResponseStatus(HttpStatus.CONFLICT)

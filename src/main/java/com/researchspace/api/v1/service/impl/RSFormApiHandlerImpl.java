@@ -7,6 +7,7 @@ import com.researchspace.api.v1.controller.FormTemplatesCommon.FormFieldPost;
 import com.researchspace.api.v1.controller.FormTemplatesCommon.FormPost;
 import com.researchspace.api.v1.service.RSFormApiHandler;
 import com.researchspace.core.util.ListFormatUtils;
+import com.researchspace.model.EditStatus;
 import com.researchspace.model.User;
 import com.researchspace.model.field.FieldForm;
 import com.researchspace.model.permissions.IPermissionUtils;
@@ -16,6 +17,7 @@ import com.researchspace.model.record.IconEntity;
 import com.researchspace.model.record.RSForm;
 import com.researchspace.service.AbstractFormManager;
 import com.researchspace.service.FormManager;
+import com.researchspace.service.FormVersionSupersededException;
 import com.researchspace.service.IconImageManager;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.session.UserSessionTracker;
@@ -48,6 +50,10 @@ public class RSFormApiHandlerImpl implements RSFormApiHandler {
     AbstractForm original = formMgr.get(id, user);
 
     AbstractForm tempForm = formMgr.getForEditing(id, user, activeUsers, false);
+    // FormManager gives only a superseded version this status
+    if (tempForm.getEditStatus() == EditStatus.CAN_NEVER_EDIT) {
+      throw new FormVersionSupersededException(id);
+    }
     Map<Long, Long> originalIdToTmpId = createOriginalToTmpIdMap(original, tempForm);
 
     // reject if the incoming fields have ids that do not exist in the original form.
