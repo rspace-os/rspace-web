@@ -24,10 +24,22 @@ Current loggers include:
 
 Logs for authentication/authorisation errors are in `SecurityEvents.txt`.
 
-### Incoming requests
+### Incoming requests and other dedicated logs
 
-These are logged using the interceptor `LoggingInterceptor.java` and
-logged to `RSLogs.txt`.
+These loggers write to their own files in the logging directory:
+
+- incoming web requests (`LoggingInterceptor.java`): `httpRequests.log`
+- API requests (`ApiRequestLogger.java`): `ApiRequests.txt`
+- audit trail events (`AuditTrailService` logger): `RSLogs.txt`
+- slow requests (`PerformanceLoggingInterceptor.java`, logged at WARN): `SlowRequests.txt`
+- failed emails (`FailedEmailLogger`): `emailErrors.txt`
+
+All of these except the failed-email logger set `additivity="false"` in
+`log4j2.xml`, so their events (including slow-request warnings) do not also
+go to `error.log`, which holds general logging and errors. Failed emails stay
+additive so admins also see them in `error.log`.
+
+New loggers that write to a dedicated file must set `additivity="false"`.
 
 ## Basic custom logging
 
