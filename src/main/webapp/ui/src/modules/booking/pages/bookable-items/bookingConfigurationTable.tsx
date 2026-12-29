@@ -61,12 +61,12 @@ export const bookingConfigurationConfig = {
       name: "state",
       type: "select",
       options: ["ACTIVE", "ARCHIVED"],
-      labelKey: "booking:bookableItems.fields.state",
+      // The column header and its sort button both read this label.
+      labelKey: "booking:bookableItems.fields.status",
       form: false,
       list: {
         dependencies: ["enabled"],
         // One status column: an archived item is Archived; an active one is Enabled or Disabled.
-        renderHeader: () => i18n.t("booking:bookableItems.fields.status"),
         renderCell: ({ row }) =>
           row.state === "ARCHIVED"
             ? i18n.t("booking:bookableItemDetails.archived")
