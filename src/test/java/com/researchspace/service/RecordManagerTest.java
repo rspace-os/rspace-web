@@ -119,6 +119,7 @@ public class RecordManagerTest extends SpringTransactionalTest {
   private @Autowired InventoryIdentifierApiManager inventoryIdentifierApiMgr;
   private @Autowired IPermissionUtils permissionUtils;
   private @Autowired SharingHandler sharingHandler;
+  private @Autowired RecordFavoritesManager favoritesManager;
 
   private RSForm anyForm;
   private User user;
@@ -1868,6 +1869,49 @@ public class RecordManagerTest extends SpringTransactionalTest {
     filteres.setViewableItemsFilter(true);
     List<BaseRecord> hits = recordMgr.getFilteredRecordsList(filteres, mainGrp.getPi());
     assertThat(hits).noneMatch(br -> br.getId().equals(doc.getId()));
+  }
+
+  @Test
+  public void sharedAndFavouritesFilterReturnsIntersection() {
+    TestGroup group = createTestGroup(1);
+    User pi = group.getPi();
+    User sharee = group.u1();
+    logoutAndLoginAs(pi);
+    StructuredDocument sharedFavourite = createBasicDocumentInRootFolderWithText(pi, "any");
+    StructuredDocument sharedOnly = createBasicDocumentInRootFolderWithText(pi, "any");
+    shareRecordWithUser(pi, sharedFavourite, sharee);
+    shareRecordWithUser(pi, sharedOnly, sharee);
+    logoutAndLoginAs(sharee);
+    StructuredDocument favouriteOnly = createBasicDocumentInRootFolderWithText(sharee, "any");
+    favoritesManager.saveFavoriteRecord(sharedFavourite.getId(), sharee.getId());
+    favoritesManager.saveFavoriteRecord(favouriteOnly.getId(), sharee.getId());
+
+    WorkspaceFilters filters = new WorkspaceFilters();
+    filters.setSharedFilter(true);
+    filters.setFavoritesFilter(true);
+    List<BaseRecord> hits = recordMgr.getFilteredRecordsList(filters, sharee);
+    assertThat(hits).extracting(BaseRecord::getId).containsExactly(sharedFavourite.getId());
+  }
+
+  @Test
+  public void mediaTypeFilterKeepsOnlyMatchingType() throws Exception {
+    User any = createInitAndLoginAnyUser();
+    EcatImage image = addImageToGallery(any);
+    EcatDocumentFile document = addDocumentToGallery(any);
+
+    WorkspaceFilters filters = new WorkspaceFilters();
+    filters.setMediaFilesFilter(true);
+    assertThat(recordMgr.getFilteredRecordsList(filters, any))
+        .extracting(BaseRecord::getId)
+        .containsExactlyInAnyOrder(image.getId(), document.getId());
+    filters.setMediaFilesType("image");
+    assertThat(recordMgr.getFilteredRecordsList(filters, any))
+        .extracting(BaseRecord::getId)
+        .containsExactly(image.getId());
+    filters.setMediaFilesType("document");
+    assertThat(recordMgr.getFilteredRecordsList(filters, any))
+        .extracting(BaseRecord::getId)
+        .containsExactly(document.getId());
   }
 
   // rspac-2084

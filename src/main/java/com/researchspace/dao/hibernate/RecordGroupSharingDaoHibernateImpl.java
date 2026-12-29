@@ -170,7 +170,7 @@ public class RecordGroupSharingDaoHibernateImpl
   @Override
   public List<Long> getSharedRecordIdsWithUser(User user) {
     return getSession()
-        .createQuery("select distinct rgs.id" + SHARED_WITH_USER_BASE, Long.class)
+        .createQuery("select distinct shared.id" + SHARED_WITH_USER_BASE, Long.class)
         .setParameter("userId", user.getId())
         .list();
   }

@@ -199,4 +199,24 @@ public class RecordSharingDaoTest extends BaseDaoTestCase {
     assertThat(ids).hasSize(1);
     assertEquals(ids.get(0), r.getId());
   }
+
+  @Test
+  public void getSharedRecordIdsWithUserReturnsRecordIds() {
+    User sharee = createAndSaveUserIfNotExists(CoreTestUtils.getRandomName(10));
+    Group grp = TestFactory.createAnyGroup(user, sharee);
+    grp.setUniqueName(CoreTestUtils.getRandomName(10));
+    grp = grpDao.save(grp);
+    Record sharedTwice = recordDao.save(TestFactory.createAnyRecord(user));
+    Record sharedViaGroup = recordDao.save(TestFactory.createAnyRecord(user));
+    Record ownedBySharee = recordDao.save(TestFactory.createAnyRecord(sharee));
+    rShareDao.save(new RecordGroupSharing(sharee, sharedTwice));
+    rShareDao.save(new RecordGroupSharing(grp, sharedTwice));
+    rShareDao.save(new RecordGroupSharing(grp, sharedViaGroup));
+    rShareDao.save(new RecordGroupSharing(grp, ownedBySharee));
+    flush();
+
+    // three matching sharing rows for two records, so sharing row IDs cannot pass
+    assertThat(rShareDao.getSharedRecordIdsWithUser(sharee))
+        .containsExactlyInAnyOrder(sharedTwice.getId(), sharedViaGroup.getId());
+  }
 }
