@@ -38,7 +38,7 @@ import org.springframework.core.io.ClassPathResource;
 public class CacheConfig {
   private static final Logger log = LoggerFactory.getLogger(CacheConfig.class);
 
-  @Value("${cache.apply:true}")
+  @Value("${cache.apply}")
   private String useCacheStr = "true";
 
   /**

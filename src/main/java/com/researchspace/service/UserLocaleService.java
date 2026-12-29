@@ -13,7 +13,7 @@ public class UserLocaleService {
 
   private static final Locale DEFAULT_LOCALE = Locale.forLanguageTag("en-US");
 
-  @Value("${deployment.experimental.locale:}")
+  @Value("${deployment.experimental.locale}")
   private String configuredLocaleTag;
 
   public Locale getLocale() {

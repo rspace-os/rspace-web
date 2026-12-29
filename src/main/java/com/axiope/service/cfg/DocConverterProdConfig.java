@@ -46,16 +46,16 @@ public class DocConverterProdConfig {
   // this is needed to resolve properties set in tests.
   @Autowired Environment env;
 
-  @Value("${aspose.app:}")
+  @Value("${aspose.app}")
   private String asposeApp;
 
-  @Value("${aspose.license:}")
+  @Value("${aspose.license}")
   private String asposeLicense;
 
-  @Value("${aspose.web.url:}")
+  @Value("${aspose.web.url}")
   private String asposeWebAppUrl;
 
-  @Value("${aspose.enabled:true}")
+  @Value("${aspose.enabled}")
   private boolean asposeEnabled;
 
   @Value("${aspose.use.dummy.converter:false}")

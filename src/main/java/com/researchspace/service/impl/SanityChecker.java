@@ -146,11 +146,7 @@ public class SanityChecker extends AbstractAppInitializor {
   private void logDeploymentProperties() {
 
     log.info("Resolved deployment properties:");
-    // this is a bit hacky. Spring has several mechanisms to resolve property file.
-    // the modern way using environment doesn't detect these properties. We are using an old way.
-    // We have to resolve the property order manually. Each instance of a bean contains
-    // configuration of
-    // 1 deployment file
+    // the Environment doesn't see the placeholder's property files, so read them from its bean
     TreeMap<String, String> resolved = getResolvedProperties();
     log.info(deploymentPropertiesToString(resolved));
   }
@@ -171,7 +167,6 @@ public class SanityChecker extends AbstractAppInitializor {
                   .findFirst()
                   .orElse(new MapPropertySource("missing", Map.of()));
       Properties ps = localProperties.getSource();
-      // 1st defined takes precedence.
       for (Map.Entry prop : ps.entrySet()) {
         if (!resolved.containsKey(prop.getKey())) {
           resolved.put((String) prop.getKey(), prop.getValue().toString());
