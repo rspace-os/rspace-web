@@ -5,6 +5,7 @@ import com.researchspace.core.util.SearchResultsImpl;
 import com.researchspace.core.util.SortOrder;
 import com.researchspace.dao.GenericDaoHibernate;
 import com.researchspace.dao.GroupDao;
+import com.researchspace.model.Community;
 import com.researchspace.model.Group;
 import com.researchspace.model.GroupType;
 import com.researchspace.model.PaginationCriteria;
@@ -12,6 +13,7 @@ import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
 import com.researchspace.model.dtos.GroupSearchCriteria;
 import com.researchspace.model.sort.GroupSort;
+import com.researchspace.model.views.GroupListResult;
 import com.researchspace.model.views.UserView;
 import jakarta.persistence.criteria.CriteriaBuilder;
 import jakarta.persistence.criteria.CriteriaQuery;
@@ -20,6 +22,7 @@ import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
+import jakarta.persistence.criteria.Subquery;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
@@ -98,19 +101,8 @@ public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> impl
   public ISearchResults<Group> list(PaginationCriteria<Group> pgCrit) {
     Session session = sessionFactory.getCurrentSession();
     CriteriaBuilder builder = session.getCriteriaBuilder();
-    if (pgCrit.getSearchCriteria() != null) {
-      GroupSearchCriteria filter = (GroupSearchCriteria) pgCrit.getSearchCriteria();
-      if (filter == null) {
-        return createEmptyResultSet(pgCrit);
-      }
-      // If the search terms cannot be parsed we return no results, matching the pre-migration
-      // behaviour: an unparseable filter must not fall through to an unfiltered "list all" query.
-      try {
-        filter.getSearchTermField2Values();
-      } catch (Exception e) {
-        log.error("problem with converting search criteria to search terms", e);
-        return createEmptyResultSet(pgCrit);
-      }
+    if (hasUnparseableSearchTerms(pgCrit)) {
+      return createEmptyResultSet(pgCrit);
     }
 
     CriteriaQuery<Long> countQuery = builder.createQuery(Long.class);
@@ -159,6 +151,52 @@ public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> impl
     applyGroupOrder(pgCrit, builder, fetchRoot, fetchQuery);
 
     return new SearchResultsImpl<>(session.createQuery(fetchQuery).list(), pgCrit, count);
+  }
+
+  /**
+   * If the search terms cannot be parsed, listings return no results, matching the pre-migration
+   * behaviour: an unparseable filter must not fall through to an unfiltered "list all" query.
+   */
+  private boolean hasUnparseableSearchTerms(PaginationCriteria<Group> pgCrit) {
+    if (pgCrit.getSearchCriteria() == null) {
+      return false;
+    }
+    try {
+      pgCrit.getSearchCriteria().getSearchTermField2Values();
+      return false;
+    } catch (Exception e) {
+      log.error("problem with converting search criteria to search terms", e);
+      return true;
+    }
+  }
+
+  @Override
+  public List<GroupListResult> listIdsAndDisplayNames(
+      PaginationCriteria<Group> pgCrit, Long communityAdminId) {
+    GroupSort sort = GroupSort.fromRequest(pgCrit.getOrderBy());
+    if (sort != GroupSort.DISPLAY_NAME && sort != GroupSort.USAGE && sort != GroupSort.ID) {
+      throw new IllegalArgumentException("Only display name and id sorts are supported: " + sort);
+    }
+    if (hasUnparseableSearchTerms(pgCrit)) {
+      return Collections.emptyList();
+    }
+    CriteriaBuilder builder = getSession().getCriteriaBuilder();
+    CriteriaQuery<GroupListResult> query = builder.createQuery(GroupListResult.class);
+    Root<Group> root = query.from(Group.class);
+    query.select(builder.construct(GroupListResult.class, root.get("id"), root.get("displayName")));
+    List<Predicate> predicates = buildGroupPredicates(pgCrit, builder, root);
+    if (communityAdminId != null) {
+      Subquery<Long> adminCommunity = query.subquery(Long.class);
+      Root<Community> community = adminCommunity.from(Community.class);
+      adminCommunity
+          .select(builder.min(community.<Long>get("id")))
+          .where(builder.equal(community.join("admins").get("id"), communityAdminId));
+      predicates.add(builder.equal(root.join("communities").get("id"), adminCommunity));
+      query.distinct(true);
+    }
+    query.where(predicates.toArray(new Predicate[0]));
+    applyGroupOrder(pgCrit, builder, root, query);
+    return getSession().createQuery(query).list();
   }
 
   @Override
@@ -266,10 +304,18 @@ public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> impl
         path = root.get("displayName");
         break;
     }
+    // display names and other sort columns are not unique, so ties are broken by id
+    Path<?> idPath = root.get("id");
     if (SortOrder.ASC.equals(pgCrit.getSortOrder())) {
-      query.orderBy(builder.asc(path));
+      query.orderBy(
+          sort == GroupSort.ID
+              ? List.of(builder.asc(path))
+              : List.of(builder.asc(path), builder.asc(idPath)));
     } else {
-      query.orderBy(builder.desc(path));
+      query.orderBy(
+          sort == GroupSort.ID
+              ? List.of(builder.desc(path))
+              : List.of(builder.desc(path), builder.desc(idPath)));
     }
   }
 
