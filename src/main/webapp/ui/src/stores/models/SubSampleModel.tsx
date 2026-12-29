@@ -85,7 +85,7 @@ export type SubSampleAttrs = {
   created: string | null;
   lastModified: string | null;
   modifiedByFullName: string | null;
-  deleted: boolean;
+  deleted: boolean | null;
   attachments: Array<AttachmentJson>;
   barcodes: Array<BarcodeAttrs>;
   identifiers: Array<IdentifierAttrs>;

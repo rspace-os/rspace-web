@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiExtraField;
 import com.researchspace.api.v1.model.ApiField;
@@ -23,6 +25,7 @@ import com.researchspace.api.v1.model.ApiSampleSearchResult;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiSubSampleInfo;
+import com.researchspace.api.v1.model.ApiTagInfo;
 import com.researchspace.apiutils.ApiError;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.User;
@@ -164,6 +167,42 @@ public class SamplesApiControllerMVCIT extends API_MVC_InventoryTestBase {
     // check subsample
     ApiSubSampleInfo complexSubSample = retrievedComplexSample.getSubSamples().get(0);
     assertNotNull(complexSubSample);
+  }
+
+  @Test
+  public void publicViewHidesOnlyHiddenFlags() throws Exception {
+    User owner = createInitAndLoginAnyUser();
+    String ownerApiKey = createNewApiKeyForUser(owner);
+    ApiSampleWithFullSubSamples sample = createBasicSampleForUser(owner);
+    sampleApiMgr.markSampleAsDeleted(sample.getId(), false, owner);
+
+    MvcResult ownerResult =
+        mockMvc
+            .perform(getSampleById(owner, ownerApiKey, sample.getId()))
+            .andExpect(status().isOk())
+            .andReturn();
+    JsonNode fullView = new ObjectMapper().readTree(ownerResult.getResponse().getContentAsString());
+    assertTrue(fullView.get("deleted").asBoolean());
+    assertTrue(fullView.get("template").isBoolean());
+    assertTrue(fullView.get("historicalVersion").isBoolean());
+
+    User otherUser = createInitAndLoginAnyUser();
+    String otherApiKey = createNewApiKeyForUser(otherUser);
+    MvcResult otherResult =
+        mockMvc
+            .perform(getSampleById(otherUser, otherApiKey, sample.getId()))
+            .andExpect(status().isOk())
+            .andReturn();
+    JsonNode publicView =
+        new ObjectMapper().readTree(otherResult.getResponse().getContentAsString());
+    assertThat(publicView.get("permittedActions")).isEmpty();
+    for (String hidden : List.of("deleted", "historicalVersion")) {
+      assertTrue(publicView.get(hidden).isNull(), hidden + " should be null");
+    }
+    // not hidden from this viewer, so given real values
+    assertFalse(publicView.get("template").asBoolean(true));
+    assertTrue(publicView.get("tags").isArray());
+    assertThat(publicView.get("tags")).isEmpty();
   }
 
   @Test
@@ -332,7 +371,7 @@ public class SamplesApiControllerMVCIT extends API_MVC_InventoryTestBase {
     final int textFieldIndex = 3;
     ApiField createdTextField = createdSample.getFields().get(textFieldIndex);
     assertNotNull(createdSample.getTemplateId());
-    assertFalse(createdSample.isTemplate());
+    assertFalse(createdSample.getTemplate());
     assertEquals(anyUser.getUsername(), createdSample.getCreatedBy());
     assertEquals(anyUser.getUsername(), createdSample.getModifiedBy());
     assertEquals("text content", createdTextField.getContent());
@@ -496,6 +535,189 @@ public class SamplesApiControllerMVCIT extends API_MVC_InventoryTestBase {
     putSampleExpectOK(anyUser, apiKey, complexSample.getId(), resetToNullExpiryDate);
     updatedSample = sampleApiMgr.getApiSampleById(complexSample.getId(), anyUser);
     assertNull(updatedSample.getExpiryDate());
+  }
+
+  @Test
+  public void omittedOrNullTagsLeaveTagsUnchanged() throws Exception {
+    User anyUser = createInitAndLoginAnyUser();
+    String apiKey = createNewApiKeyForUser(anyUser);
+
+    for (String postJson :
+        List.of("{\"name\": \"no tags\"}", "{\"name\": \"null tags\", \"tags\": null}")) {
+      MvcResult result =
+          mockMvc
+              .perform(createBuilderForPostWithJSONBody(apiKey, "/samples", anyUser, postJson))
+              .andExpect(status().isCreated())
+              .andReturn();
+      ApiSampleWithFullSubSamples created =
+          mvcUtils.getFromJsonResponseBody(result, ApiSampleWithFullSubSamples.class);
+      assertThat(created.getTags()).isEmpty();
+    }
+
+    String taggedJson =
+        "{\"name\": \"tagged\", \"tags\": [{\"value\": \"keep1\"}, {\"value\": \"keep2\"}]}";
+    MvcResult result =
+        mockMvc
+            .perform(createBuilderForPostWithJSONBody(apiKey, "/samples", anyUser, taggedJson))
+            .andExpect(status().isCreated())
+            .andReturn();
+    ApiSampleWithFullSubSamples tagged =
+        mvcUtils.getFromJsonResponseBody(result, ApiSampleWithFullSubSamples.class);
+    assertThat(tagged.getTags()).extracting(ApiTagInfo::getValue).containsExactly("keep1", "keep2");
+    Long sampleId = tagged.getId();
+
+    putSampleExpectOK(anyUser, apiKey, sampleId, "{\"description\": \"tags omitted\"}");
+    assertThat(sampleApiMgr.getApiSampleById(sampleId, anyUser).getTags())
+        .extracting(ApiTagInfo::getValue)
+        .containsExactly("keep1", "keep2");
+
+    putSampleExpectOK(anyUser, apiKey, sampleId, "{\"description\": \"x\", \"tags\": null}");
+    ApiSample afterNullTags = sampleApiMgr.getApiSampleById(sampleId, anyUser);
+    assertEquals("x", afterNullTags.getDescription());
+    assertThat(afterNullTags.getTags())
+        .extracting(ApiTagInfo::getValue)
+        .containsExactly("keep1", "keep2");
+
+    putSampleExpectOK(anyUser, apiKey, sampleId, "{\"tags\": []}");
+    assertThat(sampleApiMgr.getApiSampleById(sampleId, anyUser).getTags()).isEmpty();
+  }
+
+  @Test
+  public void nullFlagsInRequestsAreIgnored() throws Exception {
+    User anyUser = createInitAndLoginAnyUser();
+    String apiKey = createNewApiKeyForUser(anyUser);
+    String recordFlags = "\"deleted\": null, \"historicalVersion\": null";
+    String locationFlags =
+        recordFlags + ", \"storedInContainer\": null, \"deletedOnSampleDeletion\": null";
+    String templateFlags = recordFlags + ", \"template\": null";
+
+    JsonNode sample =
+        sendJson(
+            anyUser,
+            apiKey,
+            "/samples",
+            false,
+            "{\"name\": \"s\", "
+                + templateFlags
+                + ", \"subSamples\": [{\"name\": \"ss\", "
+                + locationFlags
+                + "}]}",
+            201);
+    assertActiveRecord(sample, false);
+    assertFalse(sample.get("subSamples").get(0).get("deleted").asBoolean(true));
+    assertActiveRecord(
+        sendJson(
+            anyUser,
+            apiKey,
+            "/samples/" + sample.get("id").asLong(),
+            true,
+            "{\"description\": \"d\", " + templateFlags + "}",
+            200),
+        false);
+    JsonNode subSample =
+        sendJson(
+            anyUser,
+            apiKey,
+            "/subSamples/" + sample.get("subSamples").get(0).get("id").asLong(),
+            true,
+            "{\"description\": \"d\", " + locationFlags + "}",
+            200);
+    assertFalse(subSample.get("deleted").asBoolean(true));
+    assertFalse(subSample.get("storedInContainer").asBoolean(true));
+
+    JsonNode sampleTemplate =
+        sendJson(
+            anyUser,
+            apiKey,
+            "/sampleTemplates",
+            false,
+            "{\"name\": \"st\", " + templateFlags + "}",
+            201);
+    assertActiveRecord(sampleTemplate, true);
+    assertActiveRecord(
+        sendJson(
+            anyUser,
+            apiKey,
+            "/sampleTemplates/" + sampleTemplate.get("id").asLong(),
+            true,
+            "{\"description\": \"d\", " + templateFlags + "}",
+            200),
+        true);
+
+    JsonNode container =
+        sendJson(
+            anyUser,
+            apiKey,
+            "/containers",
+            false,
+            "{\"name\": \"c\", \"cType\": \"LIST\", " + recordFlags + "}",
+            201);
+    assertFalse(container.get("deleted").asBoolean(true));
+    sendJson(
+        anyUser,
+        apiKey,
+        "/containers/" + container.get("id").asLong(),
+        true,
+        "{\"description\": \"d\", " + recordFlags + "}",
+        200);
+
+    String instrumentFlags = templateFlags + ", \"storedInContainer\": null";
+    JsonNode instrument =
+        sendJson(
+            anyUser,
+            apiKey,
+            "/instruments",
+            false,
+            "{\"name\": \"i\", " + instrumentFlags + "}",
+            201);
+    assertActiveRecord(instrument, false);
+    sendJson(
+        anyUser,
+        apiKey,
+        "/instruments/" + instrument.get("id").asLong(),
+        true,
+        "{\"description\": \"d\", " + instrumentFlags + "}",
+        200);
+
+    JsonNode instrumentTemplate =
+        sendJson(
+            anyUser,
+            apiKey,
+            "/instrumentTemplates",
+            false,
+            "{\"name\": \"it\", " + instrumentFlags + "}",
+            201);
+    assertActiveRecord(instrumentTemplate, true);
+    assertFalse(instrumentTemplate.get("storedInContainer").asBoolean(true));
+    assertActiveRecord(
+        sendJson(
+            anyUser,
+            apiKey,
+            "/instrumentTemplates/" + instrumentTemplate.get("id").asLong(),
+            true,
+            "{\"description\": \"d\", " + instrumentFlags + "}",
+            200),
+        true);
+  }
+
+  private JsonNode sendJson(
+      User user, String apiKey, String url, boolean put, String json, int expectedStatus)
+      throws Exception {
+    MvcResult result =
+        mockMvc
+            .perform(
+                put
+                    ? createBuilderForPutWithJSONBody(apiKey, url, user, json)
+                    : createBuilderForPostWithJSONBody(apiKey, url, user, json))
+            .andExpect(status().is(expectedStatus))
+            .andReturn();
+    return new ObjectMapper().readTree(result.getResponse().getContentAsString());
+  }
+
+  private void assertActiveRecord(JsonNode record, boolean template) {
+    assertFalse(record.get("deleted").asBoolean(true));
+    assertFalse(record.get("historicalVersion").asBoolean(true));
+    assertEquals(template, record.get("template").asBoolean(!template));
   }
 
   private MvcResult putSampleExpectOK(User anyUser, String apiKey, Long sampleId, String sampleJson)
@@ -864,12 +1086,12 @@ public class SamplesApiControllerMVCIT extends API_MVC_InventoryTestBase {
     ApiContainer basicContainer = createBasicContainerForUser(anyUser);
     assertThat(basicSample.getSubSamples()).isNotEmpty();
     ApiSubSample subSample = basicSample.getSubSamples().get(0);
-    assertFalse(subSample.isStoredInContainer());
+    assertFalse(subSample.getStoredInContainer());
     verifyAuditAction(AuditAction.CREATE, 3);
 
     // move subsample to container
     subSample = moveSubSampleIntoListContainer(subSample.getId(), basicContainer.getId(), anyUser);
-    assertTrue(subSample.isStoredInContainer());
+    assertTrue(subSample.getStoredInContainer());
     verifyAuditAction(AuditAction.MOVE, 1);
 
     // verify subsample in container
@@ -892,7 +1114,7 @@ public class SamplesApiControllerMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiSample sampleCannotBeDeleted = getFromJsonResponseBody(deleteResult, ApiSample.class);
     assertFalse(sampleCannotBeDeleted.getCanBeDeleted());
-    assertTrue(sampleCannotBeDeleted.getSubSamples().get(0).isStoredInContainer());
+    assertTrue(sampleCannotBeDeleted.getSubSamples().get(0).getStoredInContainer());
     verifyAuditAction(AuditAction.DELETE, 0);
 
     // delete sample with forceDelete=true
@@ -910,7 +1132,7 @@ public class SamplesApiControllerMVCIT extends API_MVC_InventoryTestBase {
         this.mockMvc.perform(getSampleById(anyUser, apiKey, basicSample.getId())).andReturn();
     ApiSample apiSample = getFromJsonResponseBody(result, ApiSample.class);
     assertNotNull(apiSample);
-    assertTrue(apiSample.isDeleted());
+    assertTrue(apiSample.getDeleted());
     verifyAuditAction(AuditAction.READ, 2);
 
     // sample cannot be updated
@@ -939,10 +1161,10 @@ public class SamplesApiControllerMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     apiSample = getFromJsonResponseBody(result, ApiSample.class);
     assertNotNull(apiSample);
-    assertFalse(apiSample.isDeleted());
+    assertFalse(apiSample.getDeleted());
     // subsample that was active during sample deletion is also restored
     assertThat(apiSample.getSubSamples()).hasSize(1);
-    assertFalse(apiSample.getSubSamples().get(0).isDeleted());
+    assertFalse(apiSample.getSubSamples().get(0).getDeleted());
     verifyAuditAction(AuditAction.RESTORE, 2);
 
     verifyNoMoreInteractions(auditer);

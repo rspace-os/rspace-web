@@ -57,7 +57,7 @@ export type InstrumentAttrs = {
   created: string | null;
   lastModified: string | null;
   modifiedByFullName: string | null;
-  deleted: boolean;
+  deleted: boolean | null;
   attachments: Array<AttachmentJson>;
   barcodes: Array<BarcodeAttrs>;
   identifiers: Array<IdentifierAttrs>;
@@ -65,7 +65,7 @@ export type InstrumentAttrs = {
   fields?: Array<FieldModelAttrs>;
   templateVersion?: number | null;
   version?: number | null;
-  historicalVersion?: boolean;
+  historicalVersion?: boolean | null;
   _links: Array<_LINK>;
 } & Record<string, unknown>;
 

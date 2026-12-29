@@ -163,7 +163,7 @@ public class InstrumentsApiControllerMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiInstrument unchanged = mvcUtils.getFromJsonResponseBody(ownerResult, ApiInstrument.class);
     assertEquals("owner-instrument", unchanged.getName());
-    assertFalse(unchanged.isDeleted());
+    assertFalse(unchanged.getDeleted());
   }
 
   @Test
@@ -365,7 +365,7 @@ public class InstrumentsApiControllerMVCIT extends API_MVC_InventoryTestBase {
 
     assertNull(result.getResolvedException());
     ApiInstrument deleted = mvcUtils.getFromJsonResponseBody(result, ApiInstrument.class);
-    assertTrue(deleted.isDeleted());
+    assertTrue(deleted.getDeleted());
 
     // restore
     result =
@@ -378,7 +378,7 @@ public class InstrumentsApiControllerMVCIT extends API_MVC_InventoryTestBase {
 
     assertNull(result.getResolvedException());
     ApiInstrument restored = mvcUtils.getFromJsonResponseBody(result, ApiInstrument.class);
-    assertFalse(restored.isDeleted());
+    assertFalse(restored.getDeleted());
     assertEquals(instrument.getId(), restored.getId());
   }
 

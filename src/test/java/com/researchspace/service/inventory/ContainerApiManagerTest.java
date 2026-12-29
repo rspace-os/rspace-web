@@ -1154,7 +1154,7 @@ public class ContainerApiManagerTest extends SpringTransactionalTest {
     ApiContainer testContainer = createBasicContainerForUser(testUser);
     moveContainerToTopLevel(testContainer, testUser);
     assertNotNull(testContainer);
-    assertFalse(testContainer.isDeleted());
+    assertFalse(testContainer.getDeleted());
     Mockito.verify(mockPublisher).publishEvent(Mockito.any(InventoryCreationEvent.class));
 
     // add a subcontainer
@@ -1193,7 +1193,7 @@ public class ContainerApiManagerTest extends SpringTransactionalTest {
     // check deleted container can be accessed
     ApiContainer deletedContainer =
         containerApiMgr.getApiContainerById(testContainer.getId(), testUser);
-    assertTrue(deletedContainer.isDeleted());
+    assertTrue(deletedContainer.getDeleted());
     Mockito.verify(mockPublisher).publishEvent(Mockito.any(InventoryAccessEvent.class));
 
     // but no longer present in default listing
@@ -1214,7 +1214,7 @@ public class ContainerApiManagerTest extends SpringTransactionalTest {
     // restore the main container
     ApiContainer restoredContainer =
         containerApiMgr.restoreDeletedContainer(testContainer.getId(), testUser);
-    assertFalse(restoredContainer.isDeleted());
+    assertFalse(restoredContainer.getDeleted());
     // restored container moved to workbench
     assertTrue(restoredContainer.getParentContainer().isWorkbench());
     Mockito.verify(mockPublisher).publishEvent(Mockito.any(InventoryRestoreEvent.class));

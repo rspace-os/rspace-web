@@ -438,12 +438,12 @@ public class SamplesApiControllerTest extends SpringTransactionalTest {
     assertEquals(quantity3and3rdML, sampleWithSubSamples.getSubSamples().get(2).getQuantity());
 
     // delete sample
-    assertFalse(sampleWithSubSamples.isDeleted());
+    assertFalse(sampleWithSubSamples.getDeleted());
     assertNull(sampleWithSubSamples.getDeletedDate());
 
     samplesApi.deleteSample(sampleWithSubSamples.getId(), false, testUser);
     ApiSample deletedSample = samplesApi.getSampleById(sampleWithSubSamples.getId(), testUser);
-    assertTrue(deletedSample.isDeleted());
+    assertTrue(deletedSample.getDeleted());
     assertNotNull(deletedSample.getDeletedDate());
     // subsamples still active
     assertThat(deletedSample.getSubSamples()).hasSize(3);
@@ -628,7 +628,7 @@ public class SamplesApiControllerTest extends SpringTransactionalTest {
     // delete sample
     samplesApi.deleteSample(complexSampleInfo.getId(), false, userWithContent);
     complexSample = samplesApi.getSampleById(complexSampleInfo.getId(), userWithContent);
-    assertTrue(complexSample.isDeleted());
+    assertTrue(complexSample.getDeleted());
   }
 
   @Test

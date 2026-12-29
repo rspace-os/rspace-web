@@ -61,7 +61,7 @@ public class ListOfMaterialsApiControllerTest extends SpringTransactionalTest {
     ApiListOfMaterials apiLomFoundWithDocOrFieldSearch = foundFieldLoms.get(0);
     assertEquals(createdApiLom.getGlobalId(), apiLomFoundWithDocOrFieldSearch.getGlobalId());
     assertThat(apiLomFoundWithDocOrFieldSearch.getMaterials()).hasSize(1);
-    assertFalse(apiLomFoundWithDocOrFieldSearch.getMaterials().get(0).getRecord().isDeleted());
+    assertFalse(apiLomFoundWithDocOrFieldSearch.getMaterials().get(0).getRecord().getDeleted());
     assertNull(apiLomFoundWithDocOrFieldSearch.getElnDocument()); // doesn't have eln doc details
 
     // deleting the item doesn't break lom view (PRT-605)
@@ -72,13 +72,13 @@ public class ListOfMaterialsApiControllerTest extends SpringTransactionalTest {
         lomApiController.getListOfMaterialsById(createdLomId, testUser);
     assertEquals(createdApiLom.getGlobalId(), fullRetrievedLom.getGlobalId());
     assertThat(fullRetrievedLom.getMaterials()).hasSize(1);
-    assertTrue(fullRetrievedLom.getMaterials().get(0).getRecord().isDeleted());
+    assertTrue(fullRetrievedLom.getMaterials().get(0).getRecord().getDeleted());
     assertNotNull(fullRetrievedLom.getElnDocument()); // does have eln doc details
     List<ApiListOfMaterials> foundItemLoms =
         lomApiController.getListOfMaterialsForInventoryItem(basicSample.getGlobalId(), testUser);
     assertThat(foundDocLoms).hasSize(1);
     assertThat(foundDocLoms.get(0).getMaterials()).hasSize(1);
-    assertTrue(foundItemLoms.get(0).getMaterials().get(0).getRecord().isDeleted());
+    assertTrue(foundItemLoms.get(0).getMaterials().get(0).getRecord().getDeleted());
     assertEquals(fullRetrievedLom.getElnDocument(), foundItemLoms.get(0).getElnDocument());
 
     lomApiController.deleteListOfMaterials(createdLomId, testUser);

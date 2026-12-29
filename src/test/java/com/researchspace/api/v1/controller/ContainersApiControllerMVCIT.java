@@ -385,6 +385,32 @@ public class ContainersApiControllerMVCIT extends API_MVC_InventoryTestBase {
   }
 
   @Test
+  public void fractionalGridSizeIsRejectedButIntegralFloatIsAccepted() throws Exception {
+    User anyUser = createInitAndLoginAnyUser();
+    String apiKey = createNewApiKeyForUser(anyUser);
+    String gridJsonFormat =
+        "{ \"name\": \"float grid\", \"cType\": \"GRID\", \"gridLayout\": { \"rowsNumber\":"
+            + " %s, \"columnsNumber\": %s } }";
+
+    this.mockMvc
+        .perform(
+            createBuilderForPostWithJSONBody(
+                apiKey, "/containers", anyUser, String.format(gridJsonFormat, "2.9", "3.7")))
+        .andExpect(status().isBadRequest());
+
+    MvcResult result =
+        this.mockMvc
+            .perform(
+                createBuilderForPostWithJSONBody(
+                    apiKey, "/containers", anyUser, String.format(gridJsonFormat, "2.0", "3.0")))
+            .andExpect(status().isCreated())
+            .andReturn();
+    ApiContainer gridContainer = getFromJsonResponseBody(result, ApiContainer.class);
+    assertEquals(2, gridContainer.getGridLayout().getRowsNumber());
+    assertEquals(3, gridContainer.getGridLayout().getColumnsNumber());
+  }
+
+  @Test
   public void containerCreationErrors() throws Exception {
 
     User anyUser = createInitAndLoginAnyUser();
@@ -725,7 +751,7 @@ public class ContainersApiControllerMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     ApiContainer retrievedSubContainer = getFromJsonResponseBody(result, ApiContainer.class);
     assertNotNull(retrievedSubContainer);
-    assertTrue(retrievedSubContainer.isDeleted());
+    assertTrue(retrievedSubContainer.getDeleted());
     assertNotNull(retrievedSubContainer.getDeletedDate());
 
     // when subcontainer is deleted, it should be removed from parent container
@@ -793,7 +819,7 @@ public class ContainersApiControllerMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     apiContainer = getFromJsonResponseBody(retrieveResult, ApiContainer.class);
     assertNotNull(apiContainer);
-    assertTrue(apiContainer.isDeleted());
+    assertTrue(apiContainer.getDeleted());
     assertNotNull(retrievedSubContainer.getDeletedDate());
     assertEquals(0, apiContainer.getContentSummary().getTotalCount());
 
@@ -821,7 +847,7 @@ public class ContainersApiControllerMVCIT extends API_MVC_InventoryTestBase {
             .andReturn();
     apiContainer = getFromJsonResponseBody(result, ApiContainer.class);
     assertNotNull(apiContainer);
-    assertFalse(apiContainer.isDeleted());
+    assertFalse(apiContainer.getDeleted());
     assertEquals(workbench.getId(), apiContainer.getParentContainer().getId());
   }
 

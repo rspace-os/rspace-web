@@ -144,7 +144,7 @@ public class SampleTemplatesApiControllerTest extends SpringTransactionalTest {
         templatesApi.createNewSampleTemplate(templatePost, postBindingResult, testUser);
     assertFalse(postBindingResult.hasErrors());
     assertNotNull(createdTemplate);
-    assertTrue(createdTemplate.isTemplate());
+    assertTrue(createdTemplate.getTemplate());
     assertEquals("test template", createdTemplate.getName());
     Long createdTemplateId = createdTemplate.getId();
     assertNotNull(createdTemplateId);
@@ -212,7 +212,7 @@ public class SampleTemplatesApiControllerTest extends SpringTransactionalTest {
     ApiSampleTemplate createdTemplate =
         templatesApi.createNewSampleTemplate(sampleTemplatePost, bindingResult, testUser);
     assertNotNull(createdTemplate);
-    assertTrue(createdTemplate.isTemplate());
+    assertTrue(createdTemplate.getTemplate());
     assertEquals("test template", createdTemplate.getName());
     assertEquals("portion", createdTemplate.getSubSampleAlias().getAlias());
     assertEquals(RSUnitDef.GRAM.getId(), createdTemplate.getDefaultUnitId());

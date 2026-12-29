@@ -157,7 +157,7 @@ public class InventoryImportManagerTest extends SpringTransactionalTest {
     ApiSampleTemplate createdTemplate =
         (ApiSampleTemplate) sampleProcessingResult.getTemplate().getRecord();
     assertNotNull(createdTemplate);
-    assertTrue(createdTemplate.isTemplate());
+    assertTrue(createdTemplate.getTemplate());
     assertEquals("3-field template", createdTemplate.getName());
     assertEquals(SampleSource.VENDOR_SUPPLIED, createdTemplate.getSampleSource());
     assertEquals(RSUnitDef.GRAM.getId(), createdTemplate.getDefaultUnitId());

@@ -75,7 +75,7 @@ public class ApiContainerInfo extends ApiInventoryRecordInfo {
   private Long version;
 
   @JsonProperty("historicalVersion")
-  private boolean historicalVersion;
+  private Boolean historicalVersion;
 
   @JsonProperty("locationsCount")
   private Integer locationsCount;
@@ -148,6 +148,7 @@ public class ApiContainerInfo extends ApiInventoryRecordInfo {
 
   public ApiContainerInfo(Container container) {
     super(container);
+    setHistoricalVersion(false);
 
     if (container.isGridLayoutContainer()) {
       setGridLayout(

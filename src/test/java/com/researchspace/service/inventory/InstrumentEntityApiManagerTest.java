@@ -119,8 +119,8 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
     assertNotNull(created.getId());
     assertNotNull(created.getGlobalId());
     assertEquals("myInstrument", created.getName());
-    assertFalse(created.isTemplate());
-    assertFalse(created.isDeleted());
+    assertFalse(created.getTemplate());
+    assertFalse(created.getDeleted());
     verify(mockPublisher).publishEvent(Mockito.any(InventoryCreationEvent.class));
 
     // retrieval fires an access event
@@ -268,7 +268,7 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
   @Test
   public void createInstrumentFromTemplateCopiesFieldsAndLinksTemplate() {
     ApiInstrumentTemplate template = createBasicInstrumentTemplateForUser(testUser);
-    assertTrue(template.isTemplate());
+    assertTrue(template.getTemplate());
     assertThat(template.getFields()).hasSize(1);
 
     ApiInstrument request = new ApiInstrument();
@@ -280,7 +280,7 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
     assertNotNull(created);
     assertEquals(template.getId(), created.getTemplateId());
     assertEquals(template.getVersion(), created.getTemplateVersion());
-    assertFalse(created.isTemplate());
+    assertFalse(created.getTemplate());
     // fields copied from the template (1 in basic template)
     assertThat(created.getFields()).hasSize(1);
     assertEquals(template.getFields().get(0).getName(), created.getFields().get(0).getName());
@@ -462,7 +462,7 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
 
     assertNotNull(created);
     assertNotNull(created.getId());
-    assertTrue(created.isTemplate());
+    assertTrue(created.getTemplate());
     assertEquals("created template", created.getName());
     assertEquals(1L, (long) created.getVersion());
     assertThat(created.getFields()).hasSize(1);
@@ -489,7 +489,7 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
 
     assertNotNull(result);
     assertTrue(result.getTotalHits() >= 1);
-    assertThat(result.getTemplates()).allMatch(t -> t.isTemplate());
+    assertThat(result.getTemplates()).allMatch(t -> t.getTemplate());
     assertThat(result.getTemplates()).anyMatch(t -> t.getId().equals(template.getId()));
   }
 
@@ -547,16 +547,16 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
   @Test
   public void markInstrumentTemplateAsDeleted_andRestore() {
     ApiInstrumentTemplate template = createBasicInstrumentTemplateForUser(testUser);
-    assertFalse(template.isDeleted());
+    assertFalse(template.getDeleted());
 
     ApiInstrumentTemplate deleted =
         instrumentApiMgr.markInstrumentTemplateAsDeleted(template.getId(), testUser);
-    assertTrue(deleted.isDeleted());
+    assertTrue(deleted.getDeleted());
     verify(mockPublisher).publishEvent(Mockito.any(InventoryDeleteEvent.class));
 
     ApiInstrumentTemplate restored =
         instrumentApiMgr.restoreDeletedInstrumentTemplate(template.getId(), testUser);
-    assertFalse(restored.isDeleted());
+    assertFalse(restored.getDeleted());
     verify(mockPublisher).publishEvent(Mockito.any(InventoryRestoreEvent.class));
   }
 
@@ -569,7 +569,7 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
 
     assertNotNull(copy.getId());
     assertFalse(copy.getId().equals(template.getId()));
-    assertTrue(copy.isTemplate());
+    assertTrue(copy.getTemplate());
     verify(mockPublisher, Mockito.times(2)).publishEvent(Mockito.any(InventoryCreationEvent.class));
   }
 
@@ -948,11 +948,11 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
   @Test
   public void markInstrumentAsDeleted_marksAsDeleted() {
     ApiInstrument created = createBasicInstrumentForUser(testUser, "delete-test");
-    assertFalse(created.isDeleted());
+    assertFalse(created.getDeleted());
 
     ApiInstrument deleted = instrumentApiMgr.markInstrumentAsDeleted(created.getId(), testUser);
 
-    assertTrue(deleted.isDeleted());
+    assertTrue(deleted.getDeleted());
     verify(mockPublisher).publishEvent(Mockito.any(InventoryDeleteEvent.class));
   }
 
@@ -963,7 +963,7 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
 
     ApiInstrument restored = instrumentApiMgr.restoreDeletedInstrument(created.getId(), testUser);
 
-    assertFalse(restored.isDeleted());
+    assertFalse(restored.getDeleted());
     verify(mockPublisher).publishEvent(Mockito.any(InventoryDeleteEvent.class));
     verify(mockPublisher).publishEvent(Mockito.any(InventoryRestoreEvent.class));
   }
@@ -987,7 +987,7 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
 
     ApiInstrument deleted = instrumentApiMgr.markInstrumentAsDeleted(created.getId(), testUser);
 
-    assertTrue(deleted.isDeleted());
+    assertTrue(deleted.getDeleted());
     assertTrue(deleted.getIdentifiers().isEmpty(), "trashing should have unlinked the identifier");
     assertTrue(
         doiDao
@@ -1011,7 +1011,7 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
 
     ApiInstrument restored = instrumentApiMgr.restoreDeletedInstrument(created.getId(), testUser);
 
-    assertFalse(restored.isDeleted());
+    assertFalse(restored.getDeleted());
     assertTrue(restored.getIdentifiers().isEmpty());
   }
 
@@ -1038,7 +1038,7 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
 
     ApiInstrument deleted = instrumentApiMgr.markInstrumentAsDeleted(created.getId(), testUser);
 
-    assertTrue(deleted.isDeleted());
+    assertTrue(deleted.getDeleted());
     assertTrue(deleted.getIdentifiers().isEmpty(), "trashing should have unlinked the identifier");
     DigitalObjectIdentifier unlinked = doiDao.get(identifierId);
     assertTrue(unlinked.isDeleted());

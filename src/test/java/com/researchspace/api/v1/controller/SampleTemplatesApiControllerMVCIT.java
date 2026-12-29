@@ -127,7 +127,7 @@ public class SampleTemplatesApiControllerMVCIT extends API_MVC_InventoryTestBase
     // create
     ApiSampleTemplatePost templateNoFieldsPost = createValidSampleTemplatePostNoFields();
     ApiSample savedTemplate = postValidSampleTemplate(templateNoFieldsPost);
-    assertTrue(savedTemplate.isTemplate());
+    assertTrue(savedTemplate.getTemplate());
     assertNotNull(savedTemplate.getId());
     assertEquals(GlobalIdPrefix.IT.name(), savedTemplate.getGlobalId().substring(0, 2));
     // check if listed after creation
@@ -443,7 +443,7 @@ public class SampleTemplatesApiControllerMVCIT extends API_MVC_InventoryTestBase
         TransformerUtils.toList(text, string, date, time, number, choice, radio, attach, ref, URI));
     log.info(JacksonUtil.toJson(templatePost));
     ApiSampleTemplate savedTemplate = postValidSampleTemplate(templatePost);
-    assertTrue(savedTemplate.isTemplate());
+    assertTrue(savedTemplate.getTemplate());
     assertEquals(GlobalIdPrefix.IT.name(), savedTemplate.getGlobalId().substring(0, 2));
     assertEquals(initialCount + 1, listAllSampleTemplates().getTotalHits().intValue());
     assertThat(savedTemplate.getFields()).hasSize(10);
@@ -529,7 +529,7 @@ public class SampleTemplatesApiControllerMVCIT extends API_MVC_InventoryTestBase
     // retrieve the template
     ApiSampleTemplate retrievedTemplate = retrieveSampleTemplate(createdTemplate.getId());
     assertEquals("IT" + createdTemplate.getId(), retrievedTemplate.getGlobalId());
-    assertFalse(retrievedTemplate.isHistoricalVersion());
+    assertFalse(retrievedTemplate.getHistoricalVersion());
     assertThat(retrievedTemplate.getFields()).hasSize(2);
     ApiInventoryEntityField retrievedTemplateRadioField = retrievedTemplate.getFields().get(0);
     assertEquals("my radio", retrievedTemplateRadioField.getName());
@@ -624,7 +624,7 @@ public class SampleTemplatesApiControllerMVCIT extends API_MVC_InventoryTestBase
     ApiSampleTemplate retrievedVersion1 =
         retrieveSampleTemplateVersion(retrievedTemplate.getId(), 1L);
     assertEquals("IT" + createdTemplate.getId() + "v1", retrievedVersion1.getGlobalId());
-    assertTrue(retrievedVersion1.isHistoricalVersion());
+    assertTrue(retrievedVersion1.getHistoricalVersion());
     assertThat(retrievedVersion1.getFields()).hasSize(2);
     retrievedTemplateRadioField = retrievedVersion1.getFields().get(0);
     assertEquals("my radio", retrievedTemplateRadioField.getName());
@@ -635,7 +635,7 @@ public class SampleTemplatesApiControllerMVCIT extends API_MVC_InventoryTestBase
     ApiSampleTemplate retrievedVersion2 =
         retrieveSampleTemplateVersion(retrievedTemplate.getId(), 2L);
     assertEquals("IT" + createdTemplate.getId(), retrievedVersion2.getGlobalId());
-    assertFalse(retrievedVersion2.isHistoricalVersion());
+    assertFalse(retrievedVersion2.getHistoricalVersion());
     assertThat(retrievedVersion2.getFields()).hasSize(2);
     retrievedTemplateRadioField = retrievedVersion2.getFields().get(0);
     assertEquals("updated radio", retrievedTemplateRadioField.getName());
@@ -797,7 +797,7 @@ public class SampleTemplatesApiControllerMVCIT extends API_MVC_InventoryTestBase
     // create template for anyUser
     ApiSampleTemplatePost templateNoFieldsPost = createValidSampleTemplatePostNoFields();
     ApiSampleTemplate savedTemplate = postValidSampleTemplate(templateNoFieldsPost);
-    assertTrue(savedTemplate.isTemplate());
+    assertTrue(savedTemplate.getTemplate());
     assertNotNull(savedTemplate.getId());
 
     // create another user
@@ -830,7 +830,7 @@ public class SampleTemplatesApiControllerMVCIT extends API_MVC_InventoryTestBase
     templateNoFieldsPost.setExpiryDate(LocalDate.of(2022, 02, 25));
 
     ApiSampleTemplate savedTemplate = postValidSampleTemplate(templateNoFieldsPost);
-    assertTrue(savedTemplate.isTemplate());
+    assertTrue(savedTemplate.getTemplate());
     assertNotNull(savedTemplate.getId());
     assertNotNull(savedTemplate.getExpiryDate());
 

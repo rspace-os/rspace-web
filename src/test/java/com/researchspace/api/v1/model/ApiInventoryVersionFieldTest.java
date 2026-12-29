@@ -24,7 +24,7 @@ public class ApiInventoryVersionFieldTest {
     ApiSubSampleInfo info = new ApiSubSampleInfo(subSample);
 
     assertEquals(2L, info.getVersion());
-    assertFalse(info.isHistoricalVersion());
+    assertFalse(info.getHistoricalVersion());
   }
 
   @Test
@@ -35,6 +35,6 @@ public class ApiInventoryVersionFieldTest {
     ApiContainerInfo info = new ApiContainerInfo(container);
 
     assertEquals(2L, info.getVersion());
-    assertFalse(info.isHistoricalVersion());
+    assertFalse(info.getHistoricalVersion());
   }
 }

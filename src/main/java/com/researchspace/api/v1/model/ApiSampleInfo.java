@@ -71,7 +71,7 @@ public class ApiSampleInfo extends ApiInventoryRecordInfo {
   private Long templateVersion;
 
   @JsonProperty("template")
-  private boolean template;
+  private Boolean template;
 
   /* to use when generating image/thumbnail links on controller level, but not sent to front-end */
   @JsonIgnore private boolean templateImageAvailable;
@@ -114,7 +114,7 @@ public class ApiSampleInfo extends ApiInventoryRecordInfo {
   private Long version;
 
   @JsonProperty("historicalVersion")
-  private boolean historicalVersion;
+  private Boolean historicalVersion;
 
   @JsonProperty(value = "forceDelete", access = Access.WRITE_ONLY)
   private boolean forceDelete;
@@ -139,6 +139,7 @@ public class ApiSampleInfo extends ApiInventoryRecordInfo {
         new ApiSubSampleAlias(sample.getSubSampleAlias(), sample.getSubSampleAliasPlural()));
     setSubSamplesCount(sample.getActiveSubSamplesCount());
     setTemplate(sample.isTemplate());
+    setHistoricalVersion(false);
     if (sample.isSample()) {
       // the cast still needs the real instance: lazy references (e.g. Envers revision reads)
       // are proxies typed to the abstract SampleEntity root
@@ -229,7 +230,7 @@ public class ApiSampleInfo extends ApiInventoryRecordInfo {
   }
 
   protected String getSelfLinkEndpoint() {
-    if (isTemplate()) {
+    if (Boolean.TRUE.equals(template)) {
       return BaseApiInventoryController.SAMPLE_TEMPLATES_ENDPOINT;
     }
     return BaseApiInventoryController.SAMPLES_ENDPOINT;
@@ -259,13 +260,14 @@ public class ApiSampleInfo extends ApiInventoryRecordInfo {
     super.populatePublicViewCopy(apiInvRecCopy);
     // kept in the public view, so a user who cannot read the sample still sees it is requestable
     ((ApiSampleInfo) apiInvRecCopy).setRequestable(getRequestable());
+    // not hidden: the record type already tells whether it is a template
+    ((ApiSampleInfo) apiInvRecCopy).setTemplate(getTemplate());
   }
 
   @Override
   protected void populateLimitedViewCopy(ApiInventoryRecordInfo apiInvRecCopy) {
     super.populateLimitedViewCopy(apiInvRecCopy);
     ApiSampleInfo limitedViewCopy = (ApiSampleInfo) apiInvRecCopy;
-    limitedViewCopy.setTemplate(isTemplate());
     limitedViewCopy.setTemplateId(getTemplateId());
     limitedViewCopy.setTemplateVersion(getTemplateVersion());
     limitedViewCopy.setTemplateImageAvailable(isTemplateImageAvailable());
