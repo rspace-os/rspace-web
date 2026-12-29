@@ -63,4 +63,9 @@ public class GlobalLookupControllerRedirectTest {
   public void benchRedirectUnchanged() {
     assertEquals("redirect:/inventory/search?parentGlobalId=BE5", controller.globalIdLookUp("BE5"));
   }
+
+  @Test
+  public void snippetRedirectsToGalleryItemByGlobalId() {
+    assertEquals("redirect:/gallery/item/ST634", controller.globalIdLookUp("ST634"));
+  }
 }
