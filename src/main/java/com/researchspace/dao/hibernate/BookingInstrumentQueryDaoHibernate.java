@@ -7,6 +7,7 @@ import com.researchspace.dao.query.LikeEscaper;
 import com.researchspace.model.User;
 import com.researchspace.model.booking.BookableTargetType;
 import com.researchspace.model.booking.BookingConfigurationState;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.collection.PageOffsets;
 import com.researchspace.model.collection.ResourcePage;
 import com.researchspace.model.inventory.Container.ContainerType;
@@ -38,10 +39,7 @@ public class BookingInstrumentQueryDaoHibernate extends InventoryDaoHibernate<In
   @Override
   public ResourcePage<BookingCatalogueLocation> getBookingCatalogueLocations(
       String query, Set<Long> containerIds, int page, int limit, User caller) {
-    if (caller == null
-        || !caller.isEnabled()
-        || caller.isAccountLocked()
-        || (containerIds != null && containerIds.isEmpty())) {
+    if (!BookingSubjects.isActive(caller) || (containerIds != null && containerIds.isEmpty())) {
       return new ResourcePage<>(List.of(), 0);
     }
     InventoryReadQueryContext context = readQueryContext(caller);
@@ -89,7 +87,7 @@ public class BookingInstrumentQueryDaoHibernate extends InventoryDaoHibernate<In
     pageQuery.setParameter("configurationState", BookingConfigurationState.ACTIVE);
     context.bind(pageQuery, null);
     if (query != null && !query.isBlank()) {
-      String locationQuery = "%" + LikeEscaper.escape(query.trim().toLowerCase(Locale.ROOT)) + "%";
+      String locationQuery = LikeEscaper.containsPattern(query.trim().toLowerCase(Locale.ROOT));
       countQuery.setParameter("locationQuery", locationQuery);
       pageQuery.setParameter("locationQuery", locationQuery);
     }
@@ -141,7 +139,7 @@ public class BookingInstrumentQueryDaoHibernate extends InventoryDaoHibernate<In
 
   @Override
   public Map<Long, BookingItemAccess> getBookingItemAccess(Set<Long> instrumentIds, User user) {
-    if (instrumentIds.isEmpty() || user == null || !user.isEnabled() || user.isAccountLocked()) {
+    if (instrumentIds.isEmpty() || !BookingSubjects.isActive(user)) {
       return Map.of();
     }
     InventoryReadQueryContext context = readQueryContext(user);
@@ -218,7 +216,7 @@ public class BookingInstrumentQueryDaoHibernate extends InventoryDaoHibernate<In
       targetQuery.setParameter("instrumentId", instrumentId);
     } else if (!browse) {
       targetQuery.setParameter(
-          "query", "%" + LikeEscaper.escape(query.toLowerCase(Locale.ROOT)) + "%");
+          "query", LikeEscaper.containsPattern(query.toLowerCase(Locale.ROOT)));
     }
     if (!subject.hasSysadminRole()) {
       targetQuery.setParameter("subjectId", subject.getId());
@@ -249,7 +247,7 @@ public class BookingInstrumentQueryDaoHibernate extends InventoryDaoHibernate<In
         getSession()
             .createQuery(hql, Long.class)
             .setParameter(
-                "search", "%" + LikeEscaper.escape(search.trim().toLowerCase(Locale.ROOT)) + "%");
+                "search", LikeEscaper.containsPattern(search.trim().toLowerCase(Locale.ROOT)));
     context.bind(query, null);
     return Set.copyOf(query.getResultList());
   }
@@ -267,7 +265,7 @@ public class BookingInstrumentQueryDaoHibernate extends InventoryDaoHibernate<In
     if (locationQuery != null && !locationQuery.isBlank()) {
       query.setParameter(
           "locationQuery",
-          "%" + LikeEscaper.escape(locationQuery.trim().toLowerCase(Locale.ROOT)) + "%");
+          LikeEscaper.containsPattern(locationQuery.trim().toLowerCase(Locale.ROOT)));
     }
   }
 
@@ -303,10 +301,7 @@ public class BookingInstrumentQueryDaoHibernate extends InventoryDaoHibernate<In
 
   @Override
   public Set<Long> findConfiguredInstrumentIdsInReadableParents(Set<Long> parentIds, User caller) {
-    if (caller == null
-        || !caller.isEnabled()
-        || caller.isAccountLocked()
-        || (parentIds != null && parentIds.isEmpty())) {
+    if (!BookingSubjects.isActive(caller) || (parentIds != null && parentIds.isEmpty())) {
       return Set.of();
     }
     InventoryReadQueryContext context = readQueryContext(caller);

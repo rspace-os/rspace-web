@@ -101,7 +101,9 @@ export function BookingNotificationPreferencesSection() {
 
 function BookingNotificationPreferencesForUser() {
   const { t } = useTranslation("booking");
-  const preferences = useSuspenseQuery(bookingNotificationPreferencesQuery()).data;
+  const preferences = useSuspenseQuery({
+    ...bookingNotificationPreferencesQuery(),
+  }).data;
   const form = useForm({
     schema: NotificationPreferencesFormSchema,
     initialInput: formInput(preferences),
@@ -207,8 +209,8 @@ function BookingNotificationPreferencesForUser() {
         <div data-setting="auto-subscribe">
           <BookingNotificationChoiceFields
             form={form}
-            labelKey="notificationSubscriptions.preferences.autoSubscribe.label"
-            descriptionKey="notificationSubscriptions.preferences.autoSubscribe.description"
+            label={t("notificationSubscriptions.preferences.autoSubscribe.label")}
+            description={t("notificationSubscriptions.preferences.autoSubscribe.description")}
             disabled={pending}
           />
         </div>
@@ -253,11 +255,11 @@ function BookingNotificationPreferencesForUser() {
             {t("notificationSubscriptions.preferences.unsubscribeError")}
           </p>
         ) : null}
-        {unsubscribeCount !== undefined ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {t("notificationSubscriptions.preferences.unsubscribed", { count: unsubscribeCount })}
-          </p>
-        ) : null}
+        <p role="status" className={unsubscribeCount !== undefined ? "text-sm text-muted-foreground" : "sr-only"}>
+          {unsubscribeCount !== undefined
+            ? t("notificationSubscriptions.preferences.unsubscribed", { count: unsubscribeCount })
+            : null}
+        </p>
         <Button
           type="button"
           variant="outline"

@@ -5,13 +5,14 @@ import { server } from "@/__tests__/mswServer";
 import { ApiV2ProblemError } from "@/modules/common/api/v2/ApiV2ProblemError";
 import { getBookingCalendarSubscription } from "@/modules/common/api/v2/generated/booking-configurations/booking-configurations";
 import type { ApiV2Problem } from "@/modules/common/api/v2/generated/models/apiV2Problem";
+import { getUserBookingCalendarSubscription } from "@/modules/common/api/v2/generated/users/users";
 import {
   bookableItemCalendarSubscriptionQuery,
   calendarApplicationUrls,
   createUserCalendarSubscription,
-  fetchUserCalendarSubscriptionStatus,
   revokeUserCalendarSubscription,
   rotateUserCalendarSubscription,
+  userCalendarSubscriptionQuery,
 } from "../bookableItemCalendarSubscription";
 
 const path = "/api/v2/booking-configurations/7/calendar-subscription";
@@ -146,7 +147,9 @@ describe("user booking calendar subscription client", () => {
       }),
     );
 
-    await expect(fetchUserCalendarSubscriptionStatus()).resolves.toMatchObject({
+    await expect(
+      (async () => userCalendarSubscriptionQuery().select?.(await getUserBookingCalendarSubscription()))(),
+    ).resolves.toMatchObject({
       active: false,
       etag: '"inactive"',
     });

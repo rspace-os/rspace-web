@@ -17,6 +17,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { expectAccessible } from "@/__tests__/accessibility";
 import { oauthTokenHandler } from "@/__tests__/mocks/oauthTokenMocks";
 import { server } from "@/__tests__/mswServer";
+import { useBookingNotices } from "@/modules/booking/feedback/BookingNotices";
 
 import { collectionPage } from "../mocks/bookableItemsMocks";
 import { configuration, renderPage, setupPage } from "./bookableItemPageTestUtils";
@@ -78,6 +79,32 @@ describe("BookableItemPage", () => {
     expect(boundaries[0]).toBeTruthy();
     expect(new Set(boundaries).size).toBe(1);
     await expectAccessible(container);
+  });
+
+  it("shows the notice for a booking created from the item page", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("/api/v2/booking-configurations", () => HttpResponse.json(collectionPage([configuration], 2))),
+      http.get("/api/v2/bookings", () => HttpResponse.json(collectionPage([], 10))),
+    );
+    // The creation dialog opened from the item page addresses its notice to the item page.
+    function CreationDialogNotice() {
+      const notices = useBookingNotices();
+      return (
+        <button
+          type="button"
+          onClick={() => notices.notify("item-detail", { id: "booking-41", tone: "success", message: "Booking added" })}
+        >
+          {"Create booking"}
+        </button>
+      );
+    }
+    renderPage(undefined, undefined, <CreationDialogNotice />);
+
+    await screen.findByRole("heading", { level: 1, name: "Confocal microscope" });
+    await user.click(screen.getByRole("button", { name: "Create booking" }));
+
+    expect(await screen.findByRole("listitem", { name: "Booking added" })).toBeVisible();
   });
 
   it("shows the bookings tab for an unknown tab", async () => {

@@ -22,11 +22,9 @@ function Fields() {
   return <SchedulingSettingsFields form={form} layout="inline" />;
 }
 
-/** Each inline row's label and control boxes, read from the rendered fieldset. The paired gap fields share a row. */
+/** Each inline row's label and control boxes, read from the rendered fieldset. */
 function rowBoxes() {
-  const rows = [
-    ...page.getByRole("group", { name: "Scheduling rules" }).element().querySelectorAll(":scope > div"),
-  ].filter((row) => !row.querySelector(":scope > [data-setting]"));
+  const rows = [...page.getByRole("group", { name: "Scheduling rules" }).element().querySelectorAll(":scope > div")];
   return rows.map((row) => {
     const [label, control] = [...row.children].map((child) => child.getBoundingClientRect());
     return { label, control };

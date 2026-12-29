@@ -1,9 +1,12 @@
 package com.researchspace.booking.service;
 
+import static com.researchspace.testutils.ConcurrencyTestSupport.await;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.dao.InstrumentDao;
+import com.researchspace.testutils.ConcurrencyTestSupport;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
+import java.time.Duration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -64,17 +67,7 @@ class InstrumentLockConcurrencyIT extends RealTransactionSpringTestBase {
     } finally {
       firstLocked.countDown();
       secondLocked.countDown();
-      workers.shutdownNow();
-      assertTrue(workers.awaitTermination(30, TimeUnit.SECONDS));
-    }
-  }
-
-  private static void await(CountDownLatch latch) {
-    try {
-      assertTrue(latch.await(20, TimeUnit.SECONDS));
-    } catch (InterruptedException failure) {
-      Thread.currentThread().interrupt();
-      throw new AssertionError(failure);
+      ConcurrencyTestSupport.shutdown(workers, Duration.ofSeconds(30));
     }
   }
 }

@@ -14,9 +14,12 @@ import type {
   TableListProps,
   TableListStatus,
 } from "../types";
+import { normalizeRelationshipFilterValues } from "../utils/relationshipFilterValues";
 import { parseRawTableView } from "../utils/viewStorage";
 import { type TableListFeatureSelection, useTableViewState } from "./useTableViewState";
 import { type TableViewStore, useLocalTableView, useUrlTableView } from "./useTableViewStore";
+
+const noRows: readonly never[] = Object.freeze([]);
 
 export type UseTableListOptions<TDocument extends Record<string, unknown>> = {
   config: ResolvedCollectionConfig<TDocument>;
@@ -73,8 +76,8 @@ function currentPage<TDocument>(
   data: CollectionPage<TDocument> | undefined,
 ): Pick<CollectionPage<TDocument>, "rows" | "rowCount"> {
   if (dataSource.type === "client") return { rows: dataSource.rows, rowCount: dataSource.rows.length };
-  if (!canFetch) return { rows: [], rowCount: 0 };
-  return { rows: data?.rows ?? [], rowCount: data?.rowCount };
+  if (!canFetch) return { rows: noRows, rowCount: 0 };
+  return { rows: data?.rows ?? noRows, rowCount: data?.rowCount };
 }
 
 function tableListStatus(
@@ -201,6 +204,7 @@ function useClientTableList<TDocument extends Record<string, unknown>>(
     base,
     store,
     features,
+    normalizeFilterExpression: (expression) => expression && normalizeRelationshipFilterValues(expression, config),
     parsed,
   });
   const query = useTableListQuery(config, view.state, options.dataSource);

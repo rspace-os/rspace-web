@@ -27,9 +27,7 @@ import com.researchspace.model.booking.TimeSlotBooking;
 import com.researchspace.model.collection.AccessContext;
 import com.researchspace.model.collection.AccessResult;
 import com.researchspace.model.collection.CollectionDescription;
-import com.researchspace.model.collection.FieldSelection;
 import com.researchspace.model.collection.FilterExpression;
-import com.researchspace.model.collection.IncludeTree;
 import com.researchspace.model.collection.Operator;
 import com.researchspace.model.collection.RelationshipReadAccess;
 import com.researchspace.model.collection.ResourcePage;
@@ -50,7 +48,6 @@ import java.util.Date;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import org.apache.shiro.authz.AuthorizationException;
@@ -187,7 +184,7 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
   @Override
   public List<BookingConfiguration> createConfigurations(
       List<Create> creates, User subject, User actor) {
-    requireAuthenticated(subject);
+    BookingAccessGuards.requireActive(subject, actor);
     if (creates.size() > ApiV2BookingConfigurationResource.MUTATION_LIMITS.maxBulkCreateRows()) {
       throw new CollectionMutationException(CollectionMutationException.Reason.BULK_LIMIT);
     }
@@ -210,6 +207,10 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
               Instrument instrument =
                   BookingCurrentReads.read(() -> instrumentDao.lockById(target.id()))
                       .orElseThrow(InvalidBookableTargetException::new);
+              // An unreadable target fails like a missing one, before any field or row check.
+              if (!canRead(transientConfiguration(target), subject)) {
+                throw new InvalidBookableTargetException();
+              }
               validateLockedTarget(target, instrument);
             });
     Date now = new Date();
@@ -272,7 +273,7 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
 
   private Optional<BookingConfiguration> updateConfiguration(
       Long id, Patch patch, Long expectedVersion, User subject, User actor) {
-    requireAuthenticated(subject);
+    BookingAccessGuards.requireActive(subject, actor);
     Optional<BookingConfiguration> updated =
         BookingCurrentReads.read(() -> bookingConfigurationDao.lockById(id))
             .filter(configuration -> canRead(configuration, subject))
@@ -305,10 +306,11 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
   @Override
   public List<BookingConfiguration> updateConfigurations(
       ResourceRequest request, Patch patch, User subject, User actor) {
+    BookingAccessGuards.requireActive(subject, actor);
     if (patch.state() != null) {
       throw new BookingConfigurationLifecycleException();
     }
-    List<BookingConfiguration> matches = bulkMatches(request, subject);
+    List<BookingConfiguration> matches = bulkMatches(request, subject, actor);
     if (matches.stream()
         .anyMatch(configuration -> configuration.getState() != BookingConfigurationState.ACTIVE)) {
       throw new BookingConfigurationLifecycleException();
@@ -330,7 +332,7 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
   @Override
   public Optional<BookingConfiguration> archiveConfiguration(
       Long id, long expectedVersion, User subject, User actor) {
-    requireAuthenticated(subject);
+    BookingAccessGuards.requireActive(subject, actor);
     Optional<BookingConfiguration> configuration =
         BookingCurrentReads.read(() -> bookingConfigurationDao.lockById(id))
             .filter(value -> canRead(value, subject));
@@ -355,7 +357,7 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
   @Override
   public Optional<Long> permanentlyDeleteConfiguration(
       Long id, long expectedVersion, User subject, User actor) {
-    requireAuthenticated(subject);
+    BookingAccessGuards.requireActive(subject, actor);
     requireDirectSysadmin(subject, actor);
     Optional<BookingConfiguration> found =
         BookingCurrentReads.read(() -> bookingConfigurationDao.lockById(id));
@@ -393,7 +395,7 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
   @Override
   public List<BookingConfiguration> archiveConfigurations(
       ResourceRequest request, User subject, User actor) {
-    List<BookingConfiguration> matches = bulkMatches(request, subject);
+    List<BookingConfiguration> matches = bulkMatches(request, subject, actor);
     Date now = new Date();
     List<BookingConfiguration> active =
         matches.stream()
@@ -405,26 +407,10 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
     return matches;
   }
 
-  private static void requireAuthenticated(User actor) {
-    if (actor == null || !actor.isEnabled()) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
-    }
-  }
-
-  private static void requireSysadmin(User actor) {
-    if (actor == null || !actor.hasSysadminRole()) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
-    }
-  }
-
   private static void requireDirectSysadmin(User subject, User actor) {
-    if (subject == null
-        || actor == null
-        || !subject.hasSysadminRole()
-        || !actor.hasSysadminRole()
-        || !Objects.equals(subject.getId(), actor.getId())) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
-    }
+    BookingAccessGuards.requireSysadmin(subject);
+    BookingAccessGuards.requireSysadmin(actor);
+    BookingAccessGuards.requireDirectCaller(subject, actor);
   }
 
   private void validate(BookingConfiguration configuration) {
@@ -434,8 +420,10 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
     }
   }
 
-  private List<BookingConfiguration> bulkMatches(ResourceRequest request, User actor) {
-    requireSysadmin(actor);
+  private List<BookingConfiguration> bulkMatches(
+      ResourceRequest request, User subject, User actor) {
+    BookingAccessGuards.requireActive(subject, actor);
+    BookingAccessGuards.requireSysadmin(subject);
     if (request.filter() == null) {
       throw new CollectionMutationException(CollectionMutationException.Reason.FILTER_REQUIRED);
     }
@@ -564,6 +552,12 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
     }
   }
 
+  private static BookingConfiguration transientConfiguration(BookableTargetReference target) {
+    BookingConfiguration configuration = new BookingConfiguration();
+    configuration.replaceTarget(target);
+    return configuration;
+  }
+
   private boolean canRead(BookingConfiguration configuration, User subject) {
     return itemPermissions
         .resolve(configuration, subject)
@@ -576,10 +570,10 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
    */
   private void requireCapability(
       BookingConfiguration configuration, User subject, String capability) {
-    ResolvedResourceAccess access = itemPermissions.resolveForMutation(configuration, subject);
-    if (!access.hasCapability(capability)) {
-      throw new AuthorizationException("errors.api.v2.forbidden");
-    }
+    BookingItemPermissions.requireForMutation(
+        itemPermissions.resolveForMutation(configuration, subject),
+        capability,
+        () -> new AuthorizationException("errors.api.v2.forbidden"));
   }
 
   private void prepareAccessProjection(List<BookingConfiguration> configurations, User subject) {
@@ -617,12 +611,8 @@ public class BookingConfigurationManagerImpl implements BookingConfigurationMana
   }
 
   private static ResourceRequest idRequest(Long id) {
-    return new ResourceRequest(
-        new FilterExpression.Comparison("id", Operator.EQUAL, List.of(id), false),
-        List.of(),
-        new ResourceRequest.Page(1, 1),
-        FieldSelection.all(),
-        IncludeTree.empty());
+    return ResourceRequest.unpaged(
+        new FilterExpression.Comparison("id", Operator.EQUAL, List.of(id), false));
   }
 
   private void requireTargetAvailable(BookableTargetReference target) {

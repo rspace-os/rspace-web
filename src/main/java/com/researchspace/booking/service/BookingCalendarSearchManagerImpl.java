@@ -1,7 +1,5 @@
 package com.researchspace.booking.service;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
-
 import com.researchspace.booking.dao.BookingCalendarQuery;
 import com.researchspace.dao.query.RsqlCollectionQuery.Predicate;
 import com.researchspace.model.User;
@@ -30,21 +28,12 @@ public class BookingCalendarSearchManagerImpl implements BookingCalendarSearchMa
   @Override
   public ResourcePage<TimeSlotBooking> events(
       ResourceRequest request, Instant start, Instant end, String text, User caller) {
-    if (!flags.isFeatureFlagEnabled(BOOKING_ENABLED, caller)) throw new NotFoundException();
+    BookingAccessGuards.requireEnabled(flags, caller, NotFoundException::new);
     // Item filters reused as event filters may name a location, which only Inventory can resolve.
     BookingLocationFilterManager.Resolved scoped =
         locations.resolveLocations(request, caller, EVENT_TARGET);
-    ResourceRequest unfiltered =
-        new ResourceRequest(
-            null,
-            request.serverConstraint(),
-            request.sort(),
-            request.page(),
-            request.fieldSelections(),
-            request.includes(),
-            request.runtime());
     return bookings.getBookings(
-        unfiltered.restrict(BookingCalendarQuery.interval(start, end)),
+        request.withFilter(null).restrict(BookingCalendarQuery.interval(start, end)),
         caller,
         Predicate.and(query.eventFilter(scoped.request(), text, caller), scoped.restriction()));
   }

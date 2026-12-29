@@ -13,7 +13,6 @@ import com.researchspace.booking.service.InvalidBookingSchedulingSettingsExcepti
 import com.researchspace.booking.service.StaleBookingSettingsException;
 import com.researchspace.service.MessageSourceUtils;
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.Locale;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -28,16 +27,20 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class BookingApiV2ControllerAdvice extends ApiV2ControllerAdvice {
   private final MessageSourceUtils messages;
+  private final BookingViewerClock viewerClock;
 
-  public BookingApiV2ControllerAdvice(MessageSourceUtils messages, ApiV2ProblemFactory problems) {
+  public BookingApiV2ControllerAdvice(
+      MessageSourceUtils messages, ApiV2ProblemFactory problems, BookingViewerClock viewerClock) {
     super(messages, problems);
     this.messages = messages;
+    this.viewerClock = viewerClock;
   }
 
   @ExceptionHandler(InvalidBookingSchedulingSettingsException.class)
   public ResponseEntity<ApiV2Problem> handleInvalidBookingSettings(
       InvalidBookingSchedulingSettingsException ex) {
-    return problem(HttpStatus.BAD_REQUEST, ex.reason().errorCode());
+    return problems.problem(
+        HttpStatus.BAD_REQUEST, ex.reason().errorCode(), ex.reason().messageArguments());
   }
 
   @ExceptionHandler(InvalidBookingDisplaySettingsException.class)
@@ -49,16 +52,17 @@ public class BookingApiV2ControllerAdvice extends ApiV2ControllerAdvice {
   @ExceptionHandler(BookingPolicyException.class)
   public ResponseEntity<ApiV2Problem> handleBookingPolicy(BookingPolicyException ex) {
     String code = ex.reason().errorCode();
+    Object[] arguments =
+        BookingPolicyProblemArguments.of(
+            ex, messages, LocaleContextHolder.getLocale(), viewerClock.hourCycle());
     if (ex.maximumDurationMinutes().isEmpty()) {
-      return problem(HttpStatus.BAD_REQUEST, code);
+      return problems.problem(HttpStatus.BAD_REQUEST, code, arguments);
     }
-    long maximumMinutes = ex.maximumDurationMinutes().getAsLong();
-    Locale locale = LocaleContextHolder.getLocale();
     return problems.problem(
         HttpStatus.BAD_REQUEST,
         code,
-        BookingProblem.maximumDuration(maximumMinutes),
-        BookingDurationWords.format(maximumMinutes, messages, locale));
+        BookingProblem.maximumDuration(ex.maximumDurationMinutes().getAsLong()),
+        arguments);
   }
 
   @ExceptionHandler(BookingConfigurationLifecycleException.class)

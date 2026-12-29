@@ -17,7 +17,7 @@ it("does not load Lighthouse on a public route without a help menu", async () =>
     beforeLoad: () => ({ appBar: false as const }),
     component: () => <h1>{publicTitle}</h1>,
   });
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createRouter({
     routeTree: Route.addChildren([publicRoute]),
     context: { queryClient, tokenProvider: getApiV2TokenProvider() },

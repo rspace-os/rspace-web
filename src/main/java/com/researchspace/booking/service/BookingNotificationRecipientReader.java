@@ -5,6 +5,7 @@ import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import com.researchspace.booking.config.BookingTimeConfig;
 import com.researchspace.booking.dao.BookingNotificationSubscriptionDao;
 import com.researchspace.model.User;
+import com.researchspace.model.booking.BookingSubjects;
 import com.researchspace.model.comms.NotificationType;
 import com.researchspace.model.preference.Preference;
 import com.researchspace.service.FeatureFlagManager;
@@ -53,8 +54,8 @@ public class BookingNotificationRecipientReader {
    * own events unless their snapshot preference disables own-action notifications.
    *
    * <p>For cancellations or time changes by somebody other than the requester, the requester is
-   * added when they are active, Booking-enabled, and can still read the target. The requester is
-   * selected without their event preference because the event is about their booking.
+   * added when they are active, booking-enabled, and can still read the target. The requester is
+   * deliberately selected without their event preference because the event affects their booking.
    *
    * <p>Eligibility uses the booking transaction's snapshot. Notification rows are persisted on the
    * same connection and roll back with the booking.
@@ -93,7 +94,9 @@ public class BookingNotificationRecipientReader {
               && !recipient
                   .getValueForPreference(Preference.BOOKING_NOTIFY_OWN_ACTIONS)
                   .getValueAsBoolean())
-          || !(active(recipient) && enabled.contains(recipientId) && readable.contains(recipientId))
+          || !(BookingSubjects.isActive(recipient)
+              && enabled.contains(recipientId)
+              && readable.contains(recipientId))
           || !recipient.wantsNotificationFor(event)) {
         continue;
       }
@@ -103,7 +106,7 @@ public class BookingNotificationRecipientReader {
     }
 
     if (includeRequester
-        && active(requester)
+        && BookingSubjects.isActive(requester)
         && enabled.contains(requesterId)
         && readable.contains(requesterId)) {
       selected.add(snapshot(requester, event, true, displays.get(requesterId)));
@@ -128,9 +131,5 @@ public class BookingNotificationRecipientReader {
         BookingNotificationMessageFormatter.zoneFor(display, null, institutionClock.getZone());
     return new BookingNotificationRecipient(
         recipient, displayZone, display.timeFormat(), requester);
-  }
-
-  private static boolean active(User user) {
-    return user != null && user.isEnabled() && !user.isAccountLocked();
   }
 }

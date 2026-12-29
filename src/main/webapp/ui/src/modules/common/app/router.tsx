@@ -19,6 +19,7 @@ export const createAppRouter = (queryClient: QueryClient) => {
     routeTree,
     basepath: document.getElementById("app")?.dataset.contextPath || "/",
     defaultPreload: "intent",
+    defaultPreloadStaleTime: 0,
     defaultStaleReloadMode: "blocking",
   });
   return router;

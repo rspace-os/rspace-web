@@ -1,6 +1,5 @@
 package com.researchspace.booking.api.v2;
 
-import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static com.researchspace.testutils.BookingResourceTestFixtures.configureBooking;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -14,6 +13,7 @@ import com.researchspace.booking.service.BookingNotificationSubscriptionManager;
 import com.researchspace.core.util.JacksonUtil;
 import com.researchspace.service.FeatureFlagManager;
 import com.researchspace.testutils.ApiV2Fixture;
+import com.researchspace.testutils.BookingFlagScope;
 import com.researchspace.webapp.controller.MVCTestBase;
 import java.util.Map;
 import java.util.Set;
@@ -39,24 +39,19 @@ class BookingNotificationSubscriptionControllerIT extends MVCTestBase {
   }
 
   private ApiV2Fixture fixture;
-  private boolean originallyEnabled;
+  private BookingFlagScope bookingFlag;
   private static final String OPENAPI = "/api/v2/openapi.json";
 
   @BeforeEach
   void prepareNotifications() {
     fixture = ApiV2Fixture.in(wac);
     mockMvc = fixture.mockMvc();
-    originallyEnabled =
-        featureFlags
-            .getFeatureFlag(BOOKING_ENABLED, getSysAdminUser())
-            .orElseThrow()
-            .isBaselineValue();
-    setBookingEnabled(true);
+    bookingFlag = BookingFlagScope.enable(featureFlags, getSysAdminUser());
   }
 
   @AfterEach
   void cleanNotifications() {
-    setBookingEnabled(originallyEnabled);
+    bookingFlag.close();
     fixture.cleanUp();
   }
 
@@ -64,7 +59,7 @@ class BookingNotificationSubscriptionControllerIT extends MVCTestBase {
   void requiresAuthenticationAndBookingFeature() throws Exception {
     mockMvc.perform(get(DEFAULTS)).andExpect(status().isUnauthorized());
     mockMvc.perform(delete(SUBSCRIPTIONS)).andExpect(status().isUnauthorized());
-    setBookingEnabled(false);
+    bookingFlag.set(false);
     mockMvc
         .perform(get(DEFAULTS).header("apiKey", fixture.userKey()))
         .andExpect(status().isNotFound());
@@ -230,16 +225,6 @@ class BookingNotificationSubscriptionControllerIT extends MVCTestBase {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"autoSubscribeOwnedItems\":false}"))
         .andExpect(status().isBadRequest());
-  }
-
-  private void setBookingEnabled(boolean enabled) {
-    featureFlags
-        .updateFeatureFlag(
-            BOOKING_ENABLED,
-            new FeatureFlagManager.Patch(enabled, false, null),
-            getSysAdminUser(),
-            getSysAdminUser())
-        .orElseThrow();
   }
 
   @Test

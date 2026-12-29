@@ -39,7 +39,7 @@ public class BookingAuditTrailCsvGeneratorTest {
     ReflectionTestUtils.setField(
         auditTrailSearchResultCsvGenerator,
         "auditResultDecorators",
-        List.of(new BookingAuditResultDecorator(messages)));
+        List.of(new BookingAuditResultDecorator(messages, null)));
   }
 
   User anyUser = TestFactory.createAnyUser("any");
@@ -115,7 +115,7 @@ public class BookingAuditTrailCsvGeneratorTest {
             null,
             "Restored"),
         Arguments.of(
-            AuditDomain.BOOKING, AuditAction.DELETE, "bookings:21", "CONFIRMED", null, "DELETE"),
+            AuditDomain.BOOKING, AuditAction.DELETE, "bookings:21", "CONFIRMED", null, "Deleted"),
         Arguments.of(AuditDomain.RECORD, AuditAction.RESTORE, "SD23", "ACTIVE", null, "RESTORE"));
   }
 
@@ -159,12 +159,13 @@ public class BookingAuditTrailCsvGeneratorTest {
     assertEquals("IN5", getCellByRowColumn(csv, 3, 5));
     assertEquals("booking-configurations:25", getCellByRowColumn(csv, 4, 5));
     assertEquals("n/a", getCellByRowColumn(csv, 5, 5));
-    assertThat(csv.getBody()).contains("Deleted at (UTC): 2026-09-28T18:29:48Z; permanent=true");
-    assertThat(csv.getBody()).doesNotContain("555718112");
+    assertThat(csv.getBody()).contains("Deleted at (UTC): 2026-09-28T18:29:48Z\r\n");
+    assertThat(csv.getBody()).doesNotContain("555718112", "permanent=true");
   }
 
   @Test
-  public void bookingDescriptionPutsRecordedDetailsBeforeTheLoggedDescription() throws IOException {
+  public void bookingDescriptionPutsRecordedDetailsBeforeTheReadableLoggedDescription()
+      throws IOException {
     AuditTrailSearchResult deleted =
         createAuditSearchResult(
             AuditDomain.BOOKING,
@@ -190,7 +191,7 @@ public class BookingAuditTrailCsvGeneratorTest {
     assertThat(csv.getBody())
         .contains(
             "\"Status: ARCHIVED; Opening hours: Monday 09:00–17:00, Wednesday 09:00–17:00;"
-                + " permanent=true; subject=user2b\"");
+                + " On behalf of user2b\"");
   }
 
   @Test

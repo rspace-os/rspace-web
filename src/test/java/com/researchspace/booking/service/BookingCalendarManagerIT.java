@@ -2,6 +2,7 @@ package com.researchspace.booking.service;
 
 import static com.researchspace.featureflags.FeatureFlags.BOOKING_ENABLED;
 import static com.researchspace.testutils.BookingResourceTestFixtures.useSnapshotIsolation;
+import static com.researchspace.testutils.ConcurrencyTestSupport.await;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -22,11 +23,13 @@ import com.researchspace.model.booking.BookingConfiguration;
 import com.researchspace.model.booking.ResolvedBookableTarget;
 import com.researchspace.model.inventory.Instrument;
 import com.researchspace.service.FeatureFlagManager;
+import com.researchspace.testutils.ConcurrencyTestSupport;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -220,8 +223,7 @@ public class BookingCalendarManagerIT extends RealTransactionSpringTestBase {
       assertStoredItemTokenMatches(configuration.getId(), user.getId(), winner);
     } finally {
       winnerCommitted.countDown();
-      pool.shutdownNow();
-      assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+      ConcurrencyTestSupport.shutdown(pool, Duration.ofSeconds(10));
     }
   }
 
@@ -448,8 +450,7 @@ public class BookingCalendarManagerIT extends RealTransactionSpringTestBase {
     } finally {
       releaseHolder.countDown();
       startContenders.countDown();
-      pool.shutdownNow();
-      assertTrue(pool.awaitTermination(10, TimeUnit.SECONDS));
+      ConcurrencyTestSupport.shutdown(pool, Duration.ofSeconds(10));
     }
   }
 
@@ -571,14 +572,5 @@ public class BookingCalendarManagerIT extends RealTransactionSpringTestBase {
   private static String rawToken(BookingCalendarManager.Created created) {
     String query = URI.create(created.subscriptionUrl()).getRawQuery();
     return URLDecoder.decode(query.substring("token=".length()), StandardCharsets.UTF_8);
-  }
-
-  private static void await(CountDownLatch latch) {
-    try {
-      assertTrue(latch.await(20, TimeUnit.SECONDS));
-    } catch (InterruptedException exception) {
-      Thread.currentThread().interrupt();
-      throw new AssertionError(exception);
-    }
   }
 }

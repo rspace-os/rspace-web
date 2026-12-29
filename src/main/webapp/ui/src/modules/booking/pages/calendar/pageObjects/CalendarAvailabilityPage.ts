@@ -73,11 +73,18 @@ export class CalendarAvailabilityPage {
     return page.getByRole("img", { name: "Confocal microscope availability" });
   }
 
-  /** A wall-clock hour as the availability bar writes it, always on the 24-hour clock. */
+  /** A wall-clock hour as the availability bar writes it, which follows the browser region's clock. */
   clock(hour: number, options: Intl.DateTimeFormatOptions = { hour: "2-digit", minute: "2-digit" }): string {
-    return new Intl.DateTimeFormat(undefined, { ...options, hourCycle: "h23", timeZone: "UTC" }).format(
+    return new Intl.DateTimeFormat(undefined, { ...options, timeZone: "UTC" }).format(
       new Date(Date.UTC(2026, 7, 17, hour)),
     );
+  }
+
+  /** A same-day range as the slice details title writes it, sharing AM/PM; whitespace is plain, as text matchers read it. */
+  clockRange(startHour: number, endHour: number): string {
+    return new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })
+      .formatRange(Date.UTC(2026, 7, 17, startHour), Date.UTC(2026, 7, 17, endHour))
+      .replace(/\s+/g, " ");
   }
 
   /** A slice period from `startHour` to `endHour`, matched loosely around the date and clock-change wording. */

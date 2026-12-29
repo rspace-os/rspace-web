@@ -9,6 +9,7 @@ import { server } from "@/__tests__/mswServer";
 import type { BookingWindowDraft } from "@/modules/booking/domain/bookingTime";
 import type { ListBookingsResponse } from "@/modules/common/api/v2/generated/valibot/native";
 import type { BookingsReadSchema } from "@/modules/common/api/v2/generated/valibot/schemas";
+import { retryUnlessClientError } from "@/modules/common/queries/queryRetry";
 import type { BookingFormState } from "../BookingForm";
 import type { BookableItemOption } from "../bookableItemOption";
 import { useBookingDraftAvailability } from "../useBookingDraftAvailability";
@@ -60,16 +61,18 @@ function formState({
   };
 }
 
-function renderAvailability({
-  state = formState(),
-  originalWindow,
-  excludedBookingId,
-}: {
-  state?: BookingFormState;
-  originalWindow?: { start: Temporal.Instant; end: Temporal.Instant };
-  excludedBookingId?: number;
-} = {}) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderAvailability(
+  {
+    state = formState(),
+    originalWindow,
+    excludedBookingId,
+  }: {
+    state?: BookingFormState;
+    originalWindow?: { start: Temporal.Instant; end: Temporal.Instant };
+    excludedBookingId?: number;
+  } = {},
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const wrapper = ({ children }: PropsWithChildren) => (
     <QueryClientProvider client={client}>{children}</QueryClientProvider>
   );
@@ -181,11 +184,21 @@ describe("useBookingDraftAvailability", () => {
     expect(result.current.blocksSubmission).toBe(false);
   });
 
-  it("allows submission with a warning when the availability request fails", async () => {
-    server.use(http.get("/api/v2/bookings", () => new HttpResponse(null, { status: 503 })));
-    const { result } = renderAvailability();
+  it("allows submission with a warning as soon as the availability request fails, without the app's retries", async () => {
+    let requests = 0;
+    server.use(
+      http.get("/api/v2/bookings", () => {
+        requests += 1;
+        return new HttpResponse(null, { status: 503 });
+      }),
+    );
+    const { result } = renderAvailability(
+      {},
+      new QueryClient({ defaultOptions: { queries: { retry: retryUnlessClientError } } }),
+    );
 
     await waitFor(() => expect(result.current.failed).toBe(true));
+    expect(requests).toBe(1);
     expect(result.current.checking).toBe(false);
     expect(result.current.blocksSubmission).toBe(false);
   });

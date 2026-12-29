@@ -17,14 +17,6 @@ const availabilityChangingMutations: readonly ApiV2OperationId[] = [
   "leaveBookingConfigurationAccess",
 ];
 
-const sharedMutations1: readonly ApiV2OperationId[] = [
-  "createBookingCalendarSubscription",
-  "rotateBookingCalendarSubscription",
-  "revokeBookingCalendarSubscription",
-  "updateBookingConfiguration",
-  "deleteBookingConfiguration",
-];
-
 // The item popover owns subscription status updates/refetches to preserve response ETags.
 export const bookingInvalidationRules: readonly CrossResourceInvalidationRule[] = [
   {
@@ -60,15 +52,17 @@ export const bookingInvalidationRules: readonly CrossResourceInvalidationRule[] 
     invalidates: [{ query: "getBookingCalendarSubscription", params: ["id"] }],
   },
   {
-    onMutations: sharedMutations1,
-    invalidates: [{ query: "listMyBookableItemCalendarSubscriptions" }],
-  },
-  {
     onMutations: availabilityChangingMutations,
     invalidates: [{ query: "searchCalendarEvents" }, { query: "searchCalendarCatalogue" }],
   },
   {
-    onMutations: sharedMutations1,
+    onMutations: [
+      "createBookingCalendarSubscription",
+      "rotateBookingCalendarSubscription",
+      "revokeBookingCalendarSubscription",
+      "updateBookingConfiguration",
+      "deleteBookingConfiguration",
+    ],
     invalidates: [{ query: "listMyBookableItemCalendarSubscriptions" }],
   },
   {

@@ -124,6 +124,27 @@ describe("the Calendar Availability layout", () => {
         return label;
       };
       expect(endLabel().getBoundingClientRect().right).toBeLessThan(actions.getBoundingClientRect().left);
+      const handle = page.getByRole("button", { name: "Resize column Availability", exact: true });
+      await handle.click();
+      await userEvent.keyboard("{ArrowRight}".repeat(40));
+      const table = pageObj.table.element();
+      const scroller = table.parentElement;
+      if (!scroller) throw new Error("Expected table scroll container");
+      await expect.poll(() => scroller.scrollWidth).toBeGreaterThan(scroller.clientWidth);
+      await expect.poll(() => getComputedStyle(actions).position).not.toBe("sticky");
+      expect(
+        getComputedStyle(page.getByRole("columnheader", { name: "Actions", exact: true }).element()).position,
+      ).not.toBe("sticky");
+      const barBefore = bar.element().getBoundingClientRect().left;
+      const actionsBefore = actions.getBoundingClientRect().left;
+      scroller.scrollLeft = 100;
+      await expect.poll(() => scroller.scrollLeft).toBe(100);
+      expect(bar.element().getBoundingClientRect().left).toBeCloseTo(barBefore - 100, 0);
+      expect(actions.getBoundingClientRect().left).toBeCloseTo(actionsBefore - 100, 0);
+      expect(endLabel().getBoundingClientRect().right).toBeLessThan(actions.getBoundingClientRect().left);
+      await userEvent.keyboard("{Enter}");
+      await expect.poll(() => getComputedStyle(actions).position).toBe("sticky");
+      expect(endLabel().getBoundingClientRect().right).toBeLessThan(actions.getBoundingClientRect().left);
     });
   });
 
@@ -281,8 +302,7 @@ describe("the Calendar Availability layout", () => {
     await expect.poll(() => pageObj.availabilityBookingRows.all().length).toBe(11);
     await expect.poll(() => pageObj.availabilityDetailsIsScrollable()).toBe(true);
     expect(pageObj.availabilityDetailsBorderWidth()).toBe("0px");
-    await expect.element(pageObj.availabilityDetails).toMatchTextContent(pageObj.clock(12));
-    await expect.element(pageObj.availabilityDetails).toMatchTextContent(pageObj.clock(14));
+    await expect.element(pageObj.availabilityDetails).toMatchTextContent(pageObj.clockRange(12, 14));
     await expect.element(pageObj.availabilityDetails).not.toMatchTextContent("UTC");
     await expect.element(pageObj.availabilityDetails.getByText("Booked", { exact: true })).not.toBeInTheDocument();
     await pageObj.availabilityDetails.getByLabelText("Show details for Booked by", { exact: false }).first().click();
@@ -295,7 +315,7 @@ describe("the Calendar Availability layout", () => {
   test("shows the fixture maintenance blockout", async () => {
     render(<AllBookableItemsStory history={history} />);
 
-    const slice = pageObj.availabilitySlice("Confocal microscope", 1, "Unavailable", pageObj.periodPattern(10, 11));
+    const slice = pageObj.availabilitySlice("Confocal microscope", 1, "Maintenance", pageObj.periodPattern(10, 11));
     await slice.hover();
 
     await expect.element(pageObj.availabilityDetails).toBeVisible();

@@ -113,7 +113,7 @@ public class ExtraFieldDaoHibernateImpl implements ExtraFieldDao {
               .map(ExtraFieldIdentity::encodeName)
               .collect(Collectors.toSet()));
     } else if (search != null) {
-      query.setParameter("nameSearch", "%" + LikeEscaper.escape(search) + "%");
+      query.setParameter("nameSearch", LikeEscaper.containsPattern(search));
     }
     if (!hydrating) {
       query.setFirstResult(offset);

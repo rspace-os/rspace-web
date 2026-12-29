@@ -16,13 +16,14 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The page strings below were captured from {@code audit.js} before the server worded booking
- * events, as this layer's page words them: the server's details stand in for the recorded
- * description, and a permanently deleted configuration has no link.
+ * events, as this layer's page words them: the server's details stand in front of the readable
+ * recorded description, and a permanently deleted configuration has no link.
  */
 class BookingAuditResultDecoratorTest {
 
   private final MessageSourceUtils messages = new MessageSourceUtils(new JsonMessageSource());
-  private final BookingAuditResultDecorator decorator = new BookingAuditResultDecorator(messages);
+  private final BookingAuditResultDecorator decorator =
+      new BookingAuditResultDecorator(messages, null);
 
   @Test
   void wordsACancelledBookingAsThePageDid() {
@@ -34,7 +35,7 @@ class BookingAuditResultDecoratorTest {
 
     assertEquals("Cancelled", event.getDisplayAction());
     assertEquals("Bookings", event.getDisplayDomain());
-    assertEquals(details(event), event.getDetails());
+    assertEquals(details(event) + "; On behalf of alice", event.getDetails());
     assertEquals("/booking/calendar/bookings/12", event.getResourceHref());
   }
 
@@ -65,7 +66,7 @@ class BookingAuditResultDecoratorTest {
 
     assertEquals("Permanently deleted", event.getDisplayAction());
     assertEquals("Bookings", event.getDisplayDomain());
-    assertEquals(details(event), event.getDetails());
+    assertEquals(details(event) + "; On behalf of bob", event.getDetails());
     assertNull(event.getResourceHref());
   }
 
@@ -97,13 +98,14 @@ class BookingAuditResultDecoratorTest {
     HistoricData event =
         new HistoricData(AuditDomain.BOOKING, action, "Any User", AuditData.fromJson(json), "any");
     event.setDescription(description);
-    decorator.decorate(new AuditTrailSearchResult(event, 0L), Locale.US);
+    decorator.decorate(new AuditTrailSearchResult(event, 0L), Locale.US, null);
     return event;
   }
 
   private String details(HistoricData event) {
     String details =
-        BookingAuditDetails.format(BookingAuditDetails.payload(event), messages, Locale.US, true);
+        BookingAuditDetails.format(
+            BookingAuditDetails.payload(event), messages, Locale.US, true, null);
     assertFalse(details.isBlank());
     return details;
   }

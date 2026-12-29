@@ -187,13 +187,8 @@ public class AuditTrailController extends BaseController {
     }
     ISearchResults<AuditTrailSearchResult> res =
         auditTrailHandler.searchAuditTrail(inputSearchConfig, pgCrit, subject);
-    for (AuditTrailSearchResult result : res.getResults()) {
-      for (AuditResultDecorator decorator : auditResultDecorators) {
-        if (decorator.supports(result)) {
-          decorator.decorate(result, LocaleContextHolder.getLocale());
-          break;
-        }
-      }
+    for (AuditResultDecorator decorator : auditResultDecorators) {
+      decorator.decorate(res.getResults(), subject, LocaleContextHolder.getLocale());
     }
     return new AjaxReturnObject<>(res, null);
   }

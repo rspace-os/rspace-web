@@ -55,7 +55,7 @@ public final class RsqlSqlFragments {
         .map(
             word -> {
               state.recordLikePredicate();
-              return like(path, state.add("%" + LikeEscaper.escape(word) + "%"), false);
+              return like(path, state.add(LikeEscaper.containsPattern(word)), false);
             })
         .collect(
             Collectors.collectingAndThen(

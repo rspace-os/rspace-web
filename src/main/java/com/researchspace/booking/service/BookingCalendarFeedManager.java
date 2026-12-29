@@ -23,13 +23,14 @@ import com.researchspace.model.booking.BookableTargetReference;
 import com.researchspace.model.booking.BookableTargetType;
 import com.researchspace.model.booking.BookingConfiguration;
 import com.researchspace.model.booking.BookingState;
+import com.researchspace.model.booking.BookingSubjects;
+import com.researchspace.model.booking.BookingTimeZones;
 import com.researchspace.model.booking.TimeSlotBooking;
 import com.researchspace.model.booking.UserBookingCalendarSubscription;
 import com.researchspace.model.permissions.SecurityLogger;
 import com.researchspace.service.FeatureFlagManager;
 import java.net.URI;
 import java.text.Normalizer;
-import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -120,7 +121,7 @@ final class BookingCalendarFeedManager {
       if (subscription.isPresent()) {
         BookableItemCalendarSubscription value = subscription.get();
         User owner = value.getUser();
-        if (!BookingDisplayPreferencesManagerImpl.active(owner)
+        if (!BookingSubjects.isActive(owner)
             || !featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, owner)) {
           SECURITY_LOG.debug(
               "Booking calendar subscription [{}] is currently unavailable", value.getId());
@@ -161,7 +162,7 @@ final class BookingCalendarFeedManager {
       }
       UserBookingCalendarSubscription value = userSubscription.get();
       User owner = value.getUser();
-      if (!BookingDisplayPreferencesManagerImpl.active(owner)
+      if (!BookingSubjects.isActive(owner)
           || !featureFlags.isFeatureFlagEnabled(BOOKING_ENABLED, owner)) {
         SECURITY_LOG.debug(
             "User booking calendar subscription [{}] is currently unavailable", value.getId());
@@ -218,11 +219,7 @@ final class BookingCalendarFeedManager {
   }
 
   private static ZoneId zone(String timeZone) {
-    try {
-      return ZoneId.of(timeZone);
-    } catch (DateTimeException ex) {
-      return ZoneOffset.UTC;
-    }
+    return BookingTimeZones.parseStored(timeZone).orElse(ZoneOffset.UTC);
   }
 
   private Optional<CalendarSource> downloadSource(TimeSlotBooking booking, User subject) {

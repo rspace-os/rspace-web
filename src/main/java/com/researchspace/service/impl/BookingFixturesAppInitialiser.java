@@ -20,7 +20,6 @@ import com.researchspace.model.inventory.Instrument;
 import com.researchspace.model.inventory.InventoryRecord.InventorySharingMode;
 import com.researchspace.service.AfterCommit;
 import com.researchspace.service.IContentInitializer;
-import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.inventory.ContainerApiManager;
 import com.researchspace.service.inventory.InstrumentEntityApiManager;
 import java.time.DayOfWeek;
@@ -47,12 +46,12 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
   private static final ZoneId FIXTURE_DATE_ZONE = ZoneId.of("Europe/Berlin");
   private static final int BUSY_CALENDAR_INSTRUMENT_COUNT = 500;
   private static final int BUSY_CALENDAR_EVENTS_PER_INSTRUMENT = 2;
-  private static final List<String> SEARCH_EVENT_FIXTURE_MESSAGE_KEYS =
+  private static final List<String> SEARCH_EVENT_FIXTURE_PURPOSES =
       List.of(
-          "bookingFixtures.purposes.auroraCalibration",
-          "bookingFixtures.purposes.beaconCellImaging",
-          "bookingFixtures.purposes.cometProteomics");
-  private static final int SEARCH_EVENT_FIXTURE_COUNT = SEARCH_EVENT_FIXTURE_MESSAGE_KEYS.size();
+          BookingFixtureText.PURPOSE_AURORA_CALIBRATION,
+          BookingFixtureText.PURPOSE_BEACON_CELL_IMAGING,
+          BookingFixtureText.PURPOSE_COMET_PROTEOMICS);
+  private static final int SEARCH_EVENT_FIXTURE_COUNT = SEARCH_EVENT_FIXTURE_PURPOSES.size();
   private static final List<BookingOpeningHoursEntry> STANDARD_FIXTURE_OPENING_HOURS =
       schedule("08:00", "17:00", 1, 2, 3, 4, 5, 6, 7);
   static final BookingSchedulingSettings.Patch BLOCKOUT_FIXTURE_SETTINGS =
@@ -162,7 +161,6 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
       InstrumentDao instrumentDao,
       ContainerApiManager containerManager,
       InstrumentEntityApiManager instrumentManager,
-      MessageSourceUtils messages,
       BookingConfigurationManager configurationManager,
       TimeSlotBookingManager bookingManager,
       BookingConfigurationDao configurationDao,
@@ -178,7 +176,7 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
     this.instrumentDao = instrumentDao;
     this.inventoryFixtures =
         new BookingInventoryFixtureFactory(
-            containerDao, instrumentDao, containerManager, instrumentManager, messages);
+            containerDao, instrumentDao, containerManager, instrumentManager);
     this.schedulingFixtures =
         new BookingSchedulingFixtureFactory(
             configurationManager, bookingManager, configurationDao, bookingDao);
@@ -254,61 +252,45 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
             devUserPassword,
             () -> {
               Instrument confocal =
-                  inventoryFixtures.ensureInstrument(
-                      inventoryFixtures.message("bookingFixtures.instruments.confocal"), owner);
+                  inventoryFixtures.ensureInstrument(BookingFixtureText.INSTRUMENT_CONFOCAL, owner);
               inventoryFixtures.moveToParent(
                   confocal,
                   inventoryFixtures.ensureContainer(
-                      inventoryFixtures.message("bookingFixtures.containers.imagingLab"),
-                      owner,
-                      false));
+                      BookingFixtureText.CONTAINER_IMAGING_LAB, owner, false));
 
               Instrument electronMicroscope =
                   inventoryFixtures.ensureInstrument(
-                      inventoryFixtures.message("bookingFixtures.instruments.electronMicroscope"),
-                      owner);
+                      BookingFixtureText.INSTRUMENT_ELECTRON_MICROSCOPE, owner);
               inventoryFixtures.moveToParent(
                   electronMicroscope,
                   inventoryFixtures.ensureContainer(
-                      inventoryFixtures.message("bookingFixtures.containers.cryoEmSuite"),
-                      owner,
-                      false));
+                      BookingFixtureText.CONTAINER_CRYO_EM_SUITE, owner, false));
 
               Instrument massSpectrometer =
                   inventoryFixtures.ensureInstrument(
-                      inventoryFixtures.message("bookingFixtures.instruments.massSpectrometer"),
-                      owner);
+                      BookingFixtureText.INSTRUMENT_MASS_SPECTROMETER, owner);
               inventoryFixtures.moveToParent(
                   massSpectrometer, containerDao.getWorkbenchForUser(owner));
 
               Instrument flowCytometer =
                   inventoryFixtures.ensureInstrument(
-                      inventoryFixtures.message("bookingFixtures.instruments.flowCytometer"),
-                      owner);
+                      BookingFixtureText.INSTRUMENT_FLOW_CYTOMETER, owner);
               inventoryFixtures.moveToParent(
                   flowCytometer,
                   inventoryFixtures.ensureContainer(
-                      inventoryFixtures.message(
-                          "bookingFixtures.containers.longCellAnalysisFacility"),
-                      owner,
-                      false));
+                      BookingFixtureText.CONTAINER_LONG_CELL_ANALYSIS_FACILITY, owner, false));
 
               Instrument noParentCentrifuge =
                   inventoryFixtures.ensureInstrument(
-                      inventoryFixtures.message("bookingFixtures.instruments.noParentCentrifuge"),
-                      owner);
+                      BookingFixtureText.INSTRUMENT_NO_PARENT_CENTRIFUGE, owner);
               inventoryFixtures.removeFromParent(noParentCentrifuge);
 
               Instrument deletedLocationSequencer =
                   inventoryFixtures.ensureInstrument(
-                      inventoryFixtures.message(
-                          "bookingFixtures.instruments.deletedLocationSequencer"),
-                      owner);
+                      BookingFixtureText.INSTRUMENT_DELETED_LOCATION_SEQUENCER, owner);
               Container deletedParent =
                   inventoryFixtures.ensureContainer(
-                      inventoryFixtures.message("bookingFixtures.containers.deletedInstrumentRoom"),
-                      owner,
-                      true);
+                      BookingFixtureText.CONTAINER_DELETED_INSTRUMENT_ROOM, owner, true);
               if (deletedParent.isDeleted()
                   && !inventoryFixtures.hasParent(deletedLocationSequencer, deletedParent)) {
                 deletedParent.setRecordDeleted(false);
@@ -320,14 +302,13 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
                 containerDao.save(deletedParent);
               }
 
-              for (String key :
+              for (String name :
                   List.of(
-                      "bookingFixtures.instruments.bookingCardSetup",
-                      "bookingFixtures.instruments.bookingCardBook",
-                      "bookingFixtures.instruments.bookingCardDisabled",
-                      "bookingFixtures.instruments.bookingCardArchived")) {
-                bookingCardInstruments.add(
-                    inventoryFixtures.ensureInstrument(inventoryFixtures.message(key), owner));
+                      BookingFixtureText.INSTRUMENT_BOOKING_CARD_SETUP,
+                      BookingFixtureText.INSTRUMENT_BOOKING_CARD_BOOK,
+                      BookingFixtureText.INSTRUMENT_BOOKING_CARD_DISABLED,
+                      BookingFixtureText.INSTRUMENT_BOOKING_CARD_ARCHIVED)) {
+                bookingCardInstruments.add(inventoryFixtures.ensureInstrument(name, owner));
               }
 
               List<Instrument> busyCalendar =
@@ -341,22 +322,15 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
                   noParentCentrifuge,
                   deletedLocationSequencer,
                   inventoryFixtures.ensureInstrument(
-                      inventoryFixtures.message("bookingFixtures.instruments.bookingAlerts"),
-                      owner),
+                      BookingFixtureText.INSTRUMENT_BOOKING_ALERTS, owner),
                   inventoryFixtures.ensureInstrument(
-                      inventoryFixtures.message("bookingFixtures.instruments.aucklandPcrCycler"),
-                      owner),
+                      BookingFixtureText.INSTRUMENT_AUCKLAND_PCR_CYCLER, owner),
                   inventoryFixtures.ensureInstrument(
-                      inventoryFixtures.message(
-                          "bookingFixtures.instruments.honoluluDiffractometer"),
-                      owner),
+                      BookingFixtureText.INSTRUMENT_HONOLULU_DIFFRACTOMETER, owner),
                   inventoryFixtures.ensureInstrument(
-                      inventoryFixtures.message(
-                          "bookingFixtures.instruments.kolkataNmrSpectrometer"),
-                      owner),
+                      BookingFixtureText.INSTRUMENT_KOLKATA_NMR_SPECTROMETER, owner),
                   inventoryFixtures.ensureInstrument(
-                      inventoryFixtures.message("bookingFixtures.instruments.closedDayIncubator"),
-                      owner),
+                      BookingFixtureText.INSTRUMENT_CLOSED_DAY_INCUBATOR, owner),
                   busyCalendar);
             });
 
@@ -367,8 +341,7 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
             () -> {
               Instrument instrument =
                   inventoryFixtures.ensureInstrument(
-                      inventoryFixtures.message(
-                          "bookingFixtures.instruments.restrictedLocationPlateReader"),
+                      BookingFixtureText.INSTRUMENT_RESTRICTED_LOCATION_PLATE_READER,
                       restrictedInstrumentOwner);
               instrument.setSharingMode(InventorySharingMode.OWNER_ONLY);
               instrumentDao.save(instrument);
@@ -382,8 +355,7 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
             () -> {
               Container container =
                   inventoryFixtures.ensureContainer(
-                      inventoryFixtures.message(
-                          "bookingFixtures.containers.restrictedInstrumentRoom"),
+                      BookingFixtureText.CONTAINER_RESTRICTED_INSTRUMENT_ROOM,
                       restrictedContainerOwner,
                       false);
               container.setSharingMode(InventorySharingMode.OWNER_ONLY);
@@ -514,14 +486,14 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
               fixtureDate,
               LocalTime.of(9, 0),
               LocalTime.of(10, 30),
-              "bookingFixtures.purposes.cellImaging",
+              BookingFixtureText.PURPOSE_CELL_IMAGING,
               owner);
           ensureBooking(
               fixtures.confocal(),
               fixtureDate,
               LocalTime.of(13, 0),
               LocalTime.of(14, 0),
-              "bookingFixtures.purposes.calibrationRun",
+              BookingFixtureText.PURPOSE_CALIBRATION_RUN,
               owner);
           ensureBooking(
               fixtures.electronMicroscope(),
@@ -530,7 +502,7 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
                   BookingSchedulingSettings.from(fixtures.electronMicroscope().configuration())),
               LocalTime.of(10, 0),
               LocalTime.of(12, 0),
-              "bookingFixtures.purposes.ultrastructureImaging",
+              BookingFixtureText.PURPOSE_ULTRASTRUCTURE_IMAGING,
               owner);
           LocalDate massSpectrometerDate =
               firstOpenDayOnOrAfter(
@@ -541,35 +513,35 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
               massSpectrometerDate,
               LocalTime.of(8, 0),
               LocalTime.of(9, 30),
-              "bookingFixtures.purposes.proteomicsRun",
+              BookingFixtureText.PURPOSE_PROTEOMICS_RUN,
               owner);
           ensureBooking(
               fixtures.massSpectrometer(),
               massSpectrometerDate,
               LocalTime.of(8, 30),
               LocalTime.of(9, 30),
-              "bookingFixtures.purposes.overlappingProteomicsRun",
+              BookingFixtureText.PURPOSE_OVERLAPPING_PROTEOMICS_RUN,
               owner);
           ensureBooking(
               fixtures.flowCytometer(),
               fixtureDate,
               LocalTime.of(14, 0),
               LocalTime.of(16, 0),
-              "bookingFixtures.purposes.cellSorting",
+              BookingFixtureText.PURPOSE_CELL_SORTING,
               owner);
           ensureBooking(
               fixtures.flowCytometer(),
               fixtureDate,
               LocalTime.of(23, 30),
               LocalTime.of(0, 30),
-              "bookingFixtures.purposes.overnightAnalysis",
+              BookingFixtureText.PURPOSE_OVERNIGHT_ANALYSIS,
               owner);
           ensureBooking(
               fixtures.noParentCentrifuge(),
               fixtureDate.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)),
               LocalTime.of(22, 0),
               LocalTime.of(0, 0),
-              "bookingFixtures.purposes.lateSpin",
+              BookingFixtureText.PURPOSE_LATE_SPIN,
               owner);
           LocalDate sequencerMonday = fixtureDate.with(TemporalAdjusters.next(DayOfWeek.MONDAY));
           schedulingFixtures.ensureEvent(
@@ -578,7 +550,7 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
               sequencerMonday.atStartOfDay(),
               sequencerMonday.plusDays(2).atStartOfDay(),
               BookingEventKind.BOOKING,
-              inventoryFixtures.message("bookingFixtures.purposes.twoDaySequencingRun"),
+              BookingFixtureText.PURPOSE_TWO_DAY_SEQUENCING_RUN,
               owner);
           // Auckland's 09:00 is the previous European evening, so start a day later to stay future.
           ensureBooking(
@@ -586,7 +558,7 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
               fixtureDate.plusDays(1),
               LocalTime.of(9, 0),
               LocalTime.of(10, 0),
-              "bookingFixtures.purposes.pcrAmplification",
+              BookingFixtureText.PURPOSE_PCR_AMPLIFICATION,
               owner);
           ensureBooking(
               fixtures.honoluluDiffractometer(),
@@ -596,21 +568,21 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
                       fixtures.honoluluDiffractometer().configuration())),
               LocalTime.of(18, 0),
               LocalTime.of(19, 0),
-              "bookingFixtures.purposes.crystalScreening",
+              BookingFixtureText.PURPOSE_CRYSTAL_SCREENING,
               owner);
           ensureBooking(
               fixtures.kolkataNmrSpectrometer(),
               fixtureDate,
               LocalTime.of(10, 15),
               LocalTime.of(11, 30),
-              "bookingFixtures.purposes.quarterHourNmr",
+              BookingFixtureText.PURPOSE_QUARTER_HOUR_NMR,
               owner);
           ensureBooking(
               fixtures.closedDayIncubator(),
               fixtureDate.plusDays(2),
               LocalTime.of(10, 0),
               LocalTime.of(11, 0),
-              "bookingFixtures.purposes.closedDayBooking",
+              BookingFixtureText.PURPOSE_CLOSED_DAY_BOOKING,
               owner);
 
           LocalDate busyCalendarWeekStart =
@@ -627,19 +599,19 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
                   bookingDate,
                   LocalTime.of(startHour, 0),
                   LocalTime.of(startHour, 45),
-                  "bookingFixtures.purposes.busyCalendar",
+                  BookingFixtureText.PURPOSE_BUSY_CALENDAR,
                   owner);
             }
           }
           for (int searchIndex = 0;
-              searchIndex < SEARCH_EVENT_FIXTURE_MESSAGE_KEYS.size();
+              searchIndex < SEARCH_EVENT_FIXTURE_PURPOSES.size();
               searchIndex++) {
             ensureBooking(
                 busyCalendar.get(searchIndex),
                 busyCalendarWeekStart.plusDays(searchIndex),
                 LocalTime.of(18, 0),
                 LocalTime.of(18, 45),
-                SEARCH_EVENT_FIXTURE_MESSAGE_KEYS.get(searchIndex),
+                SEARCH_EVENT_FIXTURE_PURPOSES.get(searchIndex),
                 owner);
           }
           log.info(
@@ -660,7 +632,7 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
               fixtureDate,
               LocalTime.of(10, 0),
               LocalTime.of(11, 0),
-              "bookingFixtures.purposes.bookingAlertsOverlap",
+              BookingFixtureText.PURPOSE_BOOKING_ALERTS_OVERLAP,
               sysadmin);
 
           LocalDate maintenanceDate = fixtureDate.plusDays(3);
@@ -670,7 +642,7 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
               maintenanceDate.atTime(10, 0),
               maintenanceDate.atTime(12, 0),
               BookingEventKind.MAINTENANCE,
-              inventoryFixtures.message("bookingFixtures.purposes.closedDayMaintenance"),
+              BookingFixtureText.PURPOSE_CLOSED_DAY_MAINTENANCE,
               sysadmin);
           // Reruns rely on findFirstOverlap skipping both events before createBooking rejects them.
           schedulingFixtures.ensureConfiguration(
@@ -712,16 +684,10 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
       LocalDate date,
       LocalTime startTime,
       LocalTime endTime,
-      String purposeKey,
+      String purpose,
       User owner) {
     schedulingFixtures.ensureBooking(
-        fixture.instrument(),
-        fixture.configuration(),
-        date,
-        startTime,
-        endTime,
-        inventoryFixtures.message(purposeKey),
-        owner);
+        fixture.instrument(), fixture.configuration(), date, startTime, endTime, purpose, owner);
   }
 
   private record FixtureInstruments(
@@ -798,7 +764,7 @@ public class BookingFixturesAppInitialiser extends AbstractAppInitializor {
             .filter(day -> !closed.contains(day))
             .map(day -> new BookingOpeningHoursEntry(day.getValue(), "00:00", "24:00"))
             .toList();
-    return new BookingSchedulingSettings.Patch(null, openingHours, null, null, null, null);
+    return new BookingSchedulingSettings.Patch(null, null, openingHours, null, null, null, null);
   }
 
   private static List<BookingOpeningHoursEntry> schedule(String start, String end, int... days) {
