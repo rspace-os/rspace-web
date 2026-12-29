@@ -16,6 +16,12 @@ Some changes in this release affect existing deployments:
 
 - RSDEV-1554 values in `defaultDeployment.properties` are no longer ignored when the code has its own default. On servers that don't set it in `deployment.properties`, `license.server.active` changes from true to false, so RSpace no longer checks a license server.
 
+### Server
+
+- RSpace now bundles the MariaDB Connector/J JDBC driver instead of MySQL Connector/J. `jdbc:mysql:` URLs and
+  `com.mysql` driver class names in `deployment.properties` still work but are deprecated. See the
+  [Migrating-RSpace-to-MariaDB-Connector-J.md](Migrating-RSpace-to-MariaDB-Connector-J.md) guide.
+
 ## 2.29.1 2026-12-16
 
 ### ELN Features
