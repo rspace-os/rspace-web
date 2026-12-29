@@ -6,6 +6,7 @@ import com.researchspace.model.EcatCommentItem;
 import com.researchspace.model.User;
 import com.researchspace.service.EcatCommentManager;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -50,6 +51,11 @@ public class EcatCommentManagerImpl implements EcatCommentManager {
   @Override
   public EcatComment getEcatComment(Long comId, Long parentId, User subject) {
     return ecatCommentDao.getEcatComment(comId, parentId);
+  }
+
+  @Override
+  public Optional<EcatComment> findComment(Long comId) {
+    return ecatCommentDao.getSafeNull(comId);
   }
 
   @Override

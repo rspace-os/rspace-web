@@ -20,6 +20,7 @@ import static org.mockito.Mockito.verify;
 
 import com.researchspace.Constants;
 import com.researchspace.core.util.ISearchResults;
+import com.researchspace.model.EcatCommentItem;
 import com.researchspace.model.EcatImage;
 import com.researchspace.model.EditStatus;
 import com.researchspace.model.Group;
@@ -27,6 +28,7 @@ import com.researchspace.model.GroupType;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.User;
+import com.researchspace.model.audit.AuditedEntity;
 import com.researchspace.model.audit.AuditedRecord;
 import com.researchspace.model.audittrail.AuditTrailService;
 import com.researchspace.model.audittrail.DuplicateAuditEvent;
@@ -38,6 +40,7 @@ import com.researchspace.model.dtos.ShareConfigElement;
 import com.researchspace.model.field.Field;
 import com.researchspace.model.permissions.ConstraintBasedPermission;
 import com.researchspace.model.permissions.ConstraintPermissionResolver;
+import com.researchspace.model.record.DeltaType;
 import com.researchspace.model.record.Folder;
 import com.researchspace.model.record.Notebook;
 import com.researchspace.model.record.StructuredDocument;
@@ -56,6 +59,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import org.hibernate.query.Query;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -199,6 +203,47 @@ public class SDocController2IT extends RealTransactionSpringTestBase {
     Long fieldId = sd.getFields().iterator().next().getId();
     Long commentid = controller.insertComment(fieldId + "", "any").getData();
     assertThat(controller.getComments(commentid, null, principal)).hasSize(1);
+  }
+
+  @Test
+  public void getCommentsAtDocumentRevision() throws Exception {
+    User user = createAndSaveUser(getRandomName(MIN_USERNAMELENGTH));
+    logoutAndLoginAs(user);
+    Principal principal = user::getUsername;
+    StructuredDocument sd = createDocumentInFolder(initUser(user), createAnyForm(user), user);
+    Long fieldId = sd.getFields().iterator().next().getId();
+    Long commentId = controller.insertComment(fieldId + "", "historic comment").getData();
+    recordMgr.forceVersionUpdate(sd.getId(), DeltaType.COMMENT, null, user);
+    AuditedEntity<StructuredDocument> revision =
+        auditMgr.getNewestRevisionForEntity(StructuredDocument.class, sd.getId());
+
+    List<EcatCommentItem> items =
+        controller.getComments(commentId, revision.getRevision().intValue(), principal);
+
+    assertThat(items).hasSize(1);
+    assertEquals("historic comment", items.get(0).getItemContent());
+  }
+
+  @Test
+  public void readingCommentsLeavesTheirItemLinksAlone() throws Exception {
+    User user = createAndSaveUser(getRandomName(MIN_USERNAMELENGTH));
+    logoutAndLoginAs(user);
+    Principal principal = user::getUsername;
+    StructuredDocument sd = createDocumentInFolder(initUser(user), createAnyForm(user), user);
+    Long fieldId = sd.getFields().iterator().next().getId();
+    Long commentId = controller.insertComment(fieldId + "", "any").getData();
+    Statistics statistics = sessionFactory.getStatistics();
+    statistics.setStatisticsEnabled(true);
+    statistics.clear();
+    try {
+      assertThat(controller.getComments(commentId, null, principal)).hasSize(1);
+
+      // rewriting the links would detach a reply committed meanwhile from its comment
+      assertEquals(0, statistics.getCollectionRemoveCount());
+      assertEquals(0, statistics.getCollectionRecreateCount());
+    } finally {
+      statistics.setStatisticsEnabled(false);
+    }
   }
 
   @Test
