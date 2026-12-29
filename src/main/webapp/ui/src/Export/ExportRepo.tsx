@@ -1,4 +1,3 @@
-import type { AutocompleteInputChangeReason } from "@mui/material/Autocomplete";
 import Collapse from "@mui/material/Collapse";
 import Divider from "@mui/material/Divider";
 import FormControl from "@mui/material/FormControl";
@@ -12,19 +11,15 @@ import { observer } from "mobx-react-lite";
 import type React from "react";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import axios from "@/common/axios";
 import type { DMPUserInternalId } from "@/eln-dmp-integration/linkedPlan";
 import DMPTableSmall from "../eln-dmp-integration/DMPTool/DMPTableSmall";
 import { mapNullable } from "../util/Util";
 import type { Validator } from "../util/Validator";
 import { chosenLicense, chosenSubject } from "./repositories/buildRepositoryConfig";
 import { type Person, REPOS_WITHOUT_PEOPLE_OR_SUBJECT, type Repo, type RepositoryForm } from "./repositories/common";
-import DataverseRepo from "./repositories/DataverseRepo";
-import DigitalCommonsDataRepo from "./repositories/DigitalCommonsDataRepo";
-import DryadRepo from "./repositories/DryadRepo";
-import FigshareRepo from "./repositories/FigshareRepo";
+import RepositoryFields from "./repositories/RepositoryFields";
 import type { Tag } from "./repositories/Tags";
-import ZenodoRepo from "./repositories/ZenodoRepo";
+import useCrossrefFunders from "./useCrossrefFunders";
 
 type RepositoryFormField = "repoChoice" | "title" | "description" | "subject" | "license" | "publish";
 
@@ -103,6 +98,52 @@ const DmpSelector = observer(
   },
 );
 
+/**
+ * The repositories that the user can deposit the export to.
+ */
+function RepositoryChoice({
+  repoList,
+  repoChoice,
+  onChange,
+}: {
+  repoList: Array<Repo>;
+  repoChoice: number;
+  onChange: (value: string) => void;
+}): React.ReactNode {
+  const { t } = useTranslation("workspace");
+  return (
+    <FormControl component="fieldset">
+      <FormLabel component="legend">{t("export.repositories.choiceLabel")}</FormLabel>
+      <RadioGroup
+        aria-label={t("export.repositories.labels.choice")}
+        name="repoChoice"
+        value={repoChoice.toString()}
+        onChange={({ target: { value } }) => onChange(value)}
+      >
+        {repoList.map((r, i) => (
+          <div key={r.repoName}>
+            <FormControlLabel
+              value={`${i}`}
+              control={
+                <Radio
+                  color="primary"
+                  slotProps={{
+                    input: {
+                      "data-testid": `radio-button-${r.repoName}`,
+                    } as Record<string, unknown>,
+                  }}
+                />
+              }
+              label={r.displayName + (r.label ? ` - ${r.label}` : "")}
+              data-testid={`repo-label-${r.repoName}`}
+            />
+          </div>
+        ))}
+      </RadioGroup>
+    </FormControl>
+  );
+}
+
 const parseFunder = (funder: string | undefined): { name: string } | null => {
   if (!funder) return null;
   try {
@@ -114,12 +155,11 @@ const parseFunder = (funder: string | undefined): { name: string } | null => {
 };
 
 function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: ExportRepoArgs): React.ReactNode {
-  const { t } = useTranslation("workspace");
   const [inputValidations, setInputValidations] = useState<typeof STANDARD_VALIDATIONS | typeof DRYAD_VALIDATIONS>(
     STANDARD_VALIDATIONS,
   );
   const [submitAttempt, setSubmitAttempt] = useState(false);
-  const [crossrefFunders, setCrossrefFunders] = useState<Array<{ name: string }>>([]);
+  const { crossrefFunders, handleFetchCrossrefFunder } = useCrossrefFunders();
   // a new object on every render would make the funder field discard what the user is typing
   const funder = useMemo(() => parseFunder(form.otherProperties.funder), [form.otherProperties.funder]);
 
@@ -200,33 +240,6 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
     onFormChange({ tags: value });
   };
 
-  const fetchCrossrefFunders = async (query: string) => {
-    try {
-      const searchParams = new URLSearchParams();
-      if (query) {
-        searchParams.append("query", query);
-      }
-      const { data } = await axios.get<{
-        message: { items: Array<{ name: string }> };
-      }>("https://api.crossref.org/funders", {
-        params: searchParams,
-      });
-      setCrossrefFunders(data.message.items);
-    } catch (error) {
-      console.error("Error retrieving funders from crossref API:", error);
-    }
-  };
-
-  const handleFetchCrossrefFunder = (
-    _event: React.SyntheticEvent<Element, Event>,
-    searchTerm: string,
-    reason: AutocompleteInputChangeReason,
-  ) => {
-    if (searchTerm && searchTerm.length > 2 && reason === "input") {
-      void fetchCrossrefFunders(searchTerm);
-    }
-  };
-
   // nothing is chosen when the chosen repository left the list
   const repo: Repo | undefined = repoList[form.repoChoice];
   const license = repo ? chosenLicense(form, repo) : undefined;
@@ -236,131 +249,43 @@ function ExportRepo({ validator, repoList, form, onFormChange, loadTags }: Expor
   return (
     <Grid container sx={{ flexDirection: "column", width: "100%" }} spacing={1}>
       <Grid size={12}>
-        <FormControl component="fieldset">
-          <FormLabel component="legend">{t("export.repositories.choiceLabel")}</FormLabel>
-          <RadioGroup
-            aria-label={t("export.repositories.labels.choice")}
-            name="repoChoice"
-            value={form.repoChoice.toString()}
-            onChange={({ target: { value } }) => handleChange({ target: { name: "repoChoice", value } })}
-          >
-            {repoList.map((r, i) => (
-              <div key={r.repoName}>
-                <FormControlLabel
-                  value={`${i}`}
-                  control={
-                    <Radio
-                      color="primary"
-                      slotProps={{
-                        input: {
-                          "data-testid": `radio-button-${r.repoName}`,
-                        } as Record<string, unknown>,
-                      }}
-                    />
-                  }
-                  label={r.displayName + (r.label ? ` - ${r.label}` : "")}
-                  data-testid={`repo-label-${r.repoName}`}
-                />
-              </div>
-            ))}
-          </RadioGroup>
-        </FormControl>
+        <RepositoryChoice
+          repoList={repoList}
+          repoChoice={form.repoChoice}
+          onChange={(value) => handleChange({ target: { name: "repoChoice", value } })}
+        />
       </Grid>
       <Grid>
         <Divider orientation="horizontal" />
       </Grid>
       <Grid>
-        {repo?.repoName === "app.dryad" && (
+        {repo && (
           <>
             <DmpSelector form={form} onFormChange={onFormChange} repo={repo} />
-            <DryadRepo
+            <RepositoryFields
               repo={repo}
+              values={{
+                title: form.title,
+                description: form.description,
+                subject: chosenSubject(form, repo),
+                license: licenseIndex,
+                publish: form.publish,
+                authors: form.authors,
+                contacts: form.contacts,
+                tags: form.tags,
+                metadataLanguage: form.otherProperties.metadataLanguage ?? "",
+                funder,
+              }}
+              inputValidations={inputValidations}
+              submitAttempt={submitAttempt}
               handleChange={handleChange}
+              handleMetadataLanguageChange={handleMetadataLanguageChange}
               updatePeople={updatePeople}
+              onTagsChange={onTagsChange}
+              fetchingTags={fetchingTags}
+              crossrefFunders={crossrefFunders}
               handleCrossrefFunderChange={handleCrossrefFunderChange}
               handleFetchCrossrefFunder={handleFetchCrossrefFunder}
-              crossrefFunders={crossrefFunders}
-              funder={funder}
-              inputValidations={inputValidations as typeof DRYAD_VALIDATIONS}
-              submitAttempt={submitAttempt}
-              contacts={form.contacts}
-              authors={form.authors}
-              title={form.title}
-              description={form.description}
-              subject={chosenSubject(form, repo)}
-              license={licenseIndex}
-            />
-          </>
-        )}
-        {repo?.repoName === "app.dataverse" && (
-          <>
-            <DmpSelector form={form} onFormChange={onFormChange} repo={repo} />
-            <DataverseRepo
-              repo={repo}
-              handleChange={handleChange}
-              updatePeople={updatePeople}
-              inputValidations={inputValidations}
-              submitAttempt={submitAttempt}
-              contacts={form.contacts}
-              authors={form.authors}
-              title={form.title}
-              description={form.description}
-              license={licenseIndex}
-              subject={chosenSubject(form, repo)}
-              onTagsChange={onTagsChange}
-              tags={form.tags}
-              fetchingTags={fetchingTags}
-              metadataLanguage={form.otherProperties.metadataLanguage ?? ""}
-              handleMetadataLanguageChange={handleMetadataLanguageChange}
-            />
-          </>
-        )}
-        {repo?.repoName === "app.figshare" && (
-          <>
-            <DmpSelector form={form} onFormChange={onFormChange} repo={repo} />
-            <FigshareRepo
-              repo={repo}
-              handleChange={handleChange}
-              updatePeople={updatePeople}
-              inputValidations={inputValidations}
-              submitAttempt={submitAttempt}
-              contacts={form.contacts}
-              authors={form.authors}
-              title={form.title}
-              description={form.description}
-              license={licenseIndex}
-              publish={form.publish}
-              subject={chosenSubject(form, repo)}
-            />
-          </>
-        )}
-        {repo?.repoName === "app.zenodo" && (
-          <>
-            <DmpSelector form={form} onFormChange={onFormChange} repo={repo} />
-            <ZenodoRepo
-              handleChange={handleChange}
-              inputValidations={inputValidations}
-              submitAttempt={submitAttempt}
-              title={form.title}
-              description={form.description}
-              tags={form.tags}
-              fetchingTags={fetchingTags}
-              onTagsChange={onTagsChange}
-            />
-          </>
-        )}
-        {repo?.repoName === "app.digitalCommonsData" && (
-          <>
-            <DmpSelector form={form} onFormChange={onFormChange} repo={repo} />
-            <DigitalCommonsDataRepo
-              handleChange={handleChange}
-              inputValidations={inputValidations}
-              submitAttempt={submitAttempt}
-              title={form.title}
-              description={form.description}
-              tags={form.tags}
-              fetchingTags={fetchingTags}
-              onTagsChange={() => {}}
             />
           </>
         )}

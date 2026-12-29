@@ -1,17 +1,10 @@
-import { faSpinner } from "@fortawesome/free-solid-svg-icons/faSpinner";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
-import Divider from "@mui/material/Divider";
-import MobileStepper from "@mui/material/MobileStepper";
 import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { action, observable, runInAction, toJS } from "mobx";
 import { observer } from "mobx-react-lite";
-import React, { Suspense, startTransition, useEffect, useState } from "react";
+import React, { startTransition, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios, { isAxiosError } from "@/common/axios";
 import { DEFAULT_STATE, type ExportConfig } from "@/Export/constants";
@@ -22,21 +15,16 @@ import { useRaidIntegrationInfoAjaxQuery } from "@/modules/raid/queries";
 import { getRaidExportEligibility } from "@/modules/raid/services/export";
 import { useCommonGroupsShareListingQuery } from "@/modules/share/queries";
 import Confirm from "../components/ConfirmProvider";
-import LoadingFade from "../components/LoadingFade";
-import { parseEncodedTags } from "../components/Tags/ParseEncodedTagStrings";
 import useViewportDimensions from "../hooks/browser/useViewportDimensions";
 import AlertContext, { mkAlert } from "../stores/contexts/Alert";
 import AnalyticsContext from "../stores/contexts/Analytics";
 import materialTheme from "../theme";
-import * as ArrayUtils from "../util/ArrayUtils";
-import { lift3 } from "../util/optional";
-import * as Parsers from "../util/parsers";
-import Result from "../util/result";
 import type { ExportSelection } from "./common";
 import ExportFileStore from "./ExportFileStore";
 import ExportRepo from "./ExportRepo";
 import FormatChoice, { type ArchiveType } from "./FormatChoice";
 import FormatSpecificOptions from "./FormatSpecificOptions";
+import { fetchExportTags } from "./fetchExportTags";
 import type { HtmlXmlExportDetails } from "./HtmlXmlExport";
 import type { PdfExportDetails } from "./PdfExport";
 import { buildRepositoryConfig, tagsAfterLoad } from "./repositories/buildRepositoryConfig";
@@ -48,6 +36,7 @@ import {
   type RepositoryForm,
 } from "./repositories/common";
 import type { Tag } from "./repositories/Tags";
+import WizardFrame from "./WizardFrame";
 import { appendPane, getIndexOfPane, getPaneByKey, makePane, numberOfPanes } from "./WizardPanes";
 import type { WordExportDetails } from "./WordExport";
 
@@ -264,52 +253,8 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
       state.loading = true;
     });
 
-    const archiveType = state.exportConfig.archiveType;
-    const url =
-      archiveType === "html" || archiveType === "xml"
-        ? "/export/ajax/exportRecordTagsArchive"
-        : "/export/ajax/exportRecordTagsPdfsAndDocs";
-    const data = prepareExportData({});
-
     try {
-      const response = await axios.post<unknown>(url, data);
-
-      const result = Parsers.isObject(response)
-        .flatMap(Parsers.isNotNull)
-        .flatMap(Parsers.getValueWithKey("data"))
-        .flatMap(Parsers.isObject)
-        .flatMap(Parsers.isNotNull)
-        .flatMap(Parsers.getValueWithKey("data"))
-        .flatMap(Parsers.isArray)
-        .flatMap((dataArray) => Result.all(...dataArray.map(Parsers.isString)))
-        .map((dataStrings) =>
-          // parse the tag strings and only keep those with metadata
-          ArrayUtils.mapOptional(
-            (tag) =>
-              lift3(
-                (vocabulary, uri, version) => ({
-                  value: tag.value,
-                  vocabulary,
-                  uri,
-                  version,
-                }),
-                tag.vocabulary,
-                tag.uri,
-                tag.version,
-              ),
-            parseEncodedTags(dataStrings.flatMap((str) => str.split(","))),
-          ),
-        )
-        .mapError(([e]) => {
-          console.error(e);
-          return e;
-        })
-        .orElse<Array<Tag> | null>(null);
-
-      return result;
-    } catch (e) {
-      console.error(e);
-      return null;
+      return await fetchExportTags(state.exportConfig.archiveType, prepareExportData({}));
     } finally {
       runInAction(() => {
         state.loading = false;
@@ -442,94 +387,63 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
         <Confirm>
           <Dialog open={state.open} fullWidth={true} maxWidth="sm" onClose={handleClose} fullScreen={isViewportSmall}>
             <DialogTitle data-test-id="modalTitle">{activePane.title}</DialogTitle>
-            <DialogContent>
-              <Suspense fallback={<FontAwesomeIcon icon={faSpinner} spin size="3x" />}>
-                {activePane.key === "FormatChoice" && (
-                  <FormatChoice
-                    exportSelection={state.exportSelection}
-                    exportConfigUpdate={exportConfigUpdate}
-                    archiveType={state.exportConfig.archiveType}
-                    allowFileStores={allowFileStores}
-                    repoSelected={state.exportConfig.repository}
-                    fileStoresSelected={state.exportConfig.fileStores}
-                    allVersions={state.exportConfig.allVersions}
-                    updateFileStores={updateFileStoreFilters}
-                    validator={getPaneByKey(firstPane, "FormatChoice").validator}
-                  />
-                )}
-                {activePane.key === "FormatSpecificOptions" && state.exportConfig.archiveType !== "" && (
-                  <FormatSpecificOptions
-                    exportType={state.exportConfig.archiveType}
-                    // @ts-expect-error Impossible to type check this
-                    exportDetails={state.exportDetails}
-                    updateExportDetails={updateExportDetails}
-                    validator={getPaneByKey(firstPane, "FormatSpecificOptions").validator}
-                  />
-                )}
-                {activePane.key === "ExportRepo" && (
-                  <ExportRepo
-                    repoList={state.exportConfig.repoData}
-                    form={state.repositoryForm}
-                    onFormChange={updateRepositoryForm}
-                    validator={getPaneByKey(firstPane, "ExportRepo").validator}
-                    loadTags={loadTags}
-                  />
-                )}
-                {activePane.key === "ExportDialogRaid" && (
-                  <ExportDialogRaid state={state} updateRepositoryForm={updateRepositoryForm} />
-                )}
-                {activePane.key === "ExportFileStore" && (
-                  <ExportFileStore
-                    exportConfig={state.exportDetails}
-                    exportSelection={state.exportSelection}
-                    nfsConfig={state.nfsConfig}
-                    updateFilters={updateFileStoreFilters}
-                    validator={getPaneByKey(firstPane, "ExportFileStore").validator}
-                  />
-                )}
-              </Suspense>
-            </DialogContent>
-            <LoadingFade loading={state.loading} />
-            <DialogActions>
-              <Button size="small" onClick={handleClose}>
-                {t("common:actions.cancel")}
-              </Button>
-              <Divider orientation="vertical" sx={{ height: "2em" }} />
-              <MobileStepper
-                sx={{
-                  m: -1,
-                  ml: "0 !important",
-                  flexGrow: 1,
-                  background: "transparent",
-                  pl: 0,
-                }}
-                steps={numberOfPanes(firstPane)}
-                position="static"
-                activeStep={getIndexOfPane(firstPane, activePane)}
-                backButton={
-                  <Button
-                    size="small"
-                    data-test-id="createGroupBackButton"
-                    onClick={handleBack}
-                    disabled={!activePane.prev}
-                  >
-                    {t("common:actions.back")}
-                  </Button>
-                }
-                nextButton={
-                  <Button
-                    size="small"
-                    data-test-id="createGroupNextButton"
-                    onClick={() => {
-                      void handleNext();
-                    }}
-                    disabled={state.exportConfig.archiveType === ""}
-                  >
-                    {activePane.next ? t("common:actions.next") : t("common:actions.export")}
-                  </Button>
-                }
-              />
-            </DialogActions>
+            <WizardFrame
+              loading={state.loading}
+              steps={numberOfPanes(firstPane)}
+              activeStep={getIndexOfPane(firstPane, activePane)}
+              isFirstPane={!activePane.prev}
+              isLastPane={!activePane.next}
+              nextDisabled={state.exportConfig.archiveType === ""}
+              onCancel={handleClose}
+              onBack={handleBack}
+              onNext={() => {
+                void handleNext();
+              }}
+            >
+              {activePane.key === "FormatChoice" && (
+                <FormatChoice
+                  exportSelection={state.exportSelection}
+                  exportConfigUpdate={exportConfigUpdate}
+                  archiveType={state.exportConfig.archiveType}
+                  allowFileStores={allowFileStores}
+                  repoSelected={state.exportConfig.repository}
+                  fileStoresSelected={state.exportConfig.fileStores}
+                  allVersions={state.exportConfig.allVersions}
+                  updateFileStores={updateFileStoreFilters}
+                  validator={getPaneByKey(firstPane, "FormatChoice").validator}
+                />
+              )}
+              {activePane.key === "FormatSpecificOptions" && state.exportConfig.archiveType !== "" && (
+                <FormatSpecificOptions
+                  exportType={state.exportConfig.archiveType}
+                  // @ts-expect-error Impossible to type check this
+                  exportDetails={state.exportDetails}
+                  updateExportDetails={updateExportDetails}
+                  validator={getPaneByKey(firstPane, "FormatSpecificOptions").validator}
+                />
+              )}
+              {activePane.key === "ExportRepo" && (
+                <ExportRepo
+                  repoList={state.exportConfig.repoData}
+                  form={state.repositoryForm}
+                  onFormChange={updateRepositoryForm}
+                  validator={getPaneByKey(firstPane, "ExportRepo").validator}
+                  loadTags={loadTags}
+                />
+              )}
+              {activePane.key === "ExportDialogRaid" && (
+                <ExportDialogRaid state={state} updateRepositoryForm={updateRepositoryForm} />
+              )}
+              {activePane.key === "ExportFileStore" && (
+                <ExportFileStore
+                  exportConfig={state.exportDetails}
+                  exportSelection={state.exportSelection}
+                  nfsConfig={state.nfsConfig}
+                  updateFilters={updateFileStoreFilters}
+                  validator={getPaneByKey(firstPane, "ExportFileStore").validator}
+                />
+              )}
+            </WizardFrame>
           </Dialog>
         </Confirm>
       </ThemeProvider>
