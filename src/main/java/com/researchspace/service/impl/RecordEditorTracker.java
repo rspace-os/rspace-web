@@ -138,6 +138,17 @@ public class RecordEditorTracker {
     return "";
   }
 
+  /**
+   * @return whether the given session of this user holds the edit lock on the record
+   */
+  public boolean isEditingInSession(Long recordId, String username, String sessionId) {
+    synchronized (editlock) {
+      Map<UserSessionKey, Integer> usersEditing = recordEditing.get(recordId);
+      return usersEditing != null
+          && usersEditing.containsKey(new UserSessionKey(username, sessionId));
+    }
+  }
+
   public void removeLockedRecordInSession(String sessionId) {
     synchronized (editlock) {
       for (Entry<Long, Map<UserSessionKey, Integer>> entry : recordEditing.entrySet()) {
