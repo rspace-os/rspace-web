@@ -64,4 +64,18 @@ public class ArchivalLinkRecord {
   public List<String> getSourceFieldIds() {
     return sourceFieldIds;
   }
+
+  /** A copy whose mappings do not change when this record does, for {@link #restore}. */
+  public ArchivalLinkRecord copy() {
+    ArchivalLinkRecord copy = new ArchivalLinkRecord();
+    copy.restore(this);
+    return copy;
+  }
+
+  /** Replaces every mapping with those of {@code saved}, undoing what was added since a copy. */
+  public void restore(ArchivalLinkRecord saved) {
+    nameIdMap = new HashMap<>(saved.nameIdMap);
+    oldDocIdToNewDocId = new HashMap<>(saved.oldDocIdToNewDocId);
+    sourceFieldIds = new ArrayList<>(saved.sourceFieldIds);
+  }
 }

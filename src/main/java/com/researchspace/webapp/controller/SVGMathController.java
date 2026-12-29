@@ -12,6 +12,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.StringReader;
 import javax.xml.XMLConstants;
+import org.apache.shiro.authz.AuthorizationException;
 import org.jdom2.Document;
 import org.jdom2.JDOMException;
 import org.jdom2.Namespace;
@@ -55,6 +56,10 @@ public class SVGMathController extends BaseController {
       response.setContentLength(data.length);
       response.getOutputStream().write(data);
     } catch (DataAccessException e) {
+      response.sendError(HttpStatus.NOT_FOUND.value());
+    } catch (AuthorizationException e) {
+      // the shared error view always renders 500, so answer as for an unknown id
+      SECURITY_LOG.warn("Refused SVG math {}: {}", mathId, e.getMessage());
       response.sendError(HttpStatus.NOT_FOUND.value());
     }
   }

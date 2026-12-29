@@ -61,6 +61,13 @@ public class SVGMathControllerMVCIT extends MVCTestBase {
             .perform(getMathSvg(subject, NOT_EXISTS_ID))
             .andExpect(status().is4xxClientError())
             .andReturn();
+
+    User other = createAndSaveUser(getRandomAlphabeticString("u2"));
+    initUser(other);
+    logoutAndLoginAs(other);
+    this.mockMvc
+        .perform(getMathSvg(new MockPrincipal(other), mathId))
+        .andExpect(status().isNotFound());
   }
 
   private MockHttpServletRequestBuilder getMathSvg(Principal subject, Long mathId) {

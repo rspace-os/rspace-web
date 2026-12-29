@@ -17,6 +17,7 @@ import com.researchspace.core.util.JacksonUtil;
 import com.researchspace.model.User;
 import com.researchspace.model.field.FieldForm;
 import com.researchspace.model.field.RadioFieldForm;
+import com.researchspace.model.field.TimeFieldForm;
 import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.Folder;
@@ -57,6 +58,17 @@ public class FormTemplatesCommonTest extends JakartaValidatorTest {
         JacksonUtil.fromJson(jsonBody, FormTemplatesCommon.FormPost.class);
     assertEquals(formPost, regenerated);
     assertThat(regenerated.getFields()).allMatch(ff -> ff.getType() != null);
+  }
+
+  @Test
+  public void timeFieldPostWithoutDefaultValueHasNoDefaultTime() {
+    FormTemplatesCommon.TimeFieldPost post = new FormTemplatesCommon.TimeFieldPost();
+    post.setName("time");
+    assertEquals(0, post.createFieldForm().getDefaultTime());
+    TimeFieldForm existing = new TimeFieldForm("time");
+    existing.setDefaultTime(1000L);
+    post.copyValuesIntoFieldForm(existing);
+    assertEquals(0, existing.getDefaultTime());
   }
 
   @Test

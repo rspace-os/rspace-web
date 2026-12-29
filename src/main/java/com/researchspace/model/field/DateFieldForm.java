@@ -154,6 +154,7 @@ public class DateFieldForm extends FieldForm {
       return el;
     }
     SimpleDateFormat simpleDateFormat = new SimpleDateFormat(getFormat());
+    simpleDateFormat.setLenient(false);
     Date inputDate = null;
     try {
       inputDate = simpleDateFormat.parse(data);

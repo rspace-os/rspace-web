@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+         http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-3.0.xsd">
+
+  <changeSet id="2026-12-10-unescape-stored-tags" context="run" author="tchoi">
+    <comment>RSDEV-1931: decode &amp;amp;, &amp;#039; and &amp;#034; in document, folder and notebook
+      tags stored escaped before RSDEV-1871, and reindex the changed records. Count the affected
+      rows first with rsdev-1931-count-escaped-tags.sql.</comment>
+    <customChange
+      class="com.researchspace.dao.customliquibaseupdates.UnescapeStoredTags_RSDEV1931"/>
+  </changeSet>
+
+</databaseChangeLog>

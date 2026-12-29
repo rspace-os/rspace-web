@@ -161,7 +161,7 @@ class InventoryEntityFieldTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"2020-01-31", "2024-08-19", "1999-12-31"})
+  @ValueSource(strings = {"2020-01-31", "2024-08-19", "1999-12-31", "2024-02-29"})
   void dateFieldValidValues(String value) {
     InventoryDateField field = new InventoryDateField("date");
     field.setFieldData(value);
@@ -176,7 +176,11 @@ class InventoryEntityFieldTest {
         "2020.01.01",
         "anything",
         "456.44",
-        "-123"
+        "-123",
+        "2026-10-33",
+        "2026-02-30",
+        "2026-04-31",
+        "2025-02-29"
       })
   void setDateFieldWithInvalidFormatThrowsException(String value) {
     InventoryDateField field = new InventoryDateField("date");
