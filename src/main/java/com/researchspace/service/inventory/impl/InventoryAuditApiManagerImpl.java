@@ -2,7 +2,6 @@ package com.researchspace.service.inventory.impl;
 
 import com.researchspace.api.v1.model.ApiContainer;
 import com.researchspace.api.v1.model.ApiInstrument;
-import com.researchspace.api.v1.model.ApiInstrumentEntityInfo;
 import com.researchspace.api.v1.model.ApiInstrumentTemplate;
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
 import com.researchspace.api.v1.model.ApiInventoryRecordRevisionList;
@@ -26,7 +25,6 @@ import jakarta.ws.rs.NotFoundException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 import org.hibernate.Hibernate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -246,15 +244,8 @@ public class InventoryAuditApiManagerImpl implements InventoryAuditApiManager {
       return new ApiInstrumentTemplate(currTemplate);
     }
 
-    List<ApiInventoryRecordRevision> templateRevisions =
-        getInventoryRecordRevisions(currTemplate).getRevisions();
-    List<ApiInventoryRecordRevision> versionRevisions =
-        templateRevisions.stream()
-            .filter(
-                recRev ->
-                    version.equals(((ApiInstrumentEntityInfo) recRev.getRecord()).getVersion()))
-            .collect(Collectors.toList());
-    if (versionRevisions.isEmpty()) {
+    Long lastRevisionForVersion = findNewestRevisionForVersion(currTemplate, version);
+    if (lastRevisionForVersion == null) {
       throw new NotFoundException(
           "No Instrument Template with id="
               + currTemplate.getId()
@@ -263,7 +254,6 @@ public class InventoryAuditApiManagerImpl implements InventoryAuditApiManager {
               + " has been found");
     }
 
-    Long lastRevisionForVersion = versionRevisions.get(versionRevisions.size() - 1).getRevisionId();
     ApiInstrumentTemplate result =
         getApiInstrumentTemplateRevision(currTemplate.getId(), lastRevisionForVersion);
     if (result != null) {
