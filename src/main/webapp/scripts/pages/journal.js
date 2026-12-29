@@ -97,6 +97,12 @@ function journal($, extensions = default_extensions) {
         }
       });
 
+      // registered once: the handler reads whichever entry is currently loaded
+      document.addEventListener('images-replaced', function (e) {
+        var $images = $('.journalPageContent').find('img.imageDropped, img.sketch, img.chem');
+        populatePhotoswipeImageArray($images);
+      });
+
       $('#entriesButton').click(function() {
         var showing = !$("#journalEntriesRibbon").is(":visible");
         methods._toggleEntriesRibbon(showing);
@@ -374,13 +380,6 @@ function journal($, extensions = default_extensions) {
         showCommentDialog(this, true);
       });
 
-      /* load images details for full-size browsing. this must be inside
-      * cleanAdjustPageFunction as it should be called after all images are loaded */
-      document.addEventListener('images-replaced', function (e) {
-        var $images = $('.journalPageContent').find('img.imageDropped, img.sketch, img.chem');
-        populatePhotoswipeImageArray($images);
-      });
-
       // some beautification of text field content
       updateAttachmentDivs($('.journalPageContent .attachmentDiv'));
       updateInternalLinks($('.journalPageContent a.linkedRecord'));
@@ -424,10 +423,10 @@ function journal($, extensions = default_extensions) {
           $(".journalPageTopScrollbarDiv").hide();
         }
 
-        $(".journalPageTopScrollbarDiv").scroll(function() {
+        $(".journalPageTopScrollbarDiv").off("scroll.journalSync").on("scroll.journalSync", function() {
           $(".journalPageContent").scrollLeft($(".journalPageTopScrollbarDiv").scrollLeft());
         });
-        $(".journalPageContent").scroll(function() {
+        $(".journalPageContent").off("scroll.journalSync").on("scroll.journalSync", function() {
           $(".journalPageTopScrollbarDiv").scrollLeft($(".journalPageContent").scrollLeft());
         });
 
