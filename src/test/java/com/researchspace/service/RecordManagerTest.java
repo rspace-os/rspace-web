@@ -16,6 +16,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo;
 import com.researchspace.api.v1.model.ApiListOfMaterials;
@@ -31,6 +34,7 @@ import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.MediaUtils;
 import com.researchspace.core.util.SortOrder;
 import com.researchspace.core.util.TransformerUtils;
+import com.researchspace.dao.AuditDao;
 import com.researchspace.dao.FieldDao;
 import com.researchspace.dao.FormDao;
 import com.researchspace.linkedelements.FieldContents;
@@ -100,8 +104,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.AdditionalAnswers;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.orm.ObjectRetrievalFailureException;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /**
  * This test case uses real objects and a rollbacked transaction - it is an acceptance test for the
@@ -115,6 +122,7 @@ public class RecordManagerTest extends SpringTransactionalTest {
   private @Autowired BaseRecordAdaptable baseRecordAdapter;
   private @Autowired FieldDao fieldDao;
   private @Autowired FieldParser fieldParser;
+  private @Autowired AuditDao auditDao;
   private @Autowired FormDao formDao;
   private @Autowired InventoryIdentifierApiManager inventoryIdentifierApiMgr;
   private @Autowired IPermissionUtils permissionUtils;
@@ -1232,6 +1240,30 @@ public class RecordManagerTest extends SpringTransactionalTest {
     logoutAndLoginAs(editor);
     recordMgr.saveTemporaryDocument(field, editor, "shared edit");
     assertNotNull(((StructuredDocument) recordMgr.get(doc.getId())).getTempRecord());
+  }
+
+  @Test
+  public void cancelLooksUpNewestRevisionOncePerCall() throws Exception {
+    Folder root = folderMgr.getRootFolderForUser(user);
+    RSForm form = recordFactory.createExperimentForm("multiText", "", user);
+    form.getAccessControl().setWorldPermissionType(PermissionType.READ);
+    form = formMgr.save(form, user);
+    StructuredDocument doc =
+        recordMgr.createNewStructuredDocument(root.getId(), form.getId(), user);
+    recordMgr.saveTemporaryDocument(doc.getFields().get(0), user, "first change");
+    recordMgr.saveTemporaryDocument(doc.getFields().get(1), user, "second change");
+    recordMgr.requestRecordEdit(doc.getId(), user, anySessionTracker());
+
+    Object target = AopTestUtils.getTargetObject(recordMgr);
+    AuditDao auditDaoSpy = mock(AuditDao.class, AdditionalAnswers.delegatesTo(auditDao));
+    ReflectionTestUtils.setField(target, "auditDao", auditDaoSpy);
+    try {
+      recordMgr.cancelStructuredDocumentAutosavedEdits(doc.getId(), user.getUsername());
+    } finally {
+      ReflectionTestUtils.setField(target, "auditDao", auditDao);
+    }
+
+    verify(auditDaoSpy, times(1)).getNewestRevisionForEntity(StructuredDocument.class, doc.getId());
   }
 
   @Test
