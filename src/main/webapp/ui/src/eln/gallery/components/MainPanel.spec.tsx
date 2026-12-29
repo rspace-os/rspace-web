@@ -6,7 +6,12 @@ import { page, server, userEvent } from "vitest/browser";
 import { worker } from "@/__tests__/browserMocks";
 import { emulateReducedMotion, expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
 import { SELECTED_OR_FOCUS_BLUE } from "../common";
-import { BunchOfImages, NestedFoldersWithImageFile } from "./MainPanel.story";
+import {
+  BunchOfImages,
+  mkStoryImage,
+  NestedFoldersWithImageFile,
+  type StoryListingController,
+} from "./MainPanel.story";
 import { MainPanelPage } from "./pageObjects/MainPanelPage";
 
 /*
@@ -38,7 +43,10 @@ const panel = new MainPanelPage();
  * thumbnail) and nothing else on screen does, so wrapping Avatar with a counter
  * counts card renders. Each Avatar instance records the name of the card it
  * sits in, so renders can be counted per card. The page runs under StrictMode,
- * so each card render counts twice.
+ * so each card render counts twice. The Avatar is a child of the memoised card
+ * body, so this counts body renders. Every card shell calls dnd-kit's
+ * `useDraggable` once per render, and in grid view nothing else does, so
+ * wrapping it counts shell renders.
  */
 const cardRenders = vi.hoisted(() => ({
   count: 0,
@@ -57,6 +65,17 @@ const cardRenders = vi.hoisted(() => ({
     return result;
   },
 }));
+const shellRenders = vi.hoisted(() => ({ count: 0 }));
+vi.mock("@dnd-kit/core", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@dnd-kit/core")>();
+  return {
+    ...actual,
+    useDraggable: (...args: Parameters<typeof actual.useDraggable>) => {
+      shellRenders.count++;
+      return actual.useDraggable(...args);
+    },
+  };
+});
 vi.mock("@mui/material/Avatar", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@mui/material/Avatar")>();
   const { createElement, forwardRef, useId } = await import("react");
@@ -438,6 +457,19 @@ describe("MainPanel", () => {
         await assertSelection(["Image1.jpg"]);
       });
 
+      test("Pressing ArrowRight on the last card of a row leaves the selection and tab stop on it", async () => {
+        render(<BunchOfImages />);
+        await expect.element(panel.gridCell("Image3.jpg")).toBeVisible();
+
+        // Image3 ends the first row of four.
+        await panel.clickFile("Image3.jpg");
+        await pressKey("ArrowRight");
+
+        await assertSelection(["Image3.jpg"]);
+        await expect.poll(() => document.activeElement).toBe(card("Image3.jpg"));
+        expect(filesGrid().querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+      });
+
       test("Pressing an arrow key after selecting multiple files with ctrl moves the selection relative to the second selection", async () => {
         render(<BunchOfImages />);
         await expect.element(panel.gridCell("Image0.jpg")).toBeVisible();
@@ -523,84 +555,180 @@ describe("MainPanel", () => {
       });
     });
 
-    describe("Drag and drop", () => {
-      const CARD_COUNT = 40;
-      const moveRequest: { form: FormData | null } = { form: null };
-
+    describe("Re-rendering", () => {
       beforeEach(() => {
-        moveRequest.form = null;
         cardRenders.reset();
-        worker.use(
-          http.post("*/moveGalleriesElements", async ({ request }) => {
-            moveRequest.form = await request.formData();
-            return HttpResponse.json({ data: true, error: null, success: true, errorMsg: null });
-          }),
-        );
       });
 
-      // dnd-kit announces drag start and each change of drop target here.
-      function dndLiveRegion(): Element {
-        const liveRegion = document.querySelector('[id^="DndLiveRegion"]');
-        if (!liveRegion) throw new Error("dnd-kit live region not found");
-        return liveRegion;
-      }
-
-      const dndLiveRegionText = () => dndLiveRegion().textContent ?? "";
-
-      const isOverFolder1 = () => /moved over droppable area 1\b/.test(dndLiveRegionText());
-
-      // Counts how often `over` changed, from what dnd-kit announces.
-      function recordDropTargetAnnouncements(): { overChanges: () => number; disconnect: () => void } {
-        const liveRegion = dndLiveRegion();
-        const announcements: Array<string> = [];
-        const observer = new MutationObserver(() => {
-          const text = liveRegion.textContent ?? "";
-          if (/moved over droppable area|no longer over a droppable area/.test(text)) announcements.push(text);
-        });
-        observer.observe(liveRegion, { childList: true, characterData: true, subtree: true });
-        return { overChanges: () => announcements.length, disconnect: () => observer.disconnect() };
-      }
-
-      // dnd-kit keeps measuring for a few commits after a drag starts.
-      async function waitForCardRendersToSettle(): Promise<void> {
-        let previous = -1;
-        await expect
-          .poll(
-            () => {
-              const settled = cardRenders.count === previous;
-              previous = cardRenders.count;
-              return settled;
-            },
-            { interval: 200 },
-          )
-          .toBe(true);
-      }
-
-      async function renderGrid(folderAt?: number): Promise<void> {
-        render(<BunchOfImages count={CARD_COUNT} folderAt={folderAt} />);
-        await expect.element(panel.gridCell("Image0.jpg")).toBeVisible();
+      test("a selection click re-renders only the cards whose selected or tab-stop state changed", async () => {
+        await renderGrid([1, 3]);
+        await panel.clickFile("Image5.jpg");
+        await assertSelection(["Image5.jpg"]);
         await waitForCardRendersToSettle();
-        /*
-         * Guards the counting assumption: one Avatar per card and none
-         * elsewhere. Total renders vary after mount, so count instances.
-         */
-        expect(cardRenders.byInstance.size).toBe(CARD_COUNT);
-        expect([...cardRenders.byCard().keys()]).not.toContain("unknown");
-        expect(cardRenders.byCard().size).toBe(CARD_COUNT);
-      }
+        cardRenders.reset();
+        const shellsBefore = shellRenders.count;
 
-      async function startKeyboardDrag(name: string): Promise<void> {
-        const card = panel.gridCell(name).element().parentElement;
-        if (!(card instanceof HTMLElement)) throw new Error(`No card found for "${name}"`);
-        card.focus();
+        await panel.clickFile("Image9.jpg");
+        await assertSelection(["Image9.jpg"]);
+        await waitForCardRendersToSettle();
+
+        expect([...cardRenders.byCard().keys()].sort()).toEqual(["Image5.jpg", "Image9.jpg"]);
+        expect(cardRenders.count).toBeLessThanOrEqual(2 * STRICT_MODE_RENDERS);
+        expect(shellRenders.count - shellsBefore).toBeLessThanOrEqual(2 * STRICT_MODE_RENDERS);
+      });
+
+      test("re-rendering the panel for an unrelated reason renders no card body", async () => {
+        await renderGrid([1, 3]);
+        const shellsBefore = shellRenders.count;
+
+        await page.getByRole("button", { name: /views/i }).click();
+        await expect.element(page.getByRole("menu")).toBeVisible();
+        await waitForCardRendersToSettle();
+
+        expect(cardRenders.count).toBe(0);
+        expect(shellRenders.count - shellsBefore).toBe(0);
+        await userEvent.keyboard("{Escape}");
+      });
+
+      test("a card shows its file's new name, whether the same file is renamed or replaced", async () => {
+        const controller = {} as StoryListingController;
+        render(<BunchOfImages count={4} controller={controller} />);
+        await expect.element(panel.gridCell("Image1.jpg")).toBeVisible();
+
+        controller.list[1].setName("Renamed.jpg");
+        await expect.element(panel.gridCell("Renamed.jpg")).toBeVisible();
+
+        controller.setList(controller.list.map((f, i) => (i === 2 ? mkStoryImage(2, { name: "Replaced.jpg" }) : f)));
+        await expect.element(panel.gridCell("Replaced.jpg")).toBeVisible();
+        expect(panel.gridCell("Image2.jpg").query()).toBeNull();
+      });
+
+      test("the tab stop, focus and Shift anchor stay on the same file when files are inserted before it", async () => {
+        const controller = {} as StoryListingController;
+        render(<BunchOfImages count={CARD_COUNT} controller={controller} />);
+        await expect.element(panel.gridCell("Image3.jpg")).toBeVisible();
+        await panel.clickFile("Image2.jpg");
+        await pressKey("ArrowRight");
+        await assertSelection(["Image3.jpg"]);
+        await expect.poll(() => document.activeElement).toBe(card("Image3.jpg"));
+
+        // Image3 moves from the end of the first row to the start of the second.
+        controller.setList([mkStoryImage(100, { name: "Inserted.jpg" }), ...controller.list]);
+        await expect.element(panel.gridCell("Inserted.jpg")).toBeVisible();
+
+        await expect.poll(() => card("Image3.jpg").getAttribute("tabindex")).toBe("0");
+        expect(filesGrid().querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+        await expect.poll(() => document.activeElement).toBe(card("Image3.jpg"));
+
+        // Rows are now Inserted, Image0, Image1, Image2 / Image3, Image4, Image5, Image6.
+        await panel.clickFile("Image5.jpg", { modifiers: ["Shift"] });
+        await assertSelection(["Image3.jpg", "Image4.jpg", "Image5.jpg"]);
+      });
+
+      test("the tab stop and Shift anchor stay on the file first focused by keyboard when a file is inserted before it", async () => {
+        const controller = {} as StoryListingController;
+        render(<BunchOfImages count={CARD_COUNT} controller={controller} />);
+        await expect.element(panel.gridCell("Image0.jpg")).toBeVisible();
+        card("Image0.jpg").focus();
+        await assertSelection(["Image0.jpg"]);
+
+        controller.setList([mkStoryImage(100, { name: "Inserted.jpg" }), ...controller.list]);
+        await expect.element(panel.gridCell("Inserted.jpg")).toBeVisible();
+
+        await expect.poll(() => card("Image0.jpg").getAttribute("tabindex")).toBe("0");
+        expect(filesGrid().querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+        await expect.poll(() => document.activeElement).toBe(card("Image0.jpg"));
+        await pressKey("Shift+ArrowRight");
+        await assertSelection(["Image0.jpg", "Image1.jpg"]);
+        expect(panel.gridCell("Inserted.jpg").element()).toHaveAttribute("aria-selected", "false");
+      });
+
+      test("when the tab-stop file leaves the listing, the tab stop moves to the file now in its place", async () => {
+        const controller = {} as StoryListingController;
+        render(<BunchOfImages count={CARD_COUNT} controller={controller} />);
+        await expect.element(panel.gridCell("Image4.jpg")).toBeVisible();
+        await panel.clickFile("Image4.jpg");
+        await pressKey("ArrowRight");
+        await expect.poll(() => document.activeElement).toBe(card("Image5.jpg"));
+
+        controller.setList(controller.list.filter((f) => f.name !== "Image5.jpg"));
+        await expect.element(panel.gridCell("Image5.jpg")).not.toBeInTheDocument();
+
+        await expect.poll(() => card("Image6.jpg").getAttribute("tabindex")).toBe("0");
+        expect(filesGrid().querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+        // Focus stays near the removed file; it never jumps back to the first card.
+        expect([card("Image6.jpg"), document.body]).toContain(document.activeElement);
+      });
+
+      test("a tab stop that moves while focus is outside the grid leaves focus where it is", async () => {
+        const controller = {} as StoryListingController;
+        render(<BunchOfImages count={CARD_COUNT} controller={controller} />);
+        await expect.element(panel.gridCell("Image4.jpg")).toBeVisible();
+        await panel.clickFile("Image4.jpg");
+        await pressKey("ArrowRight");
+        await expect.poll(() => document.activeElement).toBe(card("Image5.jpg"));
+        const views = page.getByRole("button", { name: /views/i }).element();
+        if (!(views instanceof HTMLElement)) throw new Error("No Views button");
+        views.focus();
+
+        controller.setList(controller.list.filter((f) => f.name !== "Image5.jpg"));
+        await expect.poll(() => card("Image6.jpg").getAttribute("tabindex")).toBe("0");
+        await waitForCardRendersToSettle();
+
+        expect(document.activeElement).toBe(views);
+      });
+
+      test("a card that is pressed and then moves to another row is not picked up", async () => {
+        const controller = {} as StoryListingController;
+        render(<BunchOfImages count={CARD_COUNT} controller={controller} />);
+        await expect.element(panel.gridCell("Image3.jpg")).toBeVisible();
+        const { left, top } = card("Image3.jpg").getBoundingClientRect();
+        const at = { bubbles: true, button: 0, clientX: left + 10, clientY: top + 10 };
+        card("Image3.jpg").dispatchEvent(new MouseEvent("mousedown", at));
+
+        // Image3 moves from the end of the first row to the start of the second, so its card mounts again.
+        controller.setList([mkStoryImage(100, { name: "Inserted.jpg" }), ...controller.list]);
+        await expect.element(panel.gridCell("Inserted.jpg")).toBeVisible();
+        // Longer than the card's hold delay plus dnd-kit's activation delay.
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+
+        expect(dndLiveRegionText()).not.toMatch(/picked up/i);
+        document.dispatchEvent(new MouseEvent("mouseup", at));
+      });
+
+      test("Shift-click after a listing refresh extends from the file clicked before it", async () => {
+        const controller = {} as StoryListingController;
+        render(<BunchOfImages count={8} controller={controller} />);
+        await expect.element(panel.gridCell("Image1.jpg")).toBeVisible();
+        await panel.clickFile("Image1.jpg");
+        await assertSelection(["Image1.jpg"]);
+
+        // A refresh replaces every file object, keeping ids and keys.
+        controller.setList(controller.list.map((f) => mkStoryImage(f.id as number)));
+        await waitForCardRendersToSettle();
+
+        await panel.clickFile("Image6.jpg", { modifiers: ["Shift"] });
+        await assertSelection(["Image1.jpg", "Image2.jpg", "Image5.jpg", "Image6.jpg"]);
+      });
+
+      test("only one card is a tab stop, and Space opens a focused folder", async () => {
+        render(<NestedFoldersWithImageFile />);
+        await expect.element(panel.gridCell("Outer folder")).toBeVisible();
+        expect(filesGrid().querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+
+        card("Outer folder").focus();
         await userEvent.keyboard("[Space]");
-        await expect.poll(dndLiveRegionText).toMatch(/picked up/i);
-      }
 
-      async function moveOverFolder1(): Promise<void> {
-        for (let i = 0; i < 12 && !isOverFolder1(); i++) await userEvent.keyboard("{ArrowRight}");
-        expect(isOverFolder1()).toBe(true);
-      }
+        await expect.element(panel.gridCell("Inner folder")).toBeVisible();
+        await expect.poll(() => panel.breadcrumbItems().elements().length).toBe(2);
+      });
+    });
+
+    describe("Drag and drop", () => {
+      beforeEach(() => {
+        cardRenders.reset();
+        interceptMoves();
+      });
 
       test("moving a dragged file within one drop target does not re-render the other cards", async () => {
         await renderGrid(1);
@@ -610,26 +738,24 @@ describe("MainPanel", () => {
         const announcements = recordDropTargetAnnouncements();
 
         cardRenders.reset();
+        const overlayBefore = dragOverlayTransform();
         const moves = 2;
         for (let i = 0; i < moves; i++) await userEvent.keyboard("{ArrowRight}");
-        await expect.poll(() => cardRenders.count).toBeGreaterThan(0);
+        // The drag moved: the overlay follows it. No card body has to render for that.
+        await expect.poll(dragOverlayTransform).not.toBe(overlayBefore);
         await waitForCardRendersToSettle();
         announcements.disconnect();
 
         // The folder stayed the drop target for every move.
         expect(announcements.overChanges()).toBe(0);
         expect(isOverFolder1()).toBe(true);
-        /*
-         * Only the dragged card may re-render on a move: useDraggable gives it
-         * the drag transform. Before RSDEV-1764 every card re-rendered on every
-         * move through useDndContext().
-         */
-        const otherCardsRendered = [...cardRenders.byCard()].filter(([card]) => card !== "Image0.jpg");
-        expect(otherCardsRendered).toEqual([]);
+        // Nothing a card body shows changes while the target stays the same.
+        expect([...cardRenders.byCard().keys()]).toEqual([]);
 
         // The drop lands on the folder the drag stayed over.
         await userEvent.keyboard("[Space]");
         await expect.poll(() => moveRequest.form?.get("target")).toBe("1");
+        expect(moveRequest.form?.getAll("filesId[]")).toEqual(["0"]);
       });
 
       test("moving across drop targets re-renders at most the cards whose target state changed", async () => {
@@ -644,19 +770,81 @@ describe("MainPanel", () => {
         await waitForCardRendersToSettle();
         announcements.disconnect();
 
-        // useDroppable and useDraggable still re-render every card when `over` changes.
-        expect(cardRenders.count).toBeLessThanOrEqual((announcements.overChanges() + 2) * CARD_COUNT * 2);
+        /*
+         * Each change of `over` changes what at most two cards show: the target
+         * left and the target entered. The shells still re-render (they read
+         * dnd-kit's context), the bodies do not.
+         */
+        expect([...cardRenders.byCard().keys()]).toEqual(["Folder1"]);
+        expect(cardRenders.count).toBeLessThanOrEqual(announcements.overChanges() * 2 * STRICT_MODE_RENDERS);
         await userEvent.keyboard("{Escape}");
       });
 
-      test("a successful drop still moves the file", async () => {
-        await renderGrid(1);
+      test("drag start re-renders only the dragged card and the drop-candidate folders", async () => {
+        await renderGrid([1, 3]);
+
         await startKeyboardDrag("Image0.jpg");
+        await waitForCardRendersToSettle();
+
+        expect([...cardRenders.byCard().keys()].sort()).toEqual(["Folder1", "Folder3", "Image0.jpg"]);
+        for (const renders of cardRenders.byCard().values())
+          expect(renders).toBeLessThanOrEqual(2 * STRICT_MODE_RENDERS);
+        await userEvent.keyboard("{Escape}");
+      });
+
+      test("a group pickup changes exactly the selected members and the remaining candidates", async () => {
+        await renderGrid([1, 3]);
+        await panel.clickFile("Image0.jpg");
+        await panel.clickFile("Image2.jpg", { modifiers: ["ControlOrMeta"] });
+        await panel.clickFile("Folder3", { modifiers: ["ControlOrMeta"] });
+        await expect.element(panel.selectionStatus).toHaveTextContent("2 files, 1 folder selected");
+        await movePointerOffTheCards();
+        await waitForCardRendersToSettle();
+        cardRenders.reset();
+
+        await startKeyboardDrag("Image0.jpg");
+        await waitForCardRendersToSettle();
+
+        // Folder3 is being moved, so it is no drop target: only Folder1 gains a hint.
+        expect([...cardRenders.byCard().keys()].sort()).toEqual(["Folder1", "Folder3", "Image0.jpg", "Image2.jpg"]);
+        expect(getComputedStyle(card("Folder1")).borderTopColor).not.toBe(
+          getComputedStyle(card("Folder3")).borderTopColor,
+        );
+
         await moveOverFolder1();
         await userEvent.keyboard("[Space]");
-
         await expect.poll(() => moveRequest.form?.get("target")).toBe("1");
-        expect(moveRequest.form?.getAll("filesId[]")).toEqual(["0"]);
+        expect(moveRequest.form?.getAll("filesId[]").sort()).toEqual(["0", "2", "3"]);
+      });
+
+      test("a group cannot be dropped on one of its own folders", async () => {
+        await renderGrid([1, 3]);
+        await panel.clickFile("Image0.jpg");
+        await panel.clickFile("Folder1", { modifiers: ["ControlOrMeta"] });
+        await movePointerOffTheCards();
+        await startKeyboardDrag("Image0.jpg");
+
+        for (let i = 0; i < 12; i++) await userEvent.keyboard("{ArrowRight}");
+        expect(dndLiveRegionText()).not.toMatch(/moved over droppable area 1\b/);
+        await userEvent.keyboard("{Escape}");
+        expect(moveRequest.form).toBeNull();
+      });
+
+      test("cancelling a drag moves nothing and restores every card", async () => {
+        await renderGrid([1, 3]);
+        await startKeyboardDrag("Image0.jpg");
+        await moveOverFolder1();
+        cardRenders.reset();
+
+        await userEvent.keyboard("{Escape}");
+        await expect.poll(dndLiveRegionText).toMatch(/cancelled/i);
+        await waitForCardRendersToSettle();
+
+        expect(moveRequest.form).toBeNull();
+        expect([...cardRenders.byCard().keys()].sort()).toEqual(["Folder1", "Folder3", "Image0.jpg"]);
+        expect(getComputedStyle(card("Folder1")).borderTopColor).toBe(
+          getComputedStyle(card("Image5.jpg")).borderTopColor,
+        );
       });
 
       /*
@@ -713,11 +901,7 @@ describe("MainPanel", () => {
           expect(new Set(keyframes.map((keyframe) => keyframe.opacity)).size).toBeGreaterThan(1);
         }
 
-        function folderCard(): HTMLElement {
-          const card = panel.gridCell("Folder1").element().parentElement;
-          if (!card) throw new Error("No card found for Folder1");
-          return card;
-        }
+        const folderCard = () => card("Folder1");
 
         test("in grid view, folder cards show a static hint and only the cancel button pulses", async () => {
           await renderGrid(1);
@@ -783,6 +967,110 @@ describe("MainPanel", () => {
   });
 });
 
+// ── Render counting and drag helpers ─────────────────────────────────────────
+
+const CARD_COUNT = 40;
+const STRICT_MODE_RENDERS = 2;
+
+const moveRequest: { form: FormData | null } = { form: null };
+
+function interceptMoves(): void {
+  moveRequest.form = null;
+  worker.use(
+    http.post("*/moveGalleriesElements", async ({ request }) => {
+      moveRequest.form = await request.formData();
+      return HttpResponse.json({ data: true, error: null, success: true, errorMsg: null });
+    }),
+  );
+}
+
+// The focusable card element around a named gridcell.
+function card(name: string): HTMLElement {
+  const element = panel.gridCell(name).element().parentElement;
+  if (!(element instanceof HTMLElement)) throw new Error(`No card found for "${name}"`);
+  return element;
+}
+
+// The listing's own grid; the info panel holds other grids.
+const filesGrid = (): Element => page.getByRole("grid", { name: "grid view of files" }).element();
+
+/*
+ * A card under the pointer shows the theme's hover border, which hides the
+ * drop-target styles. Clicking a card leaves the pointer there for later tests.
+ */
+async function movePointerOffTheCards(): Promise<void> {
+  await userEvent.hover(page.getByRole("button", { name: /views/i }));
+}
+
+// dnd-kit announces drag start and each change of drop target here.
+function dndLiveRegion(): Element {
+  const liveRegion = document.querySelector('[id^="DndLiveRegion"]');
+  if (!liveRegion) throw new Error("dnd-kit live region not found");
+  return liveRegion;
+}
+
+const dndLiveRegionText = () => dndLiveRegion().textContent ?? "";
+
+const isOverFolder1 = () => /moved over droppable area 1\b/.test(dndLiveRegionText());
+
+// The positioned wrapper dnd-kit puts around the drag overlay's contents.
+const dragOverlayTransform = (): string =>
+  (document.querySelector(".MuiBadge-root")?.parentElement as HTMLElement | null)?.style.transform ?? "";
+
+// Counts how often `over` changed, from what dnd-kit announces.
+function recordDropTargetAnnouncements(): { overChanges: () => number; disconnect: () => void } {
+  const liveRegion = dndLiveRegion();
+  const announcements: Array<string> = [];
+  const observer = new MutationObserver(() => {
+    const text = liveRegion.textContent ?? "";
+    if (/moved over droppable area|no longer over a droppable area/.test(text)) announcements.push(text);
+  });
+  observer.observe(liveRegion, { childList: true, characterData: true, subtree: true });
+  return { overChanges: () => announcements.length, disconnect: () => observer.disconnect() };
+}
+
+// dnd-kit keeps measuring for a few commits after a drag starts.
+async function waitForCardRendersToSettle(): Promise<void> {
+  let previous = -1;
+  await expect
+    .poll(
+      () => {
+        const settled = cardRenders.count === previous;
+        previous = cardRenders.count;
+        return settled;
+      },
+      { interval: 200 },
+    )
+    .toBe(true);
+}
+
+async function renderGrid(folderAt?: number | ReadonlyArray<number>): Promise<void> {
+  render(<BunchOfImages count={CARD_COUNT} folderAt={folderAt} />);
+  await expect.element(panel.gridCell("Image0.jpg")).toBeVisible();
+  await waitForCardRendersToSettle();
+  /*
+   * Guards the counting assumption: one Avatar per card and none
+   * elsewhere. Total renders vary after mount, so count instances.
+   */
+  expect(cardRenders.byInstance.size).toBe(CARD_COUNT);
+  expect([...cardRenders.byCard().keys()]).not.toContain("unknown");
+  expect(cardRenders.byCard().size).toBe(CARD_COUNT);
+  expect(shellRenders.count).toBeGreaterThanOrEqual(CARD_COUNT);
+  await movePointerOffTheCards();
+  cardRenders.reset();
+}
+
+async function startKeyboardDrag(name: string): Promise<void> {
+  card(name).focus();
+  await userEvent.keyboard("[Space]");
+  await expect.poll(dndLiveRegionText).toMatch(/picked up/i);
+}
+
+async function moveOverFolder1(): Promise<void> {
+  for (let i = 0; i < 12 && !isOverFolder1(); i++) await userEvent.keyboard("{ArrowRight}");
+  expect(isOverFolder1()).toBe(true);
+}
+
 // ── Shared helpers ────────────────────────────────────────────────────────────
 
 /**
@@ -816,8 +1104,8 @@ async function pressKey(key: "ArrowRight" | "Shift+ArrowRight" | "ArrowLeft" | "
   /*
    * Ensure the grid's roving-tabindex card holds focus before dispatching the
    * key, so the keydown bubbles up to the grid container's `onKeyDown` handler.
-   * The component focuses this card itself (a `useEffect` keyed on
-   * `tabIndexCoord`), but that runs asynchronously: after a click + MobX/React
+   * The component focuses this card itself (an effect keyed on the tab-stop
+   * file), but that runs asynchronously: after a click + MobX/React
    * re-render the active element can momentarily fall back to `<body>`, which
    * would swallow the arrow key and leave the selection unchanged (the test
    * then polls until timeout). Re-focusing the card the grid renders with

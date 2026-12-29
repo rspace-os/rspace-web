@@ -135,6 +135,8 @@ export default defineConfig({
       "@mui/material/utils",
       // Imported by SidebarPage to inspect the MUI modal stacking root.
       "@mui/material/Modal",
+      // Read by the Gallery grid; found late, it reloads the run mid-file.
+      "@mui/material/useMediaQuery",
       // SidebarToggle is loaded by the gallery picker during stoichiometry tests.
       "@mui/icons-material/Menu",
       // TinyMCE React wrapper: discovered lazily the first time a component

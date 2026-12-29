@@ -21,48 +21,107 @@ import OpenFolderProvider from "./OpenFolderProvider";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
+export function mkStoryImage(
+  i: number,
+  { name, folder = false }: { name?: string; folder?: boolean } = {},
+): LocalGalleryFile {
+  return new LocalGalleryFile({
+    id: i,
+    globalId: `GF${i}`,
+    name: name ?? (folder ? `Folder${i}` : `Image${i}.jpg`),
+    extension: folder ? null : "jpg",
+    creationDate: new Date("2023-01-01T00:00:00Z"),
+    modificationDate: new Date("2023-01-01T00:00:00Z"),
+    description: Description.Empty(),
+    type: folder ? "Folder" : "Image",
+    isSystemFolder: false,
+    isSharedFolder: false,
+    ownerId: 1,
+    ownerName: "user1",
+    ownerUsername: "user1",
+    path: [],
+    gallerySection: "Images",
+    size: 0,
+    version: 1,
+    thumbnailId: null,
+    originalImageId: null,
+    metadata: {},
+    token: "",
+  });
+}
+
+/**
+ * Lets a test replace the listing after mount, as a refresh or a newly loaded
+ * page would, without re-rendering the providers above the panel (a new
+ * GallerySelection would drop the selection).
+ */
+export type StoryListingController = {
+  list: ReadonlyArray<LocalGalleryFile>;
+  setList: (list: ReadonlyArray<LocalGalleryFile>) => void;
+};
+
+function ControlledMainPanel({
+  initialList,
+  controller,
+}: {
+  initialList: ReadonlyArray<LocalGalleryFile>;
+  controller?: StoryListingController;
+}): React.ReactNode {
+  const [list, setList] = React.useState(initialList);
+  React.useEffect(() => {
+    if (!controller) return;
+    controller.list = list;
+    controller.setList = setList;
+  }, [controller, list]);
+  const galleryListing = React.useMemo(
+    () => ({
+      tag: "success" as const,
+      value: {
+        tag: "list" as const,
+        list,
+        totalHits: list.length,
+        loadMore: Optional.empty<() => Promise<void>>(),
+        refreshing: false,
+      },
+    }),
+    [list],
+  );
+  return (
+    <MainPanel
+      selectedSection="Images"
+      path={[]}
+      setSelectedSection={() => {}}
+      galleryListing={galleryListing}
+      folderId={{ tag: "success", value: -1 }}
+      refreshListing={async () => {}}
+      sortOrder="ASC"
+      orderBy="name"
+      setSortOrder={() => {}}
+      setOrderBy={() => {}}
+      appliedSearchTerm=""
+      setAppliedSearchTerm={() => {}}
+    />
+  );
+}
+
 /**
  * An example gallery listing with just a bunch of images. With `folderAt`, the
- * file at that index is a folder instead, which gives drag tests a drop target.
+ * files at those indexes are folders instead, which gives drag tests drop
+ * targets.
  */
-export function BunchOfImages({ count = 8, folderAt }: { count?: number; folderAt?: number } = {}): React.ReactNode {
-  const MOCK_ROOT_WITH_IMAGES = {
-    tag: "success" as const,
-    value: {
-      tag: "list" as const,
-      list: [
-        ...[...take(incrementForever(), count)].map(
-          (i) =>
-            new LocalGalleryFile({
-              id: i,
-              globalId: `GF${i}`,
-              name: i === folderAt ? `Folder${i}` : `Image${i}.jpg`,
-              extension: i === folderAt ? null : "jpg",
-              creationDate: new Date("2023-01-01T00:00:00Z"),
-              modificationDate: new Date("2023-01-01T00:00:00Z"),
-              description: Description.Empty(),
-              type: i === folderAt ? "Folder" : "Image",
-              isSystemFolder: false,
-              isSharedFolder: false,
-              ownerId: 1,
-              ownerName: "user1",
-              ownerUsername: "user1",
-              path: [],
-              gallerySection: "Images",
-              size: 0,
-              version: 1,
-              thumbnailId: null,
-              originalImageId: null,
-              metadata: {},
-              token: "",
-            }),
-        ),
-      ],
-      totalHits: count,
-      loadMore: Optional.empty<() => Promise<void>>(),
-      refreshing: false,
-    },
-  };
+export function BunchOfImages({
+  count = 8,
+  folderAt,
+  controller,
+}: {
+  count?: number;
+  folderAt?: number | ReadonlyArray<number>;
+  controller?: StoryListingController;
+} = {}): React.ReactNode {
+  const folders = typeof folderAt === "number" ? [folderAt] : (folderAt ?? []);
+  const [initialList] = React.useState(() =>
+    [...take(incrementForever(), count)].map((i) => mkStoryImage(i, { folder: folders.includes(i) })),
+  );
 
   return (
     <React.StrictMode>
@@ -79,20 +138,7 @@ export function BunchOfImages({ count = 8, folderAt }: { count?: number; folderA
                         <LandmarksProvider>
                           <GallerySelection>
                             <OpenFolderProvider setPath={() => {}}>
-                              <MainPanel
-                                selectedSection="Images"
-                                path={[]}
-                                setSelectedSection={() => {}}
-                                galleryListing={MOCK_ROOT_WITH_IMAGES}
-                                folderId={{ tag: "success", value: -1 }}
-                                refreshListing={async () => {}}
-                                sortOrder="ASC"
-                                orderBy="name"
-                                setSortOrder={() => {}}
-                                setOrderBy={() => {}}
-                                appliedSearchTerm=""
-                                setAppliedSearchTerm={() => {}}
-                              />
+                              <ControlledMainPanel initialList={initialList} controller={controller} />
                             </OpenFolderProvider>
                           </GallerySelection>
                         </LandmarksProvider>
