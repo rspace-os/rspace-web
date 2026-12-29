@@ -41,7 +41,7 @@ async function configureDataciteProvider(
     }
   } else {
     await clientSysadmin.configurePidinst({ provider, ...account });
-    if (!(await clientSysadmin.testPidinstConnection())) {
+    if (!(await clientSysadmin.testPidinstConnection(provider))) {
       throw new Error("PIDINST DataCite provider connection test returned false after configuration");
     }
   }
@@ -72,7 +72,7 @@ export const test = apiTest.extend<RepositoryIntegrationFixtures>({
       ),
       repositoryPrefix: "",
     });
-    if (!(await clientSysadmin.testPidinstConnection())) {
+    if (!(await clientSysadmin.testPidinstConnection("PIDINST_B2INST"))) {
       throw new Error("PIDINST B2INST connection test returned false after configuration");
     }
     await use(undefined);

@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -23,6 +24,7 @@ import com.researchspace.dataverse.entities.Dataset;
 import com.researchspace.dataverse.entities.Identifier;
 import com.researchspace.dataverse.entities.facade.DatasetAuthor;
 import com.researchspace.dataverse.entities.facade.DatasetFacade;
+import com.researchspace.dataverse.http.DataverseAPIImpl;
 import com.researchspace.repository.spi.ExternalId;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.IdentifierScheme;
@@ -31,9 +33,11 @@ import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
+import com.sun.net.httpserver.HttpServer;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.InetSocketAddress;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Files;
@@ -52,6 +56,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientException;
 
@@ -155,6 +160,72 @@ public class DataverseRSpaceRepositoryTest {
     Dataset ds = new Dataset();
     ds.setPersistentUrl(new URL("https://hdl.handle.net/21.T15999/DSDDEV/7ZYZT6"));
     when(dsOps.getDataset(Mockito.any(Identifier.class))).thenReturn(ds);
+  }
+
+  @Test
+  void rejectedRequestWithoutBodyExplainsTheLikelyCause() throws IOException {
+    HttpServer dataverse = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+    dataverse.createContext(
+        "/",
+        exchange -> {
+          exchange.getRequestBody().readAllBytes();
+          exchange.sendResponseHeaders(HttpStatus.UNAUTHORIZED.value(), -1);
+          exchange.close();
+        });
+    dataverse.start();
+    try {
+      adaptor.setDvAPI(new DataverseAPIImpl());
+      RepositoryConfig repoCfg =
+          new RepositoryConfig(
+              new URL("http://localhost:" + dataverse.getAddress().getPort()),
+              "rejected-key",
+              null,
+              "repoName");
+
+      RepositoryOperationResult result =
+          adaptor.submitDeposit(depositor, file, createAMetaDataWithOrcidId(), repoCfg);
+
+      assertFalse(result.isSucceeded());
+      assertEquals(
+          "Deposit to Dataverse failed: Dataverse refused the request without giving a reason."
+              + " Check that the API key is valid and can add datasets to the dataverse.",
+          result.getMessage());
+    } finally {
+      dataverse.stop(0);
+    }
+  }
+
+  @Test
+  void createDatasetNpeWithoutStackTraceIsTreatedAsRejection() throws MalformedURLException {
+    NullPointerException withoutTrace = new NullPointerException();
+    withoutTrace.setStackTrace(new StackTraceElement[0]);
+    when(api.getDataverseOperations()).thenReturn(dvOps);
+    // thenThrow would refill the stack trace; the JVM's preallocated NPE has none
+    when(dvOps.createDataset(Mockito.any(DatasetFacade.class), Mockito.anyString()))
+        .thenAnswer(
+            invocation -> {
+              throw withoutTrace;
+            });
+
+    RepositoryOperationResult result =
+        adaptor.submitDeposit(depositor, file, createAMetaDataWithOrcidId(), createARepConfig());
+
+    assertFalse(result.isSucceeded());
+    assertThat(result.getMessage())
+        .contains("Dataverse refused the request without giving a reason");
+  }
+
+  @Test
+  void otherNullPointerExceptionsFromCreateDatasetAreRethrown() throws MalformedURLException {
+    when(api.getDataverseOperations()).thenReturn(dvOps);
+    when(dvOps.createDataset(Mockito.any(DatasetFacade.class), Mockito.anyString()))
+        .thenThrow(new NullPointerException("not from handleError"));
+    SubmissionMetadata metadata = createAMetaDataWithOrcidId();
+    RepositoryConfig repoCfg = createARepConfig();
+
+    assertThrows(
+        NullPointerException.class,
+        () -> adaptor.submitDeposit(depositor, file, metadata, repoCfg));
   }
 
   @Test

@@ -65,8 +65,9 @@ export class SysadminClient extends BaseApiClient {
     });
   }
 
-  async testPidinstConnection(): Promise<boolean> {
-    return this.requestJson("get", "/api/inventory/v1/identifiers/testPidinstConnection", {
+  async testPidinstConnection(provider: ApiPidinstSettingsUpdate["provider"]): Promise<boolean> {
+    const query = new URLSearchParams({ provider });
+    return this.requestJson("get", `/api/inventory/v1/identifiers/testPidinstConnection?${query}`, {
       action: "testPidinstConnection",
     });
   }
