@@ -49,7 +49,6 @@ import org.apache.shiro.authz.AuthorizationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
 import org.springframework.orm.ObjectRetrievalFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -136,7 +135,7 @@ public class ShareApiServiceImpl extends BaseApiController implements ShareApiSe
     assertUserHasSharePermission(id, user);
     try {
       recordShareHandler.unshare(id, user);
-    } catch (DataAccessException e) {
+    } catch (ObjectRetrievalFailureException e) {
       throw new NotFoundException(createNotFoundMessage("Share", id), e);
     }
   }

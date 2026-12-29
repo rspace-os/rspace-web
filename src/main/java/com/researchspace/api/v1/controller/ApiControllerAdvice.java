@@ -38,6 +38,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -154,12 +155,19 @@ public class ApiControllerAdvice extends RestControllerAdvice {
 
   /**
    * A concurrent edit, not a server fault: MariaDB 11.6+ (innodb_snapshot_isolation) refuses to
-   * lock a row changed since the transaction's first read (error 1020), and a deadlock (1213) rolls
-   * one side back. Either way nothing was saved, and the client can retry.
+   * lock a row changed since the transaction's first read (error 1020), a deadlock (1213) rolls one
+   * side back, and a lock wait timeout (1205) gives up on a row another transaction held too long.
+   * Hibernate's optimistic lock failure (an update matched no row because another transaction
+   * changed its version first) is the same kind of conflict. Either way the conflicting transaction
+   * rolled back without saving its changes, and the client can retry.
    */
   @ExceptionHandler(DataAccessException.class)
   public ResponseEntity<Object> handleDataAccess(
       final DataAccessException ex, final WebRequest request) {
+    if (ex instanceof OptimisticLockingFailureException) {
+      log.warn("concurrent change refused by optimistic locking: {}", ex.getMessage());
+      return conflict(messages.getMessage("errors.concurrentChange"));
+    }
     if (NestedExceptionUtils.getMostSpecificCause(ex) instanceof SQLException sql
         && CONCURRENT_CHANGE_ERRORS.contains(sql.getErrorCode())) {
       log.warn("concurrent change refused by the database: {}", sql.getMessage());
@@ -168,8 +176,8 @@ public class ApiControllerAdvice extends RestControllerAdvice {
     return handleAll(ex, request);
   }
 
-  /** MariaDB's "record has changed since last read" and "deadlock found". */
-  private static final Set<Integer> CONCURRENT_CHANGE_ERRORS = Set.of(1020, 1213);
+  /** MariaDB's "record has changed since last read", "lock wait timeout" and "deadlock found". */
+  private static final Set<Integer> CONCURRENT_CHANGE_ERRORS = Set.of(1020, 1205, 1213);
 
   // 403
   @ExceptionHandler({APIUnavailableException.class})
