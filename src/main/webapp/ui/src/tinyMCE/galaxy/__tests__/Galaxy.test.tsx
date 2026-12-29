@@ -8,19 +8,18 @@ import Galaxy, { type AttachedRecords } from "../Galaxy";
 
 const mockAxios = new MockAdapter(axios);
 // simulating the actual events fired in plugin.min.js code for galaxy upload button
+const galaxyUsedHandlers = new Set<() => void>();
 const activeEditorMock = {
-  storedEventName: "",
-  storedFunction: () => {},
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
-  // biome-ignore lint/complexity/noBannedTypes: initial biome migration
-  on: function (eventName: string, targetFunction: () => {}) {
-    this.storedEventName = eventName;
-    this.storedFunction = targetFunction;
+  on: (eventName: string, handler: () => void) => {
+    if (eventName === "galaxy-used") galaxyUsedHandlers.add(handler);
+  },
+  off: (eventName: string, handler: () => void) => {
+    if (eventName === "galaxy-used") galaxyUsedHandlers.delete(handler);
   },
   // eslint-disable-next-line @typescript-eslint/require-await
-  handleEvent: async function (eventName: string) {
-    if (eventName === this.storedEventName) {
-      this.storedFunction();
+  handleEvent: async (eventName: string) => {
+    if (eventName === "galaxy-used") {
+      for (const handler of galaxyUsedHandlers) handler();
     }
   },
 };
@@ -148,7 +147,7 @@ describe("Galaxy Upload Data tests", () => {
       expect(await screen.findByText("workspace:tinymce.galaxy.historyViewedHere")).toBeInTheDocument();
       expect(
         await screen.findByRole("link", { name: "RSPACE_Untitled document_SD375v4_Data_FD229379_1" }),
-      ).toHaveAttribute("href", "https://usegalaxy.org/histories/view?id=f8e722da311b8793");
+      ).toHaveAttribute("href", "https://usegalaxy.eu/histories/view?id=f8e722da311b8793");
     });
     test("once upload complete events are dispatched", async () => {
       await renderGalaxy();

@@ -70,6 +70,12 @@ const toSelectedIds = (selectionModel: SelectionModel): Set<GridId> => {
   return ids instanceof Set ? new Set(ids) : new Set(ids);
 };
 
+export const createRowSelectionManager = (selectionModel: SelectionModel) => {
+  const ids = toSelectedIds(selectionModel);
+  const excludes = !Array.isArray(selectionModel) && selectionModel?.type === "exclude";
+  return { has: (id: GridId) => ids.has(id) !== excludes };
+};
+
 const getColumnValue = <Row,>(row: Row, column: GridColumn<Row>): unknown => {
   const baseValue =
     typeof column.valueGetter === "function"
