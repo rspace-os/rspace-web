@@ -1,11 +1,11 @@
-import type { Locator, Page } from "@playwright/test";
+import type { FrameLocator, Locator, Page } from "@playwright/test";
 
 export type FormFieldType = "Number" | "String" | "Text" | "Radio" | "Choice" | "Date" | "Time";
 
 export class FieldEditorDialogComponent {
   readonly root: Locator;
 
-  constructor(page: Page) {
+  constructor(private readonly page: Page) {
     this.root = page.getByRole("dialog", { name: "Field Editor" });
   }
 
@@ -13,12 +13,22 @@ export class FieldEditorDialogComponent {
     await this.root.waitFor({ state: "visible" });
   }
 
-  private get fieldGroup(): Locator {
+  /** Every field form in the dialog; a single field is being edited when there is exactly one. */
+  get fieldForms(): Locator {
     return this.root.getByRole("group", { name: "Edit field" });
   }
 
-  async selectType(type: FormFieldType): Promise<void> {
+  private get fieldGroup(): Locator {
+    return this.fieldForms;
+  }
+
+  /** Chooses a type without waiting for its form to load. */
+  async chooseType(type: FormFieldType): Promise<void> {
     await this.root.getByRole("combobox", { name: "Field Type" }).selectOption(type);
+  }
+
+  async selectType(type: FormFieldType): Promise<void> {
+    await this.chooseType(type);
     await this.fieldGroup.waitFor({ state: "visible" });
   }
 
@@ -42,8 +52,51 @@ export class FieldEditorDialogComponent {
     }
   }
 
+  /** TinyMCE titles its iframe with the Default Value label. */
+  private get textDefaultEditor(): FrameLocator {
+    return this.fieldGroup.getByTitle("Default Value", { exact: true }).contentFrame();
+  }
+
   async fillTextDefault(value: string): Promise<void> {
-    await this.fieldGroup.getByRole("textbox", { name: "Default Value" }).fill(value);
+    await this.textDefaultEditor.locator("body").fill(value);
+  }
+
+  async insertTextDefaultTable(cellText: string): Promise<void> {
+    await this.insertTableButton.click();
+    await this.page.getByRole("menuitem", { name: "Insert Table", exact: true }).hover();
+    // The picker's cells share one "0x0" label until hovered; the first cell inserts a 1x1 table.
+    await this.page.locator(".tox-insert-table-picker").getByRole("button").first().click();
+    await this.textDefaultEditor.getByRole("cell").click();
+    await this.page.keyboard.insertText(cellText);
+  }
+
+  get textDefaultBody(): Locator {
+    return this.textDefaultEditor.locator("body");
+  }
+
+  get insertTableButton(): Locator {
+    return this.fieldGroup.getByRole("button", { name: "Insert Table", exact: true });
+  }
+
+  textDefaultCell(text: string): Locator {
+    return this.textDefaultEditor.getByRole("cell", { name: text, exact: true });
+  }
+
+  async appendToTextDefaultCell(cellText: string, suffix: string): Promise<void> {
+    const cell = this.textDefaultCell(cellText);
+    const box = await cell.boundingBox();
+    if (!box) throw new Error(`Text default cell "${cellText}" is not visible`);
+    // Click past the end of the text, clear of the column resize handle: End leaves Firefox's caret
+    // before the last character of this text.
+    await cell.click({ position: { x: box.width - 10, y: box.height / 2 } });
+    await this.page.keyboard.insertText(suffix);
+  }
+
+  async hasTextDefaultEditorInstance(): Promise<boolean> {
+    return this.page.evaluate(() => {
+      const { tinymce } = window as unknown as { tinymce: { get: (id: string) => unknown } };
+      return tinymce.get("field_defaultvaluestring") !== null;
+    });
   }
 
   async addOption(option: string): Promise<void> {
