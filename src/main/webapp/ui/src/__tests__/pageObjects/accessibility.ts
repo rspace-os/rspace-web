@@ -88,8 +88,20 @@ export function reportedViolations(violations: readonly axe.Result[]): axe.Resul
   });
 }
 
-export async function expectNoAxeViolations(): Promise<void> {
-  const results = await withoutElementReflection(() => axe.run(document));
+/**
+ * Scans the whole document, or only `root` when a part of it (such as an open menu) is under test. Pass `rules` to run
+ * only those axe rules, without the component-test exceptions in `reportedViolations`.
+ */
+export async function expectNoAxeViolations(
+  root: Element | Document = document,
+  { rules }: { rules?: string[] } = {},
+): Promise<void> {
+  if (rules) {
+    const only = await withoutElementReflection(() => axe.run(root, { runOnly: { type: "rule", values: rules } }));
+    expect(only.violations).toEqual([]);
+    return;
+  }
+  const results = await withoutElementReflection(() => axe.run(root));
   expect(reportedViolations(results.violations)).toEqual([]);
 }
 
