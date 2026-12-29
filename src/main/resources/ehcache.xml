@@ -108,12 +108,18 @@
     (not java.lang.Long), so a typed region throws ClassCastException at runtime.
     EhcacheL2RuntimeTest guards that these regions accept composite keys.
   -->
+  <!--
+    ImageBlob values are legacy image bytes and can be several MB each, so heap use is the entry
+    count times the blob size: keep the count small (EhcacheRegionConfigTest bounds it).
+    Ehcache 3 expires entries lazily, on access or when eviction reaches them, with no background
+    sweep: the TTL bounds how stale a served entry can be, not how much memory is held.
+  -->
   <cache alias="com.researchspace.model.ImageBlob">
     <expiry>
-      <ttl unit="seconds">3600</ttl>
+      <ttl unit="seconds">600</ttl>
     </expiry>
     <resources>
-      <heap unit="entries">1000</heap>
+      <heap unit="entries">100</heap>
     </resources>
   </cache>
 
@@ -225,12 +231,16 @@
     </resources>
   </cache>
 
+  <!--
+    Rendered document HTML: a document with large pasted content gives a preview of several MB.
+    Bounded like ImageBlob above; the TTL limits staleness, not memory (expiry is lazy).
+  -->
   <cache alias="com.researchspace.documentPreview">
     <expiry>
-      <ttl unit="seconds">86400</ttl>
+      <ttl unit="seconds">3600</ttl>
     </expiry>
     <resources>
-      <heap unit="entries">2000</heap>
+      <heap unit="entries">200</heap>
     </resources>
   </cache>
 
