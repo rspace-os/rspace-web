@@ -1,9 +1,9 @@
 import CssBaseline from "@mui/material/CssBaseline";
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import React from "react";
 import { createRoot } from "react-dom/client";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import Alerts from "../../components/Alerts/Alerts";
 import Analytics from "../../components/Analytics";
 import ErrorBoundary from "../../components/ErrorBoundary";
@@ -24,7 +24,7 @@ window.addEventListener("load", () => {
     root.render(
       <React.StrictMode>
         <StyledEngineProvider injectFirst enableCssLayer>
-          <ThemeProvider
+          <RSpaceThemeProvider
             theme={{
               ...materialTheme,
               components: {
@@ -71,7 +71,7 @@ window.addEventListener("load", () => {
                 </ErrorBoundary>
               </Analytics>
             </QueryClientProvider>
-          </ThemeProvider>
+          </RSpaceThemeProvider>
         </StyledEngineProvider>
       </React.StrictMode>,
     );

@@ -6,7 +6,6 @@ import Modal from "@mui/material/Modal";
 import Radio from "@mui/material/Radio";
 import RadioGroup from "@mui/material/RadioGroup";
 import Stack from "@mui/material/Stack";
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { DataGrid, type GridRowId, type GridRowSelectionModel } from "@mui/x-data-grid";
 import DOMPurify from "dompurify";
@@ -14,6 +13,7 @@ import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
 import { HeadingContext } from "@/components/DynamicHeadingLevel";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import TitledBox from "@/components/TitledBox";
 import { ErrorReason } from "@/eln/eln-external-workflows/Enums";
 import ErrorView from "@/eln/eln-external-workflows/ErrorView";
@@ -218,7 +218,7 @@ function Galaxy({ fieldId, recordId, attachedFileInfo }: GalaxyArgs) {
       `}</style>
       <link rel="stylesheet" href="/styles/simplicity/typoEdit.css" />
       <CssBaseline />
-      <ThemeProvider theme={materialTheme}>
+      <RSpaceThemeProvider theme={materialTheme}>
         <HeadingContext level={3}>
           {historyId && (
             <TitledBox title={t("tinymce.galaxy.viewWorkflowTitle")} border>
@@ -345,7 +345,7 @@ function Galaxy({ fieldId, recordId, attachedFileInfo }: GalaxyArgs) {
             </>
           )}
         </HeadingContext>
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </StyledEngineProvider>
   );
 }

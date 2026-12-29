@@ -18,7 +18,7 @@ import CardMedia from "@mui/material/CardMedia";
 import Divider from "@mui/material/Divider";
 import Grid from "@mui/material/Grid";
 import Stack from "@mui/material/Stack";
-import { type Theme, ThemeProvider } from "@mui/material/styles";
+import type { Theme } from "@mui/material/styles";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -30,6 +30,7 @@ import { observer } from "mobx-react-lite";
 import { type ReactElement, type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios from "@/common/axios";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import { formatList } from "@/modules/common/i18n/listFormat";
 import IGSNlogo from "../../assets/graphics/IGSNlogo.jpg";
 import PIDINSTlogo from "../../assets/graphics/PIDINST.svg";
@@ -752,11 +753,11 @@ export const IdentifierPublicPage = ({ publicId }: IdentifierPublicPageArgs): Re
     );
 
   return (
-    <ThemeProvider theme={materialTheme}>
+    <RSpaceThemeProvider theme={materialTheme}>
       <AlwaysNewWindowNavigationContext>
         <IdentifierDataGrid record={publicData} identifier={publicData.identifiers[0]} />
       </AlwaysNewWindowNavigationContext>
-    </ThemeProvider>
+    </RSpaceThemeProvider>
   );
 };
 

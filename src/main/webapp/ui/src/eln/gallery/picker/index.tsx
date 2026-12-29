@@ -5,10 +5,11 @@ import DialogActions from "@mui/material/DialogActions";
 import { dialogContentClasses } from "@mui/material/DialogContent";
 import Grow from "@mui/material/Grow";
 import { paperClasses } from "@mui/material/Paper";
-import { ThemeProvider, useTheme } from "@mui/material/styles";
+import { useTheme } from "@mui/material/styles";
 import { observer } from "mobx-react-lite";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import { FilestoreLoginProvider } from "@/eln/gallery/components/FilestoreLoginDialog";
 import createAccentedTheme from "../../../accentedTheme";
 import { ACCENT_COLOR } from "../../../assets/branding/rspace/gallery";
@@ -167,7 +168,7 @@ const Picker = observer(
                       supports2xZoom: true,
                     }}
                   />
-                  <ThemeProvider theme={raisedZIndexTheme}>
+                  <RSpaceThemeProvider theme={raisedZIndexTheme}>
                     <Box
                       sx={{
                         display: "flex",
@@ -236,7 +237,7 @@ const Picker = observer(
                         </DialogActions>
                       </Box>
                     </Box>
-                  </ThemeProvider>
+                  </RSpaceThemeProvider>
                 </Dialog>
               </OpenFolderProvider>
             </CallableSnippetPreview>
@@ -268,7 +269,7 @@ export default function Wrapper({
   onlySection?: GallerySection;
 }): React.ReactNode {
   return (
-    <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+    <RSpaceThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
       <FilestoreLoginProvider>
         <GallerySelection onlyAllowSingleSelection={onlyAllowSingleSelection}>
           <DisableDragAndDropByDefault>
@@ -282,6 +283,6 @@ export default function Wrapper({
           </DisableDragAndDropByDefault>
         </GallerySelection>
       </FilestoreLoginProvider>
-    </ThemeProvider>
+    </RSpaceThemeProvider>
   );
 }

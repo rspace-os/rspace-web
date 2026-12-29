@@ -13,7 +13,6 @@ import Paper from "@mui/material/Paper";
 import Portal from "@mui/material/Portal";
 import Select from "@mui/material/Select";
 import Stack from "@mui/material/Stack";
-import { ThemeProvider } from "@mui/material/styles";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
@@ -24,6 +23,7 @@ import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import TransRichText from "@/modules/common/i18n/TransRichText";
 import AlertsContext, { mkAlert } from "@/stores/contexts/Alert";
 import createAccentedTheme from "../accentedTheme";
@@ -71,13 +71,13 @@ export default function Wrapper(): React.ReactNode {
   return (
     <Analytics>
       <ErrorBoundary topOfViewport>
-        <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+        <RSpaceThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
           <Portal>
             <Alerts>
               <ShareDialogFromGlobalEvent />
             </Alerts>
           </Portal>
-        </ThemeProvider>
+        </RSpaceThemeProvider>
       </ErrorBoundary>
     </Analytics>
   );

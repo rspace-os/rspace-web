@@ -12,7 +12,8 @@
   <%-- global.js skips its ready-handler setup when currentUser is undefined; this page has always run it. --%>
   <script>if (typeof window.currentUser === "undefined") { window.currentUser = ""; }</script>
   <rst:bundle bundle="tinymceClustermarket" />
-  <link rel="stylesheet" type="text/css" href="<rst:assetUrl value='/styles/bootstrap-custom-flat.css'/>" />
+  <axt:stylesheet href="/styles/bootstrap-custom-flat.css"/>
+  <%@ include file="/common/legacyDarkMode.jsp"%>
 </head>
 
 <body>

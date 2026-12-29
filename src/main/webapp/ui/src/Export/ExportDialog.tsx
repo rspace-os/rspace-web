@@ -7,13 +7,13 @@ import DialogContent from "@mui/material/DialogContent";
 import DialogTitle from "@mui/material/DialogTitle";
 import Divider from "@mui/material/Divider";
 import MobileStepper from "@mui/material/MobileStepper";
-import { ThemeProvider } from "@mui/material/styles";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { action, observable, runInAction, toJS } from "mobx";
 import { observer } from "mobx-react-lite";
 import React, { Suspense, startTransition, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import axios, { isAxiosError } from "@/common/axios";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import { DEFAULT_STATE, type ExportConfig } from "@/Export/constants";
 import ExportDialogRaid from "@/Export/ExportDialogRaid";
 import { useOauthTokenQuery } from "@/modules/common/hooks/auth";
@@ -438,7 +438,7 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
 
   return (
     <StyledEngineProvider injectFirst enableCssLayer>
-      <ThemeProvider theme={materialTheme}>
+      <RSpaceThemeProvider theme={materialTheme}>
         <Confirm>
           <Dialog open={state.open} fullWidth={true} maxWidth="sm" onClose={handleClose} fullScreen={isViewportSmall}>
             <DialogTitle data-test-id="modalTitle">{activePane.title}</DialogTitle>
@@ -532,7 +532,7 @@ function ExportDialog({ open, onClose, exportSelection, allowFileStores }: Expor
             </DialogActions>
           </Dialog>
         </Confirm>
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </StyledEngineProvider>
   );
 }

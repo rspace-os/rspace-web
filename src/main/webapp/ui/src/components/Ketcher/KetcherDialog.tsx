@@ -8,13 +8,14 @@ import DialogContentText from "@mui/material/DialogContentText";
 import DialogTitle from "@mui/material/DialogTitle";
 import { paperClasses } from "@mui/material/Paper";
 import Stack from "@mui/material/Stack";
-import { createTheme, type ThemeOptions, ThemeProvider, useTheme } from "@mui/material/styles";
+import { createTheme, type ThemeOptions, useTheme } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import type { Ketcher } from "ketcher-core";
 import { Editor, InfoModal } from "ketcher-react";
 import { StandaloneStructServiceProvider } from "ketcher-standalone";
 import React, { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import AnalyticsContext from "../../stores/contexts/Analytics";
 import ValidatingSubmitButton, { IsValid, type ValidationResult } from "../ValidatingSubmitButton";
 
@@ -48,7 +49,7 @@ const KetcherThemeProvider = ({ children }: { children: React.ReactNode }): Reac
       }),
     [outerTheme],
   );
-  return <ThemeProvider theme={theme}>{children}</ThemeProvider>;
+  return <RSpaceThemeProvider theme={theme}>{children}</RSpaceThemeProvider>;
 };
 
 type KetcherDialogArgs = {

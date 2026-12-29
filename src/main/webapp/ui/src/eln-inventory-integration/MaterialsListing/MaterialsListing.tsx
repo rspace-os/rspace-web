@@ -9,12 +9,12 @@ import MenuItem from "@mui/material/MenuItem";
 import MenuList from "@mui/material/MenuList";
 import Paper from "@mui/material/Paper";
 import Popper from "@mui/material/Popper";
-import { ThemeProvider } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
 import StyledEngineProvider from "@mui/styled-engine/StyledEngineProvider";
 import { observer } from "mobx-react-lite";
 import React, { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import RSpaceThemeProvider from "@/components/RSpaceThemeProvider";
 import createAccentedTheme from "../../accentedTheme";
 import { ACCENT_COLOR as INVENTORY_COLOR } from "../../assets/branding/rspace/inventory";
 import AlwaysNewWindowNavigationContext from "../../components/AlwaysNewWindowNavigationContext";
@@ -143,9 +143,9 @@ const MaterialsLauncher = observer(
             </>
           )}
 
-          <ThemeProvider theme={createAccentedTheme(INVENTORY_COLOR)}>
+          <RSpaceThemeProvider theme={createAccentedTheme(INVENTORY_COLOR)}>
             <MaterialsDialog open={showDialog} setOpen={setShowDialog} />
-          </ThemeProvider>
+          </RSpaceThemeProvider>
         </Box>
       </>
     );
@@ -179,13 +179,13 @@ export const MaterialsListing = observer(({ elnFieldId, canEdit, fabRightPadding
 
   return !loading ? (
     <StyledEngineProvider injectFirst enableCssLayer>
-      <ThemeProvider theme={materialTheme}>
+      <RSpaceThemeProvider theme={materialTheme}>
         <AlwaysNewWindowNavigationContext>
           {materialsStore.fieldLists.has(parseInt(elnFieldId, 10)) && (
             <MaterialsLauncher elnFieldId={parseInt(elnFieldId, 10)} fabRightPadding={fabRightPadding} />
           )}
         </AlwaysNewWindowNavigationContext>
-      </ThemeProvider>
+      </RSpaceThemeProvider>
     </StyledEngineProvider>
   ) : null;
 });
@@ -206,7 +206,7 @@ export const NewMaterialsListing = observer(({ elnFieldId }: NewMaterialsListing
   return (
     <Box sx={{ "@media print": { display: "none" } }}>
       <StyledEngineProvider injectFirst enableCssLayer>
-        <ThemeProvider theme={materialTheme}>
+        <RSpaceThemeProvider theme={materialTheme}>
           <AlwaysNewWindowNavigationContext>
             <div className="bootstrap-custom-flat">
               {/** biome-ignore lint/a11y/useButtonType: initial biome migration */}
@@ -225,12 +225,12 @@ export const NewMaterialsListing = observer(({ elnFieldId }: NewMaterialsListing
               >
                 {t("materialsListing.launcher.newList")}
               </button>
-              <ThemeProvider theme={createAccentedTheme(INVENTORY_COLOR)}>
+              <RSpaceThemeProvider theme={createAccentedTheme(INVENTORY_COLOR)}>
                 <MaterialsDialog open={showDialog} setOpen={setShowDialog} />
-              </ThemeProvider>
+              </RSpaceThemeProvider>
             </div>
           </AlwaysNewWindowNavigationContext>
-        </ThemeProvider>
+        </RSpaceThemeProvider>
       </StyledEngineProvider>
     </Box>
   );

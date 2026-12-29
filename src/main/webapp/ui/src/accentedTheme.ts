@@ -35,7 +35,14 @@ import { deepmerge } from "@mui/utils";
 import { getDataGridUtilityClass, gridClasses } from "@mui/x-data-grid";
 import { treeItemClasses } from "@mui/x-tree-view/TreeItem";
 import { darkModeAvailable } from "./colorScheme";
-import baseTheme, { colorSchemes as baseColorSchemes } from "./theme";
+import baseTheme, {
+  AMOLED_PAGE,
+  AMOLED_PANEL,
+  colorSchemes as baseColorSchemes,
+  colorSchemesOf,
+  legibleDisabledItem,
+  withAmoledScheme,
+} from "./theme";
 import { type HslColor, hslContrast, hslString, matchLuminance, solveLightness } from "./util/contrast";
 
 /**
@@ -435,7 +442,7 @@ export default function createAccentedTheme(accent: AccentColor): Theme {
   if (!darkModeAvailable) {
     return createTheme({ ...baseOptions, ...lightScheme, components });
   }
-  return createTheme({
+  const theme = createTheme({
     ...baseOptions,
     colorSchemes: {
       light: lightScheme,
@@ -450,6 +457,23 @@ export default function createAccentedTheme(accent: AccentColor): Theme {
     } as unknown as ThemeOptions["colorSchemes"],
     components,
   });
+  // Only the surfaces change; every other key keeps the built dark palette's value.
+  const amoled = amoledTokens(dark);
+  const darkPalette = colorSchemesOf(theme).dark?.palette as (Theme["palette"] & { DataGrid?: object }) | undefined;
+  return withAmoledScheme(theme, {
+    accent: amoled,
+    DataGrid: { ...darkPalette?.DataGrid, bg: amoled.mainBackground },
+    background: { default: amoled.mainBackground, paper: amoled.secondaryBackground, alt: amoled.secondaryBackground },
+  } as Partial<Theme["palette"]>);
+}
+
+/**
+ * AMOLED replaces the accent-tinted dark page and panel with black and the
+ * neutral near-black panel. Under more contrast they are black already.
+ */
+export function amoledTokens(dark: AccentTokens): AccentTokens {
+  if (dark.hcBg === dark.mainBackground) return dark;
+  return { ...dark, mainBackground: AMOLED_PAGE, secondaryBackground: AMOLED_PANEL, avatarBackground: AMOLED_PANEL };
 }
 
 function accentComponents(prefersMoreContrast: boolean, prefersReducedMotion: boolean): ThemeOptions["components"] {
@@ -1030,7 +1054,9 @@ function accentComponents(prefersMoreContrast: boolean, prefersReducedMotion: bo
     },
     MuiListItemButton: {
       styleOverrides: {
-        root: slot((t) => ({
+        // Replaces the base theme's override, so it repeats the disabled style.
+        root: slot((t, theme) => ({
+          ...legibleDisabledItem(theme),
           border: t.accentedBorder,
           borderRadius: 8,
           background: t.secondaryBackground,
