@@ -94,6 +94,7 @@ import java.time.Instant;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.apache.shiro.authz.AuthorizationException;
 import org.junit.jupiter.api.AfterEach;
@@ -2090,5 +2091,62 @@ public class RecordManagerTest extends SpringTransactionalTest {
     // when is shared Notebook and NO CREATE permission
     assertTrue(
         recordMgr.isSharedFolderOrSharedNotebookWithoutCreatePermission(anotherUser, notebook));
+  }
+
+  @Test
+  public void currentNamesOfLinkedDocumentsOnlyForReadableTargetsOfUnsignedSources() {
+    logoutAndLoginAs(anotherUser);
+    StructuredDocument privateTarget = createBasicDocumentInRootFolderWithText(anotherUser, "p");
+    String privateLink = richTextUpdater.generateURLStringForInternalLink(privateTarget);
+    recordMgr.renameRecord("private new title", privateTarget.getId(), anotherUser);
+
+    logoutAndLoginAs(user);
+    StructuredDocument target = createBasicDocumentInRootFolderWithText(user, "t");
+    String links =
+        richTextUpdater.generateURLStringForInternalLink(target)
+            + richTextUpdater.generateURLStringForVersionedInternalLink(target)
+            + privateLink;
+    StructuredDocument source = createBasicDocumentInRootFolderWithText(user, links);
+    recordMgr.renameRecord("target new title", target.getId(), user);
+
+    assertEquals(
+        Map.of(target.getGlobalIdentifier(), "target new title"),
+        recordMgr.getCurrentNamesOfLinkedDocuments(source, user, false));
+
+    source.setSigned(true);
+    assertTrue(recordMgr.getCurrentNamesOfLinkedDocuments(source, user, false).isEmpty());
+  }
+
+  @Test
+  public void currentNamesOfLinksOnlyInAutosavedContentGoOnlyToViewersShownThatContent() {
+    User pi = createAndSaveAPi();
+    User reader = createAndSaveRandomUser();
+    User editor = createAndSaveRandomUser();
+    initialiseContentWithEmptyContent(pi, reader, editor);
+    Group group = createGroup("anyGroup", pi);
+    addUsersToGroup(pi, group, reader, editor);
+    logoutAndLoginAs(pi);
+    StructuredDocument target = createBasicDocumentInRootFolderWithText(pi, "t");
+    shareRecordWithUser(pi, target, reader);
+    shareRecordWithUser(pi, target, editor);
+    StructuredDocument source = createBasicDocumentInRootFolderWithText(pi, "no links yet");
+    shareRecordWithUser(pi, source, reader);
+    shareRecordWithUserForEdit(pi, source, editor);
+    recordMgr.saveTemporaryDocument(
+        source.getFields().get(0), pi, richTextUpdater.generateURLStringForInternalLink(target));
+    recordMgr.renameRecord("target new title", target.getId(), pi);
+    Map<String, String> draftNames = Map.of(target.getGlobalIdentifier(), "target new title");
+
+    logoutAndLoginAs(editor);
+    StructuredDocument forEditor =
+        recordMgr.getRecordWithFields(source.getId(), editor).asStrucDoc();
+    assertEquals(draftNames, recordMgr.getCurrentNamesOfLinkedDocuments(forEditor, editor, false));
+
+    logoutAndLoginAs(reader);
+    StructuredDocument forReader =
+        recordMgr.getRecordWithFields(source.getId(), reader).asStrucDoc();
+    // the document page shows a reader only the saved text; a notebook entry shows the draft
+    assertTrue(recordMgr.getCurrentNamesOfLinkedDocuments(forReader, reader, false).isEmpty());
+    assertEquals(draftNames, recordMgr.getCurrentNamesOfLinkedDocuments(forReader, reader, true));
   }
 }
