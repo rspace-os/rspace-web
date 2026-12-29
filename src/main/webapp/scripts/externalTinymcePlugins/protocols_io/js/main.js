@@ -205,13 +205,13 @@ $(document).ready(function () {
 
 	// handle submit
 	if (isTinyMCEPlugin) {
-		parent.tinymce.activeEditor.on('protocols-import', function () {
+		tinymceDialogUtils.onEditorEvent('protocols-import', function () {
             if (parent && parent.tinymce) {
                 protocols_IODlg.insert(parent.tinymce.activeEditor);
             }
 		});
 	} else {
-		window.parent.$('.protocolsImportButton').on('click', function() {
+		window.parent.$('.protocolsImportButton').off('click.protocolsImport').on('click.protocolsImport', function() {
 			protocols_IODlg.insert(null);
 		});
 	}

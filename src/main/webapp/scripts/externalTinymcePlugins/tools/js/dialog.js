@@ -88,7 +88,7 @@ function addSelectedToolLinkHandler() {
 $(document).ready(function(e) {
   toolsDialog.init(parent.tinymce.activeEditor);
 
-  parent.tinymce.activeEditor.on('rs-lab-tools-insert', function () {
+  tinymceDialogUtils.onEditorEvent('rs-lab-tools-insert', function () {
     if(parent && parent.tinymce) {
       toolsDialog.insert(parent.tinymce.activeEditor);
     }
