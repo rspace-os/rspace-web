@@ -222,6 +222,32 @@ class NfsFieldLinkManagerImplTest {
   }
 
   @Test
+  void iRodsLookupThroughTheHomeFindsLinksMadeThroughAFilestoreBelowIt() {
+    NfsFileStore homeStore =
+        GalleryFilestoreTestUtils.createIrodsFileSystemAndFileStore(3L, "home", user);
+    homeStore.setPath("/tempZone/home/alice");
+    NfsFileSystem fs = homeStore.getFileSystem();
+    StructuredDocument viaSubfolderStore = TestFactory.createAnySD();
+    viaSubfolderStore.setId(11L);
+    when(nfsDao.getNfsFileStore(3L)).thenReturn(homeStore);
+    when(nfsFactory.spellingsOfTheSameFile(eq(fs), any()))
+        .thenReturn(EnumSet.allOf(LeadingSlashes.class));
+    // a link to clip.flv through a filestore at "/playwright-test" is indexed without the home
+    when(nfsDao.getDocumentsLinkingTo(
+            3L,
+            List.of("tempZone/home/alice/playwright-test/clip.flv", "playwright-test/clip.flv"),
+            user,
+            EnumSet.allOf(LeadingSlashes.class)))
+        .thenReturn(List.of(viaSubfolderStore));
+    when(permUtils.isPermitted(viaSubfolderStore, PermissionType.READ, user)).thenReturn(true);
+
+    List<RecordInformation> result =
+        manager.getLinkedDocuments(3L, "/playwright-test/clip.flv", user);
+
+    assertEquals(List.of(11L), result.stream().map(RecordInformation::getId).toList());
+  }
+
+  @Test
   void rootRemotePathOfRootFilestoreResolvesToEmptyPath() {
     store.setPath("");
     when(nfsDao.getNfsFileStore(1L)).thenReturn(store);

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.irods.jargon.core.connection.IRODSAccount;
 import org.irods.jargon.core.exception.JargonException;
 import org.irods.jargon.core.pub.DataTransferOperations;
@@ -94,11 +95,10 @@ public class IRODSClient extends NfsAbstractClient implements WritableNfsClient 
     NfsFileTreeNode node = new NfsFileTreeNode();
 
     if (entry.isDataObject()) {
-      node.calculateLogicPath(
-          entry.getParentPath() + "/" + entry.getPathOrName(), selectedUserFolder);
+      setLogicPath(node, entry.getParentPath() + "/" + entry.getPathOrName(), selectedUserFolder);
       node.calculateFileName(entry.getPathOrName());
     } else {
-      node.calculateLogicPath(entry.getPathOrName(), selectedUserFolder);
+      setLogicPath(node, entry.getPathOrName(), selectedUserFolder);
       node.calculateFileName(entry.getPathOrName().replace(entry.getParentPath(), ""));
     }
     node.setNodePath(entry.getPathOrName());
@@ -109,6 +109,24 @@ public class IRODSClient extends NfsAbstractClient implements WritableNfsClient 
     node.setFileSizeBytes(entry.getDataSize());
     node.setNfsId((long) entry.getId());
     return node;
+  }
+
+  /**
+   * Names a listed item relative to the folder the filestore's path names, as a download reads that
+   * path, so stores at "/", "" or a path without the home list the same items as one at the home.
+   */
+  private void setLogicPath(NfsFileTreeNode node, String absolutePath, NfsFileStore filestore) {
+    if (filestore != null) {
+      String base =
+          StringUtils.stripEnd(
+              JargonFacade.absoluteIrodsPath(filestore.getPath(), irodsAccount.getHomeDirectory()),
+              "/");
+      if (absolutePath.startsWith(base + "/")) {
+        node.setLogicPath(filestore.getId() + ":" + absolutePath.substring(base.length()));
+        return;
+      }
+    }
+    node.calculateLogicPath(absolutePath, filestore);
   }
 
   @Override

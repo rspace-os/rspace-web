@@ -30,16 +30,12 @@ nothing in the schema says which documents link a Filestore item, unlike Gallery
    and RSpace cannot tell when two logins see the same file, so a lookup counts only links made
    through the caller's own filestores, removed ones included. There a link and a looked-up path can
    also share their stored form yet name different files by their leading slashes alone: SFTP reads a
-   path without the slash under the login's home, iRODS prefixes the account's home to any path that
-   does not start with it, and SMBJ glues a folder that the server URL names after the share to a
-   path without the slash, and reads a first folder named like the share as the share after none or
-   one slash but not after two. So the lookup asks the client which spellings of the stored form (no
-   leading slash, one, or more) it opens as the same file as the looked-up path, and matches links
-   only in those, reading a link's spelling from its filestore's base, as a download uses it, and
-   its own path. SMBJ and iRODS answer by running on each spelling the path resolution a download
-   runs. Matching at lookup time leaves the stored form and the clients' path resolution as they
-   are: recomputing the stored form would need a data migration, and changing the resolution would
-   change which file existing links open. Where the slash names the same file (a login chrooted to
+   path without the slash under the login's home. So the lookup asks the client which spellings of
+   the stored form (no leading slash, one, or more) it opens as the same file as the looked-up path,
+   and matches links only in those, reading a link's spelling from its filestore's base, as a
+   download uses it, and its own path. SMB and iRODS clients open every spelling as the same file.
+   Matching at lookup time leaves the stored form as it is: recomputing it would need a data
+   migration. Where the slash names the same file (a login chrooted to
    its home) the lookup fails closed: a user's own links through a relative and an absolute base do
    not meet, nor do document links that older Gallery versions wrote without the slash through a
    filestore with no base.
@@ -49,6 +45,15 @@ nothing in the schema says which documents link a Filestore item, unlike Gallery
    backfill fill it for existing links, instead of a second scan of every text field later.
 3. Rows follow autosaved content, as `FieldAttachment` does: a link counts as soon as it is in the
    editor, and cancelling an edit re-reads the saved content.
+   *Amended 2026-12-10:* SMB and iRODS now resolve a path one way for browsing, downloads and
+   lookups. SMBJ reads every path from the share root, as its browsing lists it (jcifs, which lists
+   paths below the server URL's folder, still has that folder put in front of them, after a
+   separator), and iRODS reads a path within the home, a whole folder, as it is and any other from
+   the home, both whatever the leading slashes. iRODS can also store one object in two forms, with
+   and without the home (links through a filestore at the home and one below it), so a lookup asks
+   for both forms (`NfsFactory.pathsOfTheSameFile`) instead of a re-index. SMBJ paths typed by
+   hand relative to a folder from the server URL stop opening; admins list those filestores
+   before upgrading with `DevDocs/adminScripts/smbj-filestores-below-url-folder.sql`.
 4. A link whose filestore id does not exist in this instance is skipped, not failed: archive imports
    keep the exporting instance's filestore ids inside links.
 5. The sidecar names only the Linked documents the generating user can read, by Global ID page URL;

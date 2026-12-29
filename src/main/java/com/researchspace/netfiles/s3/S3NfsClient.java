@@ -83,7 +83,8 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
   }
 
   private static String joinPath(String parent, String name) {
-    return StringUtils.isBlank(parent) ? name : parent + "/" + name;
+    // isEmpty, not isBlank: " " is a valid S3 folder name, not the bucket root.
+    return StringUtils.isEmpty(parent) ? name : parent + "/" + name;
   }
 
   protected NfsFileTreeNode getNodeFromS3Item(

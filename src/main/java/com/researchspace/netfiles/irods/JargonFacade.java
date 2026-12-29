@@ -2,6 +2,7 @@ package com.researchspace.netfiles.irods;
 
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.irods.jargon.core.connection.IRODSAccount;
 import org.irods.jargon.core.connection.auth.AuthResponse;
 import org.irods.jargon.core.exception.JargonException;
@@ -128,8 +129,18 @@ public class JargonFacade {
     return absoluteIrodsPath(path, irodsAccount.getHomeDirectory());
   }
 
-  /** The path as iRODS reads it: as it is when it starts with the home, else after the home. */
+  /**
+   * The absolute iRODS path that a filesystem path names, for browsing, downloads and lookups
+   * alike. Leading slashes are optional and count as one. A path within the home (the home folder
+   * as a whole, not just a name that starts like it) is read as it is; any other path, and the
+   * root, is read from the home.
+   */
   public static String absoluteIrodsPath(String path, String homeDirectory) {
-    return path.startsWith(homeDirectory) ? path : homeDirectory + path;
+    String absolute = "/" + StringUtils.stripStart(StringUtils.defaultString(path), "/");
+    String home = StringUtils.stripEnd(StringUtils.defaultString(homeDirectory), "/");
+    if (home.isEmpty() || absolute.equals(home) || absolute.startsWith(home + "/")) {
+      return absolute;
+    }
+    return absolute.equals("/") ? home : home + absolute;
   }
 }

@@ -85,15 +85,14 @@ class IrodsHttpClientTest {
     client = new IrodsHttpClient("alice", HOME, api, messages);
   }
 
-  // the cases of NfsFactoryTest.iRodsMatchesTheSpellingsItOpensAsOneObject, plus what Jargon did on
-  // the server
+  // the cases of NfsFactoryTest.iRodsOpensEverySpellingAsOneObject, read as Jargon reads them
   @ParameterizedTest
   @CsvSource({
-    "report.txt, /tempZone/home/alicereport.txt",
+    "report.txt, /tempZone/home/alice/report.txt",
     "/report.txt, /tempZone/home/alice/report.txt",
     "//report.txt, /tempZone/home/alice/report.txt",
     "/tempZone/home/alice/report.txt, /tempZone/home/alice/report.txt",
-    "//tempZone/home/alice/report.txt, /tempZone/home/alice/tempZone/home/alice/report.txt",
+    "//tempZone/home/alice/report.txt, /tempZone/home/alice/report.txt",
     "/data/, /tempZone/home/alice/data",
     "'', /tempZone/home/alice"
   })

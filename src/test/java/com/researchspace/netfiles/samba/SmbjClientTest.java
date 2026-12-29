@@ -2,24 +2,27 @@ package com.researchspace.netfiles.samba;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import com.hierynomus.msdtyp.FileTime;
 import com.hierynomus.msfscc.fileinformation.FileAllInformation;
+import com.hierynomus.msfscc.fileinformation.FileIdBothDirectoryInformation;
 import com.hierynomus.msfscc.fileinformation.FileStandardInformation;
-import com.hierynomus.mssmb2.SMBApiException;
 import com.hierynomus.smbj.share.DiskShare;
+import com.researchspace.netfiles.NfsFileTreeNode;
 import com.researchspace.netfiles.NfsTarget;
 import com.researchspace.testutils.RSpaceTestUtils;
 import java.io.IOException;
 import java.net.MalformedURLException;
+import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 public class SmbjClientTest {
 
@@ -70,9 +73,6 @@ public class SmbjClientTest {
     assertEquals("nasr.man.ac.uk", manchesterClient.getSambaHost());
     assertEquals("flsrss$", manchesterClient.getShareName());
     assertEquals("\\snapped\\replicated\\Rspace", manchesterClient.getAfterShareNamePath());
-    assertEquals(
-        "snapped\\replicated\\Rspace\\Nigel_Goddard_Test\\small.txt",
-        manchesterClient.getRemotePathWithoutShareName("/Nigel_Goddard_Test/small.txt"));
 
     String pangolinURL = "smb://pangolin.researchspace.com";
     String pangolinShareName = "/samba-folder";
@@ -81,11 +81,8 @@ public class SmbjClientTest {
     assertEquals("pangolin.researchspace.com", pangolinClient.getSambaHost());
     assertEquals("samba-folder", pangolinClient.getShareName());
     assertEquals("", pangolinClient.getAfterShareNamePath());
-    assertEquals(
-        "Fig4.jpg", pangolinClient.getRemotePathWithoutShareName("/samba-folder/Fig4.jpg"));
-    assertEquals(
-        "another\\Fig3.jpg",
-        pangolinClient.getRemotePathWithoutShareName("/samba-folder/another/Fig3.jpg"));
+    assertEquals("Fig4.jpg", pangolinClient.pathOnShare("/samba-folder/Fig4.jpg"));
+    assertEquals("another\\Fig3.jpg", pangolinClient.pathOnShare("/samba-folder/another/Fig3.jpg"));
   }
 
   private static SmbjClient clientOn(String serverUrl, DiskShare share) {
@@ -116,28 +113,39 @@ public class SmbjClientTest {
   }
 
   @Test
-  public void isFolderReadsTheItemADownloadOpensUnderAServerUrlFolder() throws IOException {
+  public void everyItemBrowsingListsUnderAServerUrlFolderOpensForDownload() throws IOException {
     DiskShare share = mock(DiskShare.class);
+    FileAllInformation folder = itemThat(true);
+    when(share.getFileInformation("project")).thenReturn(folder);
+    FileIdBothDirectoryInformation listed = mock(FileIdBothDirectoryInformation.class);
+    when(listed.getFileName()).thenReturn("f.txt");
+    when(listed.getLastWriteTime()).thenReturn(FileTime.ofEpochMillis(0));
+    when(share.list("project")).thenReturn(List.of(listed));
     FileAllInformation file = itemThat(false);
-    // a path without a slash is glued to the URL's folder, as a download opens it
-    when(share.getFileInformation("projectreport.txt")).thenReturn(file);
+    when(share.getFileInformation("project\\f.txt")).thenReturn(file);
+    // a filestore at /project on smb://samba/share/project, as the file system browse offers it
     SmbjClient client = clientOn("smb://samba/share/project", share);
 
-    assertFalse(client.isFolder(new NfsTarget("report.txt")));
-    assertEquals("projectreport.txt", client.getRemotePathWithoutShareName("report.txt"));
-    verify(share).getFileInformation("projectreport.txt");
-    verifyNoMoreInteractions(share);
+    NfsFileTreeNode item = client.createFileTree("/project", null, null).getNodes().get(0);
+
+    assertEquals("project/f.txt", item.getNodePath());
+    assertFalse(client.isFolder(new NfsTarget("/" + item.getNodePath())));
   }
 
-  @Test
-  public void isFolderRefusesAnItemADownloadWouldNotFind() {
-    DiskShare share = mock(DiskShare.class);
-    when(share.getFileInformation("projectreport.txt")).thenThrow(SMBApiException.class);
-    SmbjClient client = clientOn("smb://samba/share/project", share);
-
-    assertThrows(IOException.class, () -> client.isFolder(new NfsTarget("report.txt")));
-    // a folder named report.txt in the URL's folder or at the share root is never asked about
-    verify(share).getFileInformation("projectreport.txt");
-    verifyNoMoreInteractions(share);
+  @ParameterizedTest
+  @CsvSource({
+    // the share root is read from, as browsing does, with any leading slashes
+    "smb://samba/share/project, /project/f.txt, project\\f.txt",
+    "smb://samba/share/project, project/sub/s.txt, project\\sub\\s.txt",
+    // a folder named like the share is a folder in the share when the URL names the share
+    "smb://samba/share/, share/project/report.txt, share\\project\\report.txt",
+    "smb://samba/share/, //share/project/report.txt, share\\project\\report.txt",
+    "smb://samba/share, /share, share",
+    // a URL without the share: links made with jcifs start with the whole share name
+    "smb://samba, /share/project/report.txt, project\\report.txt",
+    "smb://samba, /shared-data/f.txt, shared-data\\f.txt"
+  })
+  public void aPathIsReadFromTheShareRoot(String url, String path, String expected) {
+    assertEquals(expected, clientOn(url, mock(DiskShare.class)).pathOnShare(path));
   }
 }

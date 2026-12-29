@@ -150,17 +150,23 @@ public class InventoryLinkManagerImpl implements InventoryLinkManager {
   public List<FilestoreLinkingItem> findItemsLinkingFilestorePaths(
       NfsFileSystem fileSystem, Collection<String> absolutePaths, User actor) {
     aclChecker.assertCanRead(actor, fileSystem);
+    List<String> paths =
+        absolutePaths.stream()
+            .flatMap(path -> NfsFactory.pathsOfTheSameFile(fileSystem, path).stream())
+            .distinct()
+            .toList();
     List<Pair<InventoryRecord, InventoryLink>> linking = new ArrayList<>();
     if (NfsAuthenticationType.NONE.equals(fileSystem.getAuthType())) {
-      addItemsLinking(linking, fileSystem, absolutePaths, null, null);
+      addItemsLinking(linking, fileSystem, paths, null, null);
     } else {
       // two logins can see different files at one path (ADR 0015 point 2), and the client can
       // read paths with the same normalised form as different files, by their leading slashes
-      absolutePaths.stream()
+      paths.stream()
           .collect(
               Collectors.groupingBy(path -> nfsFactory.spellingsOfTheSameFile(fileSystem, path)))
           .forEach(
-              (spellings, paths) -> addItemsLinking(linking, fileSystem, paths, actor, spellings));
+              (spellings, samePaths) ->
+                  addItemsLinking(linking, fileSystem, samePaths, actor, spellings));
     }
     Map<String, FilestoreLinkingItem> rows = new LinkedHashMap<>();
     // one read check per item, however many of its links match
