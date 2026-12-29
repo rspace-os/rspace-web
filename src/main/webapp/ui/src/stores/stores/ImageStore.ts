@@ -37,8 +37,13 @@ export default class ImageStore {
       },
     });
     this.waiting.set(url, promise as Promise<unknown>);
-    const { data } = await promise;
-    this.waiting.delete(url);
+    let data: Blob;
+    try {
+      ({ data } = await promise);
+    } finally {
+      // Clear on failure too, so one failed request does not fail every later caller of this URL.
+      this.waiting.delete(url);
+    }
 
     const objectUrl = URL.createObjectURL(data);
     this.cache.set(url, objectUrl);
