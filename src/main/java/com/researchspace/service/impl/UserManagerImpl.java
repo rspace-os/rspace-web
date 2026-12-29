@@ -75,6 +75,7 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   private final IVerificationPasswordValidator verificationPasswordValidator;
   private final MessageSourceUtils messages;
   private final RSpacePasswordEncoder passwordEncoder;
+  private final LoginBookkeeping loginBookkeeping;
 
   public UserManagerImpl(
       UserDao userDao,
@@ -87,7 +88,8 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
       IPropertyHolder properties,
       IVerificationPasswordValidator verificationPasswordValidator,
       MessageSourceUtils messages,
-      RSpacePasswordEncoder passwordEncoder) {
+      RSpacePasswordEncoder passwordEncoder,
+      LoginBookkeeping loginBookkeeping) {
     this.userDao = userDao;
     this.cacheManager = cacheManager;
     this.dao = userDao;
@@ -100,6 +102,27 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
     this.verificationPasswordValidator = verificationPasswordValidator;
     this.messages = messages;
     this.passwordEncoder = passwordEncoder;
+    this.loginBookkeeping = loginBookkeeping;
+  }
+
+  @Override
+  public void recordLoginSuccess(User subject) {
+    User state = loginBookkeeping.recordSuccess(subject.getUsername());
+    subject.setLastLogin(state.getLastLogin());
+    subject.setLoginFailure(state.getLoginFailure());
+    subject.setNumConsecutiveLoginFailures(state.getNumConsecutiveLoginFailures());
+    subject.setAccountLocked(state.isAccountLocked());
+    // The login write bumps the version by one. A larger jump means the account changed after the
+    // subject was loaded, so the subject keeps its old version and a later save of it conflicts.
+    Integer loaded = subject.getVersion();
+    if (loaded != null && Integer.valueOf(loaded + 1).equals(state.getVersion())) {
+      subject.setVersion(state.getVersion());
+    }
+  }
+
+  @Override
+  public void recordLoginFailure(String usernameOrAlias) {
+    loginBookkeeping.recordFailure(usernameOrAlias);
   }
 
   /** {@inheritDoc} */
