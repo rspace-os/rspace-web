@@ -137,8 +137,6 @@ import com.researchspace.service.audit.search.BasicLogQuerySearcher;
 import com.researchspace.service.audit.search.IAuditFileSearch;
 import com.researchspace.service.audit.search.ILogResourceTracker;
 import com.researchspace.service.audit.search.LogFileTracker;
-import com.researchspace.service.audit.search.LogLineContentProvider;
-import com.researchspace.service.audit.search.LogLineContentProviderImpl;
 import com.researchspace.service.aws.S3ExportUtilities;
 import com.researchspace.service.aws.impl.S3ExportUtilitiesImpl;
 import com.researchspace.service.aws.impl.S3UtilitiesFactory;
@@ -352,19 +350,12 @@ public abstract class BaseConfig {
 
   @Bean
   public IAuditFileSearch auditQuerySearcher() {
-    BasicLogQuerySearcher searcher =
-        new BasicLogQuerySearcher(logFileTracker(), logLineContentProvider());
-    return searcher;
+    return new BasicLogQuerySearcher(logFileTracker());
   }
 
   @Bean
   public ILogResourceTracker logFileTracker() {
-    return new LogFileTracker(logLineContentProvider());
-  }
-
-  @Bean
-  public LogLineContentProvider logLineContentProvider() {
-    return new LogLineContentProviderImpl();
+    return new LogFileTracker();
   }
 
   @Bean(name = "velocityEngine")

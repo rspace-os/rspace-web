@@ -216,15 +216,6 @@
     </resources>
   </cache>
 
-  <cache alias="com.researchspace.service.audit.files">
-    <expiry>
-      <none/>
-    </expiry>
-    <resources>
-      <heap unit="entries">10</heap>
-    </resources>
-  </cache>
-
   <cache alias="com.researchspace.documentPreview">
     <expiry>
       <ttl unit="seconds">86400</ttl>
