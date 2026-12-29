@@ -47,6 +47,7 @@ import com.researchspace.model.views.MessagedServiceOperationResult;
 import com.researchspace.model.views.RecordCopyResult;
 import com.researchspace.service.AuditManager;
 import com.researchspace.service.BaseRecordManager;
+import com.researchspace.service.DocumentAlreadyEditedException;
 import com.researchspace.service.DocumentTagManager;
 import com.researchspace.service.EcatCommentManager;
 import com.researchspace.service.FieldManager;
@@ -62,6 +63,7 @@ import com.researchspace.service.UserManager;
 import com.researchspace.testutils.BaseManagerTestCaseBase.MockPrincipal;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.TestFactory;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.InputStream;
 import java.security.Principal;
@@ -79,6 +81,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.stubbing.OngoingStubbing;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.mock.web.MockServletContext;
@@ -364,18 +367,36 @@ public class StructuredDocumentControllerTest {
   }
 
   @Test
-  public void autosaveFieldReturnsResolvedValidationMessages() {
+  public void autosaveFieldReturnsResolvedValidationMessages() throws Exception {
     NumberFieldForm form = new NumberFieldForm("n");
     form.setMaxNumberValue(10.0);
     Field field = form.createNewFieldFromForm();
     when(userMgr.getUserByUsername(user.getUsername())).thenReturn(user);
     when(fieldManager.get(1L, user)).thenReturn(Optional.of(field));
 
-    AjaxReturnObject<Boolean> rc = strucDocCtrller.autosaveField("11", 1L, mockPrincipal);
+    AjaxReturnObject<Boolean> rc =
+        strucDocCtrller.autosaveField("11", 1L, mockPrincipal, new MockHttpServletResponse());
 
     assertEquals(
         List.of("Data [11] greater than maximum [10.0]"), rc.getErrorMsg().getErrorMessages());
     verify(recordMgr, never()).saveTemporaryDocument(anyLong(), eq(user), anyString());
+  }
+
+  @Test
+  public void autosaveFieldReturnsConflictWhenAnotherUserHoldsTheLock() throws Exception {
+    Field field = new NumberFieldForm("n").createNewFieldFromForm();
+    field.setId(1L);
+    when(userMgr.getUserByUsername(user.getUsername())).thenReturn(user);
+    when(fieldManager.get(1L, user)).thenReturn(Optional.of(field));
+    when(recordMgr.saveTemporaryDocument(1L, user, "5"))
+        .thenThrow(new DocumentAlreadyEditedException("Already edited by other"));
+    MockHttpServletResponse response = new MockHttpServletResponse();
+
+    AjaxReturnObject<Boolean> rc = strucDocCtrller.autosaveField("5", 1L, mockPrincipal, response);
+
+    assertEquals(HttpServletResponse.SC_CONFLICT, response.getStatus());
+    assertNull(rc.getData());
+    assertEquals(List.of("Already edited by other"), rc.getErrorMsg().getErrorMessages());
   }
 
   @Test
