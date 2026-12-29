@@ -83,6 +83,8 @@ public class ArchiveModelFactory {
     rc.setModificationDate(fm.getModificationDate());
     rc.setType(fm.getType().getType());
     rc.setSummary(fm.getSummary());
+    rc.setFieldKey(fm.getFieldKey());
+    rc.setDisplayRule(fm.getDisplayRule());
     switch (fm.getType()) {
       case NUMBER: // "Number"
         NumberFieldForm nfm = (NumberFieldForm) fm;
