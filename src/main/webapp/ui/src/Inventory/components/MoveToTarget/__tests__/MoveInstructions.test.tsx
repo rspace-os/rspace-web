@@ -42,7 +42,7 @@ describe("MoveInstructions", () => {
     const scopedResult = makeMockContainer({});
     vi.spyOn(scopedResult, "fetchImage").mockImplementation((name) => {
       if (name === "locationsImage") scopedResult.locationsImage = null;
-      return Promise.resolve(null);
+      return Promise.resolve();
     });
 
     await scopedResult.fetchAdditionalInfo();
@@ -87,7 +87,7 @@ describe("MoveInstructions", () => {
     const scopedResult = makeMockContainer({});
     vi.spyOn(scopedResult, "fetchImage").mockImplementation((name) => {
       if (name === "locationsImage") scopedResult.locationsImage = "foo";
-      return Promise.resolve("foo");
+      return Promise.resolve();
     });
     /*
      * fetchAdditionalInfo is called so that _link gets converted to locationsImage

@@ -74,6 +74,7 @@ vi.mock("../../common/InvApiService", () => ({
 
 vi.mock("../../stores/stores/getRootStore", () => ({
   default: () => ({
+    imageStore: { trim: () => {}, touch: () => {} },
     searchStore: {
       savedSearches: [{ name: "Dummy saved search", query: "foo" }],
     },

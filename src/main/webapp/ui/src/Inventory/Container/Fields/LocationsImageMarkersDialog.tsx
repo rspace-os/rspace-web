@@ -11,7 +11,7 @@ import ListItem from "@mui/material/ListItem";
 import Tab from "@mui/material/Tab";
 import Tabs from "@mui/material/Tabs";
 import { observer } from "mobx-react-lite";
-import React, { createRef, useEffect, useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import TransRichText from "@/modules/common/i18n/TransRichText";
 import TitledBox from "../../../components/TitledBox";
@@ -37,6 +37,52 @@ type LocationsImageMarkersDialogArgs = {
   close: () => void;
 };
 
+type MarkerCardArgs = {
+  location: Location;
+  number: number;
+  cardParent: React.RefObject<HTMLDivElement | null>;
+  scrollOnTap: boolean;
+  selected?: number;
+  onRemove: (mark: TappedLocationData) => void;
+  onTap: (mark: TappedLocationData) => void;
+};
+
+/*
+ * Declared at module level so that selecting a marker re-renders each card
+ * instead of remounting it; a remount would release the card's image pin and
+ * could evict an image the card goes on showing.
+ */
+function MarkerCard({ location, number, cardParent, scrollOnTap, selected, onRemove, onTap }: MarkerCardArgs) {
+  const cardRef = useRef<HTMLLIElement | null>(null);
+  const mark = { location, number, point: { left: 0, top: 0 } }; // point is unused, but necessary for type
+
+  useEffect(() => {
+    const c = cardParent.current;
+    if (!c || !scrollOnTap) return;
+    const onTapped = (event: Event) => {
+      if ((event as CustomEvent<{ number: number }>).detail.number === number) {
+        cardRef.current?.scrollIntoView({ behavior: "smooth" });
+      }
+    };
+    c.addEventListener(LOCATION_TAPPED_EVENT, onTapped);
+    return () => c.removeEventListener(LOCATION_TAPPED_EVENT, onTapped);
+  }, [cardParent, scrollOnTap, number]);
+
+  return (
+    <ListItem ref={cardRef} disableGutters>
+      <SummaryCard
+        location={location}
+        number={number}
+        editable={true}
+        onRemove={() => onRemove(mark)}
+        selected={selected}
+        onClick={() => onTap(mark)}
+        fullWidth
+      />
+    </ListItem>
+  );
+}
+
 function LocationsImageMarkersDialog({ open, close }: LocationsImageMarkersDialogArgs): React.ReactNode {
   const { t } = useTranslation("inventory");
   const { searchStore } = useStores();
@@ -47,20 +93,6 @@ function LocationsImageMarkersDialog({ open, close }: LocationsImageMarkersDialo
   const [rightView, setRightView] = React.useState<number>(isSingleColumnLayout ? IMAGE_VIEW : COMPACT_VIEW);
   const cardParent = useRef<HTMLDivElement | null>(null);
   const tableParent = useRef<HTMLElement | null>(null);
-
-  type CustomEvent = {
-    detail: { number: number };
-  };
-
-  const listener = (num: number, cardRef: React.RefObject<HTMLLIElement | null>) => (event: Event) => {
-    const customEvent = event as unknown as CustomEvent;
-    const tappedNum = customEvent.detail.number;
-    if (tappedNum === num && rightView === DETAILED_VIEW && cardRef.current) {
-      cardRef.current.scrollIntoView({
-        behavior: "smooth",
-      });
-    }
-  };
 
   const noMarkersWarning = () =>
     activeResult.locations === null ||
@@ -86,34 +118,6 @@ function LocationsImageMarkersDialog({ open, close }: LocationsImageMarkersDialo
   const deleteLocation = ({ number }: { number: number }) => {
     setSelected(null);
     activeResult.deleteSortedLocation(number - 1);
-  };
-
-  const Card = ({ location, number }: { location: Location; number: number }) => {
-    const cardRef = createRef<HTMLLIElement>();
-    const l = listener(number, cardRef);
-    const mark = { location, number, point: { left: 0, top: 0 } }; // point is unused, but necessary for type
-
-    useEffect(() => {
-      const c = cardParent.current;
-      if (c) {
-        c.addEventListener(LOCATION_TAPPED_EVENT, l);
-      }
-      return () => c?.removeEventListener(LOCATION_TAPPED_EVENT, l);
-    });
-
-    return (
-      <ListItem ref={cardRef} disableGutters>
-        <SummaryCard
-          location={location}
-          number={number}
-          editable={true}
-          onRemove={() => deleteLocation(mark)}
-          selected={selected?.number}
-          onClick={() => onLocationTap(mark)}
-          fullWidth
-        />
-      </ListItem>
-    );
   };
 
   const colRight = () => (
@@ -185,7 +189,16 @@ function LocationsImageMarkersDialog({ open, close }: LocationsImageMarkersDialo
               <List component="div" ref={cardParent} sx={{ mb: 1.25, flexWrap: "unset" }}>
                 {noMarkersWarning()}
                 {(activeResult.sortedLocations ?? []).map((location: Location, index: number) => (
-                  <Card location={location} number={index + 1} key={index} />
+                  <MarkerCard
+                    location={location}
+                    number={index + 1}
+                    key={index}
+                    cardParent={cardParent}
+                    scrollOnTap={rightView === DETAILED_VIEW}
+                    selected={selected?.number}
+                    onRemove={deleteLocation}
+                    onTap={onLocationTap}
+                  />
                 ))}
               </List>
             </Box>

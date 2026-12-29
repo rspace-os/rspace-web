@@ -10,6 +10,7 @@ import ImageField, { type ImageData } from "../../../components/Inputs/ImageFiel
 import ContainerModel from "../../../stores/models/ContainerModel";
 import useStores from "../../../stores/use-stores";
 import FormField from "../../components/Inputs/FormField";
+import { useRetainedImage } from "../../useRetainedImage";
 import ContentImage from "../Content/ImageView/PlaceMarkers/ContentImage";
 import LocationsImageMarkersDialog from "./LocationsImageMarkersDialog";
 
@@ -18,6 +19,7 @@ function LocationsImageField(): React.ReactNode {
   const { searchStore, trackingStore, uiStore } = useStores();
   const activeResult = searchStore.activeResult;
   if (!activeResult || !(activeResult instanceof ContainerModel)) throw new Error("ActiveResult must be a Container");
+  useRetainedImage(activeResult, "locationsImage");
   const [editMarkers, setEditMarkers] = React.useState(false);
   const [toast, setToast] = React.useState<Alert | null>(null);
 

@@ -10,6 +10,7 @@ import ContainerModel from "../../../../../stores/models/ContainerModel";
 import LocationModel from "../../../../../stores/models/LocationModel";
 import useStores from "../../../../../stores/use-stores";
 import type { Point } from "../../../../../util/types";
+import { useRetainedImage } from "../../../../useRetainedImage";
 import NumberedLocation from "../NumberedLocation";
 
 export type TappedLocationData = {
@@ -94,6 +95,7 @@ function ContentImage({
   const { searchStore } = useStores();
   const activeResult = searchStore.activeResult;
   if (!activeResult || !(activeResult instanceof ContainerModel)) throw new Error("ActiveResult must be a Container");
+  useRetainedImage(activeResult, "locationsImage");
   const [img, setImg] = useState<HTMLElement | null>(null);
   const [tappedLocation, setTappedLocation] = useState<TappedLocationData | null>(null);
 

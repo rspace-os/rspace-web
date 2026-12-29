@@ -7,7 +7,7 @@ import Portal from "@mui/material/Portal";
 import { useTheme } from "@mui/material/styles";
 import { observer } from "mobx-react-lite";
 import type React from "react";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import TimeAgoCustom from "@/components/TimeAgoCustom";
 import TransRichText from "@/modules/common/i18n/TransRichText";
@@ -22,14 +22,15 @@ import SearchContext from "../../../stores/contexts/Search";
 import { hasRequiredPermissions, type InventoryRecord } from "../../../stores/definitions/InventoryRecord";
 import ContainerModel from "../../../stores/models/ContainerModel";
 import InstrumentModel from "../../../stores/models/InstrumentModel";
+import InventoryBaseRecord from "../../../stores/models/InventoryBaseRecord";
 import SampleModel from "../../../stores/models/SampleModel";
 import SubSampleModel from "../../../stores/models/SubSampleModel";
 import useStores from "../../../stores/use-stores";
 import { UserCancelledAction } from "../../../util/error";
 import { menuIDs } from "../../../util/menuIDs";
-import type { BlobUrl } from "../../../util/types";
 import { preventEventBubbling } from "../../../util/Util";
 import ContentsChips from "../../Container/Content/ContentsChips";
+import { useRetainedImage } from "../../useRetainedImage";
 import contextActions from "../ContextMenu/ContextActions";
 import { useProcessAvailable } from "../ContextMenu/useProcessAvailable";
 import { RecordLink } from "../RecordLink";
@@ -40,6 +41,35 @@ type CardArgs = {
 };
 
 type ContentItem = React.ComponentProps<typeof DescriptionList>["content"][number];
+
+/**
+ * The full image preview of a card, pinned while it is open. It closes when
+ * the image cannot be shown or the record moves to another image: the
+ * lightbox keeps the URL it opened with, which may be revoked once replaced.
+ */
+const CardImagePreview = observer(function CardImagePreview({
+  record,
+  onClose,
+}: {
+  record: InventoryBaseRecord;
+  onClose: () => void;
+}): React.ReactNode {
+  const { failed } = useRetainedImage(record, "image");
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  const missing = !record.image && !record.imageLoading && !record._links.image;
+  const [openedOn, setOpenedOn] = useState<string | null>(null);
+  if (record.image && openedOn === null) setOpenedOn(record.image);
+  const replaced = openedOn !== null && record.image !== openedOn;
+  useEffect(() => {
+    if (failed || missing || replaced) onClose();
+  }, [failed, missing, replaced, onClose]);
+  if (!record.image || replaced) return null;
+  return (
+    <Portal>
+      <ImagePreview closePreview={onClose} link={record.image} size={size} setSize={setSize} />
+    </Portal>
+  );
+});
 
 function RecordCard({ record }: CardArgs): React.ReactNode {
   const { search, disabled, isChild, scopedResult, differentSearchForSettingActiveResult } = useContext(SearchContext);
@@ -72,32 +102,10 @@ function RecordCard({ record }: CardArgs): React.ReactNode {
     activateResult(r);
   };
 
-  const [link, setLink] = useState<BlobUrl | null>(null);
-  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
-
-  const [fetching, setFetching] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const fetching = previewOpen && !record.image;
 
   const [anchorEl, setAnchorEl] = useState<HTMLElement | null>(null);
-
-  const openPreview = () => {
-    setFetching(true);
-    record
-      .fetchImage("image")
-      .then(() => {
-        if (record.image) {
-          setLink(record.image);
-        }
-        setFetching(false);
-      })
-      .catch((error: unknown) => {
-        console.warn(`Could not load the preview image of ${record.globalId ?? "UNKNOWN"}`, error);
-        setFetching(false);
-      });
-  };
-
-  const closePreview = () => {
-    setLink(null);
-  };
 
   const isFilteredOut = search.alwaysFilterOut(record);
   const hasPermission = hasRequiredPermissions(record.permittedActions, search.uiConfig?.requiredPermissions);
@@ -183,7 +191,9 @@ function RecordCard({ record }: CardArgs): React.ReactNode {
             }}
             title={record.name}
             image={record.thumbnail}
-            onClick={openPreview}
+            onClick={() => {
+              if (record instanceof InventoryBaseRecord) setPreviewOpen(true);
+            }}
           />
         ) : (
           <CardMedia
@@ -260,10 +270,8 @@ function RecordCard({ record }: CardArgs): React.ReactNode {
 
   return (
     <>
-      {link && (
-        <Portal>
-          <ImagePreview closePreview={closePreview} link={link} size={size} setSize={setSize} />
-        </Portal>
+      {previewOpen && record instanceof InventoryBaseRecord && (
+        <CardImagePreview record={record} onClose={() => setPreviewOpen(false)} />
       )}
       {tooltipText ? (
         <CustomTooltip title={tooltipText}>

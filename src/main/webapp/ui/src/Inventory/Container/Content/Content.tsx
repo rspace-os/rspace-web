@@ -14,6 +14,7 @@ import InnerSearchNavigationContext from "../../components/InnerSearchNavigation
 import { useIsSingleColumnLayout } from "../../components/Layout/Layout2x1";
 import Search from "../../Search/Search";
 import SearchViewComponent from "../../Search/SearchView";
+import { useRetainedImage } from "../../useRetainedImage";
 import ContentContextMenu from "./ContentContextMenu";
 
 function ImageContainerZoomHelpText() {
@@ -47,6 +48,7 @@ function _Content() {
   const { searchStore } = useStores();
   const activeResult = searchStore.activeResult;
   if (!(activeResult instanceof ContainerModel)) throw new Error("ActiveResult must be a Container");
+  useRetainedImage(activeResult, "locationsImage");
   const search = activeResult.contentSearch;
   const fromCType = activeResult.cType.toUpperCase();
   const TABS: SearchViewType[] = ["LIST", "TREE", "CARD"];

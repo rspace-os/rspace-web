@@ -207,7 +207,7 @@ export interface InventoryRecord extends Record, Editable, HasChildren, CreateFr
    * various image types with setAttributesDirty
    */
   image: BlobUrl | null;
-  fetchImage(imageType: ImageName): Promise<BlobUrl | null>;
+  fetchImage(imageType: ImageName): Promise<void>;
 
   /*
    * These relate to loading and fetching of the data associated with the Record.

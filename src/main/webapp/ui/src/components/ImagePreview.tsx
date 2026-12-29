@@ -1,4 +1,5 @@
 import type React from "react";
+import { useEffect, useRef } from "react";
 import "photoswipe/dist/photoswipe.css";
 import { Global } from "@emotion/react";
 import Box from "@mui/material/Box";
@@ -38,6 +39,9 @@ export default function ImagePreview({
   caption,
 }: ImagePreviewArgs): React.ReactNode {
   const captionLines = (caption ?? []).filter((line) => line.trim() !== "");
+  const openTimer = useRef<number | undefined>(undefined);
+  // An unmounted preview must not open the lightbox with a URL that may since be revoked.
+  useEffect(() => () => window.clearTimeout(openTimer.current), []);
   return (
     <>
       <Global
@@ -123,7 +127,8 @@ export default function ImagePreview({
                     height: image.naturalHeight || 100,
                   });
                   // for some unknown reason Safari needs 20ms break
-                  setTimeout(openFn, 20);
+                  window.clearTimeout(openTimer.current);
+                  openTimer.current = window.setTimeout(openFn, 20);
                 }}
               />
             );

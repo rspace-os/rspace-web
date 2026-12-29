@@ -1080,7 +1080,7 @@ export default class Search implements SearchInterface {
     const { uiStore, trackingStore } = getRootStore();
     try {
       if (!instrument.infoLoaded) await instrument.fetchAdditionalInfo();
-      const newBase64Image = await fullImageAsBase64(await instrument.currentFullImage());
+      const newBase64Image = await instrument.withFullImage(fullImageAsBase64);
       const args = {
         name,
         description: instrument.description,
