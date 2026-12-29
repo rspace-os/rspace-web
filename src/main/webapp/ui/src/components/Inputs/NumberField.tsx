@@ -2,6 +2,7 @@ import TextField, { type TextFieldProps } from "@mui/material/TextField";
 import type React from "react";
 import { useTranslation } from "react-i18next";
 import NoValue from "../../components/NoValue";
+import { INPUT_NUMBER_PATTERN, isInputNumber } from "./numberInputValue";
 
 export type NumberFieldArgs = {
   // required
@@ -51,12 +52,19 @@ export default function NumberField({
   ...props
 }: NumberFieldArgs): React.ReactNode {
   const { t } = useTranslation("common");
+  /*
+   * A number input empties a value outside its grammar, such as a stored
+   * `0x1F`, so such a value is shown as text instead. The pattern keeps
+   * `checkValidity()` false until an edit is a number the input accepts, at
+   * which point the input is a number input again.
+   */
+  const asText = typeof value === "string" && value !== "" && !isInputNumber(value);
   return disabled && value === "" ? (
     <NoValue label={noValueLabel ?? t("values.none")} />
   ) : (
     <TextField
       data-test-id={dataTestId}
-      type="number"
+      type={asText ? "text" : "number"}
       error={error}
       disabled={disabled}
       placeholder={placeholder}
@@ -87,6 +95,7 @@ export default function NumberField({
           inputMode: "text",
           lang: "en", // force dot in decimal numbers in compatible browsers
           "aria-label": ariaLabel,
+          ...(asText ? { pattern: INPUT_NUMBER_PATTERN } : {}),
           ...slotProps?.htmlInput,
         },
       }}
