@@ -6,6 +6,7 @@ import { canStartDrag } from "../Draggable";
 
 const enabled = { uiConfig: { dragAndDropDisabled: false } };
 const notMoving = { isMoving: false };
+const writable = { inventoryReadOnlyReason: null };
 
 function boxWithA1Selected() {
   const box = boxWithA1Taken();
@@ -17,27 +18,32 @@ function boxWithA1Selected() {
 describe("canStartDrag", () => {
   it("allows a drag from a filled location when every selected location is filled", () => {
     const { box, a1 } = boxWithA1Selected();
-    expect(canStartDrag(box, a1, enabled, notMoving)).toBe(true);
+    expect(canStartDrag(box, a1, enabled, notMoving, writable)).toBe(true);
   });
 
   it("refuses an empty location", () => {
     const { box } = boxWithA1Selected();
-    expect(canStartDrag(box, box.findLocation(2, 1) as Location, enabled, notMoving)).toBe(false);
+    expect(canStartDrag(box, box.findLocation(2, 1) as Location, enabled, notMoving, writable)).toBe(false);
   });
 
   it("refuses while the selection includes an empty location", () => {
     const { box, a1 } = boxWithA1Selected();
     box.findLocation(2, 1)?.toggleSelected(true);
-    expect(canStartDrag(box, a1, enabled, notMoving)).toBe(false);
+    expect(canStartDrag(box, a1, enabled, notMoving, writable)).toBe(false);
   });
 
   it("refuses inside the Move dialog", () => {
     const { box, a1 } = boxWithA1Selected();
-    expect(canStartDrag(box, a1, enabled, { isMoving: true })).toBe(false);
+    expect(canStartDrag(box, a1, enabled, { isMoving: true }, writable)).toBe(false);
   });
 
   it("refuses when the grid turns drag-and-drop off", () => {
     const { box, a1 } = boxWithA1Selected();
-    expect(canStartDrag(box, a1, { uiConfig: { dragAndDropDisabled: true } }, notMoving)).toBe(false);
+    expect(canStartDrag(box, a1, { uiConfig: { dragAndDropDisabled: true } }, notMoving, writable)).toBe(false);
+  });
+
+  it("refuses while Inventory is read-only", () => {
+    const { box, a1 } = boxWithA1Selected();
+    expect(canStartDrag(box, a1, enabled, notMoving, { inventoryReadOnlyReason: "Read-only" })).toBe(false);
   });
 });

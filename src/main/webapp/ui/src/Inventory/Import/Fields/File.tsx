@@ -14,7 +14,7 @@ type FileArgs = {
 
 function FileForImport({ loadedFile }: FileArgs): React.ReactNode {
   const { t } = useTranslation("inventory");
-  const { importStore } = useStores();
+  const { importStore, peopleStore } = useStores();
 
   const labelByRecordType = (importStore.importData?.byRecordType("label") as string) || "records";
   const fileByRecordTypeLoaded = importStore.importData?.byRecordType("fileLoaded");
@@ -40,6 +40,7 @@ function FileForImport({ loadedFile }: FileArgs): React.ReactNode {
               error={importStore.isCurrentImportState("parsingFailed")}
               key={importStore.fileImportKey}
               loadedFile={loadedFile}
+              disabled={Boolean(peopleStore.inventoryReadOnlyReason)}
             />
           </Grid>
           <Grid>
