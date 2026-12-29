@@ -1,5 +1,6 @@
 import "@/__tests__/__mocks__/matchMedia";
 import { render, screen } from "@testing-library/react";
+import type React from "react";
 import { describe, expect, it, vi } from "vitest";
 import Result from "@/util/result";
 
@@ -13,6 +14,7 @@ vi.mock("@/components/AppBar", () => ({ default: () => null }));
 vi.mock("@/hooks/api/useUiPreference", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/api/useUiPreference")>()),
   default: (_key: string, { defaultValue }: { defaultValue: unknown }) => [defaultValue, () => {}],
+  UiPreferences: ({ children }: { children: React.ReactNode }) => children,
 }));
 const { useGalleryListing } = vi.hoisted(() => ({
   useGalleryListing: vi.fn((_args: { withoutCreateMenu?: boolean }) => ({
