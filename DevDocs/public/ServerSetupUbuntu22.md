@@ -212,6 +212,8 @@ Below are described full instructions, however you can copy pre-configured files
     sudo cp  rspace-update/setup/rspace.conf /etc/apache2/sites-available/
     sudo cp  rspace-update/setup/ssl.conf /etc/apache2/mods-available/
 
+The pre-configured `rspace-update/setup/rspace.conf` should carry the same HTTP/2 and compression directives described below; if your copy does not have them yet, add them by hand.
+
 
 SSL Enabled
 ----------------
@@ -223,6 +225,8 @@ SSL Enabled
     </VirtualHost>
 
     <VirtualHost *:443>
+	Protocols h2 http/1.1
+	H2Push off
 	ServerName _YOURDOMAIN_
 	ProxyRequests Off
 	
@@ -238,9 +242,21 @@ SSL Enabled
 	ProxyPassReverse / ajp://localhost:8009/
     </VirtualHost>""
 
+`Protocols h2 http/1.1` enables HTTP/2 for browsers, so the UI's parallel requests share one connection. `H2Push` is on by default; `H2Push off` turns it off. HTTP/2 ends at Apache: the `ProxyPass ... ajp://` connection to Tomcat is unchanged. Do not add `Protocols` to the port 80 vhost, which only redirects. HTTP/2 can raise the number of concurrent AJP requests per user, so watch Tomcat's AJP connector `maxThreads` (default 200) on busy servers.
+
 We also have to ensure the proxy module is enabled
     
     sudo a2enmod proxy && sudo a2enmod headers &&  sudo a2enmod remoteip && sudo a2enmod ssl
+
+and the HTTP/2 and compression modules. Every installation that uses the TLS vhost above needs them; without them Apache rejects `H2Push` and the compression directives and does not start:
+
+    sudo a2enmod http2 deflate brotli filter
+
+We recommend the event MPM, which is Ubuntu's default; the worker MPM also supports HTTP/2. Do not use the prefork MPM: Apache's HTTP/2 module does not support it and stays inactive under it, logging a warning, so clients keep using HTTP/1.1. If this server runs only RSpace and uses prefork, also switch to the event MPM:
+
+    sudo a2dismod mpm_prefork; sudo a2enmod mpm_event
+
+Check the active MPM with `apachectl -V | grep -i mpm`. Do not install `libapache2-mod-php` on the RSpace server: it forces the prefork MPM. If other sites on this server need prefork, check them before switching.
 
 then 
 
@@ -249,6 +265,47 @@ then
 or    
     
     sudo a2enmod proxy_http (if using http protocol)
+
+#### Compression
+
+Add these lines inside `<VirtualHost *:443>`:
+
+	SetEnvIf Request_URI "^/ws/" no-gzip no-brotli
+	<If "%{REQUEST_METHOD} == 'GET' && ( \
+	        %{REQUEST_URI} =~ m#^/api/inventory/v1/(samples|subSamples|containers|instruments|sampleTemplates|instrumentTemplates)(/[0-9]+)?$# \
+	     || %{REQUEST_URI} =~ m#^/api/inventory/v1/search$# \
+	     || %{REQUEST_URI} =~ m#^/api/v1/documents$# \
+	     || %{REQUEST_URI} =~ m#^/fileTree/ajax/(files|directories)$# \
+	     || %{REQUEST_URI} =~ m#^/workspace/ajax/(view/[0-9]+|search|simpleSearch)$# \
+	     || %{REQUEST_URI} =~ m#^/(ui/dist|scripts|styles)/[A-Za-z0-9_./-]+\.(js|mjs|css|svg|map)$# )">
+	    <If "%{HTTP:Accept-Encoding} =~ /(^|,)\s*br\s*(;\s*q=(1(\.0*)?|0?\.\d*[1-9]\d*))?\s*(,|$)/i">
+	        SetEnv no-gzip 1
+	        AddOutputFilterByType BROTLI_COMPRESS text/html text/plain text/css text/javascript application/javascript application/json application/xml image/svg+xml
+	    </If>
+	    <Else>
+	        AddOutputFilterByType DEFLATE text/html text/plain text/css text/javascript application/javascript application/json application/xml image/svg+xml
+	    </Else>
+	</If>
+	BrotliCompressionQuality 5
+
+Ubuntu's stock `deflate.conf` gzips HTML, plain text, CSS, JavaScript and XML on every route, but not `application/json`, so API and UI JSON responses are sent uncompressed. These lines compress JSON too, with Brotli where the client accepts it, but only for GET requests to an allowlist of listing, search and detail routes that carry the large responses and return no credentials or access links issued by RSpace or an integration:
+
+- Inventory lists and item details for samples, subsamples, containers, instruments, sample templates and instrument templates (for example `/api/inventory/v1/samples` and `/api/inventory/v1/samples/{id}`), and Inventory search (`/api/inventory/v1/search`);
+- the REST API document list and search (`/api/v1/documents`), which returns document metadata only;
+- the document tree (`/fileTree/ajax/files` and `/fileTree/ajax/directories`) and Workspace listing and search (`/workspace/ajax/view/{id}`, `/workspace/ajax/search` and `/workspace/ajax/simpleSearch`);
+- static JavaScript, CSS, SVG and source maps under `/ui/dist/`, `/scripts/` and `/styles/`.
+
+Each pattern matches a whole path, so a new endpoint, a sub-path such as `/api/inventory/v1/samples/{id}/revisions`, and a POST or PUT to a listed path all keep the stock behaviour, like every other route. Routes that return a credential or a link that grants access on its own return JSON outside the allowlist and stay uncompressed, which avoids BREACH-style attacks that recover a secret from compressed response sizes. Examples are `/oauth/token`, the API key and OAuth app routes under `/userform/ajax/`, integration and deployment property settings, the WOPI file operations under `/wopi/`, export job status (`/api/v1/jobs/{id}`, which can return a presigned S3 download URL), sharing (`/workspace/ajax/shareRecord`, which returns publication links), the Gallery listing (`/gallery/getUploadedFiles`, whose DMP rows carry the plan's link at DMPTool, DMPonline or DSW, which the owner may have opened to anyone with the link) and document detail (`/api/v1/documents/{id}`, whose field HTML can hold a Box shared link). Before you add a route, read its controller method and response model and confirm that it never returns a credential, token, presigned URL or other link that grants access, including links stored from an integration. Rich text and descriptions can still hold links that users typed themselves; these lines do not protect those.
+
+A path that contains `;` does not match the allowlist, because Tomcat treats `;` as the start of path parameters and could map such a path to another route. That only removes the path from these lines: the stock `deflate.conf` still gzips its response if the content type is one it covers.
+
+The Office Online and Collabora pages under `/officeOnline/` and `/collaboraOnline/` are HTML, so the stock `deflate.conf` already gzips them, as it did before these lines. They hold a WOPI access token, but RSpace issues a new random token on every page load, and a BREACH-style attack needs the same secret in many responses.
+
+Clients that accept Brotli get Brotli and clients that accept only gzip get gzip; a client that accepts neither, for example one that sends `Accept-Encoding: identity`, gets the response uncompressed. The inner `<If>` matches only a `br` coding that the client accepts, so `br;q=0, gzip` gets gzip. `SetEnv no-gzip 1` stops the server-wide `DEFLATE` filter from `deflate.conf` from running before Brotli; without it, HTML, CSS and JavaScript on the allowlist are sent as gzip even to Brotli clients. The `SetEnvIf` line turns compression off for `/ws/`: SockJS streams notifications over it, and compression buffering would delay them. File downloads are not on the allowlist: binary files such as images and PDFs are not compressed, and a text, HTML or JSON file keeps the stock behaviour for its content type.
+
+mod_deflate and mod_brotli add a `-gzip` or `-br` suffix to the ETag of a response they compress. The backend then no longer recognises the ETag in `If-None-Match`, so conditional requests for those responses get a full 200 instead of a 304.
+
+Do not set `Cache-Control` or `Expires` for `/ui/dist/` in Apache; RSpace sets the caching headers for its own static assets.
 
 #### ssl.conf changes
 
