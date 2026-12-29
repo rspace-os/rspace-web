@@ -1,8 +1,9 @@
-import { describe, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import "@/__tests__/__mocks__/matchMedia";
 import { ThemeProvider } from "@mui/material/styles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { observable, runInAction } from "mobx";
 import type React from "react";
 import { assertConsistentOrderOfLists } from "@/__tests__/assertConsistentOrderOfLists";
 import { IsValid } from "../../components/ValidatingSubmitButton";
@@ -117,16 +118,24 @@ type MakeRootStoreArgs = {
   activeResult: InventoryRecord | null;
   batchEditingRecords?: Array<InventoryRecord>;
 };
-function makeRootStore({ activeResult, batchEditingRecords }: MakeRootStoreArgs) {
+/*
+ * activeResult is read through getters so that a test can pass observable args
+ * and change the active result after rendering.
+ */
+function makeRootStore(args: MakeRootStoreArgs) {
   return makeMockRootStore({
     searchStore: {
-      activeResult,
+      get activeResult() {
+        return args.activeResult;
+      },
       fetcher: {
         generateNewQuery: () => "foo",
       },
       search: {
-        batchEditingRecords,
-        activeResult,
+        batchEditingRecords: args.batchEditingRecords,
+        get activeResult() {
+          return args.activeResult;
+        },
         processingContextActions: false,
         fetcher: {
           basketSearch: false,
@@ -278,4 +287,43 @@ describe("Form Section Order", () => {
       ]),
     );
   });
+});
+
+describe("New record forms", () => {
+  test.each([
+    ["Container", ContainerNewRecordForm, (name: string) => makeMockContainer({ id: null, globalId: null, name })],
+    ["Instrument", InstrumentNewRecordForm, (name: string) => makeMockInstrument({ id: null, globalId: null, name })],
+    [
+      "Instrument Template",
+      InstrumentTemplateNewRecordForm,
+      (name: string) => makeMockInstrumentTemplate({ id: null, globalId: null, name }),
+    ],
+    ["Template", TemplateNewRecordForm, (name: string) => makeMockTemplate({ id: null, globalId: null, name })],
+  ] as Array<[string, () => React.ReactNode, (name: string) => InventoryRecord]>)(
+    "The %s form shows a new active result set after rendering",
+    (_label, NewRecordForm, makeRecord) => {
+      window.scrollTo = vi.fn();
+      const args = observable<MakeRootStoreArgs>({ activeResult: makeRecord("First") }, undefined, { deep: false });
+      render(
+        <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+          <ThemeProvider theme={materialTheme}>
+            <storesContext.Provider value={makeRootStore(args)}>
+              <SynchroniseFormSections>
+                <NewRecordForm />
+              </SynchroniseFormSections>
+            </storesContext.Provider>
+          </ThemeProvider>
+        </QueryClientProvider>,
+      );
+      expect(screen.getByRole("textbox", { name: /fields\.name\.label/ })).toHaveValue("First");
+
+      act(() => {
+        runInAction(() => {
+          args.activeResult = makeRecord("Second");
+        });
+      });
+
+      expect(screen.getByRole("textbox", { name: /fields\.name\.label/ })).toHaveValue("Second");
+    },
+  );
 });

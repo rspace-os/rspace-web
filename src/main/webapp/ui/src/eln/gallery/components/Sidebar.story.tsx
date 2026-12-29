@@ -68,7 +68,7 @@ function SidebarStory({
                           onlySection={onlySection}
                           setSelectedSection={() => {}}
                           drawerOpen={true}
-                          setDrawerOpen={() => {}}
+                          closeTemporaryDrawer={() => {}}
                           folderId={{ tag: "success", value: folderId }}
                           path={path}
                           refreshListing={() => Promise.resolve()}
