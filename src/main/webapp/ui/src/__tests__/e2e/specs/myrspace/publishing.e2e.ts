@@ -107,6 +107,8 @@ test.describe("publishing notebooks", () => {
     pageMyRSpace,
     pageWorkspace,
   }) => {
+    // This test runs close to the 60 s budget in WebKit and over it in Firefox.
+    test.slow();
     await flowFreshPiPermissions("e2eNotebookFutureMember");
 
     const notebookName = uniqueName("e2e-future-entries-notebook");
@@ -131,6 +133,8 @@ test.describe("publishing notebooks", () => {
     await publicPage.reload();
     await expect(publicPage.entryThumbnail(firstEntryName)).toBeVisible();
     await expect(publicPage.entryThumbnail(secondEntryName)).toBeVisible();
+    await publicPage.clickEntry(firstEntryName, 2);
+    await publicPage.clickEntry(secondEntryName, 2);
   });
 
   test("As a user, an entry explicitly published on its own remains public after its parent notebook is unpublished", async ({
