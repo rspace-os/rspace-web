@@ -1,5 +1,5 @@
 import { ThemeProvider } from "@mui/material/styles";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
@@ -29,6 +29,19 @@ vi.mock("@/hooks/api/useDeploymentProperty", async (importOriginal) => ({
 import { makeMockSample } from "../../../../../stores/models/__tests__/SampleModel/mocking";
 import ExtraFields from "../ExtraFields";
 
+// mirrors NewField's "Add new field" button
+const addNewField = (sample: ReturnType<typeof makeMockSample>) =>
+  sample.addExtraField({
+    id: null,
+    globalId: null,
+    name: "",
+    type: "text",
+    content: "",
+    parentGlobalId: sample.globalId,
+    editing: true,
+    initial: true,
+  } as Parameters<typeof sample.addExtraField>[0]);
+
 /**
  * Regression test: while a brand-new extra field is being created, UpdateField
  * live-syncs the typed name into the model so the record-level Save validates
@@ -39,17 +52,7 @@ import ExtraFields from "../ExtraFields";
 describe("ExtraFields new-field name typing", () => {
   it("keeps every keystroke while typing the name of a brand-new field", async () => {
     const sample = makeMockSample();
-    // mirrors NewField's "Add new field" button
-    sample.addExtraField({
-      id: null,
-      globalId: null,
-      name: "",
-      type: "text",
-      content: "",
-      parentGlobalId: sample.globalId,
-      editing: true,
-      initial: true,
-    } as Parameters<typeof sample.addExtraField>[0]);
+    addNewField(sample);
     const user = userEvent.setup();
     render(
       <ThemeProvider theme={materialTheme}>
@@ -76,5 +79,30 @@ describe("ExtraFields new-field name typing", () => {
     // Apply commits the staged values and unblocks the record-level Save
     expect(sample.extraFields[0].name).toBe("name");
     expect(sample.extraFields[0].isValid.isOk).toBe(true);
+  });
+
+  it("keeps a new field's typed name when an earlier new field is discarded", async () => {
+    const sample = makeMockSample();
+    addNewField(sample);
+    addNewField(sample);
+    const user = userEvent.setup();
+    render(
+      <ThemeProvider theme={materialTheme}>
+        <ExtraFields onErrorStateChange={vi.fn()} result={sample} />
+      </ThemeProvider>,
+    );
+    const [first, second] = screen.getAllByRole("group", { name: "inventory:fields.extraFields.groups.new" });
+    await user.type(
+      within(second).getByRole("textbox", { name: "inventory:fields.extraFields.fields.fieldName" }),
+      "second",
+    );
+
+    await user.click(
+      within(first).getByRole("button", { name: "inventory:fields.extraFields.updateField.cancelLabel" }),
+    );
+
+    expect(screen.getByRole("textbox", { name: "inventory:fields.extraFields.fields.fieldName" })).toHaveValue(
+      "second",
+    );
   });
 });

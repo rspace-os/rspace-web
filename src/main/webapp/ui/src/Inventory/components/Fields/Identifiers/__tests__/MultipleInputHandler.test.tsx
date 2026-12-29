@@ -1,5 +1,7 @@
 import { ThemeProvider } from "@mui/material/styles";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { observable, runInAction } from "mobx";
 import { describe, expect, test, vi } from "vitest";
 import type { IdentifierField } from "../../../../../stores/definitions/Identifier";
 import type { InventoryRecord } from "../../../../../stores/definitions/InventoryRecord";
@@ -42,5 +44,33 @@ describe("MultipleInputHandler — Dates field", () => {
       { wrapper: Wrapper },
     );
     expect(screen.getByText("2027-05-25")).toBeInTheDocument();
+  });
+});
+
+describe("MultipleInputHandler rows", () => {
+  test("a date's open picker stays open when an earlier date is removed", async () => {
+    const user = userEvent.setup();
+    const field = observable<IdentifierField>(
+      {
+        ...datesField(new Date(2027, 4, 25)),
+        value: [
+          { value: new Date(2027, 4, 25), type: "CREATED" },
+          { value: new Date(2027, 5, 26), type: "CREATED" },
+        ],
+      },
+      { handler: false },
+    );
+    render(<MultipleInputHandler field={field} activeResult={mockActiveResult} editable />, { wrapper: Wrapper });
+    const [, secondPickerButton] = screen.getAllByRole("button", { name: /choose date/i });
+    await user.click(secondPickerButton);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+
+    act(() => {
+      runInAction(() => {
+        (field.value as Array<unknown>).splice(0, 1);
+      });
+    });
+
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
   });
 });
