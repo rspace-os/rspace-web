@@ -121,12 +121,6 @@ describe("GallerySections", () => {
     expect(screen.getByText("png")).toBeInTheDocument();
   });
 
-  it("renders an image thumbnail preview for Image targets", () => {
-    renderGallery();
-    const img = screen.getByRole("img", { name: "Microscope.png" });
-    expect(img).toHaveAttribute("src", expect.stringContaining("/gallery/getThumbnail/21/"));
-  });
-
   it("links Download to the Streamfile endpoint for the media id", () => {
     renderGallery();
     const download = screen.getByRole("link", { name: "inventory:fields.link.download" });

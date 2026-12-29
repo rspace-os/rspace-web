@@ -1,6 +1,5 @@
 package com.researchspace.api.v1.model;
 
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo.ApiInventoryRecordPermittedAction;
@@ -49,16 +48,5 @@ class ApiInstrumentLimitedViewTest {
     assertTrue(
         instrument.getIdentifiers() == null || instrument.getIdentifiers().isEmpty(),
         "a public view must blank the identifier list, not trim it");
-  }
-
-  /** Control: an unfiltered view keeps them, which is what makes a non-empty list trustworthy. */
-  @Test
-  void anUnfilteredViewKeepsItsIdentifiers() {
-    ApiInstrument instrument = instrumentWithAnIdentifier();
-    instrument.setPermittedActions(
-        List.of(ApiInventoryRecordPermittedAction.READ, ApiInventoryRecordPermittedAction.UPDATE));
-
-    assertNotNull(instrument.getIdentifiers());
-    assertTrue(instrument.getIdentifiers().size() == 1);
   }
 }

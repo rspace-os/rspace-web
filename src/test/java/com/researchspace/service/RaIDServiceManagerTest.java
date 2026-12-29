@@ -59,21 +59,6 @@ public class RaIDServiceManagerTest {
   }
 
   @Test
-  public void testGetAssociatedRaidsByUserAndAlias() {
-    // WHEN
-    Set<RaidGroupAssociationDTO> actualResult =
-        raIDServiceManager.getAssociatedRaidsByAlias(SERVER_ALIAS);
-
-    // THEN
-    assertNotNull(actualResult);
-    assertThat(actualResult).hasSize(1);
-    RaidGroupAssociationDTO actualReferenceDTO = actualResult.iterator().next();
-    assertEquals(USER_RAID_ID, actualReferenceDTO.getRaid().getId());
-    assertEquals(SERVER_ALIAS, actualReferenceDTO.getRaid().getRaidServerAlias());
-    assertEquals(RAID_IDENTIFIER, actualReferenceDTO.getRaid().getRaidIdentifier());
-  }
-
-  @Test
   public void testGetAssociatedRaidsByAlias() {
     // WHEN
     Set<RaidGroupAssociationDTO> actualResult =

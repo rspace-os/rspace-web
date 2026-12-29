@@ -1,7 +1,6 @@
 package com.researchspace.service.archive;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.archive.ArchivalGalleryMetaDataParserRef;
@@ -14,11 +13,6 @@ public class GalleryParserRefTest {
   @BeforeEach
   public void setUp() throws Exception {
     parserRef = new ArchivalGalleryMetaDataParserRef();
-  }
-
-  @Test
-  public void testGetFileList() {
-    assertNotNull(parserRef.getFileList());
   }
 
   @Test

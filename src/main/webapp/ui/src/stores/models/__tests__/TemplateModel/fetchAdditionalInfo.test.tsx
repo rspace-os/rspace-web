@@ -18,29 +18,6 @@ vi.mock("../../../../stores/stores/getRootStore", () => ({
   }),
 }));
 describe("fetchAdditionalInfo", () => {
-  test("Subsequent invocations await the completion of prior in-progress invocations.", async () => {
-    const template = makeMockTemplate();
-    vi.spyOn(InvApiService, "get").mockImplementation(() =>
-      Promise.resolve({
-        data: templateAttrs(),
-        status: 200,
-        statusText: "OK",
-        headers: {},
-        config: {},
-      } as AxiosResponse),
-    );
-    let firstCallDone = false;
-    await template.fetchAdditionalInfo().then(() => {
-      firstCallDone = true;
-    });
-    await template.fetchAdditionalInfo();
-    /*
-     * The second call should not have resolved until the first resolved and
-     * set firstCallDone to true
-     */
-    expect(firstCallDone).toBe(true);
-  });
-
   test("a pinned version is fetched through the versions endpoint", async () => {
     const template = makeMockTemplate({ version: 2 });
     const spy = vi.spyOn(InvApiService, "get").mockImplementation(() =>

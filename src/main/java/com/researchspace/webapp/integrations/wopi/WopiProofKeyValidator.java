@@ -14,6 +14,7 @@ import java.security.spec.KeySpec;
 import java.security.spec.RSAPublicKeySpec;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 
@@ -131,7 +132,8 @@ public class WopiProofKeyValidator {
 
   protected byte[] getRequestedProofBytes(String accessToken, String requestUrl, String timestamp) {
     byte[] accessTokenBytes = accessToken.getBytes(StandardCharsets.UTF_8);
-    byte[] requestUrlUpperCaseBytes = requestUrl.toUpperCase().getBytes(StandardCharsets.UTF_8);
+    byte[] requestUrlUpperCaseBytes =
+        requestUrl.toUpperCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8);
     Long timestampVal = Long.valueOf(timestamp);
 
     ByteBuffer byteBuffer =

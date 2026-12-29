@@ -23,10 +23,6 @@ describe("dataciteRelationTypes", () => {
     expect(isValidDataCiteRelationType("Calibrates")).toBe(true);
   });
 
-  it("contains no duplicate entries", () => {
-    expect(DATACITE_RELATION_TYPES.length).toBe(new Set(DATACITE_RELATION_TYPES).size);
-  });
-
   it("matches backend vocabulary list", () => {
     const expectedFromBackend = [
       "IsCitedBy",

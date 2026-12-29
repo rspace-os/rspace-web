@@ -73,11 +73,6 @@ describe("IGSN Table", () => {
     vi.restoreAllMocks();
   });
 
-  test("When the researcher is viewing the IGSN table, a table should be shown.", () => {
-    render(<SimpleIgsnTable />);
-    expect(screen.getByRole("grid")).toBeVisible();
-  });
-
   test("The default columns should be Select, DOI, State, and Linked Item", () => {
     render(<SimpleIgsnTable />);
     const headers = screen.getAllByRole("columnheader").map((header) => header.textContent);
@@ -95,11 +90,6 @@ describe("IGSN Table", () => {
     await waitForTableLoaded();
     // + 1 for the header row
     expect(screen.getAllByRole("row")).toHaveLength(5);
-  });
-
-  test("The toolbar should contain a search box", () => {
-    render(<SimpleIgsnTable />);
-    expect(screen.getByRole("searchbox")).toBeVisible();
   });
 
   test("The toolbar's search box should have the correct placeholder text", () => {

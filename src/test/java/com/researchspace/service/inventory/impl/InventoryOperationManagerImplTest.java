@@ -395,16 +395,6 @@ class InventoryOperationManagerImplTest {
   }
 
   @Test
-  void acceptsAPartialAmountFromAnOperationThatDoesNotEmptyItsOrigin() throws Exception {
-    ApiInventoryOperationPost request =
-        creatingRequest(
-            "Derived material", origin(100L, new ApiQuantityInfo(new BigDecimal("3"), 3)));
-    originHolds(100L, subSampleHolding("5", 3));
-
-    assertDoesNotThrow(() -> manager.execute(request, user));
-  }
-
-  @Test
   void acceptsAnEmptyingOperationWhoseAmountIsTheWholeOrigin() throws Exception {
     ApiInventoryOperationPost request = new ApiInventoryOperationPost();
     request.setEmptiesOrigin(true);

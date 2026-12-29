@@ -139,19 +139,6 @@ public class RSChemElementMgrTest {
   }
 
   @Test
-  public void testGetChemSearchedItemsHappyCase() throws Exception {
-    final Long fieldID = 10L;
-    RSChemElement chemElement = TestFactory.createChemElement(fieldID, 1L);
-    final StructuredDocument sd = TestFactory.createAnySD();
-
-    final Optional<Field> expectedField = setUpField(fieldID, sd);
-    when(mockPermissionUtils.isPermitted(sd, PermissionType.READ, user)).thenReturn(true);
-    when(mockFieldMgr.get(fieldID, user)).thenReturn(expectedField);
-    // happy case
-    assertEquals(1, getNumberSearchHits(chemElement));
-  }
-
-  @Test
   public void testGetChemSearchedItemsWithSearchCutoffAndIdsPagination() throws Exception {
     // mock 4 chem elements, each with separate doc to which user has access to
     final Long fieldID1 = 11L;

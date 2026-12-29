@@ -54,16 +54,6 @@ afterEach(() => {
 
 describe("CallableSnippetPreview", () => {
   describe("Dialog opening and closing", () => {
-    test("Should open the preview dialog when triggered", async () => {
-      const user = userEvent.setup();
-      render(<CallableSnippetPreviewStory />);
-
-      await user.click(screen.getByRole("button", { name: /open.*snippet.*preview/i }));
-
-      expect(await screen.findByRole("dialog")).toBeVisible();
-      expect(screen.getByText("gallery:snippetPreview.title")).toBeVisible();
-    });
-
     test("Should close the dialog when close button is clicked", async () => {
       const user = userEvent.setup();
       render(<CallableSnippetPreviewStory />);

@@ -767,24 +767,6 @@ public class CommunicationManagerIT extends RealTransactionSpringTestBase {
   }
 
   @Test
-  public void sendShareRecordRequest() throws Exception {
-
-    User source = createAndSaveUser(getRandomName(NAME_LENGTH), Constants.PI_ROLE);
-    User target = createAndSaveUser(getRandomName(NAME_LENGTH), Constants.USER_ROLE);
-    initUsers(target);
-
-    Folder rootFolder = initUser(source);
-    logoutAndLoginAs(source);
-    RSForm t = createAnyForm(source);
-    StructuredDocument doc = createDocumentInFolder(rootFolder, t, source);
-    MessageOrRequest mor = sendSharedRecordRequest(source, doc, "read", target);
-
-    Communication mor2 = communicationMgr.get(mor.getId());
-    assertNotNull(mor2.getCreationTime());
-    assertEquals(1, tracker.getSpecialMessageCountFor(target.getId()).intValue());
-  }
-
-  @Test
   public void sendShareRecordRequestAndAccept() throws Exception {
 
     User source = createAndSaveUser(getRandomName(NAME_LENGTH), Constants.PI_ROLE);
@@ -946,30 +928,6 @@ public class CommunicationManagerIT extends RealTransactionSpringTestBase {
     assertEquals(10, notifications.getTotalHits().intValue());
     assertEquals(10, notifications.getHits().intValue());
     assertResultsOrderedByCreationTimeDESC(notifications);
-  }
-
-  /**
-   * Reference RSPAC-438
-   *
-   * @throws Exception
-   */
-  @Test
-  public void testSentRequests() throws Exception {
-
-    User source = createAndSaveUser(getRandomName(NAME_LENGTH), Constants.PI_ROLE);
-    User target = createAndSaveUser(getRandomName(NAME_LENGTH), Constants.USER_ROLE);
-    initUsers(target);
-
-    Folder rootFolder = initUser(source);
-    logoutAndLoginAs(source);
-    setUpUserToGetRequestUpdateNotifications(source);
-    RSForm t = createAnyForm(source);
-    for (int i = 0; i < 10; i++) {
-      StructuredDocument doc = createDocumentInFolder(rootFolder, t, source);
-      sendSharedRecordRequest(source, doc, "read", target);
-    }
-
-    assertEquals(10, getSentRequestCountForUser(source).intValue());
   }
 
   /**

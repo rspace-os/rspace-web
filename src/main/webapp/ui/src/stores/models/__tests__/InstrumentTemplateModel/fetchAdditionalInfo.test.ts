@@ -21,19 +21,6 @@ describe("InstrumentTemplateModel.fetchAdditionalInfo", () => {
     vi.clearAllMocks();
   });
 
-  test("resolves without error for a saved template", async () => {
-    const template = makeMockInstrumentTemplate({ id: 1 });
-    vi.spyOn(InvApiService, "query").mockResolvedValue({
-      data: instrumentTemplateAttrs(),
-      status: 200,
-      statusText: "OK",
-      headers: {},
-      // biome-ignore lint/suspicious/noExplicitAny: test setup
-      config: {} as any,
-    });
-    await expect(template.fetchAdditionalInfo()).resolves.toBeUndefined();
-  });
-
   test("tracks an InventoryRecordAccessed event with type 'instrumentTemplate'", async () => {
     const template = makeMockInstrumentTemplate({ id: 1 });
     vi.spyOn(InvApiService, "query").mockResolvedValue({

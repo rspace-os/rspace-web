@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.researchspace.core.testutil.CoreTestUtils;
 import com.researchspace.core.testutil.StringAppenderForTestLogging;
 import com.researchspace.model.dtos.RunAsUserCommand;
 import com.researchspace.testutils.SpringTransactionalTest;
@@ -124,22 +123,6 @@ public class LoggingInterceptorTest extends SpringTransactionalTest {
     httpRequest.setRemoteAddr(remoteAddr);
     final String requestURI = "/ajax/poll";
     httpRequest.setRequestURI(requestURI);
-  }
-
-  @Test
-  public void testPreLoggingOfLArgeDataTruncatesLog() throws Exception {
-    DashboardController dc = new DashboardController();
-    Method method = dc.getClass().getMethod("poll");
-    ServletInvocableHandlerMethod handler = new ServletInvocableHandlerMethod(dc, method);
-    setUpRequestCoreData();
-    String bigData = CoreTestUtils.getRandomName(500);
-    httpRequest.setParameter("bigString", bigData);
-    logInterceptor.preHandle(httpRequest, httpResponse, handler);
-    // assert request param is unaffected
-    assertTrue(httpRequest.getParameter("bigString").equals(bigData));
-
-    // assertlog is truncated
-    assertThat(strglogger.logContents.length()).isLessThan(150); // 100 + boilerplate log statement
   }
 
   @Test

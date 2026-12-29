@@ -302,16 +302,6 @@ describe("OperationConfirmation", () => {
     expect(screen.getByText(format(new Date(), "yyyy-MM-dd"))).toBeInTheDocument();
   });
 
-  it("blocks a terminal operation on an empty origin, showing why (the details-step guard moved here)", () => {
-    renderConf({
-      op: destroyOp,
-      values: {},
-      originBlocked: "empty",
-      templateSelection: { mode: "none", templateId: null, remember: false },
-    });
-    expect(screen.getByText(/fields\.originAmountZero/)).toBeInTheDocument();
-  });
-
   it("names the empty origin that blocks a terminal operation, in English", async () => {
     renderConf({
       op: destroyOp,

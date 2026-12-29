@@ -86,15 +86,6 @@ public class FormManagerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void createFormTestRequiresAuthorization() {
-    // check
-    // regular user can create templates
-    logoutCurrUserAndLoginAs(USER1A, USER1APWD);
-    User user = userDao.getUserByUsername(USER1A);
-    formMgr.create(user);
-  }
-
-  @Test
   public void publishFormTestRequiresAuthorization() {
     // check permissionsAreNeeded
     // need

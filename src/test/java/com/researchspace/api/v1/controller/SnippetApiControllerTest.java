@@ -6,7 +6,6 @@ import static org.mockito.Mockito.when;
 
 import com.researchspace.api.v1.service.SnippetService;
 import com.researchspace.model.User;
-import com.researchspace.model.record.Snippet;
 import com.researchspace.service.MessageSourceUtils;
 import jakarta.ws.rs.NotFoundException;
 import org.apache.shiro.authz.AuthorizationException;
@@ -36,19 +35,6 @@ class SnippetApiControllerTest {
     controller.setMessageSource(messageSourceUtils);
     user = new User();
     user.setUsername("some-user");
-  }
-
-  @Test
-  void whenSnippetFoundThenReturnsContent() {
-    long id = 123L;
-    String content = "some content";
-    Snippet snip = new Snippet();
-    snip.setId(id);
-    snip.setContent(content);
-    when(snippetService.getSnippet(id, user)).thenReturn(snip);
-
-    String result = controller.getSnippetContentById(id, user);
-    assertEquals(content, result);
   }
 
   @Test

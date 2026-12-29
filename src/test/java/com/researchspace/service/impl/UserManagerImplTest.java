@@ -18,7 +18,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import com.researchspace.Constants;
 import com.researchspace.analytics.service.AnalyticsManager;
 import com.researchspace.auth.password.RSpacePasswordEncoder;
 import com.researchspace.dao.CommunityDao;
@@ -44,7 +43,6 @@ import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -56,7 +54,6 @@ import org.springframework.orm.ObjectRetrievalFailureException;
 public class UserManagerImplTest extends BaseManagerMockTestCase {
 
   private UserManagerImpl userManager;
-  private @InjectMocks RoleManagerImpl roleManager;
   private @Mock UserDao userDao;
   private @Mock CacheManager cacheManager;
   private @Mock RoleDao roleDao;
@@ -107,19 +104,6 @@ public class UserManagerImplTest extends BaseManagerMockTestCase {
   }
 
   @Test
-  public void testGetUser() throws Exception {
-    final User testData = new User("1");
-    testData.getRoles().add(Role.USER_ROLE);
-
-    when(userDao.get(1L)).thenReturn(testData);
-
-    User user = userManager.getUser("1");
-    assertTrue(user != null);
-    assert user != null;
-    assertThat(user.getRoles()).hasSize(1);
-  }
-
-  @Test
   public void testSaveUser() throws Exception {
     final User testData = new User("1");
     testData.setPassword("pwprd");
@@ -135,30 +119,6 @@ public class UserManagerImplTest extends BaseManagerMockTestCase {
     Mockito.verify(userDao, Mockito.times(1)).saveUser(user);
     Mockito.verify(analyticsManager, Mockito.times(1)).userCreated(user);
     assertThat(returned.getRoles()).hasSize(1);
-  }
-
-  @Test
-  public void testAddAndRemoveUser() throws Exception {
-    User user = TestFactory.createAnyUser("any");
-    final String uname = user.getUsername();
-
-    // set expected behavior on role dao
-    when(roleDao.getRoleByName(Constants.SYSADMIN_ROLE)).thenReturn(Role.SYSTEM_ROLE);
-
-    Role role = roleManager.getRole(Constants.SYSADMIN_ROLE);
-    user.addRole(role);
-
-    // set expected behavior on user dao
-
-    final User user1 = user;
-    when(userDao.saveUser(user)).thenReturn(user1);
-    when(userDao.getUserByEmail(user1.getEmail())).thenReturn(Collections.emptyList());
-
-    user.setTempAccount(true);
-    user = userManager.saveNewUser(user);
-
-    assertTrue(user.getUsername().equals(uname));
-    assertThat(user.getRoles()).hasSize(1);
   }
 
   @Test

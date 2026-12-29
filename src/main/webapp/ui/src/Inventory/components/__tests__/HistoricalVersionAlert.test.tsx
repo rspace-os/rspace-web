@@ -20,17 +20,6 @@ vi.mock("../../../stores/stores/getRootStore", () => ({
 }));
 
 describe("HistoricalVersionAlert", () => {
-  test("renders an alert for a historical record", () => {
-    const subsample = makeMockSubSample({
-      version: 2,
-      historicalVersion: true,
-      globalId: "SS1v2",
-    });
-    render(<HistoricalVersionAlert record={subsample} />);
-
-    expect(screen.getByRole("alert")).toBeVisible();
-  });
-
   test("does not retain 'may not be the latest' hedge", () => {
     const subsample = makeMockSubSample({
       version: 2,

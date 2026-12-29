@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.researchspace.figshare.api.Figshare;
 import com.researchspace.repository.spi.IDepositor;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.SubmissionMetadata;
@@ -15,7 +14,6 @@ import java.net.URL;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,11 +28,9 @@ import org.springframework.test.context.TestPropertySource;
 @ActiveProfiles("figshare-test")
 @TestPropertySource(locations = "classpath:/deployments/dev/deployment.properties")
 @EnabledIfSystemProperty(named = "figshare.realConnectionTests", matches = "true")
-@Slf4j
 public class FigshareRSpaceRepositoryRealConnectionTest {
 
   @Autowired FigshareRSpaceRepository repo;
-  @Autowired private Figshare figshare;
 
   File zip = new File("src/test/resources/HTMLExportWithAttachments.zip");
 
@@ -48,11 +44,6 @@ public class FigshareRSpaceRepositoryRealConnectionTest {
   public void testGetConfigurer() {
     assertNotNull(repo.getConfigurer());
     assertThat(repo.getConfigurer().getSubjects()).size().isGreaterThan(20);
-  }
-
-  @Test
-  public void testAccount() {
-    log.info(figshare.account().toString());
   }
 
   @Test

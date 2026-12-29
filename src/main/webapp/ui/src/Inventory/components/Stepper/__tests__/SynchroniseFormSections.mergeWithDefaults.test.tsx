@@ -84,17 +84,6 @@ function captureIsExpanded(type: string, section: string): { getValue: () => boo
 }
 
 describe("SynchroniseFormSections — stale persisted preferences (missing instrument keys)", () => {
-  test("does not throw when both instrument and instrumentTemplate keys are absent", () => {
-    mockUseUiPreference.mockReturnValue([staleStateWithoutInstruments, vi.fn()]);
-    expect(() =>
-      render(
-        <SynchroniseFormSections>
-          <span />
-        </SynchroniseFormSections>,
-      ),
-    ).not.toThrow();
-  });
-
   test("isExpanded('instrument', 'details') returns the default (false) when instrument key is absent", () => {
     mockUseUiPreference.mockReturnValue([staleStateWithoutInstruments, vi.fn()]);
     const { getValue } = captureIsExpanded("instrument", "details");

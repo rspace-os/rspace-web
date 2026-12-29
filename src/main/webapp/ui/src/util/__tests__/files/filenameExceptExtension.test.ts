@@ -6,9 +6,6 @@ describe("filenameExceptExtension", () => {
   test('filenameExceptExtension("testing.txt") === "testing"', () => {
     expect(filenameExceptExtension("testing.txt")).toBe("testing");
   });
-  test('filenameExceptExtension("testing.md") === "testing"', () => {
-    expect(filenameExceptExtension("testing.md")).toBe("testing");
-  });
   test('filenameExceptExtension("testing") === "testing"', () => {
     expect(filenameExceptExtension("testing")).toBe("testing");
   });

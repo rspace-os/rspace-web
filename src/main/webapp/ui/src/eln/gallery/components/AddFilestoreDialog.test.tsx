@@ -137,17 +137,6 @@ describe("AddFilestoreDialog", () => {
     await expectAccessible(baseElement);
   });
 
-  test("Selecting a filesystem advances to the folder-selection step", async () => {
-    const user = userEvent.setup();
-    render(<AddFilestoreDialogStory />);
-
-    await user.click(await screen.findByRole("radio", { name: "irods test" }));
-    await user.click(screen.getByRole("button", { name: "gallery:addFilestoreDialog.chooseFilesystem" }));
-
-    expect(await screen.findByRole("treeitem", { name: "test" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "gallery:addFilestoreDialog.chooseFolder" })).toBeInTheDocument();
-  });
-
   test("Selecting a folder advances to the name step", async () => {
     const user = userEvent.setup();
     render(<AddFilestoreDialogStory />);

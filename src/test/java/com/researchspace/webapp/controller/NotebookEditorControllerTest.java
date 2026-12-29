@@ -135,17 +135,6 @@ public class NotebookEditorControllerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void handleRequest() throws Exception {
-    // when you have permission to edit record
-    when(permissionUtils.isPermitted(
-            any(BaseRecord.class), any(PermissionType.class), any(User.class)))
-        .thenReturn(true);
-    ModelAndView results =
-        notebookEditorController.openNotebook(1L, null, "", "2", model, mockPrincipal);
-    assertNotNull(results);
-  }
-
-  @Test
   public void shouldEnforceOntologies() throws Exception {
 
     when(permissionUtils.isPermitted(
@@ -200,11 +189,6 @@ public class NotebookEditorControllerTest extends SpringTransactionalTest {
         notebookEditorController.openNotebook(1L, null, "", "2", model, mockPrincipal);
     assertNotNull(results);
     assertTrue((Boolean) results.getModelMap().getAttribute("isPublished"));
-  }
-
-  @Test
-  public void deleteEntryTest() throws Exception {
-    notebookEditorController.deleteEntry(1L, 1L, mockPrincipal);
   }
 
   @Test

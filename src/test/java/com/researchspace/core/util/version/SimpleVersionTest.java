@@ -1,6 +1,5 @@
 package com.researchspace.core.util.version;
 
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -38,12 +37,6 @@ public class SimpleVersionTest {
   }
 
   @Test
-  public void testSimpleVersion() {
-
-    assertEquals(Long.valueOf(1), v1.getVersion());
-  }
-
-  @Test
   public void testIncrementSimpleVersionReturnsNewSimpleVersion() {
 
     SimpleVersion v2 = v1.increment();
@@ -77,11 +70,6 @@ public class SimpleVersionTest {
   public void testAfter() {
     assertTrue(v2.after(v1));
     assertFalse(v1.after(v3));
-  }
-
-  @Test
-  public void testToString() {
-    assertThat(v1.toString()).hasSizeGreaterThan(0);
   }
 
   @Test

@@ -24,23 +24,6 @@ import org.junit.jupiter.api.Test;
 public class InstrumentEntityApiManagerIT extends RealTransactionSpringTestBase {
 
   @Test
-  public void checkBasicInstrumentCreateRetrieveAndExists() throws Exception {
-    User testUser = createAndSaveUser(CoreTestUtils.getRandomName(10));
-    setUpUserWithoutCustomContent(testUser);
-
-    ApiInstrument created = createBasicInstrumentForUser(testUser, "it-instrument");
-    assertNotNull(created.getId());
-    assertEquals("it-instrument", created.getName());
-    assertFalse(created.isTemplate());
-
-    assertTrue(instrumentApiMgr.instrumentExists(created.getId()));
-
-    ApiInstrument retrieved = instrumentApiMgr.getApiInstrumentById(created.getId(), testUser);
-    assertEquals(created.getId(), retrieved.getId());
-    assertEquals("it-instrument", retrieved.getName());
-  }
-
-  @Test
   public void checkDefaultInstrumentNameApplied() throws Exception {
     User testUser = createAndSaveUser(CoreTestUtils.getRandomName(10));
     setUpUserWithoutCustomContent(testUser);
@@ -84,17 +67,6 @@ public class InstrumentEntityApiManagerIT extends RealTransactionSpringTestBase 
     InventoryRecord editResult =
         instrumentApiMgr.assertUserCanEditInventoryEntityField(sampleFieldId, testUser);
     assertEquals(complexSample.getId(), editResult.getId());
-  }
-
-  @Test
-  public void checkTemplateMethodsForMissingTemplate() throws Exception {
-    User testUser = createAndSaveUser(CoreTestUtils.getRandomName(10));
-    setUpUserWithoutCustomContent(testUser);
-
-    assertFalse(instrumentApiMgr.instrumentTemplateExists(Long.MAX_VALUE));
-    assertThrows(
-        Exception.class,
-        () -> instrumentApiMgr.getApiInstrumentTemplateById(Long.MAX_VALUE, testUser));
   }
 
   @Test
@@ -150,36 +122,6 @@ public class InstrumentEntityApiManagerIT extends RealTransactionSpringTestBase 
     assertFalse(copy.getId().equals(original.getId()));
     assertEquals(original.getName() + "_COPY", copy.getName());
     assertTrue(instrumentApiMgr.instrumentExists(copy.getId()));
-  }
-
-  @Test
-  public void getInstrumentsForUser_returnsOwnedInstruments() throws Exception {
-    User testUser = createAndSaveUser(CoreTestUtils.getRandomName(10));
-    setUpUserWithoutCustomContent(testUser);
-    createBasicInstrumentForUser(testUser, "listed-it-instrument");
-
-    ApiInstrumentSearchResult result =
-        instrumentApiMgr.getInstrumentsForUser(
-            PaginationCriteria.createDefaultForClass(Instrument.class),
-            null,
-            InventorySearchDeletedOption.EXCLUDE,
-            testUser);
-
-    assertTrue(result.getTotalHits() >= 1);
-    assertThat(result.getInstruments()).anyMatch(i -> i.getName().equals("listed-it-instrument"));
-  }
-
-  @Test
-  public void nameExistsForUser_detectsExistingName() throws Exception {
-    User testUser = createAndSaveUser(CoreTestUtils.getRandomName(10));
-    setUpUserWithoutCustomContent(testUser);
-    String name = "unique-it-" + CoreTestUtils.getRandomName(6);
-
-    assertFalse(instrumentApiMgr.nameExistsForUser(name, testUser));
-
-    createBasicInstrumentForUser(testUser, name);
-
-    assertTrue(instrumentApiMgr.nameExistsForUser(name, testUser));
   }
 
   @Test

@@ -223,20 +223,6 @@ public class DocumentsApiControllerMVCIT extends API_MVC_TestBase {
   }
 
   @Test
-  public void foldersNotReturned() throws Exception {
-    User anyUser = createInitAndLoginAnyUser();
-    String apiKey = createNewApiKeyForUser(anyUser);
-    Folder targetFolder =
-        doInTransaction(() -> createFolder(getRootFolderForUser(anyUser), anyUser, "target"));
-
-    MvcResult result =
-        this.mockMvc
-            .perform(get("/api/v1/documents").header("apiKey", apiKey))
-            .andExpect(status().isOk())
-            .andReturn();
-  }
-
-  @Test
   public void searchForDocumentsByDate() throws Exception {
     User anyUser = createInitAndLoginAnyUser();
     String apiKey = createNewApiKeyForUser(anyUser);

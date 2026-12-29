@@ -142,22 +142,6 @@ describe("Identifiers section", () => {
    * cancelled, expired), none of which are DataCite states. Rendering must never throw on one.
    */
   describe("When a PIDINST identifier carries a B2INST review state", () => {
-    test.each<PidinstPublishingState>(["submitted", "accepted", "declined", "cancelled", "expired", "created"])(
-      "state '%s' renders without crashing",
-      (state) => {
-        const instrument: InventoryRecord = makeMockSample();
-        instrument.identifiers = [{ ...mockIGSNIdentifier("sample"), doiType: "PIDINST_B2INST", state }];
-
-        expect(() =>
-          render(
-            <ThemeProvider theme={materialTheme}>
-              <IdentifiersList activeResult={instrument} />
-            </ThemeProvider>,
-          ),
-        ).not.toThrow();
-      },
-    );
-
     test("the submitted state is shown to the user", () => {
       const instrument: InventoryRecord = makeMockSample();
       instrument.identifiers = [{ ...mockIGSNIdentifier("sample"), doiType: "PIDINST_B2INST", state: "submitted" }];

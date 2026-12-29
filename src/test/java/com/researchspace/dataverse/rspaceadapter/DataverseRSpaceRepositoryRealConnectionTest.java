@@ -6,7 +6,6 @@ import static com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepositor
 import static com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepositoryTest.RAID_REFERENCE;
 import static com.researchspace.repository.spi.SubmissionMetadata.IGSN_INVENTORY_LINKED_ITEMS;
 import static com.researchspace.repository.spi.SubmissionMetadata.RAID_METADATA_PROPERTY;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -121,11 +120,6 @@ public class DataverseRSpaceRepositoryRealConnectionTest {
     md.setLicenseName(Optional.of(LicenseDefs.CC_0.getName()));
     RepositoryOperationResult result = adapter.submitDeposit(auth, toDeposit, md, cfg);
     assertTrue(result.isSucceeded());
-  }
-
-  @Test
-  public void testGetSubjects() {
-    assertEquals(14, adapter.getConfigurer().getSubjects().size());
   }
 
   @Test

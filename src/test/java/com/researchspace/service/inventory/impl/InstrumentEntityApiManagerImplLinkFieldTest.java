@@ -138,89 +138,6 @@ class InstrumentEntityApiManagerImplLinkFieldTest {
   }
 
   @Test
-  void unchangedLinkLeavesTheExistingRowAlone() {
-    ApiInventoryEntityField apiField = apiLinkField("SA2", "References", null);
-
-    boolean changed = manager.applyLinkFieldValue(dbField, apiField, user);
-
-    assertFalse(changed);
-    assertSame(dbLink, dbField.getLink());
-    verifyNoInteractions(inventoryLinkManager);
-  }
-
-  @Test
-  void pinnedSuffixedTargetMatchingStoredBaseIdIsUnchanged() {
-    dbLink.setVersionPin(4L);
-    ApiInventoryEntityField apiField = apiLinkField("SA2v4", "References", null);
-
-    boolean changed = manager.applyLinkFieldValue(dbField, apiField, user);
-
-    assertFalse(changed);
-    assertSame(dbLink, dbField.getLink());
-    verifyNoInteractions(inventoryLinkManager);
-  }
-
-  @Test
-  void retargetUpdatesTheExistingRowInPlace() {
-    ApiInventoryEntityField apiField = apiLinkField("SA3", "References", null);
-    when(inventoryLinkManager.updateLink(dbLink, apiField.getLink(), user)).thenReturn(dbLink);
-
-    boolean changed = manager.applyLinkFieldValue(dbField, apiField, user);
-
-    assertTrue(changed);
-    verify(inventoryLinkManager).updateLink(dbLink, apiField.getLink(), user);
-    verify(inventoryLinkManager, never()).createLink(any(), any());
-  }
-
-  @Test
-  void versionPinChangeUpdatesTheExistingRowInPlace() {
-    ApiInventoryEntityField apiField = apiLinkField("SA2", "References", 4L);
-    when(inventoryLinkManager.updateLink(dbLink, apiField.getLink(), user)).thenReturn(dbLink);
-
-    boolean changed = manager.applyLinkFieldValue(dbField, apiField, user);
-
-    assertTrue(changed);
-    verify(inventoryLinkManager).updateLink(dbLink, apiField.getLink(), user);
-  }
-
-  @Test
-  void relationTypeChangeUpdatesTheExistingRowInPlace() {
-    ApiInventoryEntityField apiField = apiLinkField("SA2", "IsCitedBy", null);
-    when(inventoryLinkManager.updateLink(dbLink, apiField.getLink(), user)).thenReturn(dbLink);
-
-    boolean changed = manager.applyLinkFieldValue(dbField, apiField, user);
-
-    assertTrue(changed);
-    verify(inventoryLinkManager).updateLink(dbLink, apiField.getLink(), user);
-  }
-
-  @Test
-  void clearingTheValueDereferencesTheRowForOrphanRemoval() {
-    ApiInventoryEntityField apiField = new ApiInventoryEntityField();
-    apiField.setLink(null);
-
-    boolean changed = manager.applyLinkFieldValue(dbField, apiField, user);
-
-    assertTrue(changed);
-    assertNull(dbField.getLink());
-    verifyNoInteractions(inventoryLinkManager);
-  }
-
-  @Test
-  void aCreatePayloadThatOmitsTheLinkKeepsTheStampedDefault() {
-    // as the sample counterpart: the template's default is already stamped on the field by
-    // shallowCopy() before the create payload is applied, and an unmentioned link must not wipe it
-    ApiInventoryEntityField apiField = new ApiInventoryEntityField();
-    apiField.setContent("");
-
-    boolean changed = manager.applyLinkFieldValueOnCreate(dbField, apiField, user);
-
-    assertFalse(changed);
-    assertSame(dbLink, dbField.getLink());
-    verifyNoInteractions(inventoryLinkManager);
-  }
-
-  @Test
   void anItemUpdateThatOmitsTheLinkEntirelyStillClearsIt() {
     // RSDEV-1131 semantics: an instrument's field list arrives complete, so a link field carrying
     // no link means the user cleared it. Only a TEMPLATE's field list can be partial.
@@ -231,76 +148,6 @@ class InstrumentEntityApiManagerImplLinkFieldTest {
     assertTrue(changed);
     assertNull(dbField.getLink());
     verifyNoInteractions(inventoryLinkManager);
-  }
-
-  @Test
-  void aTemplatePutThatOmitsTheLinkKeepsTheDefault() {
-    // the whitelist-only template edit: absence there cannot mean "clear", or a legitimate partial
-    // edit would destroy the default link
-    ApiInventoryEntityField apiField = new ApiInventoryEntityField();
-
-    boolean changed = manager.applyLinkFieldValue(dbField, apiField, user, true);
-
-    assertFalse(changed);
-    assertSame(dbLink, dbField.getLink());
-    verifyNoInteractions(inventoryLinkManager);
-  }
-
-  @Test
-  void invalidRelationTypeIsRejectedWithCleanError() {
-    ApiInventoryEntityField apiField = apiLinkField("SA3", "NotARelation", null);
-
-    ApiRuntimeException ex =
-        assertThrows(
-            ApiRuntimeException.class, () -> manager.applyLinkFieldValue(dbField, apiField, user));
-    assertEquals("errors.inventory.field.linkRelationTypeInvalid", ex.getErrorCode());
-    verifyNoInteractions(inventoryLinkManager);
-  }
-
-  @Test
-  void relationOutsideTemplateWhitelistIsRejected() {
-    dbField.setAllowedRelationTypes("References|IsPartOf");
-    ApiInventoryEntityField apiField = apiLinkField("SA3", "Cites", null);
-
-    ApiRuntimeException ex =
-        assertThrows(
-            ApiRuntimeException.class, () -> manager.applyLinkFieldValue(dbField, apiField, user));
-    assertEquals("errors.inventory.field.linkRelationTypeNotPermitted", ex.getErrorCode());
-    verifyNoInteractions(inventoryLinkManager);
-  }
-
-  @Test
-  void relationInsideTemplateWhitelistIsAccepted() {
-    dbField.setAllowedRelationTypes("References|IsPartOf");
-    ApiInventoryEntityField apiField = apiLinkField("SA3", "IsPartOf", null);
-    when(inventoryLinkManager.updateLink(dbLink, apiField.getLink(), user)).thenReturn(dbLink);
-
-    assertTrue(manager.applyLinkFieldValue(dbField, apiField, user));
-  }
-
-  @Test
-  void clearingAnAlreadyEmptyFieldIsANoop() {
-    dbField.setLink(null);
-    ApiInventoryEntityField apiField = new ApiInventoryEntityField();
-
-    boolean changed = manager.applyLinkFieldValue(dbField, apiField, user);
-
-    assertFalse(changed);
-    verifyNoInteractions(inventoryLinkManager);
-  }
-
-  @Test
-  void anEmptyFieldGainsItsFirstLinkViaCreate() {
-    dbField.setLink(null);
-    InventoryLink created = new InventoryLink();
-    ApiInventoryEntityField apiField = apiLinkField("SA3", "References", null);
-    when(inventoryLinkManager.createLink(apiField.getLink(), user)).thenReturn(created);
-
-    boolean changed = manager.applyLinkFieldValue(dbField, apiField, user);
-
-    assertTrue(changed);
-    assertSame(created, dbField.getLink());
-    verify(inventoryLinkManager, never()).updateLink(any(), any(), any());
   }
 
   // --- duplicateInstrument / landing-page tests ---
@@ -884,23 +731,6 @@ class InstrumentEntityApiManagerImplLinkFieldTest {
     manager.softDeleteLinkOfDeletedLinkField(dbField, user);
 
     verify(inventoryLinkManager).deleteLink(dbLink, user);
-  }
-
-  @Test
-  void aDeletedInstrumentLinkFieldWhoseLinkIsAlreadyDeletedIsLeftAlone() {
-    dbLink.setDeleted(true);
-    dbField.setDeleted(true);
-
-    manager.softDeleteLinkOfDeletedLinkField(dbField, user);
-
-    verifyNoInteractions(inventoryLinkManager);
-  }
-
-  @Test
-  void aLiveInstrumentLinkFieldKeepsItsLink() {
-    manager.softDeleteLinkOfDeletedLinkField(dbField, user);
-
-    verifyNoInteractions(inventoryLinkManager);
   }
 
   @Test

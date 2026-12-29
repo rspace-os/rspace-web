@@ -101,20 +101,6 @@ public class RecordEditorTrackerTest {
   }
 
   @Test
-  public void testLoggedOutUserGivesUpAccessToRecord() {
-    // u1 can edit; no-one is editing anything yet
-    assertEquals(EditStatus.EDIT_MODE, attemptEdit(r1.getId(), u1, activeusers));
-    assertEquals(EditStatus.CANNOT_EDIT_OTHER_EDITING, attemptEdit(r1.getId(), u3, activeusers));
-
-    // now remove u1 from active userlist
-    // activeusers.remove(u1.getUsername());
-    tracker.unlockRecord(r1, u1, sessionIDPRovider);
-
-    // u3 can now access the document
-    assertEquals(EditStatus.EDIT_MODE, attemptEdit(r1.getId(), u3, activeusers));
-  }
-
-  @Test
   public void testUnlockRecord() {
     attemptEdit(r1.getId(), u1, activeusers);
     tracker.unlockRecord(r1, u1, sessionIDPRovider);

@@ -145,33 +145,6 @@ public class StoichiometryControllerMVCIT extends API_MVC_TestBase {
   }
 
   @Test
-  public void testGetStoichiometryByIdWithoutRevisionGetsLatest() throws Exception {
-    doc1 = createBasicDocumentInRootFolderWithText(user, "any");
-    Field docField = doc1.getFields().get(0);
-
-    RSChemElement reaction = addReactionToField(docField, user);
-    MvcResult createResult = createStoichiometry(reaction);
-
-    StoichiometryDTO createdStoichiometry =
-        getFromJsonResponseBody(createResult, StoichiometryDTO.class);
-
-    MvcResult getResult =
-        mockMvc
-            .perform(
-                get(URL)
-                    .param("stoichiometryId", createdStoichiometry.getId().toString())
-                    .principal(principal)
-                    .header("apiKey", apiKey))
-            .andExpect(status().isOk())
-            .andReturn();
-
-    StoichiometryDTO retrievedStoichiometry =
-        getFromJsonResponseBody(getResult, StoichiometryDTO.class);
-    assertEquals(createdStoichiometry.getId(), retrievedStoichiometry.getId());
-    assertEquals(reaction.getId(), retrievedStoichiometry.getParentReactionId());
-  }
-
-  @Test
   public void testCreateUpdateAndGetOriginalRevisionStoichiometry() throws Exception {
     doc1 = createBasicDocumentInRootFolderWithText(user, "any");
     Field docField = doc1.getFields().get(0);

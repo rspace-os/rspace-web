@@ -83,7 +83,4 @@ public class SemanticVersionTest {
     }
     assertTrue(iseThrown);
   }
-
-  @Test
-  public void testCompareTo() {}
 }

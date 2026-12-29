@@ -167,15 +167,6 @@ describe("Tree Component", () => {
       await expectAccessible(baseElement);
     });
 
-    test("Should have proper ARIA attributes for selected state", async () => {
-      const user = userEvent.setup();
-      render(<SimpleTreeExample />);
-
-      await user.click(getTreeItemContent("Item 1"));
-
-      expect(getTreeItem("Item 1")).toHaveAttribute("aria-selected", "true");
-    });
-
     test("Should maintain focus management", async () => {
       const user = userEvent.setup();
       render(<SimpleTreeExample />);

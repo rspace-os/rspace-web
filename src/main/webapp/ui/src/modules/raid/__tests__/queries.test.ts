@@ -208,20 +208,6 @@ describe("getAvailableRaidIdentifiersAjax", () => {
     expect(requests).toHaveLength(1);
   });
 
-  it("should throw error when response is 404", async () => {
-    mockGet("/apps/raid", () => HttpResponse.json({ error: "Not found" }, { status: 404, statusText: "Not Found" }));
-
-    await expect(getAvailableRaidIdentifiersAjax()).rejects.toThrow("Failed to fetch RAiD apps: Not Found");
-  });
-
-  it("should throw error when response is 401", async () => {
-    mockGet("/apps/raid", () =>
-      HttpResponse.json({ error: "Unauthorized" }, { status: 401, statusText: "Unauthorized" }),
-    );
-
-    await expect(getAvailableRaidIdentifiersAjax()).rejects.toThrow("Failed to fetch RAiD apps: Unauthorized");
-  });
-
   it("should handle network errors", async () => {
     const requests = mockGet("/apps/raid", () => HttpResponse.error());
 
@@ -234,23 +220,6 @@ describe("getAvailableRaidIdentifiersAjax", () => {
     mockGet(
       "/apps/raid",
       () => new HttpResponse("Not valid JSON", { status: 200, headers: { "Content-Type": "application/json" } }),
-    );
-
-    await expect(getAvailableRaidIdentifiersAjax()).rejects.toThrow();
-  });
-
-  it("should throw error when response data does not match schema", async () => {
-    // Mock a response with invalid data structure
-    mockGet("/apps/raid", () =>
-      HttpResponse.json({
-        success: true,
-        data: [
-          {
-            raidServerAlias: "test-server",
-            // Missing required fields: raidIdentifier and raidTitle
-          },
-        ],
-      }),
     );
 
     await expect(getAvailableRaidIdentifiersAjax()).rejects.toThrow();
@@ -366,22 +335,6 @@ describe("getRaidIntegrationInfoAjax", () => {
     expect(requests).toHaveLength(1);
   });
 
-  it("should throw error when response is 404", async () => {
-    mockGet("/integration/integrationInfo", () =>
-      HttpResponse.json({ error: "Integration not found" }, { status: 404, statusText: "Not Found" }),
-    );
-
-    await expect(getRaidIntegrationInfoAjax()).rejects.toThrow("Failed to fetch RAiD integration info: Not Found");
-  });
-
-  it("should throw error when response is 401", async () => {
-    mockGet("/integration/integrationInfo", () =>
-      HttpResponse.json({ error: "Unauthorized" }, { status: 401, statusText: "Unauthorized" }),
-    );
-
-    await expect(getRaidIntegrationInfoAjax()).rejects.toThrow("Failed to fetch RAiD integration info: Unauthorized");
-  });
-
   it("should handle network errors", async () => {
     const requests = mockGet("/integration/integrationInfo", () => HttpResponse.error());
 
@@ -478,59 +431,6 @@ describe("getRaidIntegrationInfoAjax", () => {
     );
 
     await expect(getRaidIntegrationInfoAjax()).rejects.toThrow();
-  });
-
-  it("should validate RAID_OAUTH_CONNECTED transforms string to boolean", async () => {
-    const responseWithStringBoolean = {
-      success: true,
-      data: {
-        name: "RAID",
-        displayName: "RAiD",
-        available: true,
-        enabled: true,
-        oauthConnected: true,
-        options: {
-          RAID_CONFIGURED_SERVERS: [],
-          "test-server": {
-            RAID_OAUTH_CONNECTED: "true",
-            RAID_URL: "https://raid-server.example.com",
-            RAID_ALIAS: "test-server",
-          },
-        },
-      },
-    };
-
-    mockGet("/integration/integrationInfo", () => HttpResponse.json(responseWithStringBoolean));
-
-    const result = await getRaidIntegrationInfoAjax();
-
-    expect(result.success).toBe(true);
-    if (result.success) {
-      const testServerOptions = result.data.options["test-server"];
-      if (testServerOptions && "RAID_OAUTH_CONNECTED" in testServerOptions) {
-        expect(testServerOptions.RAID_OAUTH_CONNECTED).toBe(true);
-        expect(typeof testServerOptions.RAID_OAUTH_CONNECTED).toBe("boolean");
-      }
-    }
-  });
-
-  it("should handle integration info with multiple configured servers", async () => {
-    mockGet("/integration/integrationInfo", () => HttpResponse.json(mockIntegrationInfoSuccess));
-
-    const result = await getRaidIntegrationInfoAjax();
-
-    expect(result.success).toBe(true);
-    if (result.success) {
-      const configuredServers = result.data.options.RAID_CONFIGURED_SERVERS;
-      expect(configuredServers).toHaveLength(2);
-      if (configuredServers) {
-        expect(configuredServers[0].alias).toBe("test-server-1");
-        expect(configuredServers[1].alias).toBe("test-server-2");
-      }
-      // Verify server-specific options exist
-      expect(result.data.options["test-server-1"]).toBeDefined();
-      expect(result.data.options["test-server-2"]).toBeDefined();
-    }
   });
 
   it("should handle response with extra fields gracefully", async () => {

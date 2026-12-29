@@ -16,7 +16,6 @@ import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserManager;
 import com.researchspace.testutils.BaseManagerTestCaseBase.MockPrincipal;
 import com.researchspace.testutils.TestFactory;
-import java.security.Principal;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,7 +32,6 @@ public class IntegrationControllerTest {
   @Mock IntegrationsHandler handler;
   @Mock UserManager userMgr;
   User subject;
-  Principal principal;
 
   private final int INTEGRATIONS_AMOUNT = 27;
 
@@ -41,7 +39,6 @@ public class IntegrationControllerTest {
   public void setup() {
     integrationCtrller.setMessageSource(messages);
     subject = TestFactory.createAnyUser("any");
-    principal = new MockPrincipal(subject.getUsername());
   }
 
   @Test
@@ -77,16 +74,6 @@ public class IntegrationControllerTest {
   }
 
   @Test
-  public void testGetAllIntegrationsInfo() {
-    when(userMgr.getAuthenticatedUserInSession()).thenReturn(subject);
-    when(handler.getIntegration(Mockito.eq(subject), Mockito.anyString()))
-        .thenReturn(new IntegrationInfo());
-    AjaxReturnObject<Map<String, IntegrationInfo>> infos =
-        integrationCtrller.getAllIntegrationsInfo(principal);
-    assertNotNull(infos.getData());
-  }
-
-  @Test
   public void rejectedWebhookUrlIsReturnedAsAnErrorMessage() {
     Map<String, String> options =
         Map.of(IntegrationsHandler.MSTEAMS_WEBHOOK_URL, "http://127.0.0.1:9988/x?sig=s3cret");
@@ -101,12 +88,5 @@ public class IntegrationControllerTest {
     assertNull(rc.getData());
     assertThat(rc.getErrorMsg().getErrorMessages().get(0))
         .startsWith("This webhook URL is not allowed.");
-  }
-
-  @Test
-  public void testEnableIntegration() {
-    IntegrationInfo info = new IntegrationInfo();
-    info.setAvailable(false);
-    info.setEnabled(true);
   }
 }

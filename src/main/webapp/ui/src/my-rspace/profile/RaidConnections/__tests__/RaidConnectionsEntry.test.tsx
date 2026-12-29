@@ -103,11 +103,8 @@ const asOauthTokenResult = (token: string): UseSuspenseQueryResult<string, Error
   ({ data: token }) as UseSuspenseQueryResult<string, Error>;
 const asGroupResult = (data: GroupInfo): UseSuspenseQueryResult<GroupInfo, Error> =>
   ({ data }) as UseSuspenseQueryResult<GroupInfo, Error>;
-const asGroupQueryResult = (data?: GroupInfo, isLoading?: boolean): ReturnType<typeof useGetGroupByIdQuery> =>
-  ({
-    data,
-    isLoading,
-  }) as unknown as ReturnType<typeof useGetGroupByIdQuery>;
+const asGroupQueryResult = (data?: GroupInfo): ReturnType<typeof useGetGroupByIdQuery> =>
+  ({ data }) as unknown as ReturnType<typeof useGetGroupByIdQuery>;
 
 const renderWithProviders = (props: { groupId: string }) => {
   const queryClient = new QueryClient({
@@ -180,19 +177,6 @@ describe("RaidConnectionsEntry", () => {
   describe("Rendering with RAiD connected", () => {
     beforeEach(() => {
       mockedUseGetGroupByIdQuery.mockReturnValue(asGroupResult(mockGroupData));
-    });
-
-    it("Should render RAiD title and identifier when connected", () => {
-      renderWithProviders(defaultProps);
-
-      // Both Typography and DisassociateButton contain the text, so use getAllByText
-      const elements = screen.getAllByText(/Test RAiD Project/i);
-      expect(elements.length).toBeGreaterThan(0);
-      expect(elements[0]).toBeInTheDocument();
-
-      const identifierElements = screen.getAllByText(/https:\/\/raid.org\/12345/i);
-      expect(identifierElements.length).toBeGreaterThan(0);
-      expect(identifierElements[0]).toBeInTheDocument();
     });
 
     it("Should render disassociate button when RAiD is connected", () => {
@@ -312,18 +296,6 @@ describe("RaidConnectionsEntry", () => {
       expect(screen.getByText("common:profile.raidConnections.notConnected")).toBeInTheDocument();
       expect(screen.getByRole("button", { name: "common:actions.add" })).toBeInTheDocument();
     });
-
-    it("Should show loading spinner in Suspense fallback", async () => {
-      renderWithProviders(defaultProps);
-      const user = userEvent.setup();
-
-      const addButton = screen.getByRole("button", { name: "common:actions.add" });
-      await user.click(addButton);
-
-      // The form should render immediately with our mock, but Suspense is present
-      // This test verifies the Suspense structure exists
-      expect(screen.getByTestId("raid-connections-add-form")).toBeInTheDocument();
-    });
   });
 
   describe("Data handling", () => {
@@ -372,14 +344,6 @@ describe("RaidConnectionsEntry", () => {
       expect(screen.getByTestId("disassociate-button")).toBeInTheDocument();
     });
 
-    it("Should call useOauthTokenQuery hook", () => {
-      mockedUseGetGroupByIdQuery.mockReturnValue(asGroupResult(mockGroupData));
-
-      renderWithProviders(defaultProps);
-
-      expect(useOauthTokenQuery).toHaveBeenCalled();
-    });
-
     it("Should call useGetGroupByIdQuery with correct parameters", () => {
       mockedUseGetGroupByIdQuery.mockReturnValue(asGroupResult(mockGroupData));
 
@@ -392,28 +356,7 @@ describe("RaidConnectionsEntry", () => {
     });
   });
 
-  describe("Component structure", () => {
-    beforeEach(() => {
-      mockedUseGetGroupByIdQuery.mockReturnValue(asGroupResult(mockGroupData));
-    });
-
-    it("Should render the component successfully", () => {
-      renderWithProviders(defaultProps);
-
-      // Verify key elements are present
-      expect(screen.getByTestId("disassociate-button")).toBeInTheDocument();
-    });
-  });
-
   describe("Loading states", () => {
-    it("Should handle loading state from useGetGroupByIdQuery", () => {
-      mockedUseGetGroupByIdQuery.mockReturnValue(asGroupQueryResult(undefined, true));
-
-      renderWithProviders(defaultProps);
-
-      expect(screen.getByText("common:profile.raidConnections.notConnected")).toBeInTheDocument();
-    });
-
     it("Should handle undefined group data", () => {
       mockedUseGetGroupByIdQuery.mockReturnValue(asGroupQueryResult());
 

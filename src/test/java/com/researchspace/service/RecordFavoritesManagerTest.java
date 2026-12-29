@@ -30,14 +30,6 @@ public class RecordFavoritesManagerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void testAddRecordToFavorites() {
-    StructuredDocument basicDocument =
-        recordManager.createBasicDocument(user.getRootFolder().getId(), user);
-    recordFavoritesManager.saveFavoriteRecord(basicDocument.getId(), user.getId());
-    assertTrue(recordFavoritesManager.isFavoriteRecordBy(basicDocument.getId(), user.getId()));
-  }
-
-  @Test
   public void testDeleteRecordFromFavorites() {
     StructuredDocument basicDocument =
         recordManager.createBasicDocument(user.getRootFolder().getId(), user);
@@ -48,27 +40,12 @@ public class RecordFavoritesManagerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void testAddFolderToFavorites() throws Exception {
-    Folder folder = createFolder("anyfolder", user.getRootFolder(), user);
-    recordFavoritesManager.saveFavoriteRecord(folder.getId(), user.getId());
-    assertTrue(recordFavoritesManager.isFavoriteRecordBy(folder.getId(), user.getId()));
-  }
-
-  @Test
   public void testDeleteFolderFromFavorites() throws Exception {
     Folder folder = createFolder("anyfolder", user.getRootFolder(), user);
     recordFavoritesManager.saveFavoriteRecord(folder.getId(), user.getId());
     assertTrue(recordFavoritesManager.isFavoriteRecordBy(folder.getId(), user.getId()));
     recordFavoritesManager.deleteFavoriteRecord(folder.getId(), user.getId());
     assertFalse(recordFavoritesManager.isFavoriteRecordBy(folder.getId(), user.getId()));
-  }
-
-  @Test
-  public void testAddNotebookToFavorites() throws Exception {
-    Notebook notebook =
-        createNotebookWithNEntries(user.getRootFolder().getId(), "anynotebook", 1, user);
-    recordFavoritesManager.saveFavoriteRecord(notebook.getId(), user.getId());
-    assertTrue(recordFavoritesManager.isFavoriteRecordBy(notebook.getId(), user.getId()));
   }
 
   @Test

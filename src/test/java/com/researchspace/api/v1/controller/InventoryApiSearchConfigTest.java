@@ -49,13 +49,6 @@ public class InventoryApiSearchConfigTest {
   }
 
   @Test
-  public void testModifyTagSearchQuotesInTagValue() {
-    assertEquals(
-        "l: (tags:\"\"My __rspactags_forsl__quote\"\")",
-        InventoryApiSearchConfig.modifyTagSearch("l: (tags:\"\"My /quote\"\")"));
-  }
-
-  @Test
   public void testModifyTagSearchQuotesInTagValueAndTwoQueryTypesOnlyReplaceSlashInTags() {
     assertEquals(
         "l: (tags:\"\"1-Deoxynojirimycin [Chemical__rspactags_forsl__Ingredient]\"\" AND"

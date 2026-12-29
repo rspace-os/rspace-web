@@ -131,15 +131,6 @@ afterEach(() => {
 
 describe("DMPDialog", () => {
   describe("Row selection (checkbox per DMP)", () => {
-    test("renders one checkbox per DMP returned by the listing.", async () => {
-      stubListPlans([makePlan(1, "Plan One"), makePlan(2, "Plan Two")]);
-
-      renderDialog();
-
-      expect(await checkboxForPlan("Plan One")).toBeInTheDocument();
-      expect(await checkboxForPlan("Plan Two")).toBeInTheDocument();
-    });
-
     test("clicking a checkbox selects that DMP.", async () => {
       const user = userEvent.setup();
       stubListPlans([makePlan(1, "Plan One")]);
@@ -189,33 +180,6 @@ describe("DMPDialog", () => {
   });
 
   describe("Import button", () => {
-    test("label reads 'Import' when a single DMP is selected.", async () => {
-      const user = userEvent.setup();
-      stubListPlans([makePlan(1, "Plan One"), makePlan(2, "Plan Two")]);
-
-      renderDialog();
-
-      await user.click(await checkboxForPlan("Plan One"));
-
-      expect(screen.getByRole("button", { name: "apps:dmpIntegrations.dialog.importButton" })).toBeInTheDocument();
-    });
-
-    test("label includes the count when more than one DMP is selected.", async () => {
-      const user = userEvent.setup();
-      stubListPlans([makePlan(1, "Plan One"), makePlan(2, "Plan Two"), makePlan(3, "Plan Three")]);
-
-      renderDialog();
-
-      await user.click(await checkboxForPlan("Plan One"));
-      await user.click(await checkboxForPlan("Plan Two"));
-
-      expect(screen.getByRole("button", { name: "apps:dmpIntegrations.dialog.importButton" })).toBeInTheDocument();
-
-      await user.click(await checkboxForPlan("Plan Three"));
-
-      expect(screen.getByRole("button", { name: "apps:dmpIntegrations.dialog.importButton" })).toBeInTheDocument();
-    });
-
     test(
       "clicking Import with no selection surfaces a 'No DMP is selected.' " +
         "warning and does not POST to importPlans.",

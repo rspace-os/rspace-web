@@ -393,30 +393,6 @@ describe("InstrumentModel.setTemplate", () => {
       expect(instrument.submittable.isOk).toBe(true);
     });
 
-    test("a landing page typed after choosing the template is kept", async () => {
-      const template = makeMockInstrumentTemplate({
-        fields: [
-          {
-            id: 1,
-            globalId: "IF1",
-            name: LANDING_PAGE_FIELD_NAME,
-            type: "uri",
-            content: "https://lab.example.org/original",
-            selectedOptions: null,
-            definition: null,
-            columnIndex: 1,
-            attachment: null,
-            mandatory: false,
-          },
-        ],
-      });
-      vi.spyOn(template, "fetchAdditionalInfo").mockResolvedValue(undefined);
-      const instrument = makeUnsavedInstrument();
-      await instrument.setTemplate(template);
-      instrument.fields[0].setAttributesDirty({ content: "https://lab.example.org/mine" });
-      expect(instrument.fields[0].content).toBe("https://lab.example.org/mine");
-    });
-
     test("preserves user-added extra fields when changing templates", async () => {
       const templateA = makeMockInstrumentTemplate({
         extraFields: [

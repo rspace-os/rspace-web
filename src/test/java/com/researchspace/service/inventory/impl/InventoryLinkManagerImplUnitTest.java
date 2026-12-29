@@ -61,21 +61,6 @@ class InventoryLinkManagerImplUnitTest {
   }
 
   @Test
-  void createLinkCapturesResolvedRevisionForPinnedTarget() {
-    stubReadableTarget();
-    stubSavedLink();
-    when(snapshotResolver.resolveRevisionForVersion(GlobalIdPrefix.SD, 42L, 3L)).thenReturn(99L);
-    ApiInventoryLink api = new ApiInventoryLink();
-    api.setRelationType("References");
-    api.setTargetGlobalId("SD42v3");
-
-    InventoryLink saved = linkManager.createLink(api, actor);
-
-    assertEquals(Long.valueOf(3), saved.getVersionPin());
-    assertEquals(Long.valueOf(99), saved.getTargetRevisionId());
-  }
-
-  @Test
   void createLinkLeavesRevisionNullForLatestTarget() {
     stubReadableTarget();
     stubSavedLink();

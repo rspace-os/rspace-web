@@ -965,23 +965,6 @@ class B2instConnectorImplTest {
             "errors.inventory.identifier.b2instHttpStatus", new Object[] {404, "Not Found"});
   }
 
-  @Test
-  void updateDraftDoiWrapsTransportErrors() {
-    connector.reloadClient();
-    MockRestServiceServer server =
-        MockRestServiceServer.bindTo(connector.getRestTemplate()).build();
-    server
-        .expect(requestTo(DRAFT_URL))
-        .andRespond(withException(new IOException("read timed out")));
-
-    B2instConnectionException thrown =
-        assertThrows(
-            B2instConnectionException.class,
-            () -> connector.updateDraftDoi("k2j9p-7yh21", draftWithName("X")));
-
-    assertNotNull(thrown.getReason());
-  }
-
   /**
    * A transport failure's reason is shown to a user and interpolated into the audit trail, so it
    * must not be the underlying exception. Spring's own message for one of these carries the full

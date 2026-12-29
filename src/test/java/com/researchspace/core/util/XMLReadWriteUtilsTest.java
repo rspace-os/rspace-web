@@ -50,18 +50,6 @@ public class XMLReadWriteUtilsTest {
     System.err.println(imported.getData());
   }
 
-  @Test
-  public void binToHex() {
-    byte[] bytes = {-16, -97, -104, -118}; // smilie
-    StringBuilder sb = new StringBuilder();
-    for (byte b : bytes) {
-      int res = b & 0xFF;
-      System.out.println("mask = " + res);
-      sb.append(String.format("%X ", b));
-    }
-    System.out.println(sb.toString());
-  }
-
   @Test()
   public void roundTripWithInvalidSchemaThrowsUnmarshalException() throws Exception {
     TestXMLRootObject af = new TestXMLRootObject(1L, "y");

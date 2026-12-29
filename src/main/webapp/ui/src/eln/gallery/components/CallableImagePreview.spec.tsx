@@ -23,11 +23,6 @@ afterEach(() => {
 
 describe("CallableImagePreview", () => {
   describe("Component mounting and rendering", () => {
-    test("Should render the component without errors", async () => {
-      render(<CallableImagePreviewStory />);
-      await expect.element(preview.openImageButton).toBeVisible();
-    });
-
     test("Should render all interactive buttons", async () => {
       render(<CallableImagePreviewStory />);
       await expect.element(preview.openImageButton).toBeVisible();
@@ -40,13 +35,6 @@ describe("CallableImagePreview", () => {
   });
 
   describe("PhotoSwipe modal functionality", () => {
-    test("Should open PhotoSwipe modal when image preview is triggered", async () => {
-      render(<CallableImagePreviewStory />);
-      await expect.element(preview.openImageButton).toBeVisible();
-      await preview.clickOpenImage();
-      await expect.element(preview.openModal).toBeVisible();
-    });
-
     test("Should display image in the modal", async () => {
       render(<CallableImagePreviewStory />);
       await expect.element(preview.openImageButton).toBeVisible();

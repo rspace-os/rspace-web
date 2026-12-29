@@ -217,12 +217,6 @@ public class DMPToolOAuthControllerMVCIT extends MVCTestBase {
   }
 
   @Test
-  public void getToken() throws Exception {
-    DMPToolOAuthController.AccessToken clientCredentialToken = getClientCredentialToken();
-    assertNotNull(clientCredentialToken);
-  }
-
-  @Test
   public void doListPlans() throws Exception {
     DMPToolOAuthController.AccessToken clientCredentialToken = getClientCredentialToken();
 

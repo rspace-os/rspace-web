@@ -144,7 +144,7 @@ class InventoryEntityFieldTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"1", " ", "-1.20", "456.44", "5.3e2", "5.3e2", "-5.3e2"})
+  @ValueSource(strings = {"1", " ", "-1.20", "456.44", "5.3e2", "-5.3e2"})
   void numberFieldValidValues(String value) {
     InventoryNumberField field = new InventoryNumberField("num");
     field.setFieldData(value);

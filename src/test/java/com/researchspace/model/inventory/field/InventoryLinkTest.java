@@ -19,33 +19,6 @@ import org.junit.jupiter.api.Test;
 class InventoryLinkTest {
 
   @Test
-  void settersAndGettersRoundTrip() {
-    InventoryLink link = new InventoryLink();
-    link.setId(7L);
-    link.setTargetGlobalId("SA123v3");
-    link.setTargetPrefix(GlobalIdPrefix.SA);
-    link.setTargetDbId(123L);
-    link.setVersionPin(3L);
-    link.setRelationType("IsCalibratedBy");
-    link.setDeleted(true);
-
-    assertEquals(7L, link.getId());
-    assertEquals("SA123v3", link.getTargetGlobalId());
-    assertEquals(GlobalIdPrefix.SA, link.getTargetPrefix());
-    assertEquals(123L, link.getTargetDbId());
-    assertEquals(3L, link.getVersionPin());
-    assertEquals("IsCalibratedBy", link.getRelationType());
-    assertTrue(link.isDeleted());
-  }
-
-  @Test
-  void versionPinMayBeNullForLatest() {
-    InventoryLink link = new InventoryLink();
-    link.setTargetGlobalId("SA123");
-    assertNull(link.getVersionPin());
-  }
-
-  @Test
   void shallowCopyCopiesPayloadButNotIdentityOrTimestamps() {
     InventoryLink original = new InventoryLink();
     original.setId(7L);

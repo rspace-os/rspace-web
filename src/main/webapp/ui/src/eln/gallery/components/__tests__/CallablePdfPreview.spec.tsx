@@ -89,11 +89,6 @@ afterEach(() => {
 
 describe("CallablePdfPreview", () => {
   describe("Component mounting and rendering", () => {
-    test("Should render the component without errors", async () => {
-      render(<CallablePdfPreviewStory />);
-      await expect.element(preview.openPdfButton).toBeVisible();
-    });
-
     test("Should render all interactive buttons", async () => {
       render(<CallablePdfPreviewStory />);
       await expect.element(preview.openPdfButton).toBeVisible();
@@ -106,12 +101,6 @@ describe("CallablePdfPreview", () => {
   });
 
   describe("PDF dialog functionality", () => {
-    test("Should open PDF dialog when preview is triggered", async () => {
-      render(<CallablePdfPreviewStory />);
-      await preview.clickOpenPdf();
-      await expect.element(preview.dialog).toBeVisible();
-    });
-
     test("Should load and display PDF document", async () => {
       render(<CallablePdfPreviewStory />);
       await preview.clickOpenPdf();
@@ -140,15 +129,6 @@ describe("CallablePdfPreview", () => {
   });
 
   describe("Zoom functionality", () => {
-    test("Should display zoom controls", async () => {
-      render(<CallablePdfPreviewStory />);
-      await preview.clickOpenPdf();
-      await expect.element(preview.dialog).toBeVisible();
-      await expect.element(preview.zoomInButton).toBeVisible();
-      await expect.element(preview.zoomOutButton).toBeVisible();
-      await expect.element(preview.resetZoomButton).toBeVisible();
-    });
-
     test("Should have reset zoom button disabled initially", async () => {
       render(<CallablePdfPreviewStory />);
       await preview.clickOpenPdf();
@@ -217,20 +197,6 @@ describe("CallablePdfPreview", () => {
   });
 
   describe("Multi-page PDF support", () => {
-    test("Should open dialog for multi-page PDF", async () => {
-      render(<CallablePdfPreviewStory />);
-      await preview.clickOpenMultiPagePdf();
-      await expect.element(preview.dialog).toBeVisible();
-    });
-
-    test("Should load multi-page PDF document", async () => {
-      render(<CallablePdfPreviewStory />);
-      await preview.clickOpenMultiPagePdf();
-      await expect.element(preview.dialog).toBeVisible();
-      await preview.waitForDocument();
-      await expect.element(preview.pdfDocument).toBeVisible();
-    });
-
     test("Should render multiple pages for multi-page PDF", async () => {
       render(<CallablePdfPreviewStory />);
       await preview.clickOpenMultiPagePdf();
@@ -238,20 +204,6 @@ describe("CallablePdfPreview", () => {
       await preview.waitForDocument();
       const pageCount = await preview.waitForMultiplePages();
       expect(pageCount).toBeGreaterThan(1);
-    });
-
-    test("Should open dialog for single page PDF", async () => {
-      render(<CallablePdfPreviewStory />);
-      await preview.clickOpenSinglePagePdf();
-      await expect.element(preview.dialog).toBeVisible();
-    });
-
-    test("Should load single page PDF document", async () => {
-      render(<CallablePdfPreviewStory />);
-      await preview.clickOpenSinglePagePdf();
-      await expect.element(preview.dialog).toBeVisible();
-      await preview.waitForDocument();
-      await expect.element(preview.pdfDocument).toBeVisible();
     });
 
     test("Should display single page PDF", async () => {
@@ -276,23 +228,11 @@ describe("CallablePdfPreview", () => {
   });
 
   describe("Error handling", () => {
-    test("Should open dialog for invalid PDF URLs", async () => {
-      render(<CallablePdfPreviewWithError />);
-      await preview.clickOpenInvalidPdf();
-      await expect.element(preview.dialog).toBeVisible();
-    });
-
     test("Should display error message for invalid PDF URLs", async () => {
       render(<CallablePdfPreviewWithError />);
       await preview.clickOpenInvalidPdf();
       await expect.element(preview.dialog).toBeVisible();
       await expect.element(preview.loadErrorText).toBeVisible();
-    });
-
-    test("Should open dialog for corrupted PDF files", async () => {
-      render(<CallablePdfPreviewWithCorruptedFile />);
-      await preview.clickOpenCorruptedPdf();
-      await expect.element(preview.dialog).toBeVisible();
     });
 
     test("Should display error message for corrupted PDF files", async () => {

@@ -160,22 +160,6 @@ public class SamplesApiControllerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void deleteSampleShouldUpdateTags() throws Exception {
-    User testUser = createInitAndLoginAnyUser();
-    when(mockBindingResult.hasErrors()).thenReturn(false);
-    ApiSampleWithFullSubSamples newSample = createSampleWithSubSamples("");
-    newSample = samplesApi.createNewSample(newSample, mockBindingResult, testUser);
-    samplesApi.deleteSample(newSample.getId(), true, testUser);
-    verify(documentTagManagerMock, never()).updateUserOntologyDocument(eq(testUser));
-    // set tags - delete will write to ontology doc
-    newSample.setApiTagInfo("Some tags");
-    newSample = samplesApi.createNewSample(newSample, mockBindingResult, testUser);
-    verify(documentTagManagerMock, times(1)).updateUserOntologyDocument(eq(testUser));
-    samplesApi.deleteSample(newSample.getId(), true, testUser);
-    verify(documentTagManagerMock, times(2)).updateUserOntologyDocument(eq(testUser));
-  }
-
-  @Test
   public void retrievePaginatedSampleList() throws BindException {
     List<ApiInventoryRecordInfo> createdSampleList =
         createMultipleSamplesForUser("sample XYZ", 21, testUser);

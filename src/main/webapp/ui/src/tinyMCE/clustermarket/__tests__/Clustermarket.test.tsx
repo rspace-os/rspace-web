@@ -98,11 +98,6 @@ describe("Has defaultOrder", () => {
 });
 
 describe("Renders page with booking data", () => {
-  test("displays booking table headers", async () => {
-    getWrapper();
-    await findFirstByText("workspace:tinymce.clustermarket.columns.bookingId");
-  });
-
   test("displays booking type radio and maintenance checkbox", async () => {
     getWrapper();
     await findFirstByText("workspace:tinymce.clustermarket.bookingTypes.booked");

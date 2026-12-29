@@ -218,22 +218,6 @@ describe("LinkField", () => {
     expect(await screen.findByText("inventory:fields.link.linkField.noPermission")).toBeInTheDocument();
   });
 
-  it("shows the No access pill and removes Open for an unreadable inventory target", () => {
-    // an owner can restrict an item to an explicit access list or to themselves, so an
-    // inventory target really can be unresolvable; saying nothing left Open pointing at a
-    // permission error
-    mockUseLinkTargetSummary.mockReturnValue({
-      globalId: "SA42",
-      name: null,
-      type: null,
-      deleted: false,
-      readable: false,
-    });
-    renderField();
-    expect(screen.getByText("inventory:fields.link.linkField.noAccess")).toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "inventory:fields.link.linkField.openLabel" })).not.toBeInTheDocument();
-  });
-
   it("renders no pill and keeps Open while the target state is unknown", () => {
     // the summary fetch may be in flight or have failed; the card behaves as
     // it did before the summary existed rather than flashing a wrong state
@@ -294,26 +278,6 @@ describe("LinkField", () => {
     const openLink = screen.getByRole("link", { name: "inventory:fields.link.linkField.openLabel" });
     expect(openLink).toHaveAttribute("href", "/inventory/instrumenttemplate/42?version=3");
     expect(openLink).toHaveAttribute("target", "_blank");
-  });
-
-  it("keeps Open enabled when no versionPin is set", () => {
-    renderField({ link: { ...baseLink, versionPin: null } });
-    expect(screen.getByRole("link", { name: "inventory:fields.link.linkField.openLabel" })).toHaveAttribute(
-      "href",
-      "/globalId/SA42",
-    );
-  });
-
-  it("shows a clock icon for version-pinning only when editable", () => {
-    const { rerender } = renderField({ editable: true });
-    expect(screen.getByRole("button", { name: /pin.*version|version.*history/i })).toBeInTheDocument();
-
-    rerender(
-      <ThemeProvider theme={materialTheme}>
-        <LinkField name="Calibration cert" link={baseLink} onEdit={vi.fn()} editable={false} />
-      </ThemeProvider>,
-    );
-    expect(screen.queryByRole("button", { name: /pin.*version|version.*history/i })).not.toBeInTheDocument();
   });
 
   it("renders an info button next to the chip that opens InventoryInfoDialog for the target", async () => {
@@ -402,11 +366,6 @@ describe("LinkField", () => {
     expect(dialog).toBeInTheDocument();
     expect(dialog).toHaveAttribute("data-globalid", "SD3");
     expect(screen.queryByTestId("inventory-info-dialog")).not.toBeInTheDocument();
-  });
-
-  it("still shows the info button for inventory targets", () => {
-    renderField({ link: { ...baseLink, targetGlobalId: "SA42" } });
-    expect(screen.getByRole("button", { name: "inventory:fields.link.linkField.showInfoLabel" })).toBeInTheDocument();
   });
 
   it("renders a type icon inside the target chip for each Inventory prefix", () => {

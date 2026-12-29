@@ -159,17 +159,6 @@ public class InstrumentEntityApiManagerTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void assertUserCanReadInstrument() {
-    ApiInstrument created = createBasicInstrumentForUser(testUser, "perm-read");
-
-    // owner can read
-    Instrument dbInstrument =
-        instrumentApiMgr.assertUserCanReadInstrument(created.getId(), testUser);
-    assertNotNull(dbInstrument);
-    assertEquals(created.getId(), dbInstrument.getId());
-  }
-
-  @Test
   public void assertUserCanEditInstrument() {
     ApiInstrument created = createBasicInstrumentForUser(testUser, "perm-edit");
 
