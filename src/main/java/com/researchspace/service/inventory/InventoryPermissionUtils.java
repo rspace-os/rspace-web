@@ -28,6 +28,7 @@ import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.UserManager;
 import jakarta.ws.rs.NotFoundException;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -358,12 +359,31 @@ public class InventoryPermissionUtils {
 
   public void setPermissionsInApiInventoryRecord(
       ApiInventoryRecordInfo apiInvRec, InventoryRecord invRec, User user) {
+    setPermissionsInApiInventoryRecord(apiInvRec, invRec, user, () -> false);
+  }
+
+  /**
+   * As {@link #setPermissionsInApiInventoryRecord(ApiInventoryRecordInfo, InventoryRecord, User)},
+   * with a hint from a caller that already knows a list of materials holding {@code invRec} sits on
+   * a document the user can read. A true hint grants limited read without the per-record list
+   * lookup; a false hint falls back to that lookup, so other lists still count.
+   *
+   * @param knownLomGrantsLimitedRead evaluated at most once, and only when edit and read access are
+   *     both denied; ignored for records the list lookup never finds (workbenches, templates)
+   */
+  public void setPermissionsInApiInventoryRecord(
+      ApiInventoryRecordInfo apiInvRec,
+      InventoryRecord invRec,
+      User user,
+      BooleanSupplier knownLomGrantsLimitedRead) {
     if (canUserEditInventoryRecord(invRec, user)) {
       apiInvRec.addPermittedAction(ApiInventoryRecordPermittedAction.READ);
       apiInvRec.addPermittedAction(ApiInventoryRecordPermittedAction.UPDATE);
     } else if (canUserReadInventoryRecord(invRec, user)) {
       apiInvRec.addPermittedAction(ApiInventoryRecordPermittedAction.READ);
-    } else if (canUserLimitedReadInventoryRecord(invRec, user)) {
+    } else if ((ListOfMaterialsDao.supportsReverseLookup(invRec.getOid().getPrefix())
+            && knownLomGrantsLimitedRead.getAsBoolean())
+        || canUserLimitedReadInventoryRecord(invRec, user)) {
       apiInvRec.addPermittedAction(ApiInventoryRecordPermittedAction.LIMITED_READ);
     }
     if (!isLockedInstrumentTemplate(invRec) && canUserChangeAccessPermissions(invRec, user)) {
