@@ -14,6 +14,7 @@ import com.researchspace.model.Community;
 import com.researchspace.model.Group;
 import com.researchspace.model.Role;
 import com.researchspace.model.User;
+import com.researchspace.model.preference.HierarchicalPermission;
 import com.researchspace.service.SystemPropertyName;
 import java.security.Principal;
 import java.util.Map;
@@ -100,5 +101,39 @@ public class CommunityAdminControllerMVCIT extends MVCTestBase {
     assertThat(data.keySet())
         .contains(SystemPropertyName.CHEMISTRY_AVAILABLE.getPropertyName())
         .doesNotContainAnyElementsOf(SystemAndDeploymentPropsControllerMVCIT.FREE_TEXT_SETTINGS);
+  }
+
+  @Test
+  public void updatePropertyRejectsValuesThatAreNotPermissions() throws Exception {
+    SystemPropertyName name = SystemPropertyName.CHEMISTRY_AVAILABLE;
+    String systemValue = sysPropMgr.findByName(name).getValue();
+    Community comm = createAndSaveCommunity(syasadmin, getRandomAlphabeticString("comm"));
+    try {
+      // a system value other than DENIED lets the community override it
+      sysPropMgr.save(name, HierarchicalPermission.ALLOWED.name(), syasadmin);
+      for (String invalid : new String[] {"", "NOT_A_PERMISSION", "ALLOWED,ALLOWED"}) {
+        Map json = parseJSONObjectFromResponseStream(updateProperty(name, invalid, comm));
+        assertNull(json.get("data"));
+        assertNotNull(json.get("errorMsg"));
+      }
+      assertNull(sysPropMgr.findByNameAndCommunity(name.getPropertyName(), comm.getId()));
+
+      Map json = parseJSONObjectFromResponseStream(updateProperty(name, "DENIED", comm));
+      assertEquals("DENIED", json.get("data"));
+    } finally {
+      sysPropMgr.save(name, systemValue, syasadmin);
+    }
+  }
+
+  private MvcResult updateProperty(SystemPropertyName name, String newValue, Community comm)
+      throws Exception {
+    return mockMvc
+        .perform(
+            post("/community/admin/ajax/updateProperty")
+                .principal(sysAdminPrincipal)
+                .param("propertyName", name.getPropertyName())
+                .param("newValue", newValue)
+                .param("communityId", comm.getId() + ""))
+        .andReturn();
   }
 }

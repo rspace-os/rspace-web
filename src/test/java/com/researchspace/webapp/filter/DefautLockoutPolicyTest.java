@@ -1,12 +1,16 @@
 package com.researchspace.webapp.filter;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.model.User;
+import com.researchspace.service.JsonMessageSource;
+import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.testutils.TestFactory;
+import java.util.Date;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -53,5 +57,27 @@ public class DefautLockoutPolicyTest {
     assertFalse(u.isAccountLocked());
     assertNull(u.getLoginFailure());
     assertEquals(0, u.getNumConsecutiveLoginFailures());
+  }
+
+  @Test
+  public void defaultPolicyUnlocksWithinTheTimeTheLoginPageStates() {
+    final long statedMinutes = 7;
+    final long minuteMillis = 60_000;
+    DefaultLockoutPolicy defaults = new DefaultLockoutPolicy();
+    for (int i = 0; i < defaults.getMaxFailures(); i++) {
+      defaults.handleLockoutOnFailure(u);
+    }
+    assertTrue(u.isAccountLocked());
+
+    long now = System.currentTimeMillis();
+    u.setLoginFailure(new Date(now - statedMinutes * minuteMillis + 5_000));
+    assertFalse(defaults.isAfterLockoutTime(u));
+    u.setLoginFailure(new Date(now - statedMinutes * minuteMillis - 5_000));
+    assertTrue(defaults.isAfterLockoutTime(u));
+
+    String message =
+        new MessageSourceUtils(new JsonMessageSource())
+            .getMessage("errors.login.lockout.policyDescription");
+    assertThat(message).contains("try again in " + statedMinutes + " minutes");
   }
 }

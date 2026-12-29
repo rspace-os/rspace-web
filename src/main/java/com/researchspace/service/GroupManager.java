@@ -55,6 +55,12 @@ public interface GroupManager {
   /** Gets all the Groups */
   List<Group> list();
 
+  /**
+   * Gets the ids of groups for which {@link #createSharedCommunalGroupFolders(Long, String)} still
+   * has work to do.
+   */
+  List<Long> listIdsOfGroupsMissingSharedFolders();
+
   /** Gets all groups that the authenticated user belongs to. */
   Set<Group> listGroupsForUser();
 

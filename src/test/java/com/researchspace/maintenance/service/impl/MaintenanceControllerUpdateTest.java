@@ -1,8 +1,12 @@
 package com.researchspace.maintenance.service.impl;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.researchspace.maintenance.model.ScheduledMaintenance;
@@ -36,5 +40,17 @@ class MaintenanceControllerUpdateTest {
                 .content(
                     "{\"id\":42,\"startDate\":\"2031-01-01T10:00:00.000Z\",\"endDate\":\"2031-01-01T12:00:00.000Z\",\"message\":\"stale\"}"))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void stopUserLoginWithoutScheduledMaintenanceSavesNothing() throws Exception {
+    when(maintenanceManager.getNextScheduledMaintenance()).thenReturn(ScheduledMaintenance.NULL);
+    MockMvcBuilders.standaloneSetup(controller)
+        .build()
+        .perform(post("/system/maintenance/ajax/stopUserLogin"))
+        .andExpect(status().isOk())
+        .andExpect(content().string("NO_ACTION"));
+    verify(maintenanceManager, never()).saveScheduledMaintenance(any(), any());
+    verifyNoInteractions(userManager);
   }
 }

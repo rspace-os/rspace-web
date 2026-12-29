@@ -51,6 +51,9 @@ public class MaintenanceManagerImpl implements MaintenanceManager {
   public ScheduledMaintenance saveScheduledMaintenance(
       ScheduledMaintenance maintenance, User user) {
     verifySysadminUser(user);
+    if (ScheduledMaintenance.NULL.equals(maintenance)) {
+      throw new IllegalArgumentException("The no-maintenance placeholder cannot be saved");
+    }
     return maintenanceDao.save(maintenance);
   }
 

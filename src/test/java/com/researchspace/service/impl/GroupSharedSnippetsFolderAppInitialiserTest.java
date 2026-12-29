@@ -7,7 +7,6 @@ import static org.mockito.Mockito.when;
 
 import com.researchspace.Constants;
 import com.researchspace.auth.GlobalInitSysadminAuthenticationToken;
-import com.researchspace.model.Group;
 import com.researchspace.model.User;
 import com.researchspace.service.GroupManager;
 import com.researchspace.service.UserManager;
@@ -28,7 +27,6 @@ import org.springframework.context.ApplicationContext;
 @ExtendWith(MockitoExtension.class)
 public class GroupSharedSnippetsFolderAppInitialiserTest {
   @Mock private ApplicationContext mockAppContext;
-  @Mock private Group mockGroup;
   @Mock private User userMock;
   @Mock private Subject subjectMock;
 
@@ -42,7 +40,7 @@ public class GroupSharedSnippetsFolderAppInitialiserTest {
   public void setup() {
     // Bind a thread-local Subject instead of mutating the global SecurityManager
     ThreadContext.bind(subjectMock);
-    when(groupManagerMock.list()).thenReturn(List.of(mockGroup));
+    when(groupManagerMock.listIdsOfGroupsMissingSharedFolders()).thenReturn(List.of(1L));
     when(userManagerMock.getUserByUsername(Constants.SYSADMIN_UNAME)).thenReturn(userMock);
     captor = ArgumentCaptor.forClass(Callable.class);
     when(subjectMock.execute(captor.capture())).thenReturn(true);
@@ -64,7 +62,6 @@ public class GroupSharedSnippetsFolderAppInitialiserTest {
   public void authenticatedActionShouldCreateGroupCommunalFoldersOnAppStartup() throws Exception {
     testee.onAppStartup(mockAppContext);
     Callable<Boolean> authenticatedAction = captor.getValue();
-    when(mockGroup.getId()).thenReturn(1L);
     when(userMock.getUsername()).thenReturn("sysadmin");
     authenticatedAction.call();
     verify(groupManagerMock).createSharedCommunalGroupFolders(1L, "sysadmin");

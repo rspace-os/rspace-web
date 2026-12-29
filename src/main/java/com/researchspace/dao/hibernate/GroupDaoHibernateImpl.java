@@ -83,6 +83,17 @@ public class GroupDaoHibernateImpl extends GenericDaoHibernate<Group, Long> impl
   }
 
   @Override
+  public List<Long> getIdsOfGroupsMissingSharedFolders() {
+    return sessionFactory
+        .getCurrentSession()
+        .createQuery(
+            "select g.id from Group g where g.sharedSnippetGroupFolderId is null"
+                + " or (g.groupFolderWanted = true and g.groupFolderCreated = false)",
+            Long.class)
+        .list();
+  }
+
+  @Override
   public Group getGroupWithCommunities(Long groupId) {
     return (Group)
         sessionFactory
