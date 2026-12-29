@@ -56,7 +56,7 @@ Never run `mvn install`, `./mvnw install`, `install:install-file`, or deploy goa
 - Use explicit Java imports, including static imports. Avoid wildcard imports.
 - Only edit vendored code, minified files, build output, `target/`, `dist/`, or `node_modules/` when explicitly targeted.
 - Put plans and scratch notes in gitignored `.claude/`.
-- Add dependencies only when necessary.
+- Prefer an existing dependency, a built-in, or a framework feature over a new hand-written utility. A well-maintained new library is fine when it replaces code we would otherwise maintain; do not add one only to save a few lines. When you add one, say why in the PR.
 - Update nearby developer documentation when behavior or workflows change.
 </important>
 
