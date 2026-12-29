@@ -18,17 +18,47 @@ import java.text.ParseException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Properties;
 import org.apache.commons.lang3.time.DateFormatUtils;
 import org.apache.commons.lang3.time.FastDateFormat;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.annotation.Async;
+import org.springframework.test.util.ReflectionTestUtils;
 
 public class EmailBroadcastVanillaJunitTest {
   // this oracle comes from the library class whose function we are testing.
   // a little circular but will detect regressions.
   static final FastDateFormat EMAIL_DATE_FORMAT = DateFormatUtils.SMTP_DATETIME_FORMAT;
   EmailBroadcastImpl emailerBroadcastImpl = new EmailBroadcastImpl(5, 25);
+
+  private static final List<String> SMTP_TIMEOUT_KEYS =
+      List.of("mail.smtp.connectiontimeout", "mail.smtp.timeout", "mail.smtp.writetimeout");
+  private final Map<String, String> originalSmtpTimeouts = new HashMap<>();
+
+  // the JVM may have been started with SMTP timeout overrides; isolate the tests from them
+  @BeforeEach
+  void clearSmtpTimeoutSystemProperties() {
+    for (String key : SMTP_TIMEOUT_KEYS) {
+      originalSmtpTimeouts.put(key, System.clearProperty(key));
+    }
+  }
+
+  @AfterEach
+  void restoreSmtpTimeoutSystemProperties() {
+    originalSmtpTimeouts.forEach(
+        (key, value) -> {
+          if (value == null) {
+            System.clearProperty(key);
+          } else {
+            System.setProperty(key, value);
+          }
+        });
+  }
 
   @Test
   public void testDateHeaderMatchesRFC2822() throws MessagingException, ParseException {
@@ -85,5 +115,37 @@ public class EmailBroadcastVanillaJunitTest {
 
     assertEquals(List.of("user@example.com"), config.addresses());
     assertThat(recipients).hasSize(2);
+  }
+
+  private void setRequiredMailFields() {
+    ReflectionTestUtils.setField(emailerBroadcastImpl, "emailAccount", "account");
+    ReflectionTestUtils.setField(emailerBroadcastImpl, "password", "secret");
+    ReflectionTestUtils.setField(emailerBroadcastImpl, "emailHost", "smtp.example.com");
+    ReflectionTestUtils.setField(emailerBroadcastImpl, "port", "587");
+  }
+
+  @Test
+  public void smtpTimeoutsDefaultWhenNotConfigured() {
+    setRequiredMailFields();
+    Properties props = emailerBroadcastImpl.readEmailProperties();
+    assertEquals("10000", props.getProperty("mail.smtp.connectiontimeout"));
+    assertEquals("30000", props.getProperty("mail.smtp.timeout"));
+    assertEquals("30000", props.getProperty("mail.smtp.writetimeout"));
+  }
+
+  @Test
+  public void smtpTimeoutsUseConfiguredValues() {
+    setRequiredMailFields();
+    ReflectionTestUtils.setField(emailerBroadcastImpl, "readTimeoutMillis", 5000);
+    assertEquals(
+        "5000", emailerBroadcastImpl.readEmailProperties().getProperty("mail.smtp.timeout"));
+  }
+
+  @Test
+  public void smtpTimeoutSystemPropertyOverridesDefault() {
+    setRequiredMailFields();
+    System.setProperty("mail.smtp.timeout", "1234");
+    assertEquals(
+        "1234", emailerBroadcastImpl.readEmailProperties().getProperty("mail.smtp.timeout"));
   }
 }
