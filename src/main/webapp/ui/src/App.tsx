@@ -24,8 +24,11 @@ export function App(): React.ReactNode {
       if (!authStore.isAuthenticated) {
         setLoadingDone(true);
       } else {
-        const currentUser = await peopleStore.fetchCurrentUser();
-        await Promise.all([unitStore.fetchUnits(), authStore.fetchPidinstEnabled()]);
+        const [currentUser] = await Promise.all([
+          peopleStore.fetchCurrentUser(),
+          unitStore.fetchUnits(),
+          authStore.fetchPidinstEnabled(),
+        ]);
         setLoadingDone(true);
         if (currentUser) {
           await currentUser.getBench();
