@@ -18,6 +18,7 @@ import { formatList } from "@/modules/common/i18n/listFormat";
 import { CELSIUS, categoryOfUnit } from "@/stores/definitions/Units";
 import { getUnitId, getValue } from "@/stores/models/HasQuantity";
 import type SubSampleModel from "@/stores/models/SubSampleModel";
+import { parseTypedNumber } from "@/util/decimals";
 import {
   amountKeysFor,
   type InventoryOperation,
@@ -37,9 +38,6 @@ import {
 import { filterProcessNames } from "./processNames";
 import type { AmountMode, OperationInputs, OperationInputValue, OperationQuantity, PerSubsampleAmounts } from "./types";
 import { resolveLabelFrom } from "./types";
-
-// Number("") and Number("-") are 0 and NaN respectively; both mean "not a number yet".
-const parseTypedNumber = (raw: string): number => (/\d/.test(raw) ? Number(raw) : NaN);
 
 // An amount with no digit yet is 0, which the fields already treat as "nothing entered".
 const parseAmount = (raw: string): number => (/\d/.test(raw) ? Number(raw) : 0);
@@ -108,7 +106,10 @@ function RawNumericField({
             endAdornment
           ),
         },
-        htmlInput: { inputMode: "decimal", ...(describedBy ? { "aria-describedby": describedBy } : {}) },
+        htmlInput: {
+          ...(allowNegative ? {} : { inputMode: "decimal" }),
+          ...(describedBy ? { "aria-describedby": describedBy } : {}),
+        },
       }}
     />
   );

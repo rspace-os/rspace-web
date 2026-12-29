@@ -27,6 +27,7 @@ import type TemplateModel from "@/stores/models/TemplateModel";
 import getRootStore from "@/stores/stores/getRootStore";
 import type { UnitCategory } from "@/stores/stores/UnitStore";
 import { showToastWhilstPending } from "@/util/alerts";
+import { amountIsStorable } from "@/util/decimals";
 import { getErrorMessage } from "@/util/error";
 import ContextDialog from "../ContextMenu/ContextDialog";
 import useLinkTargetSummary from "../Fields/Link/useLinkTargetSummary";
@@ -54,7 +55,6 @@ import {
   useDescribeOperationError,
 } from "./operationsApi";
 import {
-  amountIsStorable,
   amountTakenExceedsOrigin,
   amountTooLarge,
   commonAmount,

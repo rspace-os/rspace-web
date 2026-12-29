@@ -56,6 +56,7 @@ import com.researchspace.model.preference.HierarchicalPermission;
 import com.researchspace.model.units.RSUnitDef;
 import com.researchspace.service.SystemPropertyManager;
 import com.researchspace.service.SystemPropertyName;
+import com.researchspace.service.exceptions.RequestFieldValidationException;
 import com.researchspace.service.inventory.impl.InventoryEditLockTracker;
 import com.researchspace.service.inventory.impl.SubSampleDuplicateConfig;
 import com.researchspace.testutils.GalleryFilestoreTestUtils;
@@ -70,6 +71,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
@@ -1609,5 +1611,75 @@ public class SampleApiManagerTest extends SpringTransactionalTest {
   private void setSampleRequestsAvailable(HierarchicalPermission permission) {
     systemPropertyMgr.save(
         SystemPropertyName.SAMPLE_REQUESTS_AVAILABLE, permission, getSysAdminUser());
+  }
+
+  @Test
+  public void singleStorageTemperatureBoundUpdateCannotPassTheStoredOtherBound() {
+    ApiSampleWithFullSubSamples newSample = createBasicSampleForUser(testUser);
+    ApiSample range = new ApiSample();
+    range.setId(newSample.getId());
+    range.setStorageTempMin(celsius(-20));
+    range.setStorageTempMax(celsius(4));
+    sampleApiMgr.updateApiSample(range, testUser);
+
+    ApiSample maxBelowStoredMin = new ApiSample();
+    maxBelowStoredMin.setId(newSample.getId());
+    maxBelowStoredMin.setStorageTempMax(celsius(-80));
+    assertMinGreaterThanMax(() -> sampleApiMgr.updateApiSample(maxBelowStoredMin, testUser));
+
+    ApiSample minAboveStoredMax = new ApiSample();
+    minAboveStoredMax.setId(newSample.getId());
+    minAboveStoredMax.setStorageTempMin(celsius(50));
+    assertMinGreaterThanMax(() -> sampleApiMgr.updateApiSample(minAboveStoredMax, testUser));
+
+    ApiSample minEqualToStoredMax = new ApiSample();
+    minEqualToStoredMax.setId(newSample.getId());
+    minEqualToStoredMax.setStorageTempMin(celsius(4));
+    ApiSample updated = sampleApiMgr.updateApiSample(minEqualToStoredMax, testUser);
+    assertEquals(celsius(4), updated.getStorageTempMin());
+    assertEquals(celsius(4), updated.getStorageTempMax());
+  }
+
+  @Test
+  public void singleStorageTemperatureBoundTemplateUpdateCannotPassTheStoredOtherBound() {
+    ApiSampleTemplate template = createBasicSampleTemplate(testUser);
+    ApiSampleTemplate range = new ApiSampleTemplate();
+    range.setId(template.getId());
+    range.setStorageTempMin(celsius(-20));
+    range.setStorageTempMax(celsius(4));
+    sampleApiMgr.updateApiSampleTemplate(range, testUser);
+
+    ApiSampleTemplate maxBelowStoredMin = new ApiSampleTemplate();
+    maxBelowStoredMin.setId(template.getId());
+    maxBelowStoredMin.setStorageTempMax(celsius(-80));
+    assertMinGreaterThanMax(
+        () -> sampleApiMgr.updateApiSampleTemplate(maxBelowStoredMin, testUser));
+  }
+
+  @Test
+  public void singleStorageTemperatureBoundCannotPassTheTemplateBoundOnCreate() {
+    ApiSampleTemplate template = createBasicSampleTemplate(testUser);
+    ApiSampleTemplate range = new ApiSampleTemplate();
+    range.setId(template.getId());
+    range.setStorageTempMin(celsius(-20));
+    range.setStorageTempMax(celsius(4));
+    sampleApiMgr.updateApiSampleTemplate(range, testUser);
+
+    ApiSampleWithFullSubSamples fromTemplate = new ApiSampleWithFullSubSamples();
+    fromTemplate.setTemplateId(template.getId());
+    fromTemplate.setStorageTempMax(celsius(-80));
+    assertMinGreaterThanMax(() -> sampleApiMgr.createNewApiSample(fromTemplate, testUser));
+  }
+
+  private static ApiQuantityInfo celsius(int degrees) {
+    return new ApiQuantityInfo(BigDecimal.valueOf(degrees), RSUnitDef.CELSIUS);
+  }
+
+  private static void assertMinGreaterThanMax(Executable request) {
+    RequestFieldValidationException thrown =
+        assertThrows(RequestFieldValidationException.class, request);
+    assertEquals(
+        "errors.inventory.temperature.minGreaterThanMax",
+        thrown.getErrors().getFieldError("storageTempMin").getCode());
   }
 }

@@ -45,9 +45,12 @@ import com.researchspace.model.inventory.SubSample;
 import com.researchspace.model.inventory.field.InventoryEntityField;
 import com.researchspace.model.inventory.field.InventoryLinkField;
 import com.researchspace.model.record.IActiveUserStrategy;
+import com.researchspace.model.units.QuantityInfo;
+import com.researchspace.model.units.QuantityUtils;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.SystemPropertyName;
 import com.researchspace.service.SystemPropertyPermissionManager;
+import com.researchspace.service.exceptions.RequestFieldValidationException;
 import com.researchspace.service.inventory.InventoryAuditApiManager;
 import com.researchspace.service.inventory.InventoryFieldNameUniquenessValidator;
 import com.researchspace.service.inventory.InventoryMoveHelper;
@@ -72,6 +75,7 @@ import org.jsoup.helper.Validate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.validation.BindException;
 
 @Service("sampleApiManager")
 public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
@@ -90,6 +94,7 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
   // Lazy: SampleRequestApiManagerImpl injects this manager back
   @Autowired @Lazy private SampleRequestApiManager sampleRequestApiManager;
   private @Autowired SystemPropertyPermissionManager systemPropertyPermissions;
+  private final QuantityUtils quantityUtils = new QuantityUtils();
 
   @Override
   public ApiSampleSearchResult getSamplesForUser(
@@ -389,6 +394,7 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
   }
 
   private void setSampleCoreProperties(ApiSampleInfo apiSample, SampleEntity sample) {
+    assertStorageTempRangeValidAfterRequest(apiSample, sample);
 
     if (apiSample.getStorageTempMin() != null) {
       sample.setStorageTempMin(apiSample.getStorageTempMin().toQuantityInfo());
@@ -405,6 +411,32 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
         newExpiryDate = null;
       }
       sample.setExpiryDate(newExpiryDate);
+    }
+  }
+
+  /**
+   * The request validators compare min and max only when both are sent, so a single bound is
+   * checked here against the other bound the sample already has (stored, or copied from its
+   * template). Requests that send neither bound are not checked, so ranges stored inverted before
+   * this check stay editable.
+   */
+  private void assertStorageTempRangeValidAfterRequest(ApiSampleInfo request, SampleEntity sample) {
+    if (request.getStorageTempMin() == null && request.getStorageTempMax() == null) {
+      return;
+    }
+    QuantityInfo min =
+        request.getStorageTempMin() != null
+            ? request.getStorageTempMin().toQuantityInfo()
+            : sample.getStorageTempMin();
+    QuantityInfo max =
+        request.getStorageTempMax() != null
+            ? request.getStorageTempMax().toQuantityInfo()
+            : sample.getStorageTempMax();
+    if (min != null && max != null && quantityUtils.getComparatorFor(min).compare(min, max) > 0) {
+      // same field and code as SampleApiValidator's check when both bounds are sent
+      BindException errors = new BindException(request, "sample");
+      errors.rejectValue("storageTempMin", "errors.inventory.temperature.minGreaterThanMax");
+      throw new RequestFieldValidationException(errors);
     }
   }
 
@@ -745,6 +777,7 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
     boolean temporaryLock = lockItemForEdit(dbSample, user);
     try {
       dbSample = getIfExists(dbSample.getId());
+      assertStorageTempRangeValidAfterRequest(apiSample, dbSample);
       updateDbSample(apiSample, dbSample, false, user);
     } finally {
       if (temporaryLock) {
@@ -1113,6 +1146,7 @@ public class SampleApiManagerImpl extends InventoryApiManagerImpl<SampleEntity>
     boolean temporaryLock = lockItemForEdit(dbTemplate, user);
     try {
       dbTemplate = getSampleTemplateOrThrowNotFound(dbTemplate.getId());
+      assertStorageTempRangeValidAfterRequest(apiSample, dbTemplate);
       boolean contentChanged =
           createDeleteRequestedFieldsInDbSampleTemplate(apiSample, dbTemplate, user);
       contentChanged |= apiSample.applyChangesToDatabaseTemplate(dbTemplate, user);
