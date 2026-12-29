@@ -40,7 +40,7 @@ import org.hibernate.envers.query.AuditQuery;
 import org.hibernate.envers.query.criteria.AuditDisjunction;
 import org.hibernate.envers.query.criteria.MatchMode;
 import org.hibernate.query.NativeQuery;
-import org.hibernate.query.Query;
+import org.hibernate.type.StandardBasicTypes;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -64,104 +64,99 @@ public class AuditDaoHibernateEnversImpl implements AuditDao {
     return AuditReaderFactory.get(sessionFactory.getCurrentSession());
   }
 
+  /**
+   * Restorable trash rows: the user's deleted folder edges whose record name matches the term,
+   * excluding records that sit (as deleted edges) inside a folder this user deleted, so only
+   * top-level deleted items are listed. The audit table is the source of truth for deleted folders
+   * because {@link #updateDeletedFolderAsRestored(Long)} clears the flag on restore.
+   *
+   * <p>The subquery must start from {@code Folder_AUD}, as the Envers lookup it replaced did, and
+   * be evaluated once: starting from {@code BaseRecord_AUD} reads every revision of the user's
+   * documents, and starting from the edges probes a folder's whole revision history once per
+   * trashed row. STRAIGHT_JOIN fixes that join order.
+   */
+  private static final String DELETED_RECORDS_FROM_WHERE =
+      " FROM RecordToFolder rtf JOIN BaseRecord br ON br.id = rtf.record_id"
+          + " WHERE br.name LIKE :searchTerm AND rtf.recordInFolderDeleted = 1"
+          + " AND rtf.userName = :username"
+          + " AND NOT EXISTS (SELECT 1 FROM Folder_AUD f"
+          + " STRAIGHT_JOIN BaseRecord_AUD fa ON fa.id = f.id AND fa.REV = f.REV"
+          + " STRAIGHT_JOIN RecordToFolder p ON p.folder_id = f.id"
+          + " WHERE fa.owner_id = :userId AND fa.deleted = 1"
+          + " AND p.recordInFolderDeleted = 1 AND p.record_id = rtf.record_id)";
+
   /** Gets a list of deleted documents - all data inside the SDs will be null, except for the ID */
   public ISearchResults<AuditedRecord> getRestorableDeletedRecords(
       User user, String searchTerm, PaginationCriteria<AuditedRecord> pgCrit) {
+    String term = searchTerm == null ? "" : searchTerm;
+    // escape backslashes as the HQL this replaced did, so they match literally in MariaDB LIKE
+    String likeTerm = "%" + term.replace("\\", "\\\\") + "%";
+    Session session = sessionFactory.getCurrentSession();
+    int pageSize = pgCrit.getResultsPerPage();
+    int firstResult = pgCrit.getPageNumber().intValue() * pageSize;
 
-    AuditReader auditReader = getAuditReader();
-    String orderBy = makeOrderBy(pgCrit);
-
-    // Query for all user's deleted folders; we will then exclude their contents from the final
-    // results as only 'top level' deleted items can be restored
-    AuditQuery folderIdsQuery =
-        auditReader
-            .createQuery()
-            .forRevisionsOfEntity(Folder.class, false, true)
-            .add(AuditEntity.property(DELETED).eq(true))
-            .add(AuditEntity.property("owner").eq(user))
-            .addProjection(AuditEntity.id());
-    List<Long> allDeletedFolderIDs = typedAuditResults(folderIdsQuery, Long.class);
-    List<Long> deletedFolderContentsIDsToExclude =
-        getContentsIDsFromDeletedFolders(allDeletedFolderIDs);
-    if (searchTerm == null) {
-      searchTerm = "";
+    List<RecordToFolder> page = new ArrayList<>();
+    long count = 0;
+    if (pageSize > 0) {
+      // the window count totals the filtered rows before LIMIT, so the exclusion subquery runs once
+      NativeQuery<?> recordsQuery =
+          session
+              .createNativeQuery(
+                  "SELECT rtf.*, COUNT(*) OVER () AS totalCount"
+                      + DELETED_RECORDS_FROM_WHERE
+                      + makeOrderBy(pgCrit))
+              .addEntity("rtf", RecordToFolder.class)
+              .addScalar("totalCount", StandardBasicTypes.LONG);
+      bindDeletedRecordsQuery(recordsQuery, user, likeTerm);
+      recordsQuery.setFirstResult(firstResult).setMaxResults(pageSize);
+      for (Object row : recordsQuery.list()) {
+        Object[] columns = (Object[]) row;
+        page.add((RecordToFolder) columns[0]);
+        count = (Long) columns[1];
+      }
     }
-    boolean excludedIDsExist = !deletedFolderContentsIDsToExclude.isEmpty();
-    Query<Long> countRecordsQuery =
-        sessionFactory
-            .getCurrentSession()
-            .createQuery(
-                "select count (id) "
-                    + "from RecordToFolder rtf "
-                    + "where rtf.record.editInfo.name like :searchTerm "
-                    + "and recordInFolderDeleted=true "
-                    + "and userName=:username"
-                    + (excludedIDsExist ? " and not rtf.record.id in (:ids)" : " "),
-                Long.class);
-    countRecordsQuery.setParameter("username", user.getUsername());
-    countRecordsQuery.setParameter("searchTerm", "%" + searchTerm + "%");
-    if (excludedIDsExist) {
-      countRecordsQuery.setParameter("ids", deletedFolderContentsIDsToExclude);
+    if (page.isEmpty() && (firstResult > 0 || pageSize == 0)) {
+      // a page past the end, or a zero-sized page, carries no window total
+      NativeQuery<?> countQuery =
+          session.createNativeQuery("SELECT COUNT(rtf.id)" + DELETED_RECORDS_FROM_WHERE);
+      bindDeletedRecordsQuery(countQuery, user, likeTerm);
+      count = ((Number) countQuery.uniqueResult()).longValue();
     }
-    Long count = countRecordsQuery.uniqueResult();
 
-    Query<RecordToFolder> recordsQuery =
-        sessionFactory
-            .getCurrentSession()
-            .createQuery(
-                "from RecordToFolder rtf "
-                    + "where rtf.record.editInfo.name like :searchTerm "
-                    + "and recordInFolderDeleted=true "
-                    + "and userName=:username"
-                    + (excludedIDsExist ? " and not rtf.record.id in (:ids) " : " ")
-                    + orderBy,
-                RecordToFolder.class);
-    recordsQuery.setParameter("username", user.getUsername());
-    recordsQuery.setParameter("searchTerm", "%" + searchTerm + "%");
-    if (excludedIDsExist) {
-      recordsQuery.setParameter("ids", deletedFolderContentsIDsToExclude);
-    }
-    recordsQuery
-        .setFirstResult(pgCrit.getPageNumber().intValue() * pgCrit.getResultsPerPage())
-        .setMaxResults(pgCrit.getResultsPerPage());
-
-    List<RecordToFolder> deletedRecordToFolder = recordsQuery.list();
-    List<AuditedRecord> deletedAudRecords = processRecordToFolderResults(deletedRecordToFolder);
+    List<AuditedRecord> deletedAudRecords = processRecordToFolderResults(page);
     return new SearchResultsImpl<>(deletedAudRecords, pgCrit, count);
   }
 
-  /** Builds the ORDER BY clause for the deleted-records listing. */
+  private void bindDeletedRecordsQuery(NativeQuery<?> query, User user, String likeTerm) {
+    // native queries auto-flush only for their declared query spaces; the HQL this replaced
+    // flushed pending RecordToFolder and BaseRecord changes, so delete-then-list still works
+    query.addSynchronizedEntityClass(RecordToFolder.class);
+    query.addSynchronizedEntityClass(BaseRecord.class);
+    query.setParameter("searchTerm", likeTerm);
+    query.setParameter("username", user.getUsername());
+    query.setParameter("userId", user.getId());
+  }
+
+  /** Builds the native ORDER BY clause for the deleted-records listing, with a stable tie-break. */
   static String makeOrderBy(PaginationCriteria<AuditedRecord> pgCrit) {
-    String path;
+    String column;
     switch (DeletedRecordSort.fromRequest(pgCrit.getOrderBy())) {
       case NAME:
-        path = "rtf.record.editInfo.name";
+        column = "br.name";
         break;
       case CREATION_DATE:
-        path = "rtf.record.editInfo.creationDate";
+        column = "br.creationDate";
         break;
       case MODIFICATION_DATE:
-        path = "rtf.record.editInfo.modificationDate";
+        column = "br.modificationDate";
         break;
       case DELETED_DATE:
       default:
-        path = "rtf.deletedDate";
+        column = "rtf.deletedDate";
         break;
     }
-    return " order by " + path + " " + pgCrit.getSortOrder();
-  }
-
-  private List<Long> getContentsIDsFromDeletedFolders(List<Long> deletedFolderIds) {
-    // get Records that match deleted folder IDs
-    Query<Long> recordsQuery =
-        sessionFactory
-            .getCurrentSession()
-            .createQuery(
-                "select rtf.record.id from RecordToFolder rtf where rtf.folder.id in (:ids)  and"
-                    + " recordInFolderDeleted=true ",
-                Long.class);
-    recordsQuery.setParameter("ids", deletedFolderIds);
-    return recordsQuery.list();
+    String direction = pgCrit.getSortOrder().toString();
+    return " ORDER BY " + column + " " + direction + ", rtf.id " + direction;
   }
 
   public int updateDeletedFolderAsRestored(Long folderId) {
