@@ -11,6 +11,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.inventory.SampleTemplate;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.inventory.InventoryPermissionUtils;
+import com.researchspace.service.inventory.WorkbenchAppendContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -29,6 +30,7 @@ class SampleApiManagerImplDeletedTemplateTest {
   @Mock private SampleTemplateDao sampleTemplateDao;
   @Mock private InventoryPermissionUtils invPermissions;
   @Mock private MessageSourceUtils messages;
+  @Mock private WorkbenchAppendContext workbenchAppendContext;
   @InjectMocks private SampleApiManagerImpl sampleApiMgr;
 
   private final User user = new User("someone");

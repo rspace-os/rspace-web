@@ -31,6 +31,11 @@
         <aop:advisor id="searchManagerTx" advice-ref="txAdvice" pointcut="execution(* *..search.SearchManager.*(..))" order="2"/>
         <aop:advisor id="validatorTx" advice-ref="txAdvice" pointcut="execution(* *..service.*Validator.*(..))" order="2"/>
         <aop:advisor id="recordAdapterTx" advice-ref="txAdvice" pointcut="execution(* *..BaseRecordAdapter.*(..))" order="2"/>
+        <!-- Before the transaction advisors (order 2): records whether the two workbench-append
+             entry points were called without a transaction (RSDEV-1974, WorkbenchAppendContext). -->
+        <aop:advisor id="workbenchAppendEntry" advice-ref="workbenchAppendEntryInterceptor"
+            pointcut="execution(* com.researchspace.service.inventory.SampleApiManager.createNewApiSample(..)) or execution(* com.researchspace.service.inventory.InventoryBulkOperationApiManager.runBulkOperation(..))"
+            order="1"/>
         <!-- Service-layer beans not matching the pattern advisors above declare their
              transactions with class-level @Transactional. Historically that was
              unreliable and a list of per-interface advisors lived here instead:

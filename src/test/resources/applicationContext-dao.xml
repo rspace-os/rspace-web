@@ -28,6 +28,7 @@
 				<prop key="hibernate.cache.region.factory_class">org.hibernate.cache.internal.NoCachingRegionFactory</prop>
 				<prop key="hibernate.search.indexing.plan.synchronization.strategy">sync</prop>
 				<prop key="jakarta.persistence.validation.factory">#{@validator}</prop>
+				<prop key="hibernate.session_factory.statement_inspector">com.researchspace.testutils.RecordingStatementInspector</prop>
 			</props>
     		<!-- Turn batching off for better error messages under PostgreSQL -->
     		<!-- hibernate.jdbc.batch_size=0 -->
