@@ -40,6 +40,7 @@ import com.researchspace.service.UserAppConfigManager;
 import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.IExportUtils;
 import com.researchspace.service.archive.ImportArchiveReport;
+import com.researchspace.service.archive.ImportArchiveReportSummary;
 import com.researchspace.service.archive.ImportFailureException;
 import com.researchspace.service.archive.ImportStrategy;
 import com.researchspace.service.archive.PostArchiveCompletion;
@@ -97,6 +98,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.WebUtils;
 
 /** Handles export and import-related actions. */
 @Controller
@@ -309,7 +311,7 @@ public class ExportController extends BaseController {
     try {
       ImportArchiveReport report = importer.get();
       progress.setDescription(getText("importExport.progress.completed"));
-      session.setAttribute(SessionAttributeUtils.LATEST_IMPORT_REPORT, report);
+      storeImportSummary(session, summaryFor(report), null);
       return "redirect:/import/archiveImportReport"; // redirect after post
     } catch (UnsupportedFileExtensionException e) {
       // the raw message names the rejected extension and is not localized
@@ -448,12 +450,40 @@ public class ExportController extends BaseController {
 
   @ResponseBody
   @GetMapping("/ajax/latestImportResults")
-  public ImportArchiveReport getLatestImportReport(HttpSession session) {
+  public ImportArchiveReportSummary getLatestImportReport(HttpSession session) {
     Object report = session.getAttribute(SessionAttributeUtils.LATEST_IMPORT_REPORT);
-    if (report != null) {
-      return (ImportArchiveReport) report;
+    if (report instanceof ImportArchiveReport legacy) {
+      // stored before the session held summaries; convert once to drop the entity graph
+      ImportArchiveReportSummary summary = summaryFor(legacy);
+      storeImportSummary(session, summary, legacy);
+      return summary;
     }
-    return null;
+    return (ImportArchiveReportSummary) report;
+  }
+
+  /**
+   * Stores an import summary in the session. Both writers hold the session mutex, so converting a
+   * legacy report cannot overwrite a newer import stored by another tab. When {@code replacing} is
+   * set, the summary is stored only if the session still holds that legacy report.
+   */
+  private void storeImportSummary(
+      HttpSession session, ImportArchiveReportSummary summary, ImportArchiveReport replacing) {
+    synchronized (WebUtils.getSessionMutex(session)) {
+      if (replacing == null
+          || session.getAttribute(SessionAttributeUtils.LATEST_IMPORT_REPORT) == replacing) {
+        session.setAttribute(SessionAttributeUtils.LATEST_IMPORT_REPORT, summary);
+      }
+    }
+  }
+
+  // the import is committed by now, so a failure here must still show the report page
+  private ImportArchiveReportSummary summaryFor(ImportArchiveReport report) {
+    try {
+      return report.toSummary();
+    } catch (RuntimeException e) {
+      log.warn("Could not list the imported records in the import report", e);
+      return report.toSummaryWithoutRecords();
+    }
   }
 
   private String returnToDashboardPageWithErrorMsg(
