@@ -15,6 +15,7 @@ import com.researchspace.api.v1.model.ApiInventoryRecordInfo.ApiGroupInfoWithSha
 import com.researchspace.api.v1.model.ApiInventorySearchResult;
 import com.researchspace.core.util.CryptoUtils;
 import com.researchspace.core.util.imageutils.ImageUtils;
+import com.researchspace.core.util.imageutils.ImageUtils.DecodedDataImage;
 import com.researchspace.dao.ContainerDao;
 import com.researchspace.dao.GroupDao;
 import com.researchspace.model.FileProperty;
@@ -602,25 +603,25 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
   }
 
   FileProperty saveImageFile(User user, String base64Image) throws IOException {
-    String imageExtension = ImageUtils.getExtensionFromBase64DataImage(base64Image);
-    byte[] imageBytes = ImageUtils.getImageBytesFromBase64DataImage(base64Image);
-    InputStream imageIS = new ByteArrayInputStream(imageBytes);
-    String contentsHash = CryptoUtils.hashWithSha256inHex(base64Image);
-    String filename = String.format("%s.%s", contentsHash, imageExtension);
-
-    return saveOrRetrieveImage(user, filename, imageIS, contentsHash);
+    return saveImageFile(user, base64Image, ImageUtils.decodeBase64DataImage(base64Image));
   }
 
-  FileProperty saveThumbnailImageFile(User user, String base64Image) throws IOException {
-    String imageExtension = ImageUtils.getExtensionFromBase64DataImage(base64Image);
-    byte[] imageBytes = ImageUtils.getImageBytesFromBase64DataImage(base64Image);
+  private FileProperty saveImageFile(User user, String base64Image, DecodedDataImage decoded)
+      throws IOException {
+    String contentsHash = CryptoUtils.hashWithSha256inHex(base64Image);
+    String filename = String.format("%s.%s", contentsHash, decoded.extension());
 
-    InputStream thumbnailForHash = new ByteArrayInputStream(imageBytes);
-    String contentsHash =
-        CryptoUtils.hashWithSha256inHex(Arrays.toString(thumbnailForHash.readAllBytes()));
-    String filename = String.format("%s.%s", contentsHash, imageExtension);
+    return saveOrRetrieveImage(
+        user, filename, new ByteArrayInputStream(decoded.bytes()), contentsHash);
+  }
 
-    try (InputStream imageIS = createThumbnailFromImageBytes(imageBytes, imageExtension)) {
+  private FileProperty saveThumbnailImageFile(User user, DecodedDataImage decoded)
+      throws IOException {
+    String contentsHash = CryptoUtils.sha256HexOfArraysToString(decoded.bytes());
+    String filename = String.format("%s.%s", contentsHash, decoded.extension());
+
+    try (InputStream imageIS =
+        createThumbnailFromImageBytes(decoded.bytes(), decoded.extension())) {
       return saveOrRetrieveImage(user, filename, imageIS, contentsHash);
     }
   }
@@ -661,10 +662,11 @@ public abstract class InventoryApiManagerImpl<T extends InventoryRecord>
   @Override
   public void createImagesForRecord(InventoryRecord invRec, String base64Image, User user)
       throws IOException {
-    FileProperty mainImage = saveImageFile(user, base64Image);
+    DecodedDataImage decoded = ImageUtils.decodeBase64DataImage(base64Image);
+    FileProperty mainImage = saveImageFile(user, base64Image, decoded);
     invRec.setImageFileProperty(mainImage);
 
-    FileProperty thumbnail = saveThumbnailImageFile(user, base64Image);
+    FileProperty thumbnail = saveThumbnailImageFile(user, decoded);
     invRec.setThumbnailFileProperty(thumbnail);
   }
 

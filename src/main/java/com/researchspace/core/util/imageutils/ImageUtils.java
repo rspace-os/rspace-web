@@ -463,6 +463,20 @@ public class ImageUtils {
     return result;
   }
 
+  /** Extension and decoded bytes of a base64 data image string received from the UI. */
+  public record DecodedDataImage(String extension, byte[] bytes) {}
+
+  /**
+   * Validates and decodes a base64 data image string received from the UI, decoding it once.
+   *
+   * @param base64WebImage e.g. {@code data:image/png;base64,...}
+   * @return png/jpg extension and the decoded image bytes
+   */
+  public static DecodedDataImage decodeBase64DataImage(String base64WebImage) {
+    String imageData = validateIsBase64WebImageString(base64WebImage);
+    return new DecodedDataImage(extensionOf(base64WebImage), Base64.decodeBase64(imageData));
+  }
+
   /**
    * Calculate file extension of base64 image string received from the UI.
    *
@@ -471,7 +485,7 @@ public class ImageUtils {
    */
   public static String getExtensionFromBase64DataImage(String base64WebImage) {
     validateIsBase64WebImageString(base64WebImage);
-    return base64WebImage.split(",")[0].contains("image/jpeg") ? "jpg" : "png";
+    return extensionOf(base64WebImage);
   }
 
   /**
@@ -480,24 +494,40 @@ public class ImageUtils {
    * @param base64WebImage
    */
   public static byte[] getImageBytesFromBase64DataImage(String base64WebImage) {
-    validateIsBase64WebImageString(base64WebImage);
-    return Base64.decodeBase64(base64WebImage.split(",")[1]);
+    return Base64.decodeBase64(validateIsBase64WebImageString(base64WebImage));
   }
 
-  private static void validateIsBase64WebImageString(String base64WebImage) {
+  private static String extensionOf(String base64WebImage) {
+    String prefix = base64WebImage.substring(0, base64WebImage.indexOf(','));
+    return prefix.contains("image/jpeg") ? "jpg" : "png";
+  }
+
+  /**
+   * The text between the first comma and the next comma (or the end), as {@code split(",")[1]}
+   * returned: anything after a second comma is ignored.
+   */
+  private static String dataPart(String base64WebImage) {
+    int start = base64WebImage.indexOf(',') + 1;
+    int end = base64WebImage.indexOf(',', start);
+    return base64WebImage.substring(start, end < 0 ? base64WebImage.length() : end);
+  }
+
+  /** Validates a base64 data image string and returns its payload (see {@link #dataPart}). */
+  private static String validateIsBase64WebImageString(String base64WebImage) {
     if (base64WebImage == null) {
       throw new LocalizedNullPointerException("validation.imageData.required");
     }
     if (base64WebImage.isEmpty()) {
       throw new LocalizedIllegalArgumentException("validation.imageData.required");
     }
-    if (!base64WebImage.contains(",")) {
+    if (base64WebImage.indexOf(',') < 0) {
       throw new LocalizedIllegalArgumentException("validation.imageData.separatorRequired");
     }
-    String imageData = base64WebImage.split(",", -1)[1];
+    String imageData = dataPart(base64WebImage);
     if (imageData.isEmpty() || !Base64.isBase64(imageData)) {
       throw new LocalizedIllegalArgumentException("validation.imageData.invalidEncoding");
     }
+    return imageData;
   }
 
   /**
