@@ -27,6 +27,7 @@ type DynamicallyLoadedImageEditorArgs = {
   editorFile: Blob | null;
   editorOpen: boolean;
   close: () => void;
+  submitButtonLabel?: string;
   submitHandler: (file: Blob) => void;
   alt: string;
 };
@@ -35,6 +36,7 @@ function DynamicallyLoadedImageEditor({
   editorFile,
   editorOpen,
   close,
+  submitButtonLabel,
   submitHandler,
   alt,
 }: DynamicallyLoadedImageEditorArgs): React.ReactNode {
@@ -45,6 +47,7 @@ function DynamicallyLoadedImageEditor({
           imageFile={editorFile}
           open={editorOpen}
           close={close}
+          submitButtonLabel={submitButtonLabel}
           submitHandler={submitHandler}
           alt={alt}
         />
