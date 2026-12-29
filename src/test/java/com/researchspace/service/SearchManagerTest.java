@@ -2236,6 +2236,8 @@ public class SearchManagerTest extends SearchSpringTestBase {
     ApiBasket basketWithSubSample = createBasicBasketWithItems(List.of(subSampleGlobalId), u);
     assertEquals(1, basketWithSubSample.getItemCount());
 
+    ApiBasket basketWithSample = createBasicBasketWithItems(List.of(sample1.getGlobalId()), u);
+
     // create another empty basket
     ApiBasket emptyBasket = createBasicBasketWithItems(null, u);
     assertEquals(0, emptyBasket.getItemCount());
@@ -2258,7 +2260,20 @@ public class SearchManagerTest extends SearchSpringTestBase {
     assertEquals(1, result.getTotalHits().intValue());
     assertEquals(subSampleGlobalId, result.getRecords().get(0).getGlobalId());
 
-    // search with empty basket finds nothing
+    // search with 2nd basket finds only the sample
+    result =
+        searchMgr.searchInventoryWithSimpleQuery(
+            "myS*",
+            null,
+            new GlobalIdentifier(basketWithSample.getGlobalId()),
+            null,
+            null,
+            null,
+            u);
+    assertEquals(1, result.getTotalHits().intValue());
+    assertEquals(sample1.getGlobalId(), result.getRecords().get(0).getGlobalId());
+
+    // search with empty basket finds nothing, although the query matches records elsewhere
     result =
         searchMgr.searchInventoryWithSimpleQuery(
             "myS*", null, new GlobalIdentifier(emptyBasket.getGlobalId()), null, null, null, u);
