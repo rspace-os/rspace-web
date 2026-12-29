@@ -4,9 +4,10 @@ import Chip from "@mui/material/Chip";
 import Grid from "@mui/material/Grid";
 import Slide from "@mui/material/Slide";
 import { useTheme } from "@mui/material/styles";
+import visuallyHidden from "@mui/utils/visuallyHidden";
 import { observer } from "mobx-react-lite";
 import type React from "react";
-import { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Heading } from "../../../components/DynamicHeadingLevel";
 import ExpandCollapseIcon from "../../../components/ExpandCollapseIcon";
@@ -66,6 +67,7 @@ function StepperPanelHeader_({
   const { t } = useTranslation("inventory");
   const numberInErrorState = formSectionError ? formSectionError[0].size : 0;
   const showErrorIndicator = numberInErrorState > 0 && !open;
+  const errorCountId = useId();
   const [allBtn, setAllBtn] = useState(false);
   const formSectionContext = useContext(FormSectionsContext);
   if (!formSectionContext) throw new Error("FormSectionContext is required by StepperPanel");
@@ -98,6 +100,7 @@ function StepperPanelHeader_({
               setAllBtn(true);
             }}
             size="small"
+            aria-describedby={showErrorIndicator ? errorCountId : undefined}
             icon={
               <Badge
                 badgeContent={numberInErrorState}
@@ -117,6 +120,11 @@ function StepperPanelHeader_({
               </Badge>
             }
           />
+          {showErrorIndicator && (
+            <Box component="span" id={errorCountId} sx={visuallyHidden}>
+              {t("formSections.errorCount", { count: numberInErrorState })}
+            </Box>
+          )}
         </Grid>
         <Grid>
           <Heading

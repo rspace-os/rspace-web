@@ -3464,6 +3464,7 @@ export default interface Resources {
       "containersBeingEdited": "Containers being edited",
       "customFields": "Custom Fields",
       "details": "Details",
+      "errorCount": "{count, plural, one {# field has an error} other {# fields have errors}}",
       "expandAll": "Expand All",
       "expandSection": "Expand section",
       "expandSectionNamed": "Expand {section} section",
