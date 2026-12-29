@@ -18,10 +18,19 @@ function Tags<
     tags: Array<Tag>;
   },
   FieldOwner extends HasEditableFields<Fields>,
->({ fieldOwner }: { fieldOwner: FieldOwner }): React.ReactNode {
+>({
+  fieldOwner,
+  inEditSession = false,
+}: {
+  fieldOwner: FieldOwner;
+  /** True when the form around this field is being edited, though this field's owner is not. */
+  inEditSession?: boolean;
+}): React.ReactNode {
   const { t } = useTranslation("inventory");
   const { useNavigate } = useContext(NavigateContext);
   const navigate = useNavigate();
+  // A search leaves the form, so it would drop unsaved changes in any of its fields.
+  const offerSearch = !inEditSession && !fieldOwner.canChooseWhichToEdit && !fieldOwner.isFieldEditable("tags");
 
   const errorMessage = () => {
     if (fieldOwner.fieldValues.tags.map((t) => t.value).join(",").length > MAX_TOTAL)
@@ -53,9 +62,11 @@ function Tags<
       renderInput={({ disabled }) => (
         // id prop is ignored because there is no singular HTMLInputElement to attach it to
         <TagListing
-          onClick={(tag) => {
-            navigate(tagSearchUrl(tag.value));
-          }}
+          {...(offerSearch && {
+            onClick: (tag: Tag) => {
+              navigate(tagSearchUrl(tag.value));
+            },
+          })}
           tags={fieldOwner.fieldValues.tags}
           {...(fieldOwner.isFieldEditable("tags")
             ? {

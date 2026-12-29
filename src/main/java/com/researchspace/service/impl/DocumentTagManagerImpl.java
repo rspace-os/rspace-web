@@ -35,6 +35,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -325,7 +326,17 @@ public class DocumentTagManagerImpl implements DocumentTagManager {
   @Override
   public TreeSet<String> getTagsPlusOntologiesForViewableDocuments(
       User subject, String tagFilter, int pos) {
-    Set<String> unsorted = getTagsPlusOntologiesViewableByUser(subject, tagFilter);
+    return getTagsPlusOntologiesViewableByUser(subject, tagFilter)
+        .map(union -> pageOfTagSuggestions(union, pos))
+        .orElseGet(() -> new TreeSet<>(Set.of(TOO_MANY_ONTOLOGY_RESULTS)));
+  }
+
+  /**
+   * Pages the suggestions after dropping plain tags that duplicate an ontology term's label, so the
+   * size signals and page boundaries are computed on what the user is shown.
+   */
+  private static TreeSet<String> pageOfTagSuggestions(Set<String> union, int pos) {
+    Set<String> unsorted = withoutPlainTagsMatchingOntologyTerms(union);
     TreeSet<String> sorted = new TreeSet<>();
     if (unsorted.size() > MAX_ONTOLOGY_RESULTS_SIZE) {
       sorted.add(TOO_MANY_ONTOLOGY_RESULTS);
@@ -353,7 +364,75 @@ public class DocumentTagManagerImpl implements DocumentTagManager {
     return new TreeSet(chosenData);
   }
 
-  private Set<String> getTagsPlusOntologiesViewableByUser(User subject, String tagFilter) {
+  /**
+   * Drops each plain tag whose label is also the label of an ontology term in {@code tags}; every
+   * ontology term is kept, so different vocabularies and versions of one label stay distinct.
+   */
+  private static Set<String> withoutPlainTagsMatchingOntologyTerms(Set<String> tags) {
+    Set<String> ontologyLabels = ontologyLabels(tags);
+    return tags.stream()
+        .filter(tag -> isOntologyTerm(tag) || !ontologyLabels.contains(decodeTagLabel(tag)))
+        .collect(Collectors.toSet());
+  }
+
+  private static Set<String> ontologyLabels(Set<String> tags) {
+    return tags.stream()
+        .filter(DocumentTagManagerImpl::isOntologyTerm)
+        .map(DocumentTagManagerImpl::ontologyLabel)
+        .collect(Collectors.toSet());
+  }
+
+  private static String ontologyLabel(String term) {
+    return decodeTagLabel(getTagValueFromMeta(term));
+  }
+
+  private static boolean isOntologyTerm(String tag) {
+    return tag.contains(RSPACE_EXTONTOLOGY_URL_DELIMITER);
+  }
+
+  private static String decodeTagLabel(String label) {
+    return label.replace(RSPACTAGS_FORSL__, "/").replace(RSPACTAGS_COMMA__, ",");
+  }
+
+  /**
+   * Counts the suggestions collected from ontologies that {@link
+   * #withoutPlainTagsMatchingOntologyTerms} will keep, however many are added later: every ontology
+   * term, and one per plain label that no ontology term has. The count never falls, so once it
+   * exceeds {@link #MAX_ONTOLOGY_RESULTS_SIZE} the deduplicated result must too.
+   */
+  private static final class KeptSuggestionCount {
+    private final Set<String> ontologyLabels;
+    private final Set<String> plainLabels = new HashSet<>();
+    private int ontologyTerms;
+    private int plainLabelsWithoutOntologyTerm;
+
+    KeptSuggestionCount(Set<String> alreadyCollected) {
+      ontologyLabels = ontologyLabels(alreadyCollected);
+    }
+
+    boolean exceedsLimitAfterAdding(String suggestion) {
+      if (isOntologyTerm(suggestion)) {
+        ontologyTerms++;
+        String label = ontologyLabel(suggestion);
+        if (ontologyLabels.add(label) && plainLabels.contains(label)) {
+          plainLabelsWithoutOntologyTerm--;
+        }
+      } else {
+        String label = decodeTagLabel(suggestion);
+        if (plainLabels.add(label) && !ontologyLabels.contains(label)) {
+          plainLabelsWithoutOntologyTerm++;
+        }
+      }
+      return ontologyTerms + plainLabelsWithoutOntologyTerm > MAX_ONTOLOGY_RESULTS_SIZE;
+    }
+  }
+
+  /**
+   * @return the union of tags and ontology terms, or empty when collection stopped early because
+   *     the suggestions shown after deduplication must exceed {@link #MAX_ONTOLOGY_RESULTS_SIZE}
+   */
+  private Optional<Set<String>> getTagsPlusOntologiesViewableByUser(
+      User subject, String tagFilter) {
     Set<String> parsedOntologyTerms = new HashSet<>();
     Set<String> tagsPlusOntologyTermsViewableByUserFromStructureDocs = new HashSet<>();
     boolean allOntologiesAndTagsFromDocumentsAreAllowed =
@@ -398,7 +477,8 @@ public class DocumentTagManagerImpl implements DocumentTagManager {
         parseUserOntologiesToKeyValuePairs(userPlusSharedOntologiesText);
     parsedOntologyTerms.addAll(parsedOntologies);
     String filterLc = tagFilter.toLowerCase();
-    int count = 0;
+    KeptSuggestionCount kept =
+        new KeptSuggestionCount(tagsPlusOntologyTermsViewableByUserFromStructureDocs);
     for (String ontologyTerm : parsedOntologyTerms) {
       boolean isFromOntologyFile = false;
       String[] tags = null;
@@ -434,16 +514,14 @@ public class DocumentTagManagerImpl implements DocumentTagManager {
                       + RSPACE_EXTONTOLOGY_VERSION_DELIM
                       + ontologyVersion
                   : tag.trim();
-          if (tagsPlusOntologyTermsViewableByUserFromStructureDocs.add(term)) {
-            count++;
-          }
-          if (count > MAX_ONTOLOGY_RESULTS_SIZE) {
-            return tagsPlusOntologyTermsViewableByUserFromStructureDocs;
+          if (tagsPlusOntologyTermsViewableByUserFromStructureDocs.add(term)
+              && kept.exceedsLimitAfterAdding(term)) {
+            return Optional.empty();
           }
         }
       }
     }
-    return tagsPlusOntologyTermsViewableByUserFromStructureDocs;
+    return Optional.of(tagsPlusOntologyTermsViewableByUserFromStructureDocs);
   }
 
   private boolean enforceOntologiesIfAnyGroupEnforces(User user) {

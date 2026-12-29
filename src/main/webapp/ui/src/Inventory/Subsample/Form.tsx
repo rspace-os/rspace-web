@@ -184,7 +184,7 @@ const SampleFieldsSection = observer(({ activeResult }: SampleFieldsSectionArgs)
         <Source fieldOwner={activeResult.sample} />
         <StorageTemperature fieldOwner={activeResult.sample} onErrorStateChange={() => {}} />
         <DescriptionField fieldOwner={activeResult.sample} onErrorStateChange={() => {}} />
-        <TagsField fieldOwner={activeResult.sample} />
+        <TagsField fieldOwner={activeResult.sample} inEditSession={activeResult.editing} />
       </HeadingContext>
 
       <Heading

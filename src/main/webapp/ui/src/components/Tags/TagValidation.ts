@@ -30,6 +30,7 @@ type TagValidation =
     }
   | { reason: "AlreadySelected" }
   | { reason: "InvalidChar"; char: string }
+  | { reason: "ReservedText"; text: string }
   | {
       reason: "InvalidWhitespace";
       detail: "Prefix" | "Suffix" | "Consecutive";
@@ -79,6 +80,24 @@ export const checkUserInputString = (tag: string): TagValidation => {
       char: tag[tag.indexOf(",")],
     };
   return checkTagString(tag);
+};
+
+/**
+ * The tokens the server stores in place of "/" and "," in tags. A typed tag
+ * containing one would be saved as-is but read back as a different tag. Typed
+ * tags cannot contain "/" or ",", so other text around these tokens is safe.
+ */
+const ESCAPE_TOKENS = ["__rspactags_forsl__", "__rspactags_comma__"];
+
+/**
+ * A tag typed into any TagsCombobox in components/Tags (the Workspace tag
+ * dialog, Inventory tag fields and Inventory search), which is encoded on save,
+ * must also not contain the text used for that encoding.
+ */
+export const checkTypedTag = (tag: string): TagValidation => {
+  const token = ESCAPE_TOKENS.find((t) => tag.includes(t));
+  if (token) return { reason: "ReservedText", text: token };
+  return checkUserInputString(tag);
 };
 
 type InternalTag = Tag & {
@@ -140,10 +159,31 @@ export const helpText = (tagValidation: TagValidation): string | null => {
   if (tagValidation.reason === "AlreadySelected") return i18n.t("tags.validation.alreadySelected");
   if (tagValidation.reason === "InvalidChar")
     return i18n.t("tags.validation.invalidChar", { char: tagValidation.char });
+  if (tagValidation.reason === "ReservedText")
+    return i18n.t("tags.validation.reservedText", { text: tagValidation.text });
   if (tagValidation.reason === "InvalidWhitespace") {
     if (tagValidation.detail === "Prefix") return i18n.t("tags.validation.whitespacePrefix");
     if (tagValidation.detail === "Suffix") return i18n.t("tags.validation.whitespaceSuffix");
     if (tagValidation.detail === "Consecutive") return i18n.t("tags.validation.whitespaceConsecutive");
   }
   throw new Error("impossible");
+};
+
+/**
+ * The secondary lines of a suggestion: why it cannot be chosen, if it cannot,
+ * and the vocabulary and version it comes from, if it has them. The source is
+ * shown even when the suggestion is disabled, so that suggestions with the same
+ * label can still be told apart.
+ */
+export const suggestionHelpText = (
+  tag: InternalTag,
+  { enforceOntologies }: { enforceOntologies: boolean },
+): Array<string> => {
+  const validationText = helpText(checkInternalTag(tag, { enforceOntologies }));
+  const sourceText = lift2(
+    (version, filename) => i18n.t("tags.validation.fromSource", { filename, version }),
+    tag.version,
+    tag.vocabulary,
+  ).orElse(null);
+  return [...new Set([validationText, sourceText])].filter((text): text is string => text !== null);
 };

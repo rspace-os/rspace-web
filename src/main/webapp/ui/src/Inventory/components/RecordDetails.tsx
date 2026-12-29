@@ -127,9 +127,6 @@ function RecordDetails({ record, hideName = false }: RecordDetailsArgs): ReactNo
                         }}
                         tags={record.recordDetails.tags}
                         size="small"
-                        // metadata popup is not shown because a popup inside a
-                        // popup is likely to be confusing
-                        showMetadataPopup={false}
                       />
                     ),
                   },
