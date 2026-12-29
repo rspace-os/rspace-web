@@ -1,124 +1,101 @@
 package com.researchspace.service.impl;
 
-import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.researchspace.archive.model.ArchiveExportConfig;
 import com.researchspace.model.User;
 import com.researchspace.model.netfiles.NfsAuthenticationType;
 import com.researchspace.model.netfiles.NfsClientType;
-import com.researchspace.model.netfiles.NfsElement;
-import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystem;
 import com.researchspace.netfiles.NfsClient;
+import com.researchspace.netfiles.NfsExportLinkScanner;
 import com.researchspace.netfiles.NfsExportPlan;
-import com.researchspace.netfiles.NfsFileDetails;
-import com.researchspace.netfiles.NfsTarget;
+import com.researchspace.netfiles.NfsReadAccess;
 import com.researchspace.service.DiskSpaceChecker;
-import com.researchspace.service.FilestoreAclChecker;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
+import com.researchspace.service.NfsManager;
 import com.researchspace.testutils.GalleryFilestoreTestUtils;
-import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
+@ExtendWith(MockitoExtension.class)
 class NfsExportManagerImplTest {
 
-  private static final long FS_ID = 11L;
-  private static final long FILESTORE_ID = 21L;
+  private static final long DENIED_FS_ID = 11L;
+  private static final long READABLE_FS_ID = 12L;
 
-  private NfsExportManagerImpl manager;
-  private NfsClient nfsClient;
-  private NfsFileSystem fileSystem;
-  private NfsFileStore fileStore;
-  private User exporter;
-  private ArchiveExportConfig exportConfig;
-  private NfsExportPlan plan;
-  private Map<Long, NfsClient> nfsClients;
-  private MessageSourceUtils messages;
+  @Mock private NfsManager nfsManager;
+  @InjectMocks private NfsExportManagerImpl nfsExportManager;
 
-  @BeforeEach
-  void setUp() {
-    manager = new NfsExportManagerImpl();
-    FilestoreAclChecker aclChecker = GalleryFilestoreTestUtils.filestoreAclCheckerForTest();
-    manager.setAclChecker(aclChecker);
-    messages = new MessageSourceUtils(new JsonMessageSource());
-    manager.setMessages(messages);
-    ReflectionTestUtils.setField(manager, "diskSpaceChecker", mock(DiskSpaceChecker.class));
+  @Test
+  void loginRefreshSkipsDeniedFileSystem() {
+    User exporter = new User("testUser");
+    NfsFileSystem denied = fileSystem(DENIED_FS_ID, "alice");
+    NfsFileSystem readable = fileSystem(READABLE_FS_ID, "testUser");
+    NfsExportPlan plan = new NfsExportPlan();
+    plan.addFoundFileSystem(denied.toFileSystemInfo());
+    plan.addFoundFileSystem(readable.toFileSystemInfo());
+    // as left by an earlier refresh, when the exporter could still read it
+    plan.getFoundFileSystems().get(0).setLoggedAs("staleName");
+    when(nfsManager.getFileSystem(DENIED_FS_ID)).thenReturn(denied);
+    when(nfsManager.getFileSystem(READABLE_FS_ID)).thenReturn(readable);
+    Map<Long, NfsClient> nfsClients = new HashMap<>();
+    when(nfsManager.getLoggedAsUsernameIfUserLoggedIn(READABLE_FS_ID, nfsClients, exporter))
+        .thenReturn("testUser");
+    NfsReadAccess readAccess = readAccess(plan, exporter);
 
-    nfsClient = mock(NfsClient.class);
-    when(nfsClient.isUserLoggedIn()).thenReturn(true);
+    nfsExportManager.checkLoggedAsStatusForFileSystemsInExportPlan(plan, nfsClients, readAccess);
 
-    fileSystem = new NfsFileSystem();
-    fileSystem.setId(FS_ID);
-    fileSystem.setName("test fs");
+    verify(nfsManager, never()).getLoggedAsUsernameIfUserLoggedIn(eq(DENIED_FS_ID), any(), any());
+    assertNull(plan.getFoundFileSystems().get(0).getLoggedAs());
+    assertEquals("testUser", plan.getFoundFileSystems().get(1).getLoggedAs());
+  }
+
+  @Test
+  void loginRefreshClearsExpiredLogin() {
+    User exporter = new User("testUser");
+    NfsFileSystem readable = fileSystem(READABLE_FS_ID, "testUser");
+    NfsExportPlan plan = new NfsExportPlan();
+    plan.addFoundFileSystem(readable.toFileSystemInfo());
+    plan.getFoundFileSystems().get(0).setLoggedAs("staleName");
+    when(nfsManager.getFileSystem(READABLE_FS_ID)).thenReturn(readable);
+    Map<Long, NfsClient> nfsClients = new HashMap<>();
+    NfsReadAccess readAccess = readAccess(plan, exporter);
+
+    nfsExportManager.checkLoggedAsStatusForFileSystemsInExportPlan(plan, nfsClients, readAccess);
+
+    verify(nfsManager).getLoggedAsUsernameIfUserLoggedIn(READABLE_FS_ID, nfsClients, exporter);
+    assertNull(plan.getFoundFileSystems().get(0).getLoggedAs());
+  }
+
+  private NfsReadAccess readAccess(NfsExportPlan plan, User exporter) {
+    return new NfsExportLinkScanner(
+            nfsManager,
+            GalleryFilestoreTestUtils.filestoreAclCheckerForTest(),
+            new MessageSourceUtils(new JsonMessageSource()),
+            mock(DiskSpaceChecker.class))
+        .loadCurrentReadAccess(plan, exporter);
+  }
+
+  private static NfsFileSystem fileSystem(long id, String readAllowlist) {
+    NfsFileSystem fileSystem = new NfsFileSystem();
+    fileSystem.setId(id);
+    fileSystem.setName("fs " + id);
     fileSystem.setAuthType(NfsAuthenticationType.NONE);
     fileSystem.setClientType(NfsClientType.S3);
-
-    fileStore = new NfsFileStore();
-    fileStore.setId(FILESTORE_ID);
-    fileStore.setPath("");
-    fileStore.setFileSystem(fileSystem);
-
-    exporter = new User("testUser");
-    exportConfig = new ArchiveExportConfig();
-    exportConfig.setExporter(exporter);
-
-    plan = new NfsExportPlan();
-    plan.addFoundFileStore(fileStore);
-    plan.addFoundFileSystem(fileSystem.toFileSystemInfo());
-    NfsElement link = new NfsElement(FILESTORE_ID, "/test.txt");
-    plan.addFoundNfsLink(FS_ID, "/test.txt", link);
-
-    nfsClients = Collections.singletonMap(FS_ID, nfsClient);
-  }
-
-  @Test
-  void userNotOnReadAllowlist_marksResourceNotAccessibleAndSkipsQuery() {
-    fileSystem.setReadAllowlist("alice");
-    fileSystem.setWriteAllowlist(null);
-
-    manager.scanFileSystemsForFoundNfsLinks(plan, nfsClients, exportConfig);
-
-    assertThat(plan.getCheckedNfsLinkMessages())
-        .containsEntry(
-            FS_ID + "_/test.txt",
-            messages.getMessage(NfsExportManagerImpl.RESOURCE_NOT_ACCESSIBLE_MSG_KEY));
-    verify(nfsClient, never()).queryForNfsFile(any(NfsTarget.class));
-  }
-
-  @Test
-  void userOnReadAllowlist_queriesForNfsFile() {
-    fileSystem.setReadAllowlist("testUser");
-    fileSystem.setWriteAllowlist(null);
-
-    NfsFileDetails details = new NfsFileDetails("test.txt");
-    details.setFileSystemFullPath("/test.txt");
-    when(nfsClient.queryForNfsFile(any(NfsTarget.class))).thenReturn(details);
-
-    manager.scanFileSystemsForFoundNfsLinks(plan, nfsClients, exportConfig);
-
-    verify(nfsClient).queryForNfsFile(any(NfsTarget.class));
-  }
-
-  @Test
-  void nullExportConfig_skipsAclCheckAndStillScans() {
-    // a null config has no exporter to evaluate the ACL against; the scan must still run
-    fileSystem.setReadAllowlist("alice");
-    fileSystem.setWriteAllowlist(null);
-    NfsFileDetails details = new NfsFileDetails("test.txt");
-    details.setFileSystemFullPath("/test.txt");
-    when(nfsClient.queryForNfsFile(any(NfsTarget.class))).thenReturn(details);
-
-    manager.scanFileSystemsForFoundNfsLinks(plan, nfsClients, null);
-
-    verify(nfsClient).queryForNfsFile(any(NfsTarget.class));
+    fileSystem.setReadAllowlist(readAllowlist);
+    return fileSystem;
   }
 }
