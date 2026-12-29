@@ -2,12 +2,14 @@ package com.researchspace.service.audit.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.researchspace.Constants;
 import com.researchspace.api.v1.controller.ApiActivitySrchConfig;
 import com.researchspace.core.util.ISearchResults;
 import com.researchspace.core.util.TransformerUtils;
 import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.audittrail.AuditTrailService;
+import com.researchspace.model.dto.UserBasicInfo;
 import com.researchspace.service.UserManager;
 import com.researchspace.testutils.TestFactory;
 import java.util.ArrayList;
@@ -68,6 +70,20 @@ public class AuditTrailHandlerImplTest {
     Mockito.when(searchResults.getResults()).thenReturn(TransformerUtils.toList(subject));
     internalSearchEl = impl.configureUserRestriction(cfg, subject);
     assertThat(internalSearchEl.getUsernames()).hasSize(1);
+  }
+
+  @Test
+  public void configureUserRestrictionReadsPiLabMembersAsTheAutocompleteDoes() {
+    User pi = TestFactory.createAnyUserWithRole("pi", Constants.PI_ROLE);
+    UserBasicInfo member = TestFactory.createAnyUser("member").toBasicInfo();
+    Mockito.when(userManager.searchViewableUsers(pi, null, Integer.MAX_VALUE))
+        .thenReturn(TransformerUtils.toList(member));
+    IAuditTrailSearchConfig cfg = new ApiActivitySrchConfig();
+    cfg.getUsernames().add(member.getUsername());
+    AuditTrailSearchElement internalSearchEl = impl.configureUserRestriction(cfg, pi);
+    assertThat(internalSearchEl.getUsernames()).containsExactly(member.getUsername());
+    Mockito.verify(userManager, Mockito.never())
+        .getViewableUsers(Mockito.any(User.class), Mockito.any(PaginationCriteria.class));
   }
 
   private void setUpSearchResults(User subject) {

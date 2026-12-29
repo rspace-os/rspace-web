@@ -1,6 +1,8 @@
 package com.researchspace.service;
 
 import static com.researchspace.core.testutil.CoreTestUtils.getRandomName;
+import static java.util.stream.Collectors.joining;
+import static java.util.stream.Collectors.toList;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -14,12 +16,15 @@ import com.researchspace.core.util.ISearchResults;
 import com.researchspace.model.Community;
 import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
+import com.researchspace.model.RecordGroupSharing;
 import com.researchspace.model.Role;
 import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.SignupSource;
 import com.researchspace.model.TokenBasedVerification;
 import com.researchspace.model.TokenBasedVerificationType;
 import com.researchspace.model.User;
+import com.researchspace.model.UserGroup;
+import com.researchspace.model.dto.UserBasicInfo;
 import com.researchspace.model.dtos.UserSearchCriteria;
 import com.researchspace.model.events.AccountEventType;
 import com.researchspace.model.events.UserAccountEvent;
@@ -34,8 +39,14 @@ import com.researchspace.testutils.TestGroup;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
+import org.apache.commons.lang3.StringUtils;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
@@ -568,5 +579,405 @@ public class UserManagerTest extends SpringTransactionalTest {
     secondUser.setUsernameAlias(testAlias + ".2");
     userMgr.saveNewUser(secondUser);
     assertEquals(testUsername + ".2", userMgr.findUsernameByUsernameOrAlias(testAlias + ".2"));
+  }
+
+  // searchViewableUsers (RSDEV-1989): audit trail user autocomplete
+
+  private static final int AUTOCOMPLETE_LIMIT = 11;
+
+  /** The audit trail autocomplete algorithm before RSDEV-1989, used as the oracle. */
+  private List<UserBasicInfo> oldQueryableUsers(User subject, String term) {
+    PaginationCriteria<User> pgCrit = PaginationCriteria.createDefaultForClass(User.class);
+    pgCrit.setGetAllResults();
+    configureGetEnabledUsersOnly(pgCrit);
+    List<User> users = new ArrayList<>(userMgr.getViewableUsers(subject, pgCrit).getResults());
+    if (StringUtils.isNotEmpty(term)) {
+      users.retainAll(userMgr.searchUsers(term));
+    }
+    return users.stream().limit(AUTOCOMPLETE_LIMIT).map(User::toBasicInfo).collect(toList());
+  }
+
+  /** Every field the client receives; UserBasicInfo.equals compares only the username. */
+  private static List<String> rows(List<UserBasicInfo> infos) {
+    return infos.stream().map(UserManagerTest::row).collect(toList());
+  }
+
+  private static String row(UserBasicInfo info) {
+    String roles =
+        info.getRole() == null
+            ? ""
+            : Arrays.stream(info.getRole().split(",")).sorted().collect(joining(","));
+    return String.join(
+        "|",
+        String.valueOf(info.getId()),
+        info.getUsername(),
+        info.getFirstName(),
+        info.getLastName(),
+        info.getEmail(),
+        roles,
+        info.getAffiliation());
+  }
+
+  private static String newKey() {
+    return getRandomName(10).toLowerCase();
+  }
+
+  private User fixtureUser(String firstName, String lastName, String role) {
+    User user = createAndSaveUserIfNotExists("mfx" + newKey(), role);
+    user.setFirstName(firstName);
+    user.setLastName(lastName);
+    return userDao.save(user);
+  }
+
+  private User fixtureUser(String lastName) {
+    return fixtureUser("first", lastName, Constants.USER_ROLE);
+  }
+
+  private Group labGroup(User pi, User... members) {
+    Group group = createGroup(getRandomAlphabeticString("mfxg"), pi);
+    group.addMember(pi, RoleInGroup.PI);
+    for (User member : members) {
+      group.addMember(member, RoleInGroup.DEFAULT);
+    }
+    return grpdao.save(group);
+  }
+
+  private User reload(User user) {
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+    return userDao.get(user.getId());
+  }
+
+  /** Users matching the fixture terms, in and out of a community admin's community. */
+  private class ScopeFixture {
+    final String key = newKey();
+    final User admin = createAndSaveAdminUser();
+    final User sysadmin = createAndSaveSysadminUser();
+    final User pi = fixtureUser("pi", "pizeta" + key, Constants.PI_ROLE);
+    final User mixedCase = fixtureUser("perfuser" + key);
+    final User accented = fixtureUser("jos\u00e9" + key, "accent" + key, Constants.USER_ROLE);
+    final User tagOnly = fixtureUser("tag", "only", Constants.USER_ROLE);
+    final User wildcard = fixtureUser("wxz" + key);
+    final User longTag = fixtureUser("long", "tagged", Constants.USER_ROLE);
+    final User disabled = fixtureUser("disabled" + key);
+    final User outOfScope = fixtureUser("outside" + key);
+    final String longTagBody = key + "t".repeat(240);
+    final List<String> terms =
+        Arrays.asList(
+            null,
+            "",
+            key,
+            "PerfUSER" + key,
+            "jose" + key,
+            "lbl" + key,
+            "w_z" + key,
+            "rspace anonymous");
+
+    ScopeFixture() {
+      tagOnly.setTagsJsonString("[\"lbl" + key + "\"]");
+      userDao.save(tagOnly);
+      longTag.setTagsJsonString("[\"" + longTagBody + "\"]");
+      userDao.save(longTag);
+      disabled.setEnabled(false);
+      userDao.save(disabled);
+      Group group = labGroup(pi, mixedCase, accented, tagOnly, wildcard, longTag, disabled);
+      Community community = createAndSaveCommunity(admin, getRandomAlphabeticString("mfxc"));
+      logoutAndLoginAs(admin);
+      communityMgr.addGroupToCommunity(group.getId(), community.getId(), admin);
+      flushDatabaseState();
+    }
+
+    /** A 260-character term that matches the long tag only if it is not abbreviated. */
+    String longTerm() {
+      return "%%%%%" + longTagBody + "%%%%%";
+    }
+  }
+
+  private void assertMatchesOldAlgorithm(User subject, String term) {
+    User fresh = reload(subject);
+    List<String> expected = rows(oldQueryableUsers(fresh, term));
+    fresh = reload(subject);
+    assertEquals(
+        expected,
+        rows(userMgr.searchViewableUsers(fresh, term, AUTOCOMPLETE_LIMIT)),
+        "term: " + term);
+  }
+
+  @Test
+  public void searchViewableUsersMatchesOldAlgorithmSysadmin() {
+    ScopeFixture fx = new ScopeFixture();
+    for (String term : fx.terms) {
+      assertMatchesOldAlgorithm(fx.sysadmin, term);
+    }
+    List<UserBasicInfo> found =
+        userMgr.searchViewableUsers(reload(fx.sysadmin), fx.key, AUTOCOMPLETE_LIMIT);
+    assertThat(found)
+        .extracting(UserBasicInfo::getUsername)
+        .contains(fx.outOfScope.getUsername(), fx.tagOnly.getUsername())
+        .doesNotContain(fx.disabled.getUsername());
+    assertThat(
+            userMgr.searchViewableUsers(
+                reload(fx.sysadmin), "rspace anonymous", AUTOCOMPLETE_LIMIT))
+        .extracting(UserBasicInfo::getUsername)
+        .doesNotContain(RecordGroupSharing.ANONYMOUS_USER);
+  }
+
+  @Test
+  public void searchViewableUsersMatchesOldAlgorithmCommunityAdmin() {
+    ScopeFixture fx = new ScopeFixture();
+    for (String term : fx.terms) {
+      assertMatchesOldAlgorithm(fx.admin, term);
+    }
+    List<UserBasicInfo> found =
+        userMgr.searchViewableUsers(reload(fx.admin), fx.key, AUTOCOMPLETE_LIMIT);
+    assertThat(found)
+        .extracting(UserBasicInfo::getUsername)
+        .containsExactly(
+            fx.wildcard.getUsername(),
+            fx.longTag.getUsername(),
+            fx.pi.getUsername(),
+            fx.mixedCase.getUsername(),
+            fx.tagOnly.getUsername(),
+            fx.accented.getUsername());
+  }
+
+  @Test
+  public void searchViewableUsersLongTermsMatchAsToday() {
+    ScopeFixture fx = new ScopeFixture();
+    String longTerm = fx.longTerm();
+    String wildcardPattern = "%".repeat(297) + "___";
+    assertEquals(260, longTerm.length());
+    assertEquals(300, wildcardPattern.length());
+    for (User subject : List.of(fx.sysadmin, fx.admin)) {
+      assertMatchesOldAlgorithm(subject, longTerm);
+      assertMatchesOldAlgorithm(subject, wildcardPattern);
+    }
+    assertThat(userMgr.searchViewableUsers(reload(fx.admin), longTerm, AUTOCOMPLETE_LIMIT))
+        .extracting(UserBasicInfo::getUsername)
+        .containsExactly(fx.longTag.getUsername());
+    assertThat(userMgr.searchViewableUsers(reload(fx.admin), wildcardPattern, AUTOCOMPLETE_LIMIT))
+        .extracting(UserBasicInfo::getUsername)
+        .contains(fx.pi.getUsername(), fx.tagOnly.getUsername());
+  }
+
+  @Test
+  public void searchViewableUsersMatchesOldAlgorithmPi() {
+    String key = newKey();
+    User pi = fixtureUser("pi", "pi" + key, Constants.PI_ROLE);
+    User shared = fixtureUser("shared" + key);
+    User disabled = fixtureUser("disabled" + key);
+    User inFirst = fixtureUser("first" + key);
+    User inSecond = fixtureUser("second" + key);
+    User otherPi = fixtureUser("pi", "otherpi" + key, Constants.PI_ROLE);
+    User otherLabMember = fixtureUser("otherlab" + key);
+    User outOfScope = fixtureUser("outside" + key);
+    disabled.setEnabled(false);
+    userDao.save(disabled);
+    labGroup(pi, shared, disabled, inFirst);
+    labGroup(pi, shared, inSecond);
+    labGroup(otherPi, pi, otherLabMember);
+
+    for (String term : Arrays.asList(null, key)) {
+      List<String> expected =
+          new ArrayList<>(new LinkedHashSet<>(rows(oldQueryableUsers(reload(pi), term))));
+      List<UserBasicInfo> found = userMgr.searchViewableUsers(reload(pi), term, AUTOCOMPLETE_LIMIT);
+      assertThat(rows(found)).containsExactlyInAnyOrderElementsOf(expected);
+      assertThat(found)
+          .extracting(UserBasicInfo::getUsername)
+          .containsExactlyInAnyOrder(
+              shared.getUsername(),
+              inSecond.getUsername(),
+              pi.getUsername(),
+              inFirst.getUsername(),
+              disabled.getUsername())
+          .isSorted()
+          .doesNotContain(
+              otherPi.getUsername(), otherLabMember.getUsername(), outOfScope.getUsername());
+    }
+    List<UserBasicInfo> piOnly =
+        userMgr.searchViewableUsers(reload(pi), pi.getLastName(), AUTOCOMPLETE_LIMIT);
+    assertThat(piOnly).hasSize(1);
+    // exact string: role names sorted and comma-joined
+    assertEquals("ROLE_PI,ROLE_USER", piOnly.get(0).getRole());
+  }
+
+  @Test
+  public void searchViewableUsersPiFirstPageIsUsernameOrderOfOneLab() {
+    String key = newKey();
+    User pi = fixtureUser("pi", "pi" + newKey(), Constants.PI_ROLE);
+    // username ascending is a to l, surname descending is l to a
+    List<User> members = new ArrayList<>();
+    for (char c = 'a'; c <= 'l'; c++) {
+      User member = createAndSaveUserIfNotExists("mfo" + key + c, Constants.USER_ROLE);
+      member.setLastName("sn" + key + c);
+      members.add(userDao.save(member));
+    }
+    labGroup(pi, members.toArray(new User[0]));
+
+    List<UserBasicInfo> found = userMgr.searchViewableUsers(reload(pi), key, AUTOCOMPLETE_LIMIT);
+    assertThat(found)
+        .extracting(UserBasicInfo::getUsername)
+        .containsExactlyElementsOf(
+            members.subList(0, AUTOCOMPLETE_LIMIT).stream().map(User::getUsername).toList());
+    assertEquals(rows(oldQueryableUsers(reload(pi), key)), rows(found));
+  }
+
+  @Test
+  public void searchViewableUsersMatchesOldAlgorithmUser() {
+    String key = newKey();
+    User user = fixtureUser("plain" + key);
+    fixtureUser("other" + key);
+    for (String term : Arrays.asList(null, "", key, "nomatch" + key)) {
+      assertMatchesOldAlgorithm(user, term);
+    }
+    assertThat(userMgr.searchViewableUsers(reload(user), key, AUTOCOMPLETE_LIMIT))
+        .extracting(UserBasicInfo::getUsername)
+        .containsExactly(user.getUsername());
+    assertThat(userMgr.searchViewableUsers(reload(user), "nomatch" + key, AUTOCOMPLETE_LIMIT))
+        .isEmpty();
+  }
+
+  @Test
+  public void searchViewableUsersTermEdgeCases() {
+    User sysadmin = reload(createAndSaveSysadminUser());
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> userMgr.searchViewableUsers(sysadmin, "ab", AUTOCOMPLETE_LIMIT));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> userMgr.searchViewableUsers(sysadmin, "   ", AUTOCOMPLETE_LIMIT));
+    User adminWithoutCommunity = reload(createAndSaveAdminUser());
+    assertThrows(
+        IllegalArgumentException.class, () -> oldQueryableUsers(adminWithoutCommunity, "ab"));
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> userMgr.searchViewableUsers(adminWithoutCommunity, "ab", AUTOCOMPLETE_LIMIT));
+    assertMatchesOldAlgorithm(adminWithoutCommunity, "abc");
+    assertMatchesOldAlgorithm(sysadmin, null);
+    assertMatchesOldAlgorithm(sysadmin, "");
+    assertThat(userMgr.searchViewableUsers(reload(sysadmin), null, AUTOCOMPLETE_LIMIT))
+        .hasSize(AUTOCOMPLETE_LIMIT);
+  }
+
+  @Test
+  public void searchViewableUsersCommunityAdminRoleRevoked() {
+    ScopeFixture fx = new ScopeFixture();
+    User sessionAdmin = reload(fx.admin);
+    clearSessionAndEvictAll();
+    User dbAdmin = userDao.get(fx.admin.getId());
+    dbAdmin.addRole(roleManager.getRole(Constants.USER_ROLE));
+    assertTrue(dbAdmin.removeRole(roleManager.getRole(Constants.ADMIN_ROLE)));
+    userDao.save(dbAdmin);
+    flushDatabaseState();
+    clearSessionAndEvictAll();
+    // the session copy still carries the role that was removed from the database
+    assertTrue(sessionAdmin.hasRole(Role.ADMIN_ROLE));
+
+    for (String term : Arrays.asList(null, fx.key)) {
+      IllegalArgumentException before =
+          assertThrows(IllegalArgumentException.class, () -> oldQueryableUsers(sessionAdmin, term));
+      IllegalArgumentException after =
+          assertThrows(
+              IllegalArgumentException.class,
+              () -> userMgr.searchViewableUsers(sessionAdmin, term, AUTOCOMPLETE_LIMIT));
+      assertEquals("User must be an admin", before.getMessage());
+      assertEquals(before.getMessage(), after.getMessage());
+    }
+  }
+
+  /**
+   * Statements and entity loads of one call, on a cleared session with a freshly loaded subject.
+   */
+  private record Work(
+      List<UserBasicInfo> result, long statements, long userLoads, long userGroupLoads) {}
+
+  private Work measure(User subject, String term) {
+    User fresh = reload(subject);
+    Statistics stats = sessionFactory.getStatistics();
+    boolean wasEnabled = stats.isStatisticsEnabled();
+    stats.setStatisticsEnabled(true);
+    stats.clear();
+    try {
+      List<UserBasicInfo> result = userMgr.searchViewableUsers(fresh, term, AUTOCOMPLETE_LIMIT);
+      return new Work(
+          result,
+          stats.getPrepareStatementCount(),
+          stats.getEntityStatistics(User.class.getName()).getLoadCount(),
+          stats.getEntityStatistics(UserGroup.class.getName()).getLoadCount());
+    } finally {
+      stats.setStatisticsEnabled(wasEnabled);
+    }
+  }
+
+  private List<User> matchingUsers(String key, int count) {
+    List<User> users = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      users.add(fixtureUser("bound" + key + i));
+    }
+    return users;
+  }
+
+  private void assertBoundedWork(User subject, String key, int statements, Runnable growScope) {
+    Work small = measure(subject, key);
+    growScope.run();
+    Work large = measure(subject, key);
+    for (Work work : List.of(small, large)) {
+      assertEquals(0, work.userLoads());
+      assertEquals(0, work.userGroupLoads());
+      assertThat(work.result()).hasSize(AUTOCOMPLETE_LIMIT);
+      assertThat(work.result()).allSatisfy(info -> assertThat(info.getLastName()).contains(key));
+      assertEquals(statements, work.statements());
+    }
+  }
+
+  @Test
+  public void searchViewableUsersBoundsWorkSysadmin() {
+    String key = newKey();
+    User sysadmin = createAndSaveSysadminUser();
+    matchingUsers(key, 30);
+    assertBoundedWork(sysadmin, key, 2, () -> matchingUsers(key, 30));
+  }
+
+  @Test
+  public void searchViewableUsersBoundsWorkCommunityAdmin() {
+    String key = newKey();
+    User admin = createAndSaveAdminUser();
+    User pi = fixtureUser("pi", "pi" + key, Constants.PI_ROLE);
+    Group group = labGroup(pi, matchingUsers(key, 30).toArray(new User[0]));
+    Community community = createAndSaveCommunity(admin, getRandomAlphabeticString("mfxc"));
+    logoutAndLoginAs(admin);
+    communityMgr.addGroupToCommunity(group.getId(), community.getId(), admin);
+    // role check, community lookup, page and roles
+    assertBoundedWork(
+        admin,
+        key,
+        4,
+        () -> {
+          Group reloaded = grpdao.get(group.getId());
+          for (User member : matchingUsers(key, 30)) {
+            reloaded.addMember(member, RoleInGroup.DEFAULT);
+          }
+          grpdao.save(reloaded);
+        });
+  }
+
+  @Test
+  public void searchViewableUsersBoundsWorkPi() {
+    String key = newKey();
+    User pi = fixtureUser("pi", "pi" + key, Constants.PI_ROLE);
+    Group group = labGroup(pi, matchingUsers(key, 30).toArray(new User[0]));
+    User otherPi = fixtureUser("pi", "other" + key, Constants.PI_ROLE);
+    labGroup(otherPi, pi);
+    assertBoundedWork(
+        pi,
+        key,
+        2,
+        () -> {
+          Group reloaded = grpdao.get(group.getId());
+          for (User member : matchingUsers(key, 30)) {
+            reloaded.addMember(member, RoleInGroup.DEFAULT);
+          }
+          grpdao.save(reloaded);
+        });
   }
 }

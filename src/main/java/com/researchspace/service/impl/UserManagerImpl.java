@@ -12,6 +12,7 @@ import com.researchspace.dao.CommunityDao;
 import com.researchspace.dao.RoleDao;
 import com.researchspace.dao.UserAccountEventDao;
 import com.researchspace.dao.UserDao;
+import com.researchspace.dao.UserSearchScope;
 import com.researchspace.model.Community;
 import com.researchspace.model.Group;
 import com.researchspace.model.PaginationCriteria;
@@ -302,12 +303,16 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
   }
 
   public List<User> searchUsers(String term) {
+    assertSearchTermLength(term);
+    return userDao.searchUsers(term);
+  }
+
+  private void assertSearchTermLength(String term) {
     final int minLength = 3;
     if (StringUtils.isBlank(term) || term.trim().length() < minLength) {
       throw new IllegalArgumentException(
           messages.getMessage("errors.searchTermMinLength", new Object[] {minLength}));
     }
-    return userDao.searchUsers(term);
   }
 
   @Override
@@ -549,6 +554,34 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
     List<User> user = new ArrayList<User>();
     user.add(subject);
     return new SearchResultsImpl<>(user, pgCrit, 1);
+  }
+
+  @Override
+  public List<UserBasicInfo> searchViewableUsers(User subject, String term, int maxResults) {
+    UserSearchScope scope;
+    if (subject.hasRole(Role.SYSTEM_ROLE)) {
+      scope = UserSearchScope.allEnabled();
+    } else if (subject.hasRole(Role.ADMIN_ROLE)) {
+      // as getViewableUsers, the admin role is checked again in the database
+      Long adminId =
+          userDao
+              .findIdIfHasAnyRole(subject.getUsername(), Role.SYSTEM_ROLE, Role.ADMIN_ROLE)
+              .orElseThrow(() -> new IllegalArgumentException("User must be an admin"));
+      List<Community> comms = communityDao.listCommunitiesForAdmin(adminId);
+      scope = comms.isEmpty() ? null : UserSearchScope.community(comms.get(0).getId());
+    } else if (subject.hasRole(Role.PI_ROLE)) {
+      scope = UserSearchScope.piOf(subject.getId());
+    } else {
+      scope = UserSearchScope.self(subject.getId());
+    }
+    // after the admin check, as getViewableUsers ran before searchUsers
+    if (StringUtils.isNotEmpty(term)) {
+      assertSearchTermLength(term);
+    }
+    if (scope == null) {
+      return new ArrayList<>();
+    }
+    return userDao.searchUserInfoInScope(scope, term, maxResults);
   }
 
   @Override

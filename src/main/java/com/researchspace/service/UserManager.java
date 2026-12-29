@@ -230,6 +230,22 @@ public interface UserManager extends GenericManager<User, Long> {
   ISearchResults<User> getViewableUsers(User subject, PaginationCriteria<User> pgCrit);
 
   /**
+   * Users whose audit trail {@code subject} may query: the same scope as {@link
+   * #getViewableUsers(User, PaginationCriteria)}, enabled users only for the sysadmin and community
+   * admin scopes. Users match {@code term} on first name, last name, email, username or tags, with
+   * the same database matching as {@link #searchUsers(String)}. Reads no {@link User} entities.
+   *
+   * @param subject the user querying the audit trail
+   * @param term a search term; null or empty means no term filter
+   * @param maxResults the maximum number of users to return
+   * @return basic information on at most {@code maxResults} users
+   * @throws IllegalArgumentException for a non-empty term that is blank or shorter than 3
+   *     characters (same message as {@link #searchUsers(String)}), or for a community admin whose
+   *     admin role was removed in the database
+   */
+  List<UserBasicInfo> searchViewableUsers(User subject, String term, int maxResults);
+
+  /**
    * Boolean test for whether a user with the specified username exists in the DB.
    *
    * @param username
