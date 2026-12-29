@@ -15,7 +15,7 @@ import { supportsVersionPin } from "../../../components/Fields/Link/iconForGloba
 import LinkEditor from "../../../components/Fields/Link/LinkEditor";
 import LinkField from "../../../components/Fields/Link/LinkField";
 import { isSameFilestoreTarget, validateTarget } from "../../../components/Fields/Link/linkTarget";
-import { checkLinkTargetExists } from "../../../components/Fields/Link/linkTargetExists";
+import useLinkTargetCheck from "../../../components/Fields/Link/useLinkTargetCheck";
 import useLinkTargetSummary from "../../../components/Fields/Link/useLinkTargetSummary";
 
 type LinkFieldValueArgs = {
@@ -73,7 +73,7 @@ function LinkFieldValue({
   const [editing, setEditing] = useState(!hasLink);
   // set when Apply finds the typed target does not resolve on the server
   const [targetExistenceError, setTargetExistenceError] = useState<string | null>(null);
-  const [checkingTarget, setCheckingTarget] = useState(false);
+  const { checking: checkingTarget, check: checkTarget, supersede: supersedeTargetCheck } = useLinkTargetCheck();
 
   // staged (uncommitted) edits; committed to the field model only on Apply
   const [stagedRelationType, setStagedRelationType] = useState<string>(committedRelationType);
@@ -92,6 +92,7 @@ function LinkFieldValue({
   const committedNoAccess = committedSummary?.readable === false;
 
   const setStagedTarget = (targetGlobalId: string): void => {
+    supersedeTargetCheck();
     setTargetExistenceError(null);
     setStagedTargetGlobalId(targetGlobalId);
     setStagedFilestoreTarget(null);
@@ -102,6 +103,7 @@ function LinkFieldValue({
   };
 
   const setStagedFilestore = (target: FilestoreLinkTarget | null, filestoreName: string): void => {
+    supersedeTargetCheck();
     setTargetExistenceError(null);
     setStagedFilestoreTarget(target);
     setStagedFilestoreName(filestoreName);
@@ -190,10 +192,9 @@ function LinkFieldValue({
     // record; check (re)targeted links against the server before committing.
     // A picked filestore item is not checked here: the server checks on save that the filestore is the user's own.
     if (nextLink && !nextLink.filestoreTarget && nextLink.targetGlobalId !== committedTargetGlobalId) {
-      setCheckingTarget(true);
-      const exists = await checkLinkTargetExists(nextLink.targetGlobalId);
-      setCheckingTarget(false);
-      if (!exists) {
+      const result = await checkTarget(nextLink.targetGlobalId);
+      if (result === "superseded") return;
+      if (result === "missing") {
         setTargetExistenceError(
           t("fields.extraFields.link.targetNotFound", {
             globalId: nextLink.targetGlobalId,
@@ -209,6 +210,7 @@ function LinkFieldValue({
   };
 
   const discard = (): void => {
+    supersedeTargetCheck();
     setTargetExistenceError(null);
     setStagedRelationType(committedRelationType);
     setStagedTargetGlobalId(committedTargetGlobalId);
@@ -262,7 +264,10 @@ function LinkFieldValue({
       )}
       <LinkEditor
         relationType={stagedRelationType}
-        onRelationTypeChange={(value) => setStagedRelationType(value)}
+        onRelationTypeChange={(value) => {
+          supersedeTargetCheck();
+          setStagedRelationType(value);
+        }}
         relationOptions={relationOptions}
         relationFreeSolo={false}
         relationLabel={t("fields.extraFields.fields.relationType")}
@@ -277,7 +282,10 @@ function LinkFieldValue({
         }
         validationMessage={validationMessage}
         versionPin={stagedVersionPin}
-        onVersionPinChange={(pin) => setStagedVersionPin(pin)}
+        onVersionPinChange={(pin) => {
+          supersedeTargetCheck();
+          setStagedVersionPin(pin);
+        }}
         canPinVersion={
           stagedTargetGlobalId !== "" &&
           targetValidity.ok &&

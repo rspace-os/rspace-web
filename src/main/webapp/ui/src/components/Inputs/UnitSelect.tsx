@@ -6,6 +6,7 @@ import { observer } from "mobx-react-lite";
 import type React from "react";
 import { useTranslation } from "react-i18next";
 import useStores from "../../stores/use-stores";
+import baseTheme from "../../theme";
 
 type UnitSelectArgs = {
   /**
@@ -55,6 +56,13 @@ function UnitSelect({ disabled, handleChange, value, categories, ariaLabel }: Un
               pb: 0.5,
               ":focus": {
                 borderRadius: 0,
+              },
+              // The outline border is removed below, so keyboard focus needs its own indicator. The
+              // base theme's dark primary keeps at least 3:1 against white, near-white and dark
+              // surfaces (WCAG 1.4.11); the page accent and the lighter primary do not.
+              "&:focus-visible": {
+                outline: `2px solid ${baseTheme.palette.primary.dark}`,
+                outlineOffset: "-2px",
               },
             },
             "& fieldset": {

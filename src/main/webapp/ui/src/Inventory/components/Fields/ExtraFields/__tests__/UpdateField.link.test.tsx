@@ -1,5 +1,5 @@
 import { ThemeProvider } from "@mui/material/styles";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -469,6 +469,45 @@ describe("UpdateField — Field Type select includes Link", () => {
     // eslint-disable-next-line @typescript-eslint/unbound-method -- mock inspection
     const setInvalidInput = extraField.setInvalidInput;
     expect(vi.mocked(setInvalidInput)).toHaveBeenLastCalledWith(false);
+  });
+
+  it("does not commit an Update whose target check is still pending when Cancel is clicked", async () => {
+    let resolveCheck: (exists: boolean) => void = () => {};
+    mockCheckLinkTargetExists.mockReturnValueOnce(
+      new Promise((resolve) => {
+        resolveCheck = resolve;
+      }),
+    );
+    const extraField = makeExtraField({
+      id: 1,
+      name: "ProbeLink",
+      type: "Link",
+      initial: false,
+      newFieldRequest: false,
+      link: { relationType: "References", targetGlobalId: "SA53", versionPin: null },
+    });
+    const record = makeRecord();
+    const user = userEvent.setup();
+    render(
+      <ThemeProvider theme={materialTheme}>
+        <UpdateField extraField={extraField} index={0} record={record} />
+      </ThemeProvider>,
+    );
+
+    const target = screen.getByRole("textbox", { name: "inventory:fields.link.editor.targetGlobalId" });
+    await user.clear(target);
+    await user.type(target, "SA54");
+    await user.click(screen.getByRole("button", { name: UPDATE_FIELD_LABEL }));
+    await user.click(screen.getByRole("button", { name: CANCEL_UPDATE_LABEL }));
+    await act(async () => {
+      resolveCheck(true);
+      await Promise.resolve();
+    });
+
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- mock inspection
+    const updateExtraField = record.updateExtraField;
+    expect(vi.mocked(updateExtraField)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(updateExtraField)).toHaveBeenCalledWith("ProbeLink", { name: "ProbeLink", type: "Link" });
   });
 
   it("rejects a typed version suffix and points the user at the clock", async () => {

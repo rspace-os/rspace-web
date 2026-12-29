@@ -1,4 +1,7 @@
+import { runInAction } from "mobx";
 import { describe, expect, test, vi } from "vitest";
+import { FieldTypes } from "../../FieldTypes";
+import ImportModel, { ColumnFieldMap, Fields } from "../../ImportModel";
 import { makeMockImportDataUsingExistingTemplate } from "./mocking";
 
 vi.mock("../../../use-stores", () => () => {});
@@ -35,6 +38,67 @@ describe("method: transformTemplateInfoForSubmission", () => {
     test("transformTemplateInfoForSubmission should return the id of the selected template.", () => {
       const uploadModel = makeMockImportDataUsingExistingTemplate();
       expect(uploadModel.transformTemplateInfoForSubmission()).toEqual(expect.objectContaining({ id: 1 }));
+    });
+  });
+
+  describe("When the user is creating a new template", () => {
+    const customColumn = (model: ImportModel, recordType: "SAMPLES" | "INSTRUMENTS", columnName: string) =>
+      new ColumnFieldMap({
+        recordType,
+        selected: true,
+        columnName,
+        field: Fields.custom,
+        fieldName: columnName,
+        fieldType: FieldTypes.plain_text,
+        quantityUnitId: null,
+        options: null,
+        fieldChangeCallback: () => {},
+        isNameUnique: (c) => model.isNameUnique(c),
+        columnsWithoutBlankValue: [],
+        blankColumns: [],
+      });
+    const templateFields = [
+      { name: "First", type: "string" },
+      { name: "Second", type: "string" },
+    ];
+
+    test("samples: a renamed field keeps its own column's settings", () => {
+      const model = new ImportModel("SAMPLES");
+      const [first, second] = ["First", "Second"].map((c) => customColumn(model, "SAMPLES", c));
+      runInAction(() => {
+        model.templateInfo = { name: "items", fields: templateFields } as unknown as ImportModel["templateInfo"];
+        model.samplesMappings = [first, second];
+      });
+      first.setFieldName("Renamed");
+      second.setChosenFieldType(FieldTypes.number);
+
+      const { fields } = model.transformTemplateInfoForSubmission() as { fields: Array<unknown> };
+
+      expect(fields).toEqual([
+        expect.objectContaining({ name: "Renamed", type: "string" }),
+        expect.objectContaining({ name: "Second", type: "number" }),
+      ]);
+    });
+
+    test("instruments: a renamed field keeps its own column's settings", () => {
+      const model = new ImportModel("INSTRUMENTS");
+      const [first, second] = ["First", "Second"].map((c) => customColumn(model, "INSTRUMENTS", c));
+      runInAction(() => {
+        model.instrumentTemplateInfo = {
+          name: "items",
+          fields: templateFields,
+        } as unknown as ImportModel["instrumentTemplateInfo"];
+        model.instrumentsMappings = [first, second];
+      });
+      first.setFieldName("Renamed");
+      second.setChosenFieldType(FieldTypes.number);
+
+      const { fields } = model.transformInstrumentTemplateInfoForSubmission();
+
+      expect(fields).toEqual([
+        expect.objectContaining({ name: "Renamed", type: "string" }),
+        expect.objectContaining({ name: "Second", type: "number" }),
+      ]);
     });
   });
 });
