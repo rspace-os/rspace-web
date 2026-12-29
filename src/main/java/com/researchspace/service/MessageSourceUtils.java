@@ -4,6 +4,7 @@ import com.researchspace.model.field.ErrorList;
 import com.researchspace.model.field.LocalizedException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import lombok.NoArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.MessageSource;
@@ -51,12 +52,20 @@ public class MessageSourceUtils {
    * Falls back to the top-level message when nothing in the chain is coded.
    */
   public String getExceptionChainMessage(Throwable exception) {
+    return getCodedExceptionChainMessage(exception).orElseGet(exception::getMessage);
+  }
+
+  /**
+   * Resolves the first coded exception in the cause chain, or returns empty when nothing in the
+   * chain is coded. Use it where uncoded exception messages must not reach users.
+   */
+  public Optional<String> getCodedExceptionChainMessage(Throwable exception) {
     for (Throwable cause = exception; cause != null; cause = cause.getCause()) {
       if (cause instanceof LocalizedException || cause instanceof MessageSourceResolvable) {
-        return getExceptionMessage(cause);
+        return Optional.of(getExceptionMessage(cause));
       }
     }
-    return exception.getMessage();
+    return Optional.empty();
   }
 
   public String getMessage(String key, Object[] args) {

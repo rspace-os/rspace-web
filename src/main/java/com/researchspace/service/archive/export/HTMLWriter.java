@@ -38,15 +38,7 @@ public class HTMLWriter implements ExportObjectWriter {
 
   @Override
   public void writeExportObject(File outputFile, ExportedRecord exported) {
-    String msg = null;
-    if (exported.getArchivedRecord() != null) {
-      msg = createDocumentHTML(exported);
-    } else if (exported.getArchivedMedia() != null) {
-      msg = createMediaHTML(exported);
-    }
-    if (msg == null) {
-      throw new IllegalStateException();
-    }
+    String msg = renderHTML(exported);
     try {
       FileUtils.writeStringToFile(outputFile, msg, "UTF-8");
     } catch (IOException e) {
@@ -56,6 +48,24 @@ public class HTMLWriter implements ExportObjectWriter {
       }
       throw new ExportFailureException(e.getMessage());
     }
+  }
+
+  // the exporter reports which record failed
+  private String renderHTML(ExportedRecord exported) {
+    String msg = null;
+    try {
+      if (exported.getArchivedRecord() != null) {
+        msg = createDocumentHTML(exported);
+      } else if (exported.getArchivedMedia() != null) {
+        msg = createMediaHTML(exported);
+      }
+    } catch (RuntimeException e) {
+      throw new ExportFailureException("Could not render the export HTML", e);
+    }
+    if (msg == null) {
+      throw new ExportFailureException("Nothing to render as export HTML");
+    }
+    return msg;
   }
 
   private String createMediaHTML(ExportedRecord exported) {
