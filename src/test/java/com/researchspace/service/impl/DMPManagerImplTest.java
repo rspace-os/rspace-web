@@ -4,8 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -19,11 +22,11 @@ import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.service.dmp.DmpSourceDetector;
 import com.researchspace.testutils.TestFactory;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -111,9 +114,107 @@ class DMPManagerImplTest {
   }
 
   @Test
+  void importLocksTheUsersPlansBeforeLookingThemUp() {
+    givenPlansWithId();
+
+    importPlan(DMPSource.DMP_ONLINE);
+
+    InOrder order = inOrder(dmpDao);
+    order.verify(dmpDao).lockPlansOf(user);
+    order.verify(dmpDao).findAllByDmpId("id1", user);
+  }
+
+  @Test
+  void importUpdatesTheNewestPlanFromThePlatform() {
+    DMPUser older = plan(1L, DMPSource.DMP_ONLINE);
+    DMPUser newer = plan(2L, DMPSource.DMP_ONLINE);
+    givenPlansWithId(newer, older);
+
+    assertSame(newer, importPlan(DMPSource.DMP_ONLINE));
+  }
+
+  @Test
+  void importFromOnePlatformAddsAPlanBesideAnotherPlatformsPlan() {
+    DMPUser other = plan(1L, DMPSource.DMP_ONLINE);
+    givenPlansWithId(other);
+
+    DMPUser saved = importPlan(DMPSource.DMP_ASSISTANT);
+
+    assertNotSame(other, saved);
+    assertEquals(DMPSource.DMP_ASSISTANT, saved.getSource());
+    assertEquals(DMPSource.DMP_ONLINE, other.getSource());
+    verifyNoInteractions(detector);
+  }
+
+  @Test
+  void importPrefersThePlatformsPlanToANewerUnknownOne() {
+    DMPUser fromPlatform = plan(1L, DMPSource.DMP_ASSISTANT);
+    DMPUser unknown = plan(2L, DMPSource.UNKNOWN);
+    givenPlansWithId(unknown, fromPlatform);
+
+    assertSame(fromPlatform, importPlan(DMPSource.DMP_ASSISTANT));
+    assertEquals(DMPSource.UNKNOWN, unknown.getSource());
+    verifyNoInteractions(detector);
+  }
+
+  @Test
+  void importSavesAnUnknownPlanWhoseFileShowsNoOtherPlatformWithThePlatform() {
+    DMPUser plan = plan(1L, DMPSource.UNKNOWN);
+    givenPlansWithId(plan);
+    when(detector.detect(plan)).thenReturn(DMPSource.UNKNOWN);
+
+    assertSame(plan, importPlan(DMPSource.DMP_ONLINE));
+    assertEquals(DMPSource.DMP_ONLINE, plan.getSource());
+    verify(dmpDao).save(plan);
+  }
+
+  @Test
+  void importLeavesAnUnknownPlanWhoseFileIsFromAnotherPlatform() {
+    DMPUser plan = plan(1L, DMPSource.UNKNOWN);
+    givenPlansWithId(plan);
+    when(detector.detect(plan)).thenReturn(DMPSource.DMP_ONLINE);
+
+    assertNotSame(plan, importPlan(DMPSource.DMP_ASSISTANT));
+    assertEquals(DMPSource.UNKNOWN, plan.getSource());
+  }
+
+  @Test
+  void importFindsAPlanByAFormerIdAndGivesItTheImportedId() {
+    DMPUser legacy = plan(1L, DMPSource.UNKNOWN);
+    givenPlansWithId();
+    when(dmpDao.findAllByDmpId("old-id", user)).thenReturn(List.of(legacy));
+    when(detector.detect(legacy)).thenReturn(DMPSource.UNKNOWN);
+    when(dmpDao.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+    DMPUser saved =
+        manager.saveImportedPlan(
+            user, imported(DMPSource.DMP_ONLINE), null, List.of("old-id"), plan -> {});
+
+    assertSame(legacy, saved);
+    assertEquals("id1", legacy.getDmpId());
+  }
+
+  @Test
+  void onlyAMatchedPlanGetsTheFurtherChanges() {
+    DMPUser existing = plan(1L, DMPSource.DSW);
+    givenPlansWithId(existing);
+    when(dmpDao.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+
+    manager.saveImportedPlan(
+        user, imported(DMPSource.DSW), null, List.of(), plan -> plan.setTitle("Renamed"));
+    assertEquals("Renamed", existing.getTitle());
+
+    givenPlansWithId();
+    DMPUser added =
+        manager.saveImportedPlan(
+            user, imported(DMPSource.DSW), null, List.of(), plan -> plan.setTitle("Renamed"));
+    assertEquals("Imported", added.getTitle());
+  }
+
+  @Test
   void reimportedUnknownPlanWhoseFileIsFromThePlatformAdoptsIt() {
     DMPUser plan = plan(1L, DMPSource.UNKNOWN);
-    when(dmpDao.findByDmpId("id1", user)).thenReturn(Optional.of(plan));
+    givenPlansWithId(plan);
     when(detector.detect(plan)).thenReturn(DMPSource.DMP_TOOL);
 
     assertTrue(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
@@ -122,10 +223,10 @@ class DMPManagerImplTest {
   }
 
   @Test
-  void reimportedUnknownPlanWhoseFileIsFromAnotherPlatformIsLeftUnknown() {
+  void reimportedUnknownPlanWhoseFileShowsNoPlatformIsFoundButLeftUnknown() {
     DMPUser plan = plan(1L, DMPSource.UNKNOWN);
-    when(dmpDao.findByDmpId("id1", user)).thenReturn(Optional.of(plan));
-    when(detector.detect(plan)).thenReturn(DMPSource.DMP_ONLINE);
+    givenPlansWithId(plan);
+    when(detector.detect(plan)).thenReturn(DMPSource.UNKNOWN);
 
     assertTrue(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
     assertEquals(DMPSource.UNKNOWN, plan.getSource());
@@ -133,22 +234,33 @@ class DMPManagerImplTest {
   }
 
   @Test
-  void reimportedPlanWithKnownSourceIsNotDetected() {
-    DMPUser plan = plan(1L, DMPSource.ARGOS);
-    when(dmpDao.findByDmpId("id1", user)).thenReturn(Optional.of(plan));
+  void planFromAnotherPlatformIsNotReported() {
+    givenPlansWithId(plan(1L, DMPSource.ARGOS));
 
-    assertTrue(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
-    assertEquals(DMPSource.ARGOS, plan.getSource());
+    assertFalse(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
     verifyNoInteractions(detector);
     verify(dmpDao, never()).save(any());
   }
 
   @Test
   void noPlanWithTheIdIsReported() {
-    when(dmpDao.findByDmpId("id1", user)).thenReturn(Optional.empty());
+    givenPlansWithId();
 
     assertFalse(manager.hasPlanAdoptingConfirmedSource("id1", user, DMPSource.DMP_TOOL));
     verifyNoInteractions(detector);
+  }
+
+  private void givenPlansWithId(DMPUser... plansNewestFirst) {
+    when(dmpDao.findAllByDmpId("id1", user)).thenReturn(List.of(plansNewestFirst));
+  }
+
+  private DMPUser importPlan(DMPSource platform) {
+    when(dmpDao.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+    return manager.saveImportedPlan(user, imported(platform), null);
+  }
+
+  private DmpDto imported(DMPSource platform) {
+    return new DmpDto("id1", "Imported", platform, null, null);
   }
 
   private void givenPlans(DMPUser... plans) {

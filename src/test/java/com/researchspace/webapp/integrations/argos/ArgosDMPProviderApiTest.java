@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -13,7 +15,7 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.researchspace.model.User;
-import com.researchspace.model.dmps.DMPUser;
+import com.researchspace.model.dmps.DmpDto;
 import com.researchspace.model.dmps.argos.ArgosDMP;
 import com.researchspace.model.dmps.argos.ArgosDMPListing;
 import com.researchspace.model.dmps.argos.DataTableData;
@@ -228,9 +230,8 @@ class ArgosDMPProviderApiTest {
     provider.importDmp(UUID.fromString(PLAN_ID.toUpperCase()));
 
     assertThat(requests.get(0).uri()).startsWith("/api/plan/public/" + PLAN_ID + "?");
-    verify(dmpManager).findByDmpId(PLAN_ID, user);
-    ArgumentCaptor<DMPUser> saved = ArgumentCaptor.forClass(DMPUser.class);
-    verify(dmpManager).save(saved.capture());
+    ArgumentCaptor<DmpDto> saved = ArgumentCaptor.forClass(DmpDto.class);
+    verify(dmpManager).saveImportedPlan(eq(user), saved.capture(), any());
     assertEquals(PLAN_ID, saved.getValue().getDmpId());
   }
 }

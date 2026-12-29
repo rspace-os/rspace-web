@@ -40,11 +40,14 @@ public class DMPDaoTest extends SpringTransactionalTest {
   }
 
   @Test
-  public void findDMPByDmpId() {
+  public void findAllByDmpIdReturnsTheUsersCopiesNewestFirst() {
     DmpDto dmpDto = createDMP();
-    DMPUser dmpUser = saveDMPUser(dmpDto, anyUser);
-    assertThat(dmpDao.findByDmpId(dmpDto.getDmpId(), anyUser)).isPresent();
-    assertThat(dmpDao.findByDmpId("xxxx", anyUser)).isNotPresent();
+    DMPUser older = saveDMPUser(dmpDto, anyUser);
+    DMPUser newer = saveDMPUser(dmpDto, anyUser);
+    saveDMPUser(dmpDto, createAndSaveUserIfNotExists("another"));
+
+    assertThat(dmpDao.findAllByDmpId(dmpDto.getDmpId(), anyUser)).containsExactly(newer, older);
+    assertThat(dmpDao.findAllByDmpId("xxxx", anyUser)).isEmpty();
   }
 
   private DMPUser saveDMPUser(DmpDto dmpDto, User user) {
