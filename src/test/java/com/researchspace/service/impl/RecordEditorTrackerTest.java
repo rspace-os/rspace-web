@@ -241,4 +241,23 @@ public class RecordEditorTrackerTest {
   public void testNoNPEIfRemovingLoggedOutUser() {
     assertThat(tracker.unlockRecord(r1, null, sessionIDPRovider)).isEmpty();
   }
+
+  @Test
+  public void expiringSessionReleasesOnlyItsOwnLocks() {
+    // with these ids the expiring session's key is iterated before the live one's
+    Supplier<String> expiring = () -> "expired";
+    Supplier<String> live = () -> "liveSession";
+    // r1 is held by the same user in two sessions, r2 only by the expiring one
+    assertEquals(
+        EditStatus.EDIT_MODE, tracker.attemptToEdit(r1.getId(), u1, activeusers, expiring));
+    assertEquals(EditStatus.EDIT_MODE, tracker.attemptToEdit(r1.getId(), u1, activeusers, live));
+    assertEquals(
+        EditStatus.EDIT_MODE, tracker.attemptToEdit(r2.getId(), u1, activeusers, expiring));
+
+    tracker.removeLockedRecordInSession("expired");
+
+    assertEquals(EditStatus.CANNOT_EDIT_OTHER_EDITING, attemptEdit(r1.getId(), u2, activeusers));
+    assertEquals(u1.getUsername(), tracker.unlockRecord(r1, u1, live));
+    assertEquals(EditStatus.EDIT_MODE, attemptEdit(r2.getId(), u2, activeusers));
+  }
 }

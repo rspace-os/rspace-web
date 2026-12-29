@@ -5,11 +5,15 @@ import static com.researchspace.testutils.TestRunnerController.isJDK8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.researchspace.Constants;
@@ -33,6 +37,7 @@ import com.researchspace.session.UserSessionTracker;
 import com.researchspace.testutils.RSpaceTestUtils;
 import java.io.InputStream;
 import java.util.List;
+import java.util.function.Function;
 import org.apache.commons.io.IOUtils;
 import org.apache.shiro.SecurityUtils;
 import org.apache.shiro.authz.AuthorizationException;
@@ -40,10 +45,14 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.ui.ModelMap;
 
 public class FormControllerAcceptanceMVCIT extends MVCTestBase {
 
@@ -560,6 +569,122 @@ public class FormControllerAcceptanceMVCIT extends MVCTestBase {
     assertEquals("datefield2", getJsonPathValue(dateresult2, "$.data.name"));
 
     RSpaceTestUtils.logout();
+  }
+
+  /** A group member who edits their own form, and the group's PI, who may also edit it. */
+  private record LockUsers(User editor, User pi, UserSessionTracker activeUsers) {}
+
+  private LockUsers setUpLockUsers() throws Exception {
+    docToShare = setUpLoginAsPIUserAndCreateADocument();
+    User pi = createAndSaveUser(getRandomAlphabeticString("lockpi"), Constants.PI_ROLE);
+    User editor = createAndSaveUser(getRandomAlphabeticString("lockeditor"));
+    initUsers(pi, editor);
+    createGroupForUsers(piUser, pi.getUsername(), editor.getUsername(), editor, pi);
+    // the tracker refuses a second user only while the first is logged in
+    UserSessionTracker activeUsers = anySessionTracker();
+    activeUsers.addUser(editor.getUsername(), new MockHttpSession());
+    mockServletCtxt.setAttribute(UserSessionTracker.USERS_KEY, activeUsers);
+    logoutAndLoginAs(editor);
+    return new LockUsers(editor, pi, activeUsers);
+  }
+
+  private ModelMap openForEditing(User editor, long formId) throws Exception {
+    return mockMvc
+        .perform(get(formUrlBase + "edit/" + formId).principal(editor::getUsername))
+        .andExpect(status().isOk())
+        .andReturn()
+        .getModelAndView()
+        .getModelMap();
+  }
+
+  private void postUnlock(User editor, Object lockedFormId) throws Exception {
+    mockMvc
+        .perform(
+            post(formUrlBase + "unlockform")
+                .principal(editor::getUsername)
+                .param("id", lockedFormId.toString()))
+        .andExpect(status().isOk())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.data").value(true));
+  }
+
+  // the PI's checks run in the editor's session, so they never release the editor's locks
+  private EditStatus statusForPi(LockUsers users, long formId) {
+    return formMgr.getForEditing(formId, users.pi(), users.activeUsers()).getEditStatus();
+  }
+
+  @Test
+  public void editPublishedFormExposesLockedFormId() throws Exception {
+    LockUsers users = setUpLockUsers();
+    RSForm published = formMgr.create(users.editor());
+    formMgr.publish(published.getId(), true, null, users.editor());
+
+    ModelMap model = openForEditing(users.editor(), published.getId());
+
+    assertEquals(published.getId(), model.get("lockedFormId"));
+    assertNotEquals(published.getId(), ((RSForm) model.get("template")).getId());
+  }
+
+  @Test
+  public void unlockWithLockedIdReleasesLockForSecondUser() throws Exception {
+    LockUsers users = setUpLockUsers();
+    RSForm published = formMgr.create(users.editor());
+    formMgr.publish(published.getId(), true, null, users.editor());
+
+    ModelMap model = openForEditing(users.editor(), published.getId());
+    assertEquals(EditStatus.CANNOT_EDIT_OTHER_EDITING, statusForPi(users, published.getId()));
+
+    postUnlock(users.editor(), model.get("lockedFormId"));
+    assertEquals(EditStatus.EDIT_MODE, statusForPi(users, published.getId()));
+  }
+
+  @Test
+  public void newFormTwoTabsSaveThenLeave() throws Exception {
+    assertNewFormLockHeldUntilBothTabsLeave(
+        formId -> post(formUrlBase + "ajax/saveForm").param("templateId", formId + ""));
+  }
+
+  @Test
+  public void newFormTwoTabsRenameThenLeave() throws Exception {
+    assertNewFormLockHeldUntilBothTabsLeave(
+        formId ->
+            post(formUrlBase + "ajax/rename")
+                .param("recordId", formId + "")
+                .param("newName", "renamed"));
+  }
+
+  @Test
+  public void newFormTwoTabsDescriptionThenLeave() throws Exception {
+    assertNewFormLockHeldUntilBothTabsLeave(
+        formId ->
+            post(formUrlBase + "ajax/description")
+                .param("recordId", formId + "")
+                .param("newName", "described"));
+  }
+
+  /**
+   * Two tabs of one session edit a NEW form. A save from the first tab, whether its page leaves
+   * before or after the response arrives, releases nothing; each tab's single unlock on leaving
+   * releases its own acquisition, so another user is refused until both tabs have left.
+   */
+  private void assertNewFormLockHeldUntilBothTabsLeave(
+      Function<Long, MockHttpServletRequestBuilder> firstTabSave) throws Exception {
+    LockUsers users = setUpLockUsers();
+    long formId = formMgr.create(users.editor()).getId();
+    ModelMap firstTab = openForEditing(users.editor(), formId);
+    ModelMap secondTab = openForEditing(users.editor(), formId);
+    assertEquals(formId, firstTab.get("lockedFormId"));
+
+    mockMvc
+        .perform(firstTabSave.apply(formId).principal(users.editor()::getUsername))
+        .andExpect(status().isOk());
+    assertEquals(EditStatus.CANNOT_EDIT_OTHER_EDITING, statusForPi(users, formId));
+
+    postUnlock(users.editor(), firstTab.get("lockedFormId"));
+    assertEquals(EditStatus.CANNOT_EDIT_OTHER_EDITING, statusForPi(users, formId));
+
+    postUnlock(users.editor(), secondTab.get("lockedFormId"));
+    assertEquals(EditStatus.EDIT_MODE, statusForPi(users, formId));
   }
 
   private RSForm getNewForm(User u) throws Exception {

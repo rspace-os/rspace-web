@@ -124,6 +124,87 @@ test.describe("Document editor menus and history", () => {
   });
 });
 
+test.describe("Document comments", () => {
+  test("As a user, adding a comment keeps later editor requests asynchronous", async ({ page, pageWorkspace }) => {
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    await (await editor.getField("", 0)).insertComment("first comment");
+    const view = await editor.saveAndView();
+    await page.route(
+      "**/structuredDocument/addComment",
+      (route) => route.fulfill({ json: { data: null, errorMsg: { errorMessages: ["rejected"] } } }),
+      { times: 1 },
+    );
+
+    await (await view.getFieldViewContent("", 0)).locator(".commentIcon").click();
+    const dialog = page.getByRole("dialog", { name: "Comments" });
+    await dialog.getByRole("textbox").fill("second comment");
+    await Promise.all([
+      page.waitForResponse("**/structuredDocument/addComment"),
+      dialog.getByRole("button", { name: "Save", exact: true }).click(),
+    ]);
+
+    await expect(dialog).toBeVisible();
+    const async = await page.evaluate(
+      () => (window as unknown as { $: { ajaxSettings: { async?: boolean } } }).$.ajaxSettings.async,
+    );
+    expect(async, "a rejected comment must not leave jQuery synchronous").toBe(true);
+  });
+
+  test("As a user, I can reply to an existing comment from the editor", async ({ pageWorkspace }) => {
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    const field = await editor.getField("", 0);
+    await field.insertComment("first comment");
+
+    const { dialog, content } = await field.openExistingComment();
+    await expect(content.getByRole("cell", { name: "first comment", exact: true })).toBeVisible();
+    await content.getByRole("textbox", { name: /Enter a new comment/ }).fill("a reply");
+    await dialog.getByRole("button", { name: "Add comment", exact: true }).click();
+    await dialog.waitFor({ state: "hidden" });
+
+    const reopened = await field.openExistingComment();
+    await expect(reopened.content.getByRole("cell", { name: "a reply", exact: true })).toBeVisible();
+    await expect(field.commentIcon).toHaveCount(1);
+  });
+
+  test("As a user, a comment save in progress keeps the dialog open until its marker is inserted", async ({
+    page,
+    pageWorkspace,
+  }) => {
+    const pageErrors: Array<Error> = [];
+    page.on("pageerror", (error) => pageErrors.push(error));
+    await pageWorkspace.open();
+    const editor = await pageWorkspace.createBasicDocument();
+    const field = await editor.getField("", 0);
+    let markSaveSent = () => {};
+    const saveSent = new Promise<void>((resolve) => {
+      markSaveSent = resolve;
+    });
+    let releaseSave = () => {};
+    const saveReleased = new Promise<void>((resolve) => {
+      releaseSave = resolve;
+    });
+    await page.route("**/structuredDocument/insertComment", async (route) => {
+      markSaveSent();
+      await saveReleased;
+      await route.continue();
+    });
+
+    const dialog = await field.openNewComment("slow comment");
+    await dialog.getByRole("button", { name: "Add comment", exact: true }).click();
+    await saveSent;
+    await expect(dialog.getByRole("button", { name: "Close", exact: true })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeVisible();
+    releaseSave();
+    await dialog.waitFor({ state: "hidden" });
+
+    await expect(field.commentIcon).toHaveCount(1);
+    expect(pageErrors).toEqual([]);
+  });
+});
+
 dynamicUserTest.describe("Choice fields", () => {
   dynamicUserTest(
     "As a user, a single-selection Choice field shows radio buttons, and a field holding several values keeps them all",

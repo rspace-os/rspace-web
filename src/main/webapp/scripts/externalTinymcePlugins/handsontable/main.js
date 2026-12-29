@@ -3,6 +3,7 @@
  */
 
 var activeEditor;
+var CONTEXT_MENU = ["row_above", "row_below", "col_left", "col_right", "remove_row", "remove_col", "---------", "undo", "redo"];
 
 var hotDialog = {
 	hot: null,
@@ -31,7 +32,7 @@ var hotDialog = {
 			data: calcTableData,
 			rowHeaders: true,
 			colHeaders: true,
-			contextMenu: ["row_above", "row_below", "col_left", "col_right", "remove_row", "remove_col", "---------", "undo", "redo"],
+			contextMenu: CONTEXT_MENU,
 			formulas: true,
 			minRows: 8,
 			minCols: 12,
@@ -45,10 +46,14 @@ var hotDialog = {
 		resizeDialogCallback(true);
 
 		$('#addColumnLink').click(function () {
-			hotDialog.hot.alter('insert_col');
+			if (!hotDialog.insertInProgress) {
+				hotDialog.hot.alter('insert_col');
+			}
 		});
 		$('#addRowLink').click(function () {
-			hotDialog.hot.alter('insert_row');
+			if (!hotDialog.insertInProgress) {
+				hotDialog.hot.alter('insert_row');
+			}
 		});
 	},
 
@@ -58,7 +63,13 @@ var hotDialog = {
 		var data = getDataFromHot();
 		var dataAsHtml = convertHotToHtmlTable();
 
-		$.ajaxSetup({ async: false }); // to wait until server give a response
+		// a second Insert while the request is in flight must not insert the table twice
+		if (hotDialog.insertInProgress) {
+			return;
+		}
+		hotDialog.insertInProgress = true;
+		// edits made while the request is pending would be lost when the dialog closes
+		hotDialog.hot.updateSettings({ readOnly: true, contextMenu: false });
 		var jqxhr = $.get("/fieldTemplates/ajax/calcTableLink", function (htmlTemplate) {
 			var json = {
 				data: data,
@@ -72,9 +83,10 @@ var hotDialog = {
 			ed.windowManager.close();
 		});
 		jqxhr.always(function () {
-			$.ajaxSetup({ async: true });
+			hotDialog.insertInProgress = false;
 		});
 		jqxhr.fail(function () {
+			hotDialog.hot.updateSettings({ readOnly: false, contextMenu: CONTEXT_MENU });
 			tinymceDialogUtils.showErrorAlert(tinymceDialogUtils.msg("legacyjs.tinymce.handsontable.insertFailed"));
 		});
 	},
