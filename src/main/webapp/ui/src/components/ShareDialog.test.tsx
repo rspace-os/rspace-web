@@ -844,4 +844,24 @@ describe("ShareDialog", () => {
       expect(trackedEvents).toContain("user:close:share_dialog");
     });
   });
+
+  test("an unrelated rerender with the dialog open does not refetch share options", async () => {
+    const optionRequests = () => ({
+      groups: mockAxios.history.get.filter(({ url }) => url === "/api/v1/groups").length,
+      members: mockAxios.history.get.filter(({ url }) => url?.startsWith("/api/v1/userDetails/groupMembers")).length,
+    });
+    const { rerender } = render(<NoPreviousShares />);
+    await screen.findByRole("dialog", { name: "common:shareDialog.titleSingle" });
+    await waitFor(() => {
+      expect(mockAxios.history.get.some(({ url }) => url === "/api/v1/userDetails/whoami")).toBe(true);
+      expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+    });
+    const settled = optionRequests();
+
+    rerender(<NoPreviousShares />);
+    rerender(<NoPreviousShares />);
+
+    await waitFor(() => expect(screen.queryByRole("progressbar")).not.toBeInTheDocument());
+    expect(optionRequests()).toEqual(settled);
+  });
 });
