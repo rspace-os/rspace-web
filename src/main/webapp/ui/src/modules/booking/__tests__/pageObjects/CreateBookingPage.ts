@@ -33,7 +33,7 @@ export class CreateBookingPage extends BasePage {
     await end.getByLabel("End time", { exact: true }).fill(input.endTime);
     await this.purpose.fill(input.purpose);
     const responsePromise = this.page.waitForResponse(
-      (response) => response.request().method() === "POST" && response.url().endsWith("/api/v2/bookings?depth=1"),
+      (response) => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/v2/bookings",
     );
     await this.submit.click();
     const response = await responsePromise;
