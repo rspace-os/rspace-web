@@ -15,6 +15,7 @@ export const apiV2Operations: Record<
     request: native.PatchAdminLanguageSettingsBody,
     responses: { "200": { "application/json": native.PatchAdminLanguageSettingsResponse } },
   },
+  resetAllLanguagePreferences: { responses: {} },
   searchCalendarEvents: { responses: { "200": { "application/json": native.SearchCalendarEventsResponse } } },
   searchBookingCatalogue: { responses: { "200": { "application/json": native.SearchBookingCatalogueResponse } } },
   countBookingCatalogueAvailability: {

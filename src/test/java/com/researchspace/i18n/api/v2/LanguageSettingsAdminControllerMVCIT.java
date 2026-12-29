@@ -3,8 +3,10 @@ package com.researchspace.i18n.api.v2;
 import static com.researchspace.i18n.api.v2.LanguagePreferenceControllerMVCIT.settings;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -29,6 +31,8 @@ import org.springframework.web.context.WebApplicationContext;
 class LanguageSettingsAdminControllerMVCIT {
 
   private static final String PATH = "/api/v2/admin/language-settings";
+  private static final String USER_CHOICES = PATH + "/user-choices";
+  private static final String PREFERENCE = "/api/v2/users/me/language-preference";
 
   private final WebApplicationContext context;
   private ApiV2Fixture fixture;
@@ -236,6 +240,64 @@ class LanguageSettingsAdminControllerMVCIT {
     patchSettings(earlier, "{\"userChoiceEnabled\":false}")
         .andExpect(status().isPreconditionFailed());
     patchSettings(later, "{\"userChoiceEnabled\":false}").andExpect(status().isOk());
+  }
+
+  @Test
+  void resettingEveryonesLanguagePutsThemOnTheDefaultAndLetsThemChooseAgain() throws Exception {
+    chooseLanguage(fixture.userKey(), "de-DE");
+    chooseLanguage(fixture.otherUserKey(), "fr-FR");
+    String etag = etag();
+
+    mockMvc
+        .perform(delete(USER_CHOICES).header(HttpHeaders.IF_MATCH, etag))
+        .andExpect(status().isUnauthorized());
+    resetChoices(fixture.userKey(), etag).andExpect(status().isForbidden());
+    getPreference(fixture.otherUserKey()).andExpect(jsonPath("$.language").value("fr-FR"));
+
+    resetChoices(fixture.sysadminKey(), etag).andExpect(status().isNoContent());
+
+    for (String key : List.of(fixture.userKey(), fixture.otherUserKey())) {
+      getPreference(key)
+          .andExpect(jsonPath("$.language").isEmpty())
+          .andExpect(jsonPath("$.effectiveLanguage").value("en-US"));
+    }
+    assertEquals(etag, etag());
+    chooseLanguage(fixture.userKey(), "fr-FR");
+    getPreference(fixture.userKey()).andExpect(jsonPath("$.language").value("fr-FR"));
+  }
+
+  @Test
+  void aResetNeedsTheCurrentSettingsVersion() throws Exception {
+    chooseLanguage(fixture.userKey(), "de-DE");
+    String etag = etag();
+    patchSettings(etag, "{\"defaultLanguage\":\"fr-FR\"}").andExpect(status().isOk());
+
+    resetChoices(fixture.sysadminKey(), etag)
+        .andExpect(status().isPreconditionFailed())
+        .andExpect(jsonPath("$.code").value("errors.languages.stale"));
+    mockMvc
+        .perform(delete(USER_CHOICES).header("apiKey", fixture.sysadminKey()))
+        .andExpect(status().isPreconditionRequired());
+    getPreference(fixture.userKey()).andExpect(jsonPath("$.language").value("de-DE"));
+  }
+
+  private ResultActions resetChoices(String apiKey, String etag) throws Exception {
+    return mockMvc.perform(
+        delete(USER_CHOICES).header("apiKey", apiKey).header(HttpHeaders.IF_MATCH, etag));
+  }
+
+  private void chooseLanguage(String apiKey, String tag) throws Exception {
+    mockMvc
+        .perform(
+            put(PREFERENCE)
+                .header("apiKey", apiKey)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"language\":\"" + tag + "\"}"))
+        .andExpect(status().isOk());
+  }
+
+  private ResultActions getPreference(String apiKey) throws Exception {
+    return mockMvc.perform(get(PREFERENCE).header("apiKey", apiKey));
   }
 
   private ResultActions getSettings() throws Exception {

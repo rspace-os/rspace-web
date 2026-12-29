@@ -14,6 +14,7 @@
     <rst:hasDeploymentProperty name="rorEnabled" value="true">
     <rst:bundle bundle="rorIntegration" />
     </rst:hasDeploymentProperty>
+    <rst:bundle bundle="languageSettings" />
 </head>
     <div id="topSection" class="bootstrap-custom-flat">
         <jsp:include page="topBar.jsp"></jsp:include>
@@ -29,6 +30,7 @@
         <a href="#" class="topSectionTextIconBtn" id="ldapSettingsLink" style="padding-left:30px; background-image:url('/images/icons/ldapIcon.png');"><spring:message code="system.config.button.ldap" /></a>
     </rst:hasDeploymentProperty>
     <a href="#" class="topSectionTextIconBtn" id="systemSettingsLink" style="padding-left:35px; background-image:url('/images/icons/settings.png');"><spring:message code="system.config.button.systemSettings" /></a>
+    <a href="#" class="topSectionTextIconBtn" id="languagesLink" style="padding-left:38px; background-size:22px 22px; background-position:8px 5px; background-image:url('/images/icons/languagesIcon.svg');"><spring:message code="system.config.button.languages" /></a>
 </div><br/><br/><br/><br/>
 
 <div id="mainArea">
@@ -36,3 +38,4 @@
     <div id="rorIntegration"></div>
     </rst:hasDeploymentProperty>
 </div>
+<div id="languagesArea" hidden></div>

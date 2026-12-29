@@ -83,6 +83,29 @@ public class LanguageSettingsHolder {
   }
 
   /**
+   * Runs {@code action} if the settings are still the version {@code expectedEtag} names, and lets
+   * no save start until it returns. Call it outside any transaction.
+   *
+   * @param expectedEtag the ETag the caller read, without quotes
+   * @throws LanguageSettingsException when the settings changed since they were read
+   */
+  public void runIfUnchanged(String expectedEtag, Runnable action) {
+    lock.lock();
+    try {
+      StoredLanguageSettings stored = stored();
+      if (stored == null) {
+        throw new IllegalStateException("The UI language settings could not be loaded");
+      }
+      if (!stored.etag().equals(expectedEtag)) {
+        throw new LanguageSettingsException(LanguageSettingsException.Reason.STALE);
+      }
+      action.run();
+    } finally {
+      lock.unlock();
+    }
+  }
+
+  /**
    * Replaces the loaded settings; null makes the next call load them again. Production code loads
    * and saves instead; tests serve fixed settings through it.
    */

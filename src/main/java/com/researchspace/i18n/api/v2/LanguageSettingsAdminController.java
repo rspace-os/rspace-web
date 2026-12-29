@@ -8,6 +8,7 @@ import com.researchspace.i18n.LanguageSettingsPatch;
 import com.researchspace.i18n.ShippedLanguage;
 import com.researchspace.i18n.ShippedLanguages;
 import com.researchspace.i18n.StoredLanguageSettings;
+import com.researchspace.service.UserManager;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.extensions.Extension;
@@ -20,14 +21,17 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import java.util.List;
 import org.springframework.http.ETag;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -125,11 +129,15 @@ public final class LanguageSettingsAdminController {
 
   private final LanguageSettingsHolder languageSettings;
   private final ShippedLanguages shippedLanguages;
+  private final UserManager userManager;
 
   public LanguageSettingsAdminController(
-      LanguageSettingsHolder languageSettings, ShippedLanguages shippedLanguages) {
+      LanguageSettingsHolder languageSettings,
+      ShippedLanguages shippedLanguages,
+      UserManager userManager) {
     this.languageSettings = languageSettings;
     this.shippedLanguages = shippedLanguages;
+    this.userManager = userManager;
   }
 
   @GetMapping
@@ -182,11 +190,42 @@ public final class LanguageSettingsAdminController {
           @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
           String ifMatch,
       @RequestAttribute(name = ApiV2Caller.REQUEST_ATTRIBUTE) ApiV2Caller caller) {
-    ETag expected =
-        ETag.create(ApiV2ConditionalRequest.parseStrongEtag(ifMatch, IF_MATCH_REQUIRED));
     StoredLanguageSettings saved =
-        languageSettings.save(expected.tag(), patch.toPatch(), caller.subject());
+        languageSettings.save(expectedEtag(ifMatch), patch.toPatch(), caller.subject());
     return versioned(saved);
+  }
+
+  @DeleteMapping("/user-choices")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  @Operation(
+      operationId = "resetAllLanguagePreferences",
+      summary = "Reset everyone's language",
+      description =
+          "Clears the UI language every person chose, so everyone is back on Automatic. The"
+              + " language settings do not change, and people may choose again afterwards. Pages"
+              + " already open keep their language until they reload. The settings decide what"
+              + " people see afterwards, so the caller sends the version it read.",
+      responses = {
+        @ApiResponse(responseCode = "204", description = "Everyone's language was reset."),
+        @ApiResponse(responseCode = "401", description = "Authentication is required."),
+        @ApiResponse(responseCode = "403", description = "Sysadmin access is required."),
+        @ApiResponse(
+            responseCode = "412",
+            description = "The settings changed since they were read."),
+        @ApiResponse(responseCode = "428", description = "If-Match is required.")
+      })
+  public void resetUserChoices(
+      @Parameter(ref = "#/components/parameters/IfMatch")
+          @RequestHeader(name = HttpHeaders.IF_MATCH, required = false)
+          String ifMatch,
+      @RequestAttribute(name = ApiV2Caller.REQUEST_ATTRIBUTE) ApiV2Caller caller) {
+    languageSettings.runIfUnchanged(
+        expectedEtag(ifMatch), () -> userManager.resetLanguageChoices(caller.subject()));
+  }
+
+  /** The settings version the caller read, without quotes. */
+  private static String expectedEtag(String ifMatch) {
+    return ETag.create(ApiV2ConditionalRequest.parseStrongEtag(ifMatch, IF_MATCH_REQUIRED)).tag();
   }
 
   private ResponseEntity<Document> versioned(StoredLanguageSettings stored) {

@@ -37,6 +37,18 @@ const entries: SettingsEntry[] = [
 
 const initialHours = { allDay: true, opensAt: "09:00", zone: "UTC" };
 
+/** A page with one short form, which needs no search or section menu. */
+export function SettingsLayoutWithoutSidebarStory({ onSave }: { onSave: (value: unknown) => void }) {
+  return (
+    <main className="p-4">
+      <h1>{text.title}</h1>
+      <SettingsLayout>
+        <AlertsForm onSave={onSave} />
+      </SettingsLayout>
+    </main>
+  );
+}
+
 /** Two forms on one page: hours and region save together, alerts on their own. An empty time zone is invalid. */
 export function SettingsLayoutStory({ onSave }: { onSave: (form: "hours" | "alerts", value: unknown) => void }) {
   return (

@@ -417,31 +417,61 @@ public class UserManagerImpl extends GenericManagerImpl<User, Long> implements U
     }
     UserPreference stored = userDao.upsertPreference(subject, preference, value);
     long save = preferenceSaveSequence.incrementAndGet();
-    String key = username + preference.name();
-    String usernameKey = preferenceKeyForUsername(username, preference);
     TransactionSynchronizationManager.registerSynchronization(
         new TransactionSynchronization() {
-          // put rather than evict: reads only fill empty entries, so a read that overlapped this
-          // save cannot replace the saved value with the one it read before the commit
           @Override
           public void afterCommit() {
-            publishedPreferenceSaves.compute(
-                key,
-                (ignored, published) -> {
-                  if (published != null && published > save) {
-                    return published;
-                  }
-                  Cache preferences = cacheManager.getCache(CacheNames.USER_PREFERENCE);
-                  preferences.put(key, stored);
-                  if (!usernameKey.equals(key)) {
-                    preferences.put(usernameKey, stored);
-                  }
-                  return save;
-                });
-            cacheManager.getCache(CacheNames.INTEGRATION_INFO).evict(key);
+            publishPreference(username, stored, save);
+            cacheManager.getCache(CacheNames.INTEGRATION_INFO).evict(username + preference.name());
           }
         });
     return stored;
+  }
+
+  @Override
+  public int resetLanguageChoices(User subject) {
+    if (subject == null || !subject.hasRole(Role.SYSTEM_ROLE)) {
+      throw new AuthorizationException("Only a sysadmin can reset everyone's language");
+    }
+    List<String> usernames = userDao.resetPreferenceToDefault(Preference.UI_LANGUAGE);
+    // drawn while the rows are locked, as for a single save
+    long save = preferenceSaveSequence.incrementAndGet();
+    UserPreference automatic = new UserPreference(Preference.UI_LANGUAGE, null, "");
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCommit() {
+            usernames.forEach(username -> publishPreference(username, automatic, save));
+            log.info(
+                "UI language choices of {} users reset by [{}]",
+                usernames.size(),
+                subject.getUsername());
+          }
+        });
+    return usernames.size();
+  }
+
+  /**
+   * Caches a committed preference value, unless a later save has already been cached. It puts
+   * rather than evicts: reads only fill empty entries, so a read that overlapped the save cannot
+   * replace the saved value with the one it read before the commit.
+   */
+  private void publishPreference(String username, UserPreference stored, long save) {
+    String key = username + stored.getPreference().name();
+    String usernameKey = preferenceKeyForUsername(username, stored.getPreference());
+    publishedPreferenceSaves.compute(
+        key,
+        (ignored, published) -> {
+          if (published != null && published > save) {
+            return published;
+          }
+          Cache preferences = cacheManager.getCache(CacheNames.USER_PREFERENCE);
+          preferences.put(key, stored);
+          if (!usernameKey.equals(key)) {
+            preferences.put(usernameKey, stored);
+          }
+          return save;
+        });
   }
 
   @Override

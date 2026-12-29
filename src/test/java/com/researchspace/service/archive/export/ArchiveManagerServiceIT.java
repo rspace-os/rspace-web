@@ -25,6 +25,7 @@ import com.researchspace.archive.model.ArchiveUsersTestData;
 import com.researchspace.archive.model.IArchiveExportConfig;
 import com.researchspace.core.testutil.FileTestUtils;
 import com.researchspace.core.util.FieldParserConstants;
+import com.researchspace.core.util.XMLReadWriteUtils;
 import com.researchspace.core.util.ZipUtils;
 import com.researchspace.i18n.LanguageSettings;
 import com.researchspace.i18n.LanguageSettingsFixture;
@@ -55,6 +56,7 @@ import com.researchspace.service.EcatChemistryFileManager;
 import com.researchspace.service.RSMathManager;
 import com.researchspace.service.archive.ArchiveExportServiceManager;
 import com.researchspace.service.archive.ArchiveImporterManager;
+import com.researchspace.service.archive.ExportImport;
 import com.researchspace.service.archive.IArchiveParser;
 import com.researchspace.service.archive.ImportArchiveReport;
 import com.researchspace.service.archive.ImportStrategy;
@@ -723,6 +725,66 @@ public class ArchiveManagerServiceIT extends RealTransactionSpringTestBase {
     assertEquals(testData.getUser(), reloadedPI);
     assertTrue(reloadedPI.hasGroup(grp));
     assertTrue(reloadedPI.hasRole(Role.PI_ROLE));
+  }
+
+  @Test
+  public void importRestoresTheLanguagesThatExportedUsersChose() throws Exception {
+    User french = createInitAndLoginAnyUser();
+    User automatic = createInitAndLoginAnyUser();
+    userMgr.setPreference(Preference.UI_LANGUAGE, "fr-FR", french.getUsername());
+    userMgr.setPreference(Preference.UI_LANGUAGE, "", automatic.getUsername());
+    userMgr.setPreference(Preference.DROPBOX, "true", french.getUsername());
+    Group group = createGroupForUsersWithDefaultPi(french, automatic);
+
+    ArchiveUsers userExport = readUsers(exportUsers(ExportScope.USER, french.getOid()));
+    String groupXml = exportUsers(ExportScope.GROUP, group.getOid());
+    ArchiveUsers groupExport = readUsers(groupXml);
+    for (ArchiveUsers exported : List.of(userExport, groupExport)) {
+      assertThat(exported.getUserPreferences())
+          .singleElement()
+          .satisfies(
+              preference -> {
+                assertEquals(Preference.UI_LANGUAGE, preference.getPreference());
+                assertEquals("fr-FR", preference.getValue());
+                assertEquals(french.getUsername(), preference.getUser().getUsername());
+              });
+    }
+
+    User sysadmin = logoutAndLoginAsSysAdmin();
+    assertEquals("fr-FR", importedLanguage(groupXml, french, sysadmin));
+    assertEquals("", importedLanguage(groupXml, automatic, sysadmin));
+    // an edited archive cannot store something that is not a language tag
+    String edited = groupXml.replace("<value>fr-FR</value>", "<value>not a tag</value>");
+    assertEquals("", importedLanguage(edited, french, sysadmin));
+  }
+
+  private String exportUsers(ExportScope scope, GlobalIdentifier userOrGroup) throws Exception {
+    ArchiveExportConfig config = new ArchiveExportConfig();
+    config.setExportScope(scope);
+    config.setUserOrGroupId(userOrGroup);
+    openTransaction();
+    applicationContext.getBean(UserArchiveDataHandler.class).archiveData(config, tempExportFolder);
+    commitTransaction();
+    return FileUtils.readFileToString(
+        new File(tempExportFolder, ExportImport.USERS), StandardCharsets.UTF_8);
+  }
+
+  private ArchiveUsers readUsers(String xml) throws Exception {
+    File file = new File(spareFolder, ExportImport.USERS);
+    FileUtils.writeStringToFile(file, xml, StandardCharsets.UTF_8);
+    return XMLReadWriteUtils.fromXML(file, ArchiveUsers.class, null, null);
+  }
+
+  /** Imports {@code exported} under a new username, as another server would, without its group. */
+  private String importedLanguage(String xml, User exported, User importer) throws Exception {
+    String newName = getRandomAlphabeticString("imported");
+    ArchiveUsers users = readUsers(xml.replace(exported.getUsername(), newName));
+    users.getGroups().clear();
+    users.getUserGroups().clear();
+    users.getUsers().removeIf(user -> !user.getUsername().equals(newName));
+    users.getUsers().forEach(user -> user.setEmail(newName + "@example.com"));
+    userImporter.saveArchiveUsersToDatabase(importer, users, new ImportArchiveReport());
+    return userMgr.getPreferenceForUsername(newName, Preference.UI_LANGUAGE).getValue();
   }
 
   @Test

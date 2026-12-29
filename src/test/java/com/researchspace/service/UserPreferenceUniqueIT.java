@@ -1,5 +1,6 @@
 package com.researchspace.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -19,11 +20,13 @@ import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import liquibase.change.core.AddUniqueConstraintChange;
 import liquibase.change.core.RawSQLChange;
 import liquibase.changelog.ChangeLogParameters;
@@ -31,6 +34,8 @@ import liquibase.database.DatabaseFactory;
 import liquibase.database.jvm.JdbcConnection;
 import liquibase.parser.ChangeLogParserFactory;
 import liquibase.resource.ClassLoaderResourceAccessor;
+import org.apache.shiro.authz.AuthorizationException;
+import org.hibernate.Hibernate;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -202,6 +207,113 @@ class UserPreferenceUniqueIT extends RealTransactionSpringTestBase {
     assertEquals("fr-FR", userMgr.getPreferenceForUser(user, preference).getValue());
     assertEquals(
         "fr-FR", userMgr.getPreferenceForUsername(user.getUsername(), preference).getValue());
+  }
+
+  @Test
+  void resettingLanguageChoicesClearsStoredAndCachedChoicesOnly() {
+    Preference language = Preference.UI_LANGUAGE;
+    User french = createAndSaveUser(getRandomAlphabeticString("french"));
+    User german = createAndSaveUser(getRandomAlphabeticString("german"));
+    User automatic = createAndSaveUser(getRandomAlphabeticString("automatic"));
+    userMgr.setPreference(language, "fr-FR", french.getUsername());
+    userMgr.setPreference(language, "de-DE", german.getUsername());
+    userMgr.setPreference(Preference.DROPBOX, "true", french.getUsername());
+    // the cache is cold for German and warm for the others
+    cacheManager.getCache(CacheNames.USER_PREFERENCE).clear();
+    assertEquals(
+        "fr-FR", userMgr.getPreferenceForUsername(french.getUsername(), language).getValue());
+    assertEquals("fr-FR", userMgr.getPreferenceForUser(french, language).getValue());
+
+    assertThrows(AuthorizationException.class, () -> userMgr.resetLanguageChoices(french));
+    assertThrows(AuthorizationException.class, () -> userMgr.resetLanguageChoices(null));
+    assertEquals("fr-FR", storedValue(french, language));
+
+    User sysadmin = logoutAndLoginAsSysAdmin();
+    assertThat(userMgr.resetLanguageChoices(sysadmin)).isGreaterThanOrEqualTo(2);
+    assertEquals(0, userMgr.resetLanguageChoices(sysadmin));
+
+    for (User user : List.of(french, german, automatic)) {
+      assertEquals("", userMgr.getPreferenceForUsername(user.getUsername(), language).getValue());
+      assertEquals("", userMgr.getPreferenceForUser(user, language).getValue());
+    }
+    assertEquals("", storedValue(french, language));
+    assertEquals("true", storedValue(french, Preference.DROPBOX));
+
+    userMgr.setPreference(language, "de-DE", french.getUsername());
+    assertEquals(
+        "de-DE", userMgr.getPreferenceForUsername(french.getUsername(), language).getValue());
+  }
+
+  @Test
+  void aReadThatOverlapsAResetDoesNotRestoreTheOldLanguage() {
+    User user = createAndSaveUser(getRandomAlphabeticString("resetoverlap"));
+    Preference preference = Preference.UI_LANGUAGE;
+    userMgr.setPreference(preference, "fr-FR", user.getUsername());
+    cacheManager.getCache(CacheNames.USER_PREFERENCE).clear();
+    User sysadmin = logoutAndLoginAsSysAdmin();
+    TransactionTemplate reset = new TransactionTemplate(transactionManager);
+    reset.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(
+            status -> {
+              assertEquals("fr-FR", userMgr.getPreferenceForUser(user, preference).getValue());
+              reset.executeWithoutResult(resetting -> userMgr.resetLanguageChoices(sysadmin));
+            });
+
+    assertEquals("", userMgr.getPreferenceForUser(user, preference).getValue());
+    assertEquals("", userMgr.getPreferenceForUsername(user.getUsername(), preference).getValue());
+  }
+
+  @Test
+  void savingAUserLoadedBeforeAPreferenceChangeKeepsTheChange() {
+    Preference language = Preference.UI_LANGUAGE;
+    User changed = createAndSaveUser(getRandomAlphabeticString("stalechange"));
+    User reset = createAndSaveUser(getRandomAlphabeticString("stalereset"));
+    User firstChoice = createAndSaveUser(getRandomAlphabeticString("stalefirst"));
+    for (User user : List.of(changed, reset)) {
+      userMgr.setPreference(language, "fr-FR", user.getUsername());
+    }
+    userMgr.setPreference(Preference.DROPBOX, "true", changed.getUsername());
+    List<User> stale =
+        Stream.of(changed, reset, firstChoice).map(this::loadWithPreferences).toList();
+
+    userMgr.resetLanguageChoices(logoutAndLoginAsSysAdmin());
+    userMgr.setPreference(language, "de-DE", changed.getUsername());
+    userMgr.setPreference(Preference.DROPBOX, "false", changed.getUsername());
+    userMgr.setPreference(language, "de-DE", firstChoice.getUsername());
+    for (User user : stale) {
+      user.setFirstName("Renamed");
+      userMgr.saveUser(user);
+      assertEquals("Renamed", userMgr.get(user.getId()).getFirstName());
+    }
+
+    cacheManager.getCache(CacheNames.USER_PREFERENCE).clear();
+    assertEquals("de-DE", userMgr.getPreferenceForUser(changed, language).getValue());
+    assertEquals("false", userMgr.getPreferenceForUser(changed, Preference.DROPBOX).getValue());
+    assertEquals("", userMgr.getPreferenceForUser(reset, language).getValue());
+    assertEquals("de-DE", userMgr.getPreferenceForUser(firstChoice, language).getValue());
+  }
+
+  /** Detached with its preferences loaded, like the user kept in a login session. */
+  private User loadWithPreferences(User user) {
+    return new TransactionTemplate(transactionManager)
+        .execute(
+            status -> {
+              User loaded = userMgr.get(user.getId());
+              Hibernate.initialize(loaded.getUserPreferences());
+              Hibernate.initialize(loaded.getRoles());
+              return loaded;
+            });
+  }
+
+  private String storedValue(User user, Preference preference) {
+    return new JdbcTemplate(dataSource)
+        .queryForObject(
+            "SELECT value FROM UserPreference WHERE user_id=? AND preference=?",
+            String.class,
+            user.getId(),
+            preference.ordinal());
   }
 
   @Test

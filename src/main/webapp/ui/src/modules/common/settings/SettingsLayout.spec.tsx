@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
-import { SettingsLayoutStory } from "./SettingsLayout.story";
+import { SettingsLayoutStory, SettingsLayoutWithoutSidebarStory } from "./SettingsLayout.story";
 
 const search = page.getByRole("combobox", { name: "Search settings" });
 const option = (name: string) => page.getByRole("option", { name: new RegExp(`^${name}`) });
@@ -141,6 +141,16 @@ test("on a narrow page, focused controls stay clear of the sticky menu", async (
     .poll(() => email.element().getBoundingClientRect().top - menu.element().getBoundingClientRect().bottom)
     .toBeGreaterThan(0);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+});
+
+test("without sections, shows only the form and its save bar", async () => {
+  const onSave = vi.fn();
+  render(<SettingsLayoutWithoutSidebarStory onSave={onSave} />);
+  await email.click();
+  await expect.element(search).not.toBeInTheDocument();
+  await expect.element(page.getByRole("navigation", { name: "Settings sections" })).not.toBeInTheDocument();
+  await save.click();
+  expect(onSave).toHaveBeenCalledExactlyOnceWith({ email: true });
 });
 
 test("works inside a shadow root", async () => {
