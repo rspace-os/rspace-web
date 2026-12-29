@@ -819,6 +819,13 @@ export default class InventoryBaseRecord
       console.warn("Refusing to edit a historical version of a record.");
       return "CANNOT_LOCK";
     }
+    /*
+     * A previewed record holds no lock and has nothing to reset. Returning
+     * here keeps `loading` untouched, so deselecting it does not re-render
+     * every field that observes `loading`, and a details request still in
+     * flight keeps its loading state until it finishes.
+     */
+    if (!value && this.state === "preview") return "UNLOCKED_OK";
     refresh = refresh ?? true;
     silent = silent ?? false;
     const doSetEditing = action<() => void>(() => {
