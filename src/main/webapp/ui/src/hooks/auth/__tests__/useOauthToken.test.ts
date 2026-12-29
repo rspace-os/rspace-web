@@ -80,6 +80,23 @@ describe("useOauthToken", () => {
     expect(tokenEndpoint).toHaveBeenCalledTimes(1);
   });
 
+  test("still hands out an unexpired token to a caller that outlives the component", async () => {
+    const tokenEndpoint = serveTokens(3600);
+    const { result, unmount } = renderHook(() => useOauthToken());
+    const { getToken } = result.current;
+    await getToken();
+    unmount();
+    await getToken();
+    expect(tokenEndpoint).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync((3600 - 299) * 1000);
+    await getToken();
+    expect(tokenEndpoint).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(3600 * 1000);
+    expect(tokenEndpoint).toHaveBeenCalledTimes(2);
+  });
+
   test("keeps refreshing under StrictMode when the token is requested on mount", async () => {
     sessionStorage.setItem("id_token", fakeJwt(3600));
     const tokenEndpoint = serveTokens(3600);

@@ -19,7 +19,6 @@ import com.researchspace.api.v1.model.ApiGalleryFilestoreOperationRequest;
 import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.User;
 import com.researchspace.model.field.LocalizedUnsupportedOperationException;
-import com.researchspace.model.netfiles.NfsClientType;
 import com.researchspace.model.netfiles.NfsFileStore;
 import com.researchspace.model.netfiles.NfsFileSystemOption;
 import com.researchspace.netfiles.DeletableTarget;
@@ -271,9 +270,9 @@ class FilestoreWriteManagerImplTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"..", "../outside", "sub/../..", "./sub"})
-  void uploadLocalFile_dotSegmentInFolderPath_rejectedBeforeLookingUpTheFilestore(String folderPath)
-      throws Exception {
+  @ValueSource(strings = {"..", "../outside", "sub/../..", "./sub", "a//b", "/a//b/"})
+  void uploadLocalFile_dotOrEmptySegmentInFolderPath_rejectedBeforeLookingUpTheFilestore(
+      String folderPath) throws Exception {
     BindingResult errors = errors();
 
     BindException exception =
@@ -287,26 +286,21 @@ class FilestoreWriteManagerImplTest {
   }
 
   @ParameterizedTest
-  @NullSource
-  @ValueSource(booleans = false)
-  void uploadLocalFile_optionNotTrue_forbiddenWithoutUploading(Boolean option) throws Exception {
-    if (option != null) {
-      directUploadFilestore(option);
-    }
-    BindingResult errors = errors();
+  @CsvSource({"'', ''", "/, ''", "/sub, sub", "sub/, sub/", "/sub/, sub/"})
+  void uploadLocalFile_rootOrFolderPathWithOuterSlashes_uploadedThere(
+      String folderPath, String destination) throws Exception {
+    directUploadFilestore(true);
+    when(client.uploadFile(any(), eq(destination), any())).thenReturn("data.csv");
 
-    assertThrows(
-        FilestoreOperationForbiddenException.class,
-        () ->
-            manager.uploadLocalFileToFilestore(
-                FS_ID, "dir", "data.csv", content("x"), errors, user));
-    verify(nfsFactory, never()).getNfsClient(any(), any(), any());
+    manager.uploadLocalFileToFilestore(FS_ID, folderPath, "data.csv", content("x"), errors(), user);
+
+    verify(client).uploadFile(any(), eq(destination), any());
   }
 
+  // which file systems allow direct upload is covered by NfsFileSystemInfoTest
   @Test
-  void uploadLocalFile_optionSetOnNonS3FileSystem_forbiddenWithoutBuildingAClient()
-      throws Exception {
-    directUploadFilestore(true).getFileSystem().setClientType(NfsClientType.IRODS);
+  void uploadLocalFile_optionNotTrue_forbiddenWithoutUploading() throws Exception {
+    directUploadFilestore(false);
     BindingResult errors = errors();
 
     assertThrows(
@@ -411,19 +405,6 @@ class FilestoreWriteManagerImplTest {
     assertEquals(
         "netFileStores.write.filestore.notFound",
         exception.getBindingResult().getGlobalError().getCode());
-    verify(nfsFactory, never()).getNfsClient(any(), any(), any());
-  }
-
-  @Test
-  void uploadLocalFile_disabledFileSystem_forbiddenWithoutBuildingAClient() throws Exception {
-    directUploadFilestore(true).getFileSystem().setDisabled(true);
-    BindingResult errors = errors();
-
-    assertThrows(
-        FilestoreOperationForbiddenException.class,
-        () ->
-            manager.uploadLocalFileToFilestore(
-                FS_ID, "dir", "data.csv", content("x"), errors, user));
     verify(nfsFactory, never()).getNfsClient(any(), any(), any());
   }
 

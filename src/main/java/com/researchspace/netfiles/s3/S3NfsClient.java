@@ -28,6 +28,7 @@ import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
+import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
@@ -218,15 +219,16 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
       throws IOException {
     String normalizedDir = stripStartAndEndSlashFromPath(destDirectoryPath);
     String key = joinPath(normalizedDir, source.getName());
-    assertNameFree(key);
     SdkHttpResponse response;
     try {
+      assertNameFree(key);
       response = uploadNewRetryingOnConflict(normalizedDir, source, metadata);
-    } catch (S3Exception e) {
-      if (S3Utilities.isConditionalWriteRefused(e)) {
+    } catch (SdkException e) {
+      if (e instanceof S3Exception s3e && S3Utilities.isConditionalWriteRefused(s3e)) {
         throw new FileAlreadyExistsException(null, null, "A file already exists at: " + key);
       }
-      throw e;
+      // keeps the SDK's message, which Move to S3 shows as the reason a file failed
+      throw new IOException(e.getMessage(), e);
     }
     // the multipart uploader reports a failed or aborted upload in its response, not by throwing
     if (!response.isSuccessful()) {

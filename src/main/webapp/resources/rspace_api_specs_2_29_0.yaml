@@ -5048,7 +5048,7 @@ components:
           example: 1
         fileName:
           type: string
-          description: the name of the file that was being copied or moved
+          description: the file's name for uploads from the Gallery; otherwise its filestore-relative path
           example: image1.png
         succeeded:
           type: boolean

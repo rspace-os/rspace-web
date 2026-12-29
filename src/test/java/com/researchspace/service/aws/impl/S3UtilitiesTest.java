@@ -102,7 +102,7 @@ public class S3UtilitiesTest {
   }
 
   @Test
-  public void uploadToS3_sendsTheFileMd5ForTheStoreToVerify() throws Exception {
+  public void putUploads_sendTheFileMd5ForTheStoreToVerify() throws Exception {
     byte[] content = Files.readAllBytes(RSpaceTestUtils.getResource("adrenaline.smiles").toPath());
     String expected = Base64.getEncoder().encodeToString(DigestUtils.md5Digest(content));
 

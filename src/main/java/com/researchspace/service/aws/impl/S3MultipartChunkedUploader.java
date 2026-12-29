@@ -178,7 +178,7 @@ public class S3MultipartChunkedUploader extends AbstractS3Uploader
         try {
           abort(abortRequest);
         } catch (RuntimeException abortFailure) {
-          log.warn("Aborting {} after S3 refused it failed", key, abortFailure);
+          log.warn("Could not abort {} after S3 refused it", key, abortFailure);
         }
         throw (S3Exception) e;
       }

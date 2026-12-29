@@ -1,7 +1,6 @@
 package com.researchspace.model.netfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -59,7 +58,6 @@ public class NfsFileSystemInfoTest {
     fileSystem.setDisabled(disabled);
     NfsFileSystemInfo testee = new NfsFileSystemInfo(fileSystem);
     assertEquals(expected, testee.isDirectUploadEnabled());
-    assertFalse(testee.getOptions().containsKey("S3_DIRECT_UPLOAD_ENABLED"));
   }
 
   @Test

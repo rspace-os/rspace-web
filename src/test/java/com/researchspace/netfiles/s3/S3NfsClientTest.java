@@ -47,6 +47,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import software.amazon.awssdk.core.exception.SdkClientException;
 import software.amazon.awssdk.http.SdkHttpResponse;
 import software.amazon.awssdk.services.s3.model.S3Exception;
 
@@ -186,8 +187,7 @@ public class S3NfsClientTest {
   @ParameterizedTest
   @ValueSource(ints = {409, 412})
   public void uploadFile_s3RefusesAKeyTakenSinceTheCheck_throwsFileAlreadyExists(int status) {
-    // 412: the key was written meanwhile; 409: another conditional write to it is in progress
-    // and the retry also met one
+    // 412: written meanwhile; 409: a concurrent write, also on the retry
     when(s3Utilities.uploadNewToS3(any(), any(), any()))
         .thenThrow(S3Exception.builder().statusCode(status).build());
     File source = new File("Picture1.png");
@@ -196,6 +196,7 @@ public class S3NfsClientTest {
         assertThrows(
             FileAlreadyExistsException.class, () -> client.uploadFile(source, "dest/folder"));
     assertThat(ex.getMessage()).contains("dest/folder/Picture1.png");
+    verify(s3Utilities, times(status == 409 ? 2 : 1)).uploadNewToS3(any(), any(), any());
   }
 
   @Test
@@ -210,23 +211,26 @@ public class S3NfsClientTest {
   }
 
   @Test
-  public void uploadFile_keyTaken_doesNotRetry() {
-    when(s3Utilities.uploadNewToS3(any(), any(), any()))
-        .thenThrow(S3Exception.builder().statusCode(412).build());
-
-    assertThrows(
-        FileAlreadyExistsException.class,
-        () -> client.uploadFile(new File("Picture1.png"), "dest"));
-    verify(s3Utilities).uploadNewToS3(any(), any(), any());
-  }
-
-  @Test
-  public void uploadFile_otherS3Error_isNotTreatedAsATakenName() {
-    S3Exception denied = (S3Exception) S3Exception.builder().statusCode(403).build();
+  public void uploadFile_otherS3Error_failsAsAnUploadErrorWithS3sMessage() {
+    S3Exception denied =
+        (S3Exception) S3Exception.builder().statusCode(403).message("Access Denied").build();
     when(s3Utilities.uploadNewToS3(any(), any(), any())).thenThrow(denied);
     File source = new File("Picture1.png");
 
-    assertSame(denied, assertThrows(S3Exception.class, () -> client.uploadFile(source, "dest")));
+    IOException ex = assertThrows(IOException.class, () -> client.uploadFile(source, "dest"));
+    assertSame(denied, ex.getCause());
+    assertThat(ex.getMessage()).contains("Access Denied");
+  }
+
+  @Test
+  public void uploadFile_storeUnreachableDuringTheNameCheck_failsAsAnUploadError() {
+    SdkClientException unreachable = SdkClientException.create("Unable to connect");
+    when(s3Utilities.getObjectDetails("dest/Picture1.png")).thenThrow(unreachable);
+    File source = new File("Picture1.png");
+
+    IOException ex = assertThrows(IOException.class, () -> client.uploadFile(source, "dest"));
+    assertSame(unreachable, ex.getCause());
+    verify(s3Utilities, never()).uploadNewToS3(any(), any(), any());
   }
 
   @Test

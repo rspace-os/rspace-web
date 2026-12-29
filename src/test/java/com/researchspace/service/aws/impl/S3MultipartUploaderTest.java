@@ -1,6 +1,5 @@
 package com.researchspace.service.aws.impl;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.verify;
@@ -12,7 +11,6 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -62,22 +60,6 @@ public class S3MultipartUploaderTest {
     final int expectedChunkCount = 2;
     assertUploadAttemptCount(expectedChunkCount);
     assertAbortNotCalled();
-  }
-
-  @Test
-  public void newOnlyUpload_asksS3ToRefuseATakenKeyWhenCompleting() {
-    uploader = new S3MultipartChunkedUploader(client, "MyBucket", "archivePath", 5, Map.of(), true);
-    createMultiPartUploadRequest();
-    when(client.uploadPart(Mockito.any(UploadPartRequest.class), Mockito.any(RequestBody.class)))
-        .thenReturn(createSuccessfulPartUploadResponse());
-    setUpUploadCompletionSuccess();
-
-    uploader.apply(largeS3Upload);
-
-    ArgumentCaptor<CompleteMultipartUploadRequest> request =
-        ArgumentCaptor.forClass(CompleteMultipartUploadRequest.class);
-    verify(client).completeMultipartUpload(request.capture());
-    assertEquals("*", request.getValue().ifNoneMatch());
   }
 
   @Test

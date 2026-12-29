@@ -334,8 +334,10 @@ public class FilestoreWriteManagerImpl implements FilestoreWriteManager {
     if (!isValidFileName(fileName)) {
       addError(errors, "fileName", "netFileStores.write.fileName.invalid");
     }
-    if (folderPath != null
-        && Arrays.stream(folderPath.split("/")).anyMatch(s -> s.equals(".") || s.equals(".."))) {
+    String innerPath = StringUtils.strip(folderPath, "/");
+    if (StringUtils.isNotEmpty(innerPath)
+        && Arrays.stream(innerPath.split("/", -1))
+            .anyMatch(s -> s.isEmpty() || s.equals(".") || s.equals(".."))) {
       addError(errors, "path", "netFileStores.write.path.invalid");
     }
     throwBindExceptionIfErrors(errors);

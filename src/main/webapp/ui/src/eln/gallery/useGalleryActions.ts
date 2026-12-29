@@ -482,11 +482,11 @@ export function useGalleryActions(): {
     });
     try {
       addAlert(progressAlert);
-      const api = await remoteGalleryApi();
       const failures: Array<string> = [];
       for (const file of items) {
         try {
-          await request(api, file);
+          // a fresh token per item, as a long batch can outlive the one it started with
+          await request(await remoteGalleryApi(), file);
         } catch (e) {
           failures.push(`${file.name}: ${firstErrorMessage(e)}`);
         }

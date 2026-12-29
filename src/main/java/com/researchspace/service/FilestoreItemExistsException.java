@@ -2,7 +2,7 @@ package com.researchspace.service;
 
 /**
  * Thrown when an upload finds no free numbered name for a file whose name is taken at the
- * destination. Mapped to HTTP 409 by {@code ApiControllerAdvice}.
+ * destination.
  */
 public class FilestoreItemExistsException extends RuntimeException {
 
