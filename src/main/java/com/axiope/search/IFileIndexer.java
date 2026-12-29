@@ -47,7 +47,9 @@ public interface IFileIndexer {
   void init(boolean deleteIndex) throws IOException;
 
   /**
-   * Indexes the file store
+   * Indexes the file store. Documents are committed every 500 files and at the end, so a crash
+   * during a rebuild loses at most the uncommitted batch; the next startup rebuild (on by default)
+   * redoes it.
    *
    * @param failFast Whether indexing should continue even in a file throws an unexpected exception
    *     when indexing.

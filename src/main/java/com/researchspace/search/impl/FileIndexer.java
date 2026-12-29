@@ -18,6 +18,7 @@ import org.apache.lucene.document.Document;
 import org.apache.lucene.document.Field;
 import org.apache.lucene.document.StringField;
 import org.apache.lucene.document.TextField;
+import org.apache.lucene.index.DirectoryReader;
 import org.apache.lucene.index.IndexFormatTooNewException;
 import org.apache.lucene.index.IndexFormatTooOldException;
 import org.apache.lucene.index.IndexWriter;
@@ -47,6 +48,10 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
     ".odp", ".odt", ".ods", ".pdf", ".doc", ".txt", ".xml", ".html", ".rtf", ".xls", ".ppt",
     ".pptx", ".docx", ".xlsx", ".csv"
   };
+
+  static final int REBUILD_COMMIT_INTERVAL = 500;
+
+  int rebuildCommitInterval = REBUILD_COMMIT_INTERVAL;
 
   private IndexWriter writer;
   private FileFilter filter;
@@ -158,16 +163,23 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
   }
 
   public int indexFolder(File folder, boolean failFast) throws IOException {
+    if (!initialised) {
+      init();
+    }
     List<File> fileList = new ArrayList<File>();
     extractFiles(folder, fileList);
     fileList.removeIf(file -> !accept(file));
     IndexRebuildProgress progress =
         new IndexRebuildProgress("Attachment search index", "indexed", fileList.size());
     int failed = 0;
+    int uncommitted = 0;
+    int committed = 0;
     try {
       for (File fx : fileList) {
         try {
-          indexFile(fx);
+          if (addDocument(fx)) {
+            uncommitted++;
+          }
           progress.documentsAdded(1);
         } catch (Exception e) {
           failed++;
@@ -180,24 +192,71 @@ public class FileIndexer extends AttachmentSearchBase implements IFileIndexer {
             }
           }
         }
+        if (uncommitted >= rebuildCommitInterval) {
+          // cleared first, so a failed commit propagates without a best-effort retry
+          int batch = uncommitted;
+          uncommitted = 0;
+          commit();
+          committed += batch;
+        }
       }
-    } finally {
-      progress.indexingCompleted(failed);
+      if (uncommitted > 0) {
+        int batch = uncommitted;
+        uncommitted = 0;
+        commit();
+        committed += batch;
+      }
+    } catch (Throwable failure) {
+      // e.g. the fail-fast rethrow or a parser NoClassDefFoundError: keep what was added
+      if (uncommitted > 0 && commitAfterFailure(failure)) {
+        committed += uncommitted;
+      }
+      progress.indexingAborted(failed, committed, failure);
+      throw failure;
     }
-    return writer.getDocStats().numDocs;
+    progress.indexingCompleted(failed);
+    return committedDocumentCount();
+  }
+
+  // Concurrent uploads share the writer, so its own count can include an upload that has not
+  // committed yet; a reader on the directory sees committed documents only.
+  private int committedDocumentCount() throws IOException {
+    if (!DirectoryReader.indexExists(dir)) {
+      return 0;
+    }
+    try (DirectoryReader reader = DirectoryReader.open(dir)) {
+      return reader.numDocs();
+    }
+  }
+
+  private boolean commitAfterFailure(Throwable failure) {
+    try {
+      commit();
+      return true;
+    } catch (Throwable commitFailure) {
+      if (commitFailure != failure) {
+        failure.addSuppressed(commitFailure);
+      }
+      log.error("Could not commit attachment index after a failed rebuild", commitFailure);
+      return false;
+    }
   }
 
   public void indexFile(File file) throws IOException {
+    if (addDocument(file)) {
+      commit();
+    }
+  }
+
+  private boolean addDocument(File file) throws IOException {
     if (!initialised) {
       init();
     }
     if (!filter.accept(file)) {
-      return;
+      return false;
     }
-
-    Document dc = getIndexDocument(file);
-    writer.addDocument(dc);
-    commit();
+    writer.addDocument(getIndexDocument(file));
+    return true;
   }
 
   @Override
