@@ -1,9 +1,11 @@
+import { lighten } from "@mui/material/styles";
 import { cleanup, render } from "@testing-library/react";
 import { HttpResponse, http } from "msw/http";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { page, server, userEvent } from "vitest/browser";
 import { worker } from "@/__tests__/browserMocks";
-import { expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
+import { emulateReducedMotion, expectNoAxeViolations } from "@/__tests__/pageObjects/accessibility";
+import { SELECTED_OR_FOCUS_BLUE } from "../common";
 import { BunchOfImages, NestedFoldersWithImageFile } from "./MainPanel.story";
 import { MainPanelPage } from "./pageObjects/MainPanelPage";
 
@@ -655,6 +657,127 @@ describe("MainPanel", () => {
 
         await expect.poll(() => moveRequest.form?.get("target")).toBe("1");
         expect(moveRequest.form?.getAll("filesId[]")).toEqual(["0"]);
+      });
+
+      /*
+       * While a drag is held, candidate folders show a static border and only
+       * the cancel button pulses. An infinite animation on every candidate
+       * cost main-thread work on each frame. Only infinite CSS animations are
+       * hints: the cards' entry Fade, ripples and MUI's hover and focus
+       * transitions are finite and are ignored here.
+       */
+      describe("Drop-target hints", () => {
+        const infiniteAnimations = (): Array<CSSAnimation> =>
+          document
+            .getAnimations()
+            .filter(
+              (a): a is CSSAnimation =>
+                a instanceof CSSAnimation && a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY,
+            );
+
+        const cancelButton = () => page.getByRole("button", { name: "Cancel", exact: true });
+
+        // A CSS colour as the browser serialises it in computed styles.
+        function computedColour(colour: string): string {
+          const probe = document.createElement("div");
+          probe.style.color = colour;
+          document.body.append(probe);
+          const serialised = getComputedStyle(probe).color;
+          probe.remove();
+          return serialised;
+        }
+
+        const hintColour = () => computedColour(lighten(SELECTED_OR_FOCUS_BLUE, 0.6));
+
+        function expectHintBorder(element: Element, pseudoElement?: string): void {
+          const style = getComputedStyle(element, pseudoElement);
+          expect(style.borderTopStyle).toBe("solid");
+          expect(style.borderTopWidth).toBe("2px");
+          expect(style.borderTopColor).toBe(hintColour());
+        }
+
+        const COMPOSITOR_ONLY_KEYS = ["composite", "computedOffset", "easing", "offset", "opacity"];
+
+        // The cancel button's pulse is the only infinite animation, and it fades opacity alone.
+        async function expectOnlyTheCancelButtonPulses(): Promise<void> {
+          await expect.element(cancelButton()).toBeVisible();
+          await expect.poll(() => infiniteAnimations().length).toBe(1);
+          const effect = infiniteAnimations()[0].effect;
+          if (!(effect instanceof KeyframeEffect)) throw new Error("Not a keyframe effect");
+          expect(effect.target).toBe(cancelButton().element());
+          expect(effect.pseudoElement).toBe("::after");
+          const keyframes = effect.getKeyframes();
+          for (const keyframe of keyframes) {
+            expect(Object.keys(keyframe).filter((key) => !COMPOSITOR_ONLY_KEYS.includes(key))).toEqual([]);
+          }
+          expect(new Set(keyframes.map((keyframe) => keyframe.opacity)).size).toBeGreaterThan(1);
+        }
+
+        function folderCard(): HTMLElement {
+          const card = panel.gridCell("Folder1").element().parentElement;
+          if (!card) throw new Error("No card found for Folder1");
+          return card;
+        }
+
+        test("in grid view, folder cards show a static hint and only the cancel button pulses", async () => {
+          await renderGrid(1);
+          expect(infiniteAnimations()).toEqual([]);
+
+          await startKeyboardDrag("Image0.jpg");
+
+          await expectOnlyTheCancelButtonPulses();
+          expectHintBorder(folderCard());
+
+          await moveOverFolder1();
+          await expect
+            .poll(() => getComputedStyle(folderCard()).borderTopColor)
+            .toBe(computedColour(SELECTED_OR_FOCUS_BLUE));
+          expect(computedColour(SELECTED_OR_FOCUS_BLUE)).not.toBe(hintColour());
+
+          await userEvent.keyboard("{Escape}");
+          await expect.poll(() => infiniteAnimations().length).toBe(0);
+        });
+
+        test("in tree view, folder tree items show a static hint and only the cancel button pulses", async () => {
+          render(<BunchOfImages count={4} folderAt={1} />);
+          await expect.element(panel.gridCell("Image0.jpg")).toBeVisible();
+          await panel.switchToTreeView();
+          await expect.element(panel.treeItem("Image0.jpg")).toBeVisible();
+          panel.treeItem("Image0.jpg").element().focus();
+          await userEvent.keyboard("[Space]");
+          await expect.poll(dndLiveRegionText).toMatch(/picked up/i);
+
+          await expectOnlyTheCancelButtonPulses();
+          const folderItem = panel.treeItem("Folder1").element();
+          expectHintBorder(folderItem);
+
+          for (let i = 0; i < 12 && !isOverFolder1(); i++) await userEvent.keyboard("{ArrowDown}");
+          expect(isOverFolder1()).toBe(true);
+          await expect
+            .poll(() => getComputedStyle(folderItem).borderTopColor)
+            .toBe(computedColour(SELECTED_OR_FOCUS_BLUE));
+
+          await userEvent.keyboard("{Escape}");
+          await expect.poll(() => infiniteAnimations().length).toBe(0);
+        });
+
+        // Media emulation goes through CDP, which only Chromium provides.
+        test.skipIf(server.browser !== "chromium")(
+          "with reduced motion, the cancel button shows a static hint and nothing pulses",
+          async () => {
+            await emulateReducedMotion();
+            await renderGrid(1);
+
+            await startKeyboardDrag("Image0.jpg");
+            await expect.element(cancelButton()).toBeVisible();
+
+            expectHintBorder(cancelButton().element(), "::after");
+            expect(getComputedStyle(cancelButton().element(), "::after").opacity).toBe("1");
+            expectHintBorder(folderCard());
+            expect(infiniteAnimations()).toEqual([]);
+            await userEvent.keyboard("{Escape}");
+          },
+        );
       });
     });
   });
