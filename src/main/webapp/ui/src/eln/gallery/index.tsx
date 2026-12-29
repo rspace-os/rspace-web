@@ -105,6 +105,7 @@ const WholePage = ({
   } = useGalleryListing({
     listingOf,
     searchTerm: appliedSearchTerm,
+    pageContaining: autoSelect?.length === 1 ? autoSelect[0] : undefined,
     orderBy,
     sortOrder,
   });
@@ -134,7 +135,12 @@ const WholePage = ({
   const { isViewportSmall } = useViewportDimensions();
 
   const selection = useGallerySelection();
-  React.useEffect(() => {
+  /*
+   * A layout effect, so the linked item is selected before the effects of the
+   * views below run: Carousel selects its first file when it finds the
+   * selection empty.
+   */
+  React.useLayoutEffect(() => {
     try {
       FetchingData.getSuccessValue(galleryListing).do((listing) => {
         if (listing.tag === "empty") return;
@@ -507,6 +513,10 @@ function GalleryFileInFolder() {
     };
   }, [fileIdParam, versionParam]);
 
+  const folderId =
+    resolution.tag === "success" && resolution.value.tag !== "redirectToLive" ? resolution.value.folderId : null;
+  const listingOf = React.useMemo(() => (folderId === null ? null : { tag: "folder" as const, folderId }), [folderId]);
+
   const autoSelect = React.useMemo(
     () =>
       Parsers.isNotBottom(fileIdParam)
@@ -535,9 +545,10 @@ function GalleryFileInFolder() {
     error: (error) => t("landingPage.error", { error }),
     success: (resolved) => {
       if (resolved.tag === "redirectToLive") return <Navigate to={galleryItemHref(String(fileIdParam))} replace />;
+      if (!listingOf) return null;
       return (
         <WholePage
-          listingOf={{ tag: "folder", folderId: resolved.folderId }}
+          listingOf={listingOf}
           setSelectedSection={({ mediaType }) => {
             navigate(`/gallery/?mediaType=${mediaType}`);
           }}

@@ -150,6 +150,7 @@ public class GalleryController extends BaseController {
    * @param foldersOnly when true returns only folders, otherwise gallery items and folders
    * @param pgCrit pagination number
    * @param filterCriteria additional gallery filter criteria used to filter by name
+   * @param pageContaining optional record id whose page should be returned
    * @return AjaxReturnObject of {@link GalleryData} objects for populating media gallery.
    */
   @GetMapping("/getUploadedFiles")
@@ -160,7 +161,8 @@ public class GalleryController extends BaseController {
       @RequestParam(value = "foldersOnly", required = false, defaultValue = "false")
           boolean foldersOnly,
       PaginationCriteria<BaseRecord> pgCrit,
-      GalleryFilterCriteria filterCriteria) {
+      GalleryFilterCriteria filterCriteria,
+      @RequestParam(value = "pageContaining", required = false) Long pageContaining) {
     User user = userManager.getAuthenticatedUserInSession();
     // It's a trick to show parent folder on the
     Folder galleryItemParent = recordManager.getGalleryMediaFolderForUser(mediatype, user);
@@ -206,7 +208,12 @@ public class GalleryController extends BaseController {
     RecordTypeFilter recordTypeFilter = foldersOnly ? galleryMove : RecordTypeFilter.GALLERY_FILTER;
     ISearchResults<BaseRecord> records =
         recordManager.getGalleryItems(
-            galleryItemParent.getId(), pgCrit, filterCriteria, recordTypeFilter, user);
+            galleryItemParent.getId(),
+            pgCrit,
+            filterCriteria,
+            recordTypeFilter,
+            user,
+            foldersOnly ? null : pageContaining);
     if (records == null) {
       return new AjaxReturnObject<>(galleryData, null);
     }

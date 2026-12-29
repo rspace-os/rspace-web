@@ -52,7 +52,7 @@ public class GalleriesCrudopsMVCIT extends MVCTestBase {
 
     AjaxReturnObject<GalleryData> res =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(res.getData());
 
     final int initialImgSize = res.getData().getItems().getHits().intValue();
@@ -77,7 +77,7 @@ public class GalleriesCrudopsMVCIT extends MVCTestBase {
 
     AjaxReturnObject<GalleryData> fres =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(fres.getData());
 
     final int finalImgSize = fres.getData().getItems().getHits().intValue();
@@ -91,7 +91,7 @@ public class GalleriesCrudopsMVCIT extends MVCTestBase {
 
     AjaxReturnObject<GalleryData> fres2 =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(fres2.getData());
 
     final int finalImgSize2 = fres2.getData().getItems().getHits().intValue();
@@ -113,7 +113,7 @@ public class GalleriesCrudopsMVCIT extends MVCTestBase {
 
     AjaxReturnObject<GalleryData> res =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(res.getData());
 
     final int initialImgSize = res.getData().getItems().getHits().intValue();
@@ -141,7 +141,7 @@ public class GalleriesCrudopsMVCIT extends MVCTestBase {
 
     AjaxReturnObject<GalleryData> fres =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(fres.getData());
 
     final int finalImgSize = fres.getData().getItems().getHits().intValue();
@@ -151,7 +151,7 @@ public class GalleriesCrudopsMVCIT extends MVCTestBase {
 
     AjaxReturnObject<GalleryData> fres2 =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(fres2.getData());
 
     assertThat(name).isNotEqualToIgnoringCase("newname");
@@ -167,7 +167,7 @@ public class GalleriesCrudopsMVCIT extends MVCTestBase {
 
     AjaxReturnObject<GalleryData> res =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(res.getData());
 
     final int initialImgSize = res.getData().getItems().getHits().intValue();
@@ -189,7 +189,7 @@ public class GalleriesCrudopsMVCIT extends MVCTestBase {
     // check the count has increased by 1
     AjaxReturnObject<GalleryData> fres =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(fres.getData());
 
     final int finalImgSize = fres.getData().getItems().getHits().intValue();
@@ -216,7 +216,7 @@ public class GalleriesCrudopsMVCIT extends MVCTestBase {
 
     AjaxReturnObject<GalleryData> fres2 =
         galleryController.getUploadedFiles(
-            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null);
+            MediaUtils.IMAGES_MEDIA_FLDER_NAME, 0, false, pgcrit, null, null);
     assertNotNull(fres2.getData());
 
     final int finalImgSize2 = fres2.getData().getItems().getHits().intValue();
