@@ -2,28 +2,29 @@
 <!-- pattern for fileNames is system property loggingDirectory (set via deployment property logging.dir) or . (current directory) if property not set,
  OS specific path separator, then log file e.g. my/log/directory/{fileName}-->
   <Appenders>
-    <RollingFile name="HttpRequestLogger" fileName="${sys:loggingDirectory:-.}${sys:file.separator}httpRequests.log" filePattern="$${sys:loggingDirectory:-.}${sys:file.separator}httpRequests.log.%i">
+    <RollingFile name="HttpRequestLogger" fileName="${sys:loggingDirectory:-.}${sys:file.separator}httpRequests.log" filePattern="$${sys:loggingDirectory:-.}${sys:file.separator}httpRequests.log.%i.gz">
       <PatternLayout>
         <Pattern>%d{DATE} - %m%n</Pattern>
       </PatternLayout>
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
 
-    <RollingFile name="ApiRequestLogAppender" fileName="${sys:loggingDirectory:-.}${sys:file.separator}${ApiRequests.log.file}" filePattern="${sys:loggingDirectory:-.}${sys:file.separator}${ApiRequests.log.file}.%i">
+    <RollingFile name="ApiRequestLogAppender" fileName="${sys:loggingDirectory:-.}${sys:file.separator}${ApiRequests.log.file}" filePattern="${sys:loggingDirectory:-.}${sys:file.separator}${ApiRequests.log.file}.%i.gz">
       <PatternLayout>
         <Pattern>%d{DATE} - %m%n</Pattern>
       </PatternLayout>
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
 
+    <!-- rolled audit trail files stay uncompressed: audit search (BasicLogQuerySearcher) reads every RSLogs* file as text -->
     <RollingFile name="auditTrailLogger" fileName="${sys:loggingDirectory:-.}${sys:file.separator}${RSRequest.log.file}" filePattern="${sys:loggingDirectory:-.}${sys:file.separator}${RSRequest.log.file}.%i">
       <PatternLayout>
         <Pattern>%d{DATE} - %m%n</Pattern>
@@ -31,51 +32,51 @@
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
 
-    <RollingFile name="ROOT_LOGGER" fileName="${sys:loggingDirectory:-.}${sys:file.separator}error.log" filePattern="${sys:loggingDirectory:-.}${sys:file.separator}error.log.%i">
+    <RollingFile name="ROOT_LOGGER" fileName="${sys:loggingDirectory:-.}${sys:file.separator}error.log" filePattern="${sys:loggingDirectory:-.}${sys:file.separator}error.log.%i.gz">
       <PatternLayout>
         <Pattern>%p %d{DATE} - %C{1}.%M | %m%n</Pattern>
       </PatternLayout>
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
 
-    <RollingFile name="SecurityEventLogAppender" fileName="${sys:loggingDirectory:-.}${sys:file.separator}${RSSecurityEvent.log.file}" filePattern="${sys:loggingDirectory:-.}${sys:file.separator}${RSSecurityEvent.log.file}.%i">
+    <RollingFile name="SecurityEventLogAppender" fileName="${sys:loggingDirectory:-.}${sys:file.separator}${RSSecurityEvent.log.file}" filePattern="${sys:loggingDirectory:-.}${sys:file.separator}${RSSecurityEvent.log.file}.%i.gz">
       <PatternLayout>
         <Pattern>%d{DATE} - %m%n</Pattern>
       </PatternLayout>
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
 
-    <RollingFile name="SlowRequestsLogAppender" fileName="${sys:loggingDirectory:-.}${sys:file.separator}SlowRequests.txt" filePattern="${sys:loggingDirectory:-.}${sys:file.separator}SlowRequests.txt.%i">
+    <RollingFile name="SlowRequestsLogAppender" fileName="${sys:loggingDirectory:-.}${sys:file.separator}SlowRequests.txt" filePattern="${sys:loggingDirectory:-.}${sys:file.separator}SlowRequests.txt.%i.gz">
       <PatternLayout>
         <Pattern>%d{DATE} - %m%n</Pattern>
       </PatternLayout>
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
 
-    <RollingFile name="FailedEmailLogAppender" fileName="${sys:loggingDirectory:-.}${sys:file.separator}${RSfailedEmails.log.file}" filePattern="${sys:loggingDirectory:-.}${sys:file.separator}${RSfailedEmails.log.file}.%i">
+    <RollingFile name="FailedEmailLogAppender" fileName="${sys:loggingDirectory:-.}${sys:file.separator}${RSfailedEmails.log.file}" filePattern="${sys:loggingDirectory:-.}${sys:file.separator}${RSfailedEmails.log.file}.%i.gz">
       <PatternLayout>
         <Pattern>%d{DATE} - %m%n</Pattern>
       </PatternLayout>
       <Policies>
         <SizeBasedTriggeringPolicy size="${RSRequest.log.maxFileSize}"/>
       </Policies>
-      <!--      keep 100_000 files so that logs aren't removed by default-->
+      <!-- keeps up to 100,000 rolled files; once the index window is full, each rollover deletes the oldest -->
       <DefaultRolloverStrategy max="100000"/>
     </RollingFile>
   </Appenders>
