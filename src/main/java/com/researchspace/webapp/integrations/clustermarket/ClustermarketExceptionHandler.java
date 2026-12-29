@@ -2,6 +2,7 @@ package com.researchspace.webapp.integrations.clustermarket;
 
 import static org.springframework.core.annotation.AnnotatedElementUtils.findMergedAnnotation;
 
+import com.researchspace.integrations.clustermarket.service.ClustermarketBusyException;
 import com.researchspace.service.MessageSourceUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -20,6 +21,11 @@ public class ClustermarketExceptionHandler {
   }
 
   public ResponseEntity<String> handle(Exception exception) {
+    if (exception instanceof ClustermarketBusyException) {
+      log.warn(makeMessage(exception));
+      return new ResponseEntity<>(
+          messages.getMessage("apps.clustermarket.errors.busy"), HttpStatus.SERVICE_UNAVAILABLE);
+    }
     HttpStatus responseStatus = resolveAnnotatedResponseStatus(exception);
     if (responseStatus == null) {
       responseStatus = determineClientErrorException(exception);

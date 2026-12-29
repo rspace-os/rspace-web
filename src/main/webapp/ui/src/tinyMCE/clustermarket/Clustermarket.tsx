@@ -185,6 +185,10 @@ function Clustermarket({
       } else if (error.response.status === 400) {
         setErrorMessage(error.response.data);
         setErrorReason(ErrorReason.BadRequest);
+      } else if (error.response.status === 503) {
+        // the server sends a translated message when too many Clustermarket calls are queued
+        setErrorMessage(error.response.data);
+        setErrorReason(ErrorReason.Busy);
       }
     } else {
       setErrorReason(ErrorReason.UNKNOWN);
