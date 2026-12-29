@@ -2,6 +2,7 @@ package com.researchspace.webapp.controller;
 
 import static com.researchspace.core.testutil.CoreTestUtils.getRandomName;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -13,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.researchspace.Constants;
+import com.researchspace.dao.EcatImageAnnotationDao;
 import com.researchspace.model.EcatDocumentFile;
 import com.researchspace.model.EcatImage;
 import com.researchspace.model.EcatImageAnnotation;
@@ -24,6 +26,7 @@ import com.researchspace.model.User;
 import com.researchspace.model.field.Field;
 import com.researchspace.model.preference.HierarchicalPermission;
 import com.researchspace.model.record.StructuredDocument;
+import com.researchspace.service.AuditManager;
 import com.researchspace.testutils.RSpaceTestUtils;
 import com.researchspace.testutils.TestFactory;
 import java.awt.Image;
@@ -42,6 +45,7 @@ import org.apache.commons.io.IOUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.TestPropertySource;
@@ -53,6 +57,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 public class ImageControllerMVCIT extends MVCTestBase {
 
   private User testUser, other;
+  private @Autowired EcatImageAnnotationDao imageAnnotationDao;
+  private @Autowired AuditManager auditManager;
 
   @BeforeEach
   public void setUp() throws Exception {
@@ -336,6 +342,61 @@ public class ImageControllerMVCIT extends MVCTestBase {
                 .principal(new MockPrincipal(testUser.getUsername())))
         .andExpect(status().isOk())
         .andExpect(result -> assertNull(result.getResolvedException()));
+  }
+
+  @Test
+  public void annotatedImageAtRevisionBeforeAnnotationExistedShowsGalleryImage() throws Exception {
+    Field field = createBasicDocumentInRootFolderWithText(testUser, "any").getFields().get(0);
+    EcatImage image = addImageToGallery(testUser);
+    EcatImageAnnotation annotation = importImageAnnotation(image, field);
+    String beforeAnnotation = revisionBeforeCreation(annotation);
+
+    Field unannotatedField =
+        createBasicDocumentInRootFolderWithText(testUser, "any").getFields().get(0);
+    byte[] galleryImage =
+        fetchBytes(
+            get(
+                "/image/getImage/{id}/{unused}",
+                unannotatedField.getId() + "-" + image.getId(),
+                "1"));
+    assertThat(galleryImage).isNotEmpty();
+    assertArrayEquals(
+        galleryImage,
+        fetchBytes(getAnnotatedImageURL(annotation).param("revision", beforeAnnotation)));
+    assertArrayEquals(
+        galleryImage,
+        fetchBytes(getImageURL(field, annotation).param("revision", beforeAnnotation)));
+  }
+
+  @Test
+  public void sketchAtRevisionBeforeSketchExistedShowsCurrentSketch() throws Exception {
+    Field field = createBasicDocumentInRootFolderWithText(testUser, "any").getFields().get(0);
+    EcatImageAnnotation sketch = addSketchToField(field, testUser);
+    assertArrayEquals(
+        doInTransaction(() -> imageAnnotationDao.get(sketch.getId()).getData()),
+        fetchBytes(
+            getSketchURL(sketch.getId().intValue())
+                .param("revision", revisionBeforeCreation(sketch))));
+  }
+
+  private String revisionBeforeCreation(EcatImageAnnotation annotation) {
+    int created =
+        auditManager.getRevisionsForEntity(EcatImageAnnotation.class, annotation.getId()).stream()
+            .mapToInt(revision -> revision.getRevision().intValue())
+            .min()
+            .getAsInt();
+    // Envers revision numbers are global and increasing, so the one before an entity's first
+    // revision predates it
+    return (created - 1) + "";
+  }
+
+  private byte[] fetchBytes(MockHttpServletRequestBuilder request) throws Exception {
+    return mockMvc
+        .perform(request.principal(new MockPrincipal(testUser.getUsername())))
+        .andExpect(status().is2xxSuccessful())
+        .andReturn()
+        .getResponse()
+        .getContentAsByteArray();
   }
 
   private String getRevisionNumberofAnnotation(final Field fld) {
