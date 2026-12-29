@@ -16,6 +16,10 @@ Some changes in this release affect existing deployments:
 
 - RSDEV-1554 values in `defaultDeployment.properties` are no longer ignored when the code has its own default. On servers that don't set it in `deployment.properties`, `license.server.active` changes from true to false, so RSpace no longer checks a license server.
 
+### Server
+
+- The chemistry service is deployed separately from RSpace, so upgrading RSpace does not upgrade it. Upgrade existing chemistry deployments to 1.6.0 (`rspaceops/oss-chemistry:1.6.0`), which uses Indigo 1.49.0 to match the Ketcher 3.21.0 editor, so server-side conversion, rendering and search use the same Indigo version as the editor.
+
 ## 2.29.1 2026-12-16
 
 ### ELN Features
