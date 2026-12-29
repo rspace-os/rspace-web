@@ -32,16 +32,19 @@ import com.researchspace.service.inventory.ListOfMaterialsApiManager;
 import com.researchspace.service.inventory.SampleApiManager;
 import com.researchspace.service.inventory.SubSampleApiManager;
 import com.researchspace.service.inventory.csvexport.CsvContainerExporter;
-import com.researchspace.service.inventory.csvexport.CsvContentToExport;
 import com.researchspace.service.inventory.csvexport.CsvExportMode;
+import com.researchspace.service.inventory.csvexport.CsvExportSection;
 import com.researchspace.service.inventory.csvexport.CsvInstrumentExporter;
 import com.researchspace.service.inventory.csvexport.CsvInstrumentTemplateExporter;
 import com.researchspace.service.inventory.csvexport.CsvListOfMaterialsExporter;
 import com.researchspace.service.inventory.csvexport.CsvSampleExporter;
 import com.researchspace.service.inventory.csvexport.CsvSampleTemplateExporter;
 import com.researchspace.service.inventory.csvexport.CsvSubSampleExporter;
+import com.researchspace.service.inventory.csvexport.InventoryExportFileCreator;
 import jakarta.ws.rs.NotFoundException;
+import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -52,8 +55,6 @@ import java.util.Set;
 import lombok.Data;
 import lombok.Setter;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.commons.lang3.StringUtils;
-import org.jetbrains.annotations.NotNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -111,11 +112,13 @@ public class InventoryExportManagerImpl implements InventoryExportManager {
   }
 
   @Override
-  public CsvContentToExport exportSelectedItemsAsCsvContent(
+  public List<File> exportSelectedItemsToCsvFiles(
       List<GlobalIdentifier> globalIdsToExport,
       CsvExportMode exportMode,
       boolean includeSampleContent,
       boolean includeContainerContent,
+      File targetFolder,
+      String fileNamePrefix,
       User user)
       throws IOException {
 
@@ -179,7 +182,8 @@ public class InventoryExportManagerImpl implements InventoryExportManager {
           containersToExport, subSamplesToExport, instrumentsToExport, user);
     }
 
-    return getCsvContentForExportedItems(itemsToExport, ExportScope.SELECTION, exportMode, user);
+    return writeSections(
+        itemsToExport, ExportScope.SELECTION, exportMode, targetFolder, fileNamePrefix, user);
   }
 
   private void findItemByGlobalIdAndPutIntoSetToExport(
@@ -280,10 +284,12 @@ public class InventoryExportManagerImpl implements InventoryExportManager {
   }
 
   @Override
-  public CsvContentToExport exportUserItemsAsCsvContent(
+  public List<File> exportUserItemsToCsvFiles(
       List<String> usersToExport,
       CsvExportMode exportMode,
       boolean includeContainerContent,
+      File targetFolder,
+      String fileNamePrefix,
       User user)
       throws IOException {
     Set<Container> containersToExport = new LinkedHashSet<>();
@@ -319,7 +325,7 @@ public class InventoryExportManagerImpl implements InventoryExportManager {
         ISearchResults<? extends SampleEntity> dbSamples =
             sampleDao.getSamplesForUser(samplePgCrit, null, username, null, user);
         samplesToExport.addAll(dbSamples.getResults());
-        for (SampleEntity sample : samplesToExport) {
+        for (SampleEntity sample : dbSamples.getResults()) {
           subSamplesToExport.addAll(sample.getActiveSubSamples());
         }
         ISearchResults<Instrument> dbInstruments =
@@ -340,7 +346,7 @@ public class InventoryExportManagerImpl implements InventoryExportManager {
       }
     }
 
-    return getCsvContentForExportedItems(
+    return writeSections(
         new ItemsToExport(
             containersToExport,
             samplesToExport,
@@ -351,98 +357,124 @@ public class InventoryExportManagerImpl implements InventoryExportManager {
             instrumentTemplatesToExport),
         ExportScope.USER,
         exportMode,
+        targetFolder,
+        fileNamePrefix,
         user);
   }
 
-  @NotNull
-  private CsvContentToExport getCsvContentForExportedItems(
-      ItemsToExport itemsToExport, ExportScope exportScope, CsvExportMode exportMode, User user)
+  /** Writes one file per non-empty section, in export order, into {@code targetFolder}. */
+  private List<File> writeSections(
+      ItemsToExport items,
+      ExportScope scope,
+      CsvExportMode mode,
+      File targetFolder,
+      String fileNamePrefix,
+      User user)
       throws IOException {
-
-    CsvContentToExport contentToExport = new CsvContentToExport();
-
-    String lomData =
-        csvLomExporter
-            .getCsvFragmentForListsOfMaterials(List.copyOf(itemsToExport.getLomsToExport()))
-            .toString();
-    if (StringUtils.isNotBlank(lomData)) {
-      String lomFragment =
-          csvLomExporter.getCsvCommentFragmentForLom(exportScope, exportMode, user) + lomData;
-      contentToExport.setListsOfMaterials(lomFragment);
+    List<File> files = new ArrayList<>();
+    if (!items.getLomsToExport().isEmpty()) {
+      List<ListOfMaterials> loms = List.copyOf(items.getLomsToExport());
+      files.add(
+          writeSection(
+              CsvExportSection.LIST_OF_MATERIALS,
+              targetFolder,
+              fileNamePrefix,
+              out -> {
+                csvLomExporter.writeCsvCommentFragmentForLom(scope, mode, user, out);
+                csvLomExporter.writeCsvFragmentForListsOfMaterials(loms, out);
+              }));
     }
-
-    String containerData =
-        csvContainerExporter
-            .getCsvFragmentForContainers(
-                List.copyOf(itemsToExport.getContainersToExport()), exportMode)
-            .toString();
-    if (StringUtils.isNotBlank(containerData)) {
-      String containerFragment =
-          csvContainerExporter.getCsvCommentFragmentForContainers(exportScope, exportMode, user)
-              + containerData;
-      contentToExport.setContainers(containerFragment);
+    if (!items.getContainersToExport().isEmpty()) {
+      List<Container> containers = List.copyOf(items.getContainersToExport());
+      files.add(
+          writeSection(
+              CsvExportSection.CONTAINERS,
+              targetFolder,
+              fileNamePrefix,
+              out -> {
+                csvContainerExporter.writeCsvCommentFragmentForContainers(scope, mode, user, out);
+                csvContainerExporter.writeCsvFragmentForContainers(containers, mode, out);
+              }));
     }
-
-    String sampleData =
-        csvSampleExporter
-            .getCsvFragmentForSamples(List.copyOf(itemsToExport.getSamplesToExport()), exportMode)
-            .toString();
-    if (StringUtils.isNotBlank(sampleData)) {
-      String sampleFragment =
-          csvSampleExporter.getCsvCommentFragmentForSamples(exportScope, exportMode, user)
-              + sampleData;
-      contentToExport.setSamples(sampleFragment);
+    if (!items.getSamplesToExport().isEmpty()) {
+      List<SampleEntity> samples = List.copyOf(items.getSamplesToExport());
+      files.add(
+          writeSection(
+              CsvExportSection.SAMPLES,
+              targetFolder,
+              fileNamePrefix,
+              out -> {
+                csvSampleExporter.writeCsvCommentFragmentForSamples(scope, mode, user, out);
+                csvSampleExporter.writeCsvFragmentForSamples(samples, mode, out);
+              }));
     }
-
-    String subSampleData =
-        csvSubSampleExporter
-            .getCsvFragmentForSubSamples(
-                List.copyOf(itemsToExport.getSubSamplesToExport()), exportMode)
-            .toString();
-    if (StringUtils.isNotBlank(subSampleData)) {
-      String subSampleFragment =
-          csvSubSampleExporter.getCsvCommentFragmentForSubSamples(exportScope, exportMode, user)
-              + subSampleData;
-      contentToExport.setSubSamples(subSampleFragment);
+    if (!items.getSubSamplesToExport().isEmpty()) {
+      List<SubSample> subSamples = List.copyOf(items.getSubSamplesToExport());
+      files.add(
+          writeSection(
+              CsvExportSection.SUBSAMPLES,
+              targetFolder,
+              fileNamePrefix,
+              out -> {
+                csvSubSampleExporter.writeCsvCommentFragmentForSubSamples(scope, mode, user, out);
+                csvSubSampleExporter.writeCsvFragmentForSubSamples(subSamples, mode, out);
+              }));
     }
-
-    String templateData =
-        csvSampleTemplateExporter
-            .getCsvFragmentForSamples(List.copyOf(itemsToExport.getTemplatesToExport()), exportMode)
-            .toString();
-    if (StringUtils.isNotBlank(templateData)) {
-      String templateFragment =
-          csvSampleTemplateExporter.getCsvCommentFragmentForSamples(exportScope, exportMode, user)
-              + templateData;
-      contentToExport.setSampleTemplates(templateFragment);
+    if (!items.getTemplatesToExport().isEmpty()) {
+      List<SampleEntity> templates = List.copyOf(items.getTemplatesToExport());
+      files.add(
+          writeSection(
+              CsvExportSection.SAMPLE_TEMPLATES,
+              targetFolder,
+              fileNamePrefix,
+              out -> {
+                csvSampleTemplateExporter.writeCsvCommentFragmentForSamples(scope, mode, user, out);
+                csvSampleTemplateExporter.writeCsvFragmentForSamples(templates, mode, out);
+              }));
     }
-
-    String instrumentData =
-        csvInstrumentExporter
-            .getCsvFragmentForInstruments(
-                List.copyOf(itemsToExport.getInstrumentsToExport()), exportMode)
-            .toString();
-    if (StringUtils.isNotBlank(instrumentData)) {
-      String instrumentFragment =
-          csvInstrumentExporter.getCsvCommentFragmentForInstruments(exportScope, exportMode, user)
-              + instrumentData;
-      contentToExport.setInstruments(instrumentFragment);
+    if (!items.getInstrumentsToExport().isEmpty()) {
+      List<Instrument> instruments = List.copyOf(items.getInstrumentsToExport());
+      files.add(
+          writeSection(
+              CsvExportSection.INSTRUMENTS,
+              targetFolder,
+              fileNamePrefix,
+              out -> {
+                csvInstrumentExporter.writeCsvCommentFragmentForInstruments(scope, mode, user, out);
+                csvInstrumentExporter.writeCsvFragmentForInstruments(instruments, mode, out);
+              }));
     }
-
-    String instrumentTemplateData =
-        csvInstrumentTemplateExporter
-            .getCsvFragmentForInstruments(
-                List.copyOf(itemsToExport.getInstrumentTemplatesToExport()), exportMode)
-            .toString();
-    if (StringUtils.isNotBlank(instrumentTemplateData)) {
-      String instrumentTemplateFragment =
-          csvInstrumentTemplateExporter.getCsvCommentFragmentForInstrumentTemplates(
-                  exportScope, exportMode, user)
-              + instrumentTemplateData;
-      contentToExport.setInstrumentTemplates(instrumentTemplateFragment);
+    if (!items.getInstrumentTemplatesToExport().isEmpty()) {
+      List<InstrumentTemplate> instrumentTemplates =
+          List.copyOf(items.getInstrumentTemplatesToExport());
+      files.add(
+          writeSection(
+              CsvExportSection.INSTRUMENT_TEMPLATES,
+              targetFolder,
+              fileNamePrefix,
+              out -> {
+                csvInstrumentTemplateExporter.writeCsvCommentFragmentForInstrumentTemplates(
+                    scope, mode, user, out);
+                csvInstrumentTemplateExporter.writeCsvFragmentForInstruments(
+                    instrumentTemplates, mode, out);
+              }));
     }
+    return files;
+  }
 
-    return contentToExport;
+  @FunctionalInterface
+  private interface SectionWriter {
+    void write(OutputStream out) throws IOException;
+  }
+
+  private File writeSection(
+      CsvExportSection section, File targetFolder, String fileNamePrefix, SectionWriter writer)
+      throws IOException {
+    File file = new File(targetFolder, section.getFileName(fileNamePrefix));
+    try (OutputStream out = InventoryExportFileCreator.openCsvOutputStream(file)) {
+      writer.write(out);
+    }
+    return file;
   }
 
   protected String generateExportMetadataComment(

@@ -7,7 +7,6 @@ import com.researchspace.model.inventory.Sample;
 import com.researchspace.model.inventory.SampleEntity;
 import com.researchspace.model.inventory.SampleTemplate;
 import com.researchspace.model.inventory.field.InventoryEntityField;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -181,10 +180,10 @@ public class CsvSampleExporter extends InventoryItemCsvExporter {
     }
   }
 
-  public OutputStream getCsvFragmentForSamples(
-      List<? extends SampleEntity> samples, CsvExportMode exportMode) throws IOException {
+  public void writeCsvFragmentForSamples(
+      List<? extends SampleEntity> samples, CsvExportMode exportMode, OutputStream outputStream)
+      throws IOException {
     CsvMapper mapper = getCsvMapper();
-    OutputStream outputStream = new ByteArrayOutputStream();
     if (!samples.isEmpty()) {
       List<String> columnNames =
           writeSampleCsvHeaderIntoOutput(samples, exportMode, mapper, outputStream);
@@ -192,12 +191,12 @@ public class CsvSampleExporter extends InventoryItemCsvExporter {
         writeSampleCsvDetailsIntoOutput(s, columnNames, exportMode, mapper, outputStream);
       }
     }
-    return outputStream;
   }
 
-  public OutputStream getCsvCommentFragmentForSamples(
-      ExportScope selection, CsvExportMode exportMode, User user) throws IOException {
-    return getCsvCommentFragment(
-        ExportedContentType.SAMPLES.toString(), selection, exportMode, user);
+  public void writeCsvCommentFragmentForSamples(
+      ExportScope selection, CsvExportMode exportMode, User user, OutputStream outputStream)
+      throws IOException {
+    writeCsvCommentFragment(
+        ExportedContentType.SAMPLES.toString(), selection, exportMode, user, outputStream);
   }
 }

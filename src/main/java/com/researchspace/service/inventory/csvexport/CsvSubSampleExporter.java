@@ -6,7 +6,6 @@ import com.researchspace.model.User;
 import com.researchspace.model.inventory.SubSample;
 import com.researchspace.model.inventory.SubSampleNote;
 import com.researchspace.service.inventory.csvexport.model.CsvSubSampleNote;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.List;
@@ -124,10 +123,10 @@ public class CsvSubSampleExporter extends InventoryItemCsvExporter {
     return convertListToCsvStringValue(convertedNotes);
   }
 
-  public OutputStream getCsvFragmentForSubSamples(
-      List<SubSample> subSamples, CsvExportMode exportMode) throws IOException {
+  public void writeCsvFragmentForSubSamples(
+      List<SubSample> subSamples, CsvExportMode exportMode, OutputStream outputStream)
+      throws IOException {
     CsvMapper mapper = getCsvMapper();
-    OutputStream outputStream = new ByteArrayOutputStream();
 
     if (!subSamples.isEmpty()) {
       List<String> columnNames =
@@ -136,12 +135,12 @@ public class CsvSubSampleExporter extends InventoryItemCsvExporter {
         writeSubSampleCsvDetailsIntoOutput(ss, columnNames, exportMode, mapper, outputStream);
       }
     }
-    return outputStream;
   }
 
-  public OutputStream getCsvCommentFragmentForSubSamples(
-      ExportScope selection, CsvExportMode exportMode, User user) throws IOException {
-    return getCsvCommentFragment(
-        ExportedContentType.SUBSAMPLES.toString(), selection, exportMode, user);
+  public void writeCsvCommentFragmentForSubSamples(
+      ExportScope selection, CsvExportMode exportMode, User user, OutputStream outputStream)
+      throws IOException {
+    writeCsvCommentFragment(
+        ExportedContentType.SUBSAMPLES.toString(), selection, exportMode, user, outputStream);
   }
 }

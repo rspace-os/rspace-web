@@ -1,0 +1,12 @@
+# RSpace Inventory Export
+# Exported content: CONTAINERS
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: USER
+Global ID,Name,Tags,Owner,Description,Parent Container (Global ID),Container Type,Can Store Containers (Y/N),Can Store Subsamples (Y/N),Number of Stored Containers,Number of Stored Subsamples
+CONTAINER_INNER,Golden rack,,USER_A,,CONTAINER_TOP,LIST,Y,Y,0,1
+CONTAINER_TOP,Golden freezer,,USER_A,,WORKBENCH_A,LIST,Y,Y,1,0
+CONTAINER_B,Golden cabinet,,USER_B,,WORKBENCH_B,LIST,Y,Y,0,0

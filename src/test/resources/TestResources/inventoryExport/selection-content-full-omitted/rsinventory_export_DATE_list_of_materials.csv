@@ -1,0 +1,11 @@
+# RSpace Inventory Export
+# Exported content: LIST_OF_MATERIALS
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: SELECTION
+List of Materials (Global ID),List of Materials (Name),Used Material (Global ID),Used Material (Name),Used Material (Type),Used Quantity
+LOM_A,basic list of materials,SAMPLE_A,Golden buffer,SAMPLE,
+LOM_A,basic list of materials,SUBSAMPLE_A2,Golden buffer aliquot two,SUBSAMPLE,1 ml

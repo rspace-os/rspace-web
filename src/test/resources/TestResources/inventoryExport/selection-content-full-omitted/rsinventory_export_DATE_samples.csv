@@ -1,0 +1,10 @@
+# RSpace Inventory Export
+# Exported content: SAMPLES
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: SELECTION
+Global ID,Name,Tags,Owner,Description,Parent Template (Global ID),Parent Template (name),Total Quantity,Expiry Date,Sample Source,Storage Temperature (min),Storage Temperature (max),"purity (TEXT, TEMPLATE_A)","volume (NUMBER, TEMPLATE_A)","lot (TEXT, SAMPLE_A)"
+SAMPLE_A,Golden buffer,buffer,USER_A,buffer stock 5 µM café,TEMPLATE_A,Golden reagent template,8 ml,,LAB_CREATED,,,high purity,2.5,lot alpha

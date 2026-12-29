@@ -65,9 +65,10 @@ public class CsvContainerExporterTest extends SpringTransactionalTest {
     assertEquals(expectedSampleLine, csvLineForSample);
 
     String csvFragmentForSubSamples =
-        containerExporter
-            .getCsvFragmentForContainers(List.of(testContainer), exportMode)
-            .toString();
+        CsvTestOutput.write(
+            out ->
+                containerExporter.writeCsvFragmentForContainers(
+                    List.of(testContainer), exportMode, out));
     assertEquals(expectedColumnNamesLine + expectedSampleLine, csvFragmentForSubSamples);
   }
 
@@ -97,9 +98,10 @@ public class CsvContainerExporterTest extends SpringTransactionalTest {
         .startsWith(expectedHeaderLineStart);
 
     String csvFragmentForSamples =
-        containerExporter
-            .getCsvFragmentForContainers(topContainers.getResults(), exportMode)
-            .toString();
+        CsvTestOutput.write(
+            out ->
+                containerExporter.writeCsvFragmentForContainers(
+                    topContainers.getResults(), exportMode, out));
     assertThat(csvFragmentForSamples).as(csvFragmentForSamples).startsWith(expectedHeaderLineStart);
     assertThat(csvFragmentForSamples)
         .as(csvFragmentForSamples)
@@ -115,9 +117,10 @@ public class CsvContainerExporterTest extends SpringTransactionalTest {
   public void checkContainerExportComment() throws IOException {
     User user = TestFactory.createAnyUser("testExportUser");
     String csvComment =
-        containerExporter
-            .getCsvCommentFragmentForContainers(ExportScope.USER, CsvExportMode.COMPACT, user)
-            .toString();
+        CsvTestOutput.write(
+            out ->
+                containerExporter.writeCsvCommentFragmentForContainers(
+                    ExportScope.USER, CsvExportMode.COMPACT, user, out));
     assertThat(csvComment)
         .as(csvComment)
         .startsWith("# " + containerExporter.getCsvCommentHeader());

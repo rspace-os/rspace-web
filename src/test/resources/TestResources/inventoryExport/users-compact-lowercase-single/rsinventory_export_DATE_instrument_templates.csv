@@ -1,0 +1,11 @@
+# RSpace Inventory Export
+# Exported content: INSTRUMENT_TEMPLATES
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: COMPACT
+# Export scope: USER
+Global ID,Name,Tags,Owner,Description
+INSTRUMENT_TEMPLATE_B,Golden scanner template,,USER_A,
+INSTRUMENT_TEMPLATE_A,Golden reader template,,USER_A,

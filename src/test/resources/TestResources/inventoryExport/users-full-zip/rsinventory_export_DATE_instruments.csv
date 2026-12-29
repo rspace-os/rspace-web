@@ -1,0 +1,11 @@
+# RSpace Inventory Export
+# Exported content: INSTRUMENTS
+# Exported by: USER_A_FULLNAME
+# Exported at: EXPORTED_AT
+# RSpace URL: SERVER_URL
+# RSpace version: RS_VERSION
+# Export mode: FULL
+# Export scope: USER
+Global ID,Name,Tags,Owner,Description,Parent Template (Global ID),Parent Template (name),Parent Container (Global ID),"room (TEXT, INSTRUMENT_TEMPLATE_B)","serial (STRING, INSTRUMENT_TEMPLATE_B)","room (TEXT, INSTRUMENT_TEMPLATE_A)","asset (TEXT, INSTRUMENT_A)"
+INSTRUMENT_B,Golden scanner,,USER_A,,INSTRUMENT_TEMPLATE_B,Golden scanner template,WORKBENCH_A,east wing,scanner serial,#N/A,#N/A
+INSTRUMENT_A,Golden reader,,USER_A,,INSTRUMENT_TEMPLATE_A,Golden reader template,WORKBENCH_A,#N/A,#N/A,west wing,asset north

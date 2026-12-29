@@ -15,7 +15,6 @@ import com.researchspace.properties.IPropertyHolder;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.inventory.InventoryUrls;
 import com.researchspace.service.inventory.csvexport.CsvExportCommentGenerator.ExportedCommentProperty;
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -156,15 +155,19 @@ public abstract class InventoryItemCsvExporter {
     return messages.getMessageForLocale("export.inventory.csv.commentHeader", CSV_HEADER_LOCALE);
   }
 
-  protected OutputStream getCsvCommentFragment(
-      String exportedContentString, ExportScope selection, CsvExportMode exportMode, User user)
+  /** Writes the comment lines that open a section of the export into {@code outputStream}. */
+  protected void writeCsvCommentFragment(
+      String exportedContentString,
+      ExportScope selection,
+      CsvExportMode exportMode,
+      User user,
+      OutputStream outputStream)
       throws IOException {
 
     Map<ExportedCommentProperty, String> propertiesForCsvComment =
         exportCommentGenerator.getPropertiesForCsvCommentFragment(
             exportedContentString, selection, exportMode, user);
 
-    OutputStream outputStream = new ByteArrayOutputStream();
     CsvMapper csvMapper = getCsvMapper();
 
     writeCsvCommentLine(csvMapper, outputStream, getCsvCommentHeader());
@@ -175,7 +178,6 @@ public abstract class InventoryItemCsvExporter {
           outputStream,
           commentEntry.getKey().getCsvPropertyName() + ": " + commentEntry.getValue());
     }
-    return outputStream;
   }
 
   private void writeCsvCommentLine(
