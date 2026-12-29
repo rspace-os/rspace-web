@@ -72,6 +72,15 @@ public interface GroupManager {
       throws IllegalAddChildOperation;
 
   /**
+   * Same as {@link #addUserToGroup(String, Long, RoleInGroup)}, but says whether the user was
+   * added.
+   *
+   * @return {@code true} if the user was added, {@code false} if they were already a member
+   */
+  boolean addUserToGroupIfNotMember(String username, Long groupId, RoleInGroup role)
+      throws IllegalAddChildOperation;
+
+  /**
    * Adds a list of members to the group during group creation. Note: doesn't create shared folders,
    * compare with {@link #addUserToGroup(String, Long, RoleInGroup)}.
    *
