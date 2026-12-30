@@ -6,7 +6,7 @@ import { tags } from "@/__tests__/e2e/tags";
 const INTEGRATION_MODE = env.integrationMode;
 
 test.describe(`DMP Assistant integration [${INTEGRATION_MODE}]`, { tag: tags.APPS }, () => {
-  test.skip(INTEGRATION_MODE === "real", "real mode is broken");
+  test.skip(INTEGRATION_MODE === "real", "signing in to the real DMP Assistant is not automated");
 
   test.beforeEach(async ({ flowSysadminConfig }) => {
     await flowSysadminConfig.ensureSetting("dmpassistant.available", "ALLOWED");

@@ -6,7 +6,7 @@ export type WorldFormPermission = Exclude<GroupFormPermission, "WRITE">;
 export class FormAccessDialogComponent {
   readonly root: Locator;
 
-  constructor(page: Page) {
+  constructor(private readonly page: Page) {
     this.root = page.getByRole("dialog", { name: "Configure access to Forms" });
   }
 
@@ -16,7 +16,8 @@ export class FormAccessDialogComponent {
 
   private permissionRow(name: "Group" | "World"): Locator {
     return this.root.getByRole("row").filter({
-      has: this.root.getByRole("cell", { name, exact: true }),
+      // `has` is matched inside each row, so it can't start from the dialog.
+      has: this.page.getByRole("cell", { name, exact: true }),
     });
   }
 

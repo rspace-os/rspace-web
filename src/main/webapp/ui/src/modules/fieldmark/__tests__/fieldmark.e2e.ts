@@ -9,10 +9,10 @@ const EXPECTED = {
 };
 
 const INTEGRATION_MODE = env.integrationMode;
-const FIELDMARK_API_KEY = "mock-fieldmark-token";
+const FIELDMARK_API_KEY = INTEGRATION_MODE === "real" ? env.fieldmarkApiKey : "mock-fieldmark-token";
 
 test.describe(`Fieldmark integration [${INTEGRATION_MODE}]`, { tag: tags.APPS }, () => {
-  test.skip(INTEGRATION_MODE === "real", "real mode is broken");
+  test.skip(INTEGRATION_MODE === "real" && !env.fieldmarkApiKey, "real mode needs FIELDMARK_API_KEY");
 
   test.beforeEach(async ({ flowSysadminConfig }) => {
     await flowSysadminConfig.ensureSetting("fieldmark.available", "ALLOWED");

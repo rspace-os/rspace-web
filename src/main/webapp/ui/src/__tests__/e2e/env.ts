@@ -98,8 +98,6 @@ export const env = {
   msteamsWebhookUrl: optional("MSTEAMS_WEBHOOK_URL", ""),
   boxUsername: optional("BOX_USERNAME", ""),
   boxPassword: optional("BOX_PASSWD", ""),
-  dropboxUsername: optional("DROPBOX_USERNAME", ""),
-  dropboxPassword: optional("DROPBOX_PASSWD", ""),
   onedriveUsername: optional("ONEDRIVE_USERNAME", ""),
   onedrivePassword: optional("ONEDRIVE_PASSWORD", ""),
   protocolsioUsername: optional("PROTOCOLIO_USERNAME", ""),
