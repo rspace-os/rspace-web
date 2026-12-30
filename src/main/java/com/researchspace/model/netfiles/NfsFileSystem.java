@@ -128,10 +128,7 @@ public class NfsFileSystem implements Serializable {
     return clientOptions.get(option.toString());
   }
 
-  /**
-   * Whether users may upload files from their computer into this file system's filestores. S3 only:
-   * the numbered-name retry needs a backend that refuses a taken name instead of overwriting it.
-   */
+  /** Whether users may upload files from their computer into filestores of this S3 file system. */
   public boolean directUploadEnabled() {
     return !isDisabled()
         && getClientType() == NfsClientType.S3

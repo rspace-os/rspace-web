@@ -206,8 +206,8 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
   }
 
   /**
-   * Attaches user-defined object metadata (e.g. creator and record id) to the PutObject request,
-   * and refuses a name already taken by a file or folder. See {@link
+   * Attaches user-defined object metadata (e.g. creator and record id) to the upload request, and
+   * refuses a name already taken by a file or folder. See {@link
    * com.researchspace.service.aws.S3Utilities#uploadNewToS3(String, java.io.File, java.util.Map)}.
    *
    * <p>Leading and trailing slashes on {@code destDirectoryPath} are stripped before use, so a
@@ -254,7 +254,7 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
 
   /**
    * S3 override of the batch upload: applies per-record audit metadata derived from {@link
-   * WriteAttribution} to each PutObject. Falls through to the no-attribution default when {@code
+   * WriteAttribution} to each upload. Falls through to the no-attribution default when {@code
    * attribution} is null.
    */
   @Override

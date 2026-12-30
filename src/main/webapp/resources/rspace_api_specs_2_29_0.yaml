@@ -2144,9 +2144,11 @@ paths:
                 $ref: "#/components/schemas/ExternalStorageOperationResult"
         "400":
           description: >
-            Invalid file name, `.` or `..` in the folder path, a filestore that
-            does not exist, was deleted or is not the user's, or an upload that S3
-            reported as failed. Other S3 errors, such as access denied, give 500.
+            Invalid file name, an empty, `.` or `..` folder name in the folder
+            path, a filestore that does not exist, was deleted or is not the
+            user's, or an S3 error during the upload, such as access denied.
+            If the S3 client cannot be created, for example because the store is
+            unreachable or rejects the credentials, the response is 500.
         "401":
           description: The user is not on the file system's write allowlist.
         "403":
@@ -5048,7 +5050,7 @@ components:
           example: 1
         fileName:
           type: string
-          description: the file's name for uploads from the Gallery; otherwise its filestore-relative path
+          description: the file's name for files copied or moved from the Gallery; otherwise its filestore-relative path
           example: image1.png
         succeeded:
           type: boolean

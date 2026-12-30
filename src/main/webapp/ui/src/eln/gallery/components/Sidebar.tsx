@@ -131,7 +131,7 @@ const NewFolderMenuItem = ({
   tabIndex,
 }: {
   folderId: Result<Id>;
-  /** The current breadcrumb path; the last entry is the open folder. */
+  /** The current breadcrumb path; path[0] is the filestore when browsing one, the last entry the open folder. */
   path: ReadonlyArray<GalleryFile> | null;
   onDialogClose: (success: boolean) => void;
 

@@ -973,7 +973,7 @@ export function directUploadDestination(
   };
 }
 
-/** Filestore folders take dropped files only where they can be uploaded straight to S3. */
+/** Filestore folders take dropped files only where they can be uploaded straight to S3 and the user can write. */
 export function canDropFilesInto(folder: GalleryFile): boolean {
   if (!folder.isFolder) return false;
   if (!(folder instanceof Filestore || folder instanceof RemoteFile)) return true;

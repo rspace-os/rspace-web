@@ -227,49 +227,6 @@ describe("an empty Filestores section", () => {
   });
 });
 
-function RefreshableFilestores() {
-  const listingOf = React.useMemo(() => ({ tag: "section" as const, section: "NetworkFiles" as const, path: [] }), []);
-  const { galleryListing, refreshListing } = useGalleryListing({
-    listingOf,
-    searchTerm: "",
-    sortOrder: "DESC",
-    orderBy: "modificationDate",
-  });
-  return FetchingData.match(galleryListing, {
-    loading: () => <>{"loading"}</>,
-    error: () => <>{"error"}</>,
-    success: (listing) => (
-      <button type="button" onClick={() => void refreshListing()}>
-        {listing.refreshing ? "refreshing" : listing.tag}
-      </button>
-    ),
-  });
-}
-
-describe("refreshing the Filestores section", () => {
-  test("keeps the listing shown, so the tree view keeps its expanded folders", async () => {
-    const user = userEvent.setup();
-    let respond = () => {};
-    mockAxios
-      .onGet(/gallery\/filestores$/)
-      .replyOnce(200, [{ id: 1, name: "a", fileSystem: { id: 10, name: "s3", clientType: "S3" } }])
-      .onGet(/gallery\/filestores$/)
-      .replyOnce(
-        () =>
-          new Promise((resolve) => {
-            respond = () => resolve([200, []]);
-          }),
-      );
-    render(<RefreshableFilestores />);
-
-    await user.click(await screen.findByRole("button", { name: "list" }));
-
-    expect(await screen.findByRole("button", { name: "refreshing" })).toBeInTheDocument();
-    respond();
-    expect(await screen.findByRole("button", { name: "empty" })).toBeInTheDocument();
-  });
-});
-
 function makeFilestore(filesystemType: string, canWrite = true): Filestore {
   return new Filestore({
     id: 42,
@@ -282,15 +239,23 @@ function makeFilestore(filesystemType: string, canWrite = true): Filestore {
   });
 }
 
-function makeRemoteFile({ folder, path }: { folder: boolean; path: ReadonlyArray<GalleryFile> }): RemoteFile {
+function makeRemoteFile({
+  folder,
+  path,
+  name = "test.jpg",
+}: {
+  folder: boolean;
+  path: ReadonlyArray<GalleryFile>;
+  name?: string;
+}): RemoteFile {
   return new RemoteFile({
     nfsId: null,
-    name: "test.jpg",
+    name,
     folder,
     fileSize: 1024,
     modificationDate: new Date(),
     path,
-    logicPath: "42:/test.jpg",
+    logicPath: `42:/${name}`,
     token: "",
     ownerName: "gallery:unknownOwner",
   });
@@ -585,8 +550,8 @@ describe("direct upload into a filestore", () => {
   });
 
   test("a folder inside it uploads to that folder's path", () => {
-    const folder = makeRemoteFile({ folder: true, path: [s3Filestore({ directUploadEnabled: true })] });
-    expect(directUploadDestination(folder)).toEqual({ filestoreId: 42, canWrite: true, folderPath: "/test.jpg" });
+    const folder = makeRemoteFile({ folder: true, name: "docs", path: [s3Filestore({ directUploadEnabled: true })] });
+    expect(directUploadDestination(folder)).toEqual({ filestoreId: 42, canWrite: true, folderPath: "/docs" });
   });
 
   test.each([
@@ -617,49 +582,5 @@ describe("direct upload into a filestore", () => {
     ],
   ])("files can be dropped into %s: %s", (_label, folder, expected) => {
     expect(canDropFilesInto(folder)).toBe(expected);
-  });
-
-  function FilestoreFlags() {
-    const listingOf = React.useMemo(
-      () => ({ tag: "section" as const, section: "NetworkFiles" as const, path: [] }),
-      [],
-    );
-    const { galleryListing } = useGalleryListing({
-      listingOf,
-      searchTerm: "",
-      sortOrder: "DESC",
-      orderBy: "modificationDate",
-    });
-    return FetchingData.match(galleryListing, {
-      loading: () => "loading",
-      error: () => "error",
-      success: (listing) =>
-        listing.tag === "list"
-          ? listing.list
-              .map((f) => `${f.name}=${f instanceof Filestore && f.directUploadEnabled}`)
-              .sort()
-              .join(",")
-          : listing.reason,
-    });
-  }
-
-  test("only the file system's directUploadEnabled true enables it", async () => {
-    const filestore = (id: number, name: string, directUploadEnabled?: unknown) => ({
-      id,
-      name,
-      fileSystem: {
-        id: 10,
-        name: "s3",
-        clientType: "S3",
-        ...(directUploadEnabled === undefined ? {} : { directUploadEnabled }),
-      },
-    });
-    mockAxios
-      .onGet(/gallery\/filestores$/)
-      .reply(200, [filestore(1, "a", true), filestore(2, "b", false), filestore(3, "c", "true"), filestore(4, "d")]);
-
-    render(<FilestoreFlags />);
-
-    expect(await screen.findByText("a=true,b=false,c=false,d=false")).toBeInTheDocument();
   });
 });

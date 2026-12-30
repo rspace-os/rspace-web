@@ -103,8 +103,9 @@ public interface FilestoreWriteManager {
    * @param fileName name of the new file; must not contain path separators
    * @return the filestore-relative path of the uploaded file
    * @throws BindException (HTTP 400) for an invalid file name or folder path, a filestore that is
-   *     unknown, deleted or not the user's, or an upload S3 reports as failed; other S3 errors are
-   *     not translated (HTTP 500)
+   *     unknown, deleted or not the user's, or an S3 error during the upload; if the S3 client
+   *     cannot be created (store unreachable or credentials rejected), the error is not translated
+   *     (HTTP 500)
    * @throws org.apache.shiro.authz.AuthorizationException (HTTP 401) if the user is not on the file
    *     system's write allowlist
    * @throws FilestoreOperationForbiddenException (HTTP 403) if the filesystem is not S3, is

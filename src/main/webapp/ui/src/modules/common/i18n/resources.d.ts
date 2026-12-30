@@ -7203,7 +7203,7 @@ export default interface Resources {
           "unsupportedBackend": "Within-filestore move is not supported by this filestore backend"
         },
         "path": {
-          "invalid": "Folder path cannot contain . or .. as a folder name"
+          "invalid": "Folder path cannot contain an empty, . or .. folder name"
         },
         "recordIdsMandatory": "recordIds is mandatory",
         "rootModificationForbidden": "Cannot move or delete the filestore root",

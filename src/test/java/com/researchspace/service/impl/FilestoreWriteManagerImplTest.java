@@ -410,7 +410,7 @@ class FilestoreWriteManagerImplTest {
 
   @Test
   void uploadLocalFile_userNotOnWriteAllowlist_deniedWithoutUploading() throws Exception {
-    directUploadFilestore(false).getFileSystem().setWriteAllowlist("bob");
+    directUploadFilestore(true).getFileSystem().setWriteAllowlist("bob");
     BindingResult errors = errors();
 
     assertThrows(
