@@ -286,3 +286,91 @@ export function NestedFoldersWithImageFile(): React.ReactNode {
     </React.StrictMode>
   );
 }
+
+/**
+ * A five-page PDF on its own, for the carousel view. The fixed-height column
+ * stands in for the Gallery page, which bounds the listing but not the
+ * carousel inside it, so the listing is what scrolls the PDF's pages.
+ */
+export function SinglePdf(): React.ReactNode {
+  const [galleryListing] = React.useState(() => ({
+    tag: "success" as const,
+    value: {
+      tag: "list" as const,
+      list: [
+        new LocalGalleryFile({
+          id: 1,
+          globalId: "GF1",
+          name: "Long document.pdf",
+          extension: "pdf",
+          creationDate: new Date("2023-01-01T00:00:00Z"),
+          modificationDate: new Date("2023-01-01T00:00:00Z"),
+          description: Description.Empty(),
+          type: "Document",
+          isSystemFolder: false,
+          isSharedFolder: false,
+          ownerId: 1,
+          ownerName: "user1",
+          ownerUsername: "user1",
+          path: [],
+          gallerySection: "Documents",
+          size: 0,
+          version: 1,
+          thumbnailId: null,
+          originalImageId: null,
+          metadata: {},
+          token: "",
+        }),
+      ],
+      totalHits: 1,
+      loadMore: Optional.empty<() => Promise<void>>(),
+      refreshing: false,
+    },
+  }));
+
+  return (
+    <React.StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <ErrorBoundary>
+          <BrowserRouter>
+            <StyledEngineProvider injectFirst>
+              <CssBaseline />
+              <ThemeProvider theme={createAccentedTheme(ACCENT_COLOR)}>
+                <Analytics>
+                  <UiPreferences>
+                    <DisableDragAndDropByDefault>
+                      <Alerts>
+                        <LandmarksProvider>
+                          <GallerySelection>
+                            <OpenFolderProvider setPath={() => {}}>
+                              <div style={{ height: "600px", display: "flex", flexDirection: "column" }}>
+                                <MainPanel
+                                  selectedSection="Documents"
+                                  path={[]}
+                                  setSelectedSection={() => {}}
+                                  galleryListing={galleryListing}
+                                  folderId={{ tag: "success", value: -1 }}
+                                  refreshListing={async () => {}}
+                                  sortOrder="ASC"
+                                  orderBy="name"
+                                  setSortOrder={() => {}}
+                                  setOrderBy={() => {}}
+                                  appliedSearchTerm=""
+                                  setAppliedSearchTerm={() => {}}
+                                />
+                              </div>
+                            </OpenFolderProvider>
+                          </GallerySelection>
+                        </LandmarksProvider>
+                      </Alerts>
+                    </DisableDragAndDropByDefault>
+                  </UiPreferences>
+                </Analytics>
+              </ThemeProvider>
+            </StyledEngineProvider>
+          </BrowserRouter>
+        </ErrorBoundary>
+      </QueryClientProvider>
+    </React.StrictMode>
+  );
+}
