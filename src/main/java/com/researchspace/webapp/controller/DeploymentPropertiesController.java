@@ -227,6 +227,9 @@ public class DeploymentPropertiesController extends BaseController {
     properties.put("pyrat.server.config", withoutSecrets(pyratServerConfig, PYRAT_CONFIG));
     properties.put("raid.server.config", withoutSecrets(raidServerConfig, RAID_CONFIG));
     properties.put("aspose.enabled", String.valueOf(isAsposeEnabled()));
+    properties.put(
+        "chemistry.bondStrengths.enabled",
+        String.valueOf(this.properties.isBondStrengthsEnabled()));
     return properties;
   }
 

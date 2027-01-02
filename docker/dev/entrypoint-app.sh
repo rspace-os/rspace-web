@@ -87,6 +87,10 @@ if [ "${RSPACE_CHEMISTRY:-false}" = "true" ]; then
     "-Dchemistry.service.url=${CHEMISTRY_SERVICE_URL:-http://chemistry:8090}"
   )
   echo "[entrypoint] Chemistry service enabled at ${CHEMISTRY_SERVICE_URL:-http://chemistry:8090}"
+  if [ "${RSPACE_BOND_STRENGTH:-false}" = "true" ]; then
+    CHEMISTRY_ARGS+=(-Dchemistry.bondStrengths.enabled=true)
+    echo "[entrypoint] Bond strengths enabled"
+  fi
 fi
 
 # Optional third-party integration mocks (rspace-dev up --e2e). The mock
