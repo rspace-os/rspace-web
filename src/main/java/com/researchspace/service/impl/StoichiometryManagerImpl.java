@@ -5,6 +5,7 @@ import com.researchspace.dao.StoichiometryDao;
 import com.researchspace.model.RSChemElement;
 import com.researchspace.model.User;
 import com.researchspace.model.audit.AuditedEntity;
+import com.researchspace.model.dtos.chemistry.ChemicalImportSearchResult;
 import com.researchspace.model.dtos.chemistry.ChemicalImportSearchType;
 import com.researchspace.model.dtos.chemistry.ElementalAnalysisDTO;
 import com.researchspace.model.dtos.chemistry.MoleculeInfoDTO;
@@ -122,8 +123,10 @@ public class StoichiometryManagerImpl extends GenericManagerImpl<Stoichiometry, 
           pubChemName =
               chemicalSearcher
                   .searchChemicals(ChemicalImportSearchType.SMILES, moleculeInfo.getSmiles())
-                  .get(0)
-                  .getName();
+                  .stream()
+                  .findFirst()
+                  .map(ChemicalImportSearchResult::getName)
+                  .orElse(null);
         } catch (ChemicalImportException e) {
           log.warn(
               "Unable to find chemical name for smiles: {}. {}",
