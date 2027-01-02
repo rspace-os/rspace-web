@@ -127,6 +127,9 @@ export function AboutRSpaceContent(): React.ReactElement {
             <Link href="https://github.com/rspace-os" target="_blank" rel="noreferrer">
               {t("links.sourceCode")}
             </Link>
+            <Link href="/ui/dist/third-party-licenses.txt" target="_blank" rel="noreferrer">
+              {t("links.thirdPartyLicenses")}
+            </Link>
           </Stack>
         </Typography>
       </Box>

@@ -29,6 +29,15 @@ describe("AboutRSpaceContent", () => {
     expect(screen.getByText("about:copyright")).toBeInTheDocument();
   });
 
+  it("links to the third-party licenses file shipped in the WAR", () => {
+    render(<AboutRSpaceContent />, { wrapper });
+
+    expect(screen.getByRole("link", { name: "about:links.thirdPartyLicenses" })).toHaveAttribute(
+      "href",
+      "/ui/dist/third-party-licenses.txt",
+    );
+  });
+
   it("wires the general support label key", () => {
     render(<AboutRSpaceContent />, { wrapper });
 

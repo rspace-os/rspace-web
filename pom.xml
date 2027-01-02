@@ -378,7 +378,7 @@
             </resource>
           </webResources>
           <warSourceExcludes>
-            ui/node/**, ui/node_modules/**, ui/dist/stats.json, ui/storybook-static/**
+            ui/node/**, ui/node_modules/**, ui/dist/stats.json, ui/dist/.vite/licenses.json, ui/dist/.vite/bundled-packages.json, ui/storybook-static/**
           </warSourceExcludes>
         </configuration>
       </plugin>
@@ -1983,7 +1983,8 @@
       </build>
     </profile>
 
-    <!-- Generates the React/Vite frontend dist files and bundles them into the WAR.
+    <!-- Generates the React/Vite frontend dist files and the third-party licences file, and
+      bundles them into the WAR.
       Opt-in: activated only when -DgenerateReactDist is passed. This keeps the pnpm
       install and Vite build out of everyday `mvn compile`/`test` runs, while CI
       packaging and release stages pass the flag explicitly (see Jenkinsfile). The
@@ -2027,6 +2028,59 @@
                 </goals>
                 <configuration>
                   <commandlineArgs>run build</commandlineArgs>
+                </configuration>
+              </execution>
+              <execution>
+                <id>Write third-party licences file</id>
+                <phase>prepare-package</phase>
+                <goals>
+                  <goal>exec</goal>
+                </goals>
+                <configuration>
+                  <commandlineArgs>run licenses</commandlineArgs>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <!-- Inputs for scripts/third-party-licenses.ts: an SBOM of the runtime jars with their
+            licence texts, and each jar's own licence and notice files. -->
+          <plugin>
+            <groupId>org.cyclonedx</groupId>
+            <artifactId>cyclonedx-maven-plugin</artifactId>
+            <version>2.9.3</version>
+            <executions>
+              <execution>
+                <id>Third-party licences SBOM</id>
+                <phase>generate-resources</phase>
+                <goals>
+                  <goal>makeBom</goal>
+                </goals>
+                <configuration>
+                  <includeLicenseText>true</includeLicenseText>
+                  <outputFormat>json</outputFormat>
+                  <outputDirectory>${project.build.directory}/third-party</outputDirectory>
+                  <skipAttach>true</skipAttach>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+          <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-dependency-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>Unpack third-party licence files</id>
+                <phase>generate-resources</phase>
+                <goals>
+                  <goal>unpack-dependencies</goal>
+                </goals>
+                <configuration>
+                  <includeScope>runtime</includeScope>
+                  <includeTypes>jar</includeTypes>
+                  <!-- Patterns are case-sensitive, so each spelling is listed. -->
+                  <includes>META-INF/*LICENSE*,META-INF/*License*,META-INF/*license*,META-INF/NOTICE*,META-INF/Notice*,META-INF/notice*,META-INF/COPYING*,META-INF/licenses/**,LICENSE*,License*,license*,NOTICE*,Notice*,notice*,COPYING*,license/**,licenses/**,**/NOTICE</includes>
+                  <outputDirectory>${project.build.directory}/third-party/jars</outputDirectory>
+                  <useRepositoryLayout>true</useRepositoryLayout>
                 </configuration>
               </execution>
             </executions>
