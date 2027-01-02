@@ -13,6 +13,7 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.researchspace.webapp.filter.LocaleFilter;
 import jakarta.servlet.jsp.JspException;
 import jakarta.servlet.jsp.JspWriter;
 import jakarta.servlet.jsp.PageContext;
@@ -26,6 +27,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -463,6 +465,185 @@ public class BundleTagTest {
 
     assertEquals(firstLookup, secondLookup);
     assertEquals(1, realTag.refreshCount);
+  }
+
+  @Test
+  public void preloadsDeclaredNamespacesForEachLocaleFromOneManifest() throws JspException {
+    stubRequest();
+    stubServletContext();
+    stubWriter();
+    when(servletContext.getResourceAsStream(BundleTag.VITE_MANIFEST_PATH))
+        .thenReturn(translationManifestStream());
+    manifest = BundleTag.ChunkManifest.load(servletContext);
+    tag.setBundle("inventoryEntry");
+    tag.setNamespaces("inventory, about");
+
+    request.setAttribute(LocaleFilter.RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE, "de-DE");
+    tag.doStartTag();
+    String german = output.toString();
+
+    output.getBuffer().setLength(0);
+    renderedAssets.clear();
+    request.setAttribute(LocaleFilter.RESOLVED_LOCALE_TAG_REQUEST_ATTRIBUTE, "en-US");
+    tag.doStartTag();
+    String english = output.toString();
+
+    assertEquals(
+        List.of(
+            "/ui/dist/chunks/inventory-de.js",
+            "/ui/dist/chunks/common-en.js",
+            "/ui/dist/chunks/inventory-en.js",
+            "/ui/dist/chunks/about-en.js"),
+        translationPreloads(german));
+    assertEquals(
+        List.of(
+            "/ui/dist/chunks/common-en.js",
+            "/ui/dist/chunks/inventory-en.js",
+            "/ui/dist/chunks/about-en.js"),
+        translationPreloads(english));
+  }
+
+  @Test
+  public void defaultsToEnglishWhenNoLocaleWasResolved() throws JspException {
+    stubRequest();
+    stubServletContext();
+    stubWriter();
+    when(servletContext.getResourceAsStream(BundleTag.VITE_MANIFEST_PATH))
+        .thenReturn(translationManifestStream());
+    manifest = BundleTag.ChunkManifest.load(servletContext);
+    tag.setBundle("inventoryEntry");
+    tag.setNamespaces("inventory");
+
+    tag.doStartTag();
+
+    assertEquals(
+        List.of("/ui/dist/chunks/common-en.js", "/ui/dist/chunks/inventory-en.js"),
+        translationPreloads(output.toString()));
+  }
+
+  @Test
+  public void skipsNamespacesMissingFromTheManifest() throws JspException {
+    stubRequest();
+    stubServletContext();
+    stubWriter();
+    when(servletContext.getResourceAsStream(BundleTag.VITE_MANIFEST_PATH))
+        .thenReturn(translationManifestStream());
+    manifest = BundleTag.ChunkManifest.load(servletContext);
+    tag.setBundle("inventoryEntry");
+    tag.setNamespaces("noSuchNamespace");
+
+    assertEquals(TagSupport.SKIP_BODY, tag.doStartTag());
+
+    assertEquals(List.of("/ui/dist/chunks/common-en.js"), translationPreloads(output.toString()));
+    assertThat(output.toString()).contains("src=\"/ui/dist/inventoryEntry-abc123.js\"");
+  }
+
+  @Test
+  public void bundleWithoutNamespacesPreloadsNoTranslations() throws JspException {
+    stubServletContext();
+    stubWriter();
+    when(servletContext.getResourceAsStream(BundleTag.VITE_MANIFEST_PATH))
+        .thenReturn(translationManifestStream());
+    manifest = BundleTag.ChunkManifest.load(servletContext);
+    tag.setBundle("inventoryEntry");
+
+    assertEquals(TagSupport.SKIP_BODY, tag.doStartTag());
+
+    assertEquals(List.of(), translationPreloads(output.toString()));
+    assertThat(output.toString()).contains("href=\"/ui/dist/chunks/shared.js\"");
+    verify(pageContext, never()).getRequest();
+  }
+
+  @Test
+  public void refreshedManifestSuppliesTranslationPreloads() throws JspException {
+    stubRequest();
+    stubServletContext();
+    stubWriter();
+    BundleTag realTag =
+        new BundleTag() {
+          @Override
+          Set<String> getRenderedAssetKeys() {
+            return renderedAssets;
+          }
+        };
+    realTag.setPageContext(pageContext);
+    servletContext.setAttribute(FrontendCacheVersion.DEV_MODE_CACHE_ATTR, Boolean.FALSE);
+    servletContext.setAttribute(
+        BundleTag.MANIFEST_CACHE_ATTR,
+        BundleTag.ChunkManifest.fromBundles(
+            Collections.singletonMap(
+                "toastMessage",
+                new BundleTag.ChunkManifest.BundleAssets(
+                    List.of(), List.of(), List.of("/ui/dist/toastMessage-abc123.js")))));
+    when(servletContext.getResourceAsStream(BundleTag.VITE_MANIFEST_PATH))
+        .thenReturn(translationManifestStream());
+    realTag.setBundle("inventoryEntry");
+    realTag.setNamespaces("inventory");
+
+    assertEquals(TagSupport.SKIP_BODY, realTag.doStartTag());
+
+    assertEquals(
+        List.of("/ui/dist/chunks/common-en.js", "/ui/dist/chunks/inventory-en.js"),
+        translationPreloads(output.toString()));
+  }
+
+  @Test
+  public void hmrModeEmitsNoTranslationPreloads() throws JspException {
+    stubWriter();
+    BundleTag realTag =
+        new BundleTag() {
+          @Override
+          boolean isReactDevMode() {
+            return true;
+          }
+
+          @Override
+          Map<String, String> getEntrypoints() {
+            return Collections.singletonMap("inventoryEntry", "src/InventoryEntrypoint.tsx");
+          }
+
+          @Override
+          Set<String> getRenderedAssetKeys() {
+            return renderedAssets;
+          }
+        };
+    realTag.setPageContext(pageContext);
+    realTag.setBundle("inventoryEntry");
+    realTag.setNamespaces("inventory");
+
+    assertEquals(TagSupport.SKIP_BODY, realTag.doStartTag());
+    assertThat(output.toString()).doesNotContain("modulepreload");
+  }
+
+  private static List<String> translationPreloads(String html) {
+    return Pattern.compile("rel=\"modulepreload\" href=\"([^\"]+)\"")
+        .matcher(html)
+        .results()
+        .map(match -> match.group(1))
+        .filter(href -> !href.endsWith("/shared.js"))
+        .toList();
+  }
+
+  private ByteArrayInputStream translationManifestStream() {
+    String locales = "src/modules/common/i18n/locales/";
+    String json =
+        "{"
+            + "\"src/InventoryEntrypoint.tsx\":{\"file\":\"inventoryEntry-abc123.js\","
+            + "\"name\":\"inventoryEntry\",\"isEntry\":true,\"imports\":[\"chunks/shared.js\"]},"
+            + "\"chunks/shared.js\":{\"file\":\"chunks/shared.js\"},"
+            + translationEntry(locales + "en-US/common.json", "chunks/common-en.js")
+            + ","
+            + translationEntry(locales + "en-US/inventory.json", "chunks/inventory-en.js")
+            + ","
+            + translationEntry(locales + "en-US/about.json", "chunks/about-en.js")
+            + ","
+            + translationEntry(locales + "de-DE/inventory.json", "chunks/inventory-de.js")
+            + "}";
+    return new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8));
+  }
+
+  private static String translationEntry(String key, String file) {
+    return "\"" + key + "\":{\"file\":\"" + file + "\",\"isDynamicEntry\":true}";
   }
 
   private ByteArrayInputStream manifestStream(String bundleName, String scriptPath) {

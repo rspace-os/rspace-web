@@ -13,6 +13,7 @@ window.addEventListener("load", () => {
     const root = createRoot(domContainer);
     root.render(
       <React.StrictMode>
+        {/* Keep in step with the namespaces on rst:bundle in eln/gallery.jsp */}
         <I18nRoot namespaces={["gallery", "common", "about", "inventory"]} fallback={<LoaderCircular />}>
           <BrowserRouter>
             <Gallery />
