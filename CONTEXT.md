@@ -472,7 +472,8 @@ resolved during design. This file is a glossary only — no implementation detai
 - **iRODS connector** — how RSpace reaches the iRODS zone behind an
   Institutional File System: **Jargon** (the iRODS native protocol) or **HTTP**
   (the zone's iRODS HTTP API server). A sysadmin chooses it when adding the file
-  system and it cannot be changed afterwards.
+  system and can change it later: the filestores and links on the file system
+  stay, and its users log in to iRODS again.
   _Avoid_: iRODS client (the client type covers both), WebSocket
 - **Partial file** — the copy Move to iRODS writes in the destination folder,
   under a temporary name, while a move is in progress. It becomes the moved file

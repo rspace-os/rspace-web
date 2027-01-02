@@ -367,6 +367,7 @@ public class NfsController extends BaseController {
       nfsClients = new HashMap<>();
       request.getSession().setAttribute(SESSION_NFS_CLIENTS, nfsClients);
     }
+    nfsManager.logoutClientsOfAnotherConnector(nfsClients);
     return nfsClients;
   }
 

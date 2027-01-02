@@ -100,6 +100,12 @@ public interface NfsManager {
 
   void logoutFromNfs(Long fileSystemId, Map<Long, NfsClient> nfsClients);
 
+  /**
+   * Logs out and removes the clients built for another iRODS connector than their file system uses
+   * now, so the next request asks the user to log in again.
+   */
+  void logoutClientsOfAnotherConnector(Map<Long, NfsClient> nfsClients);
+
   ApiExternalStorageOperationResult uploadFilesToNfs(
       Collection<EcatMediaFile> fileDatabaseId, String path, WritableNfsClient nfsClient)
       throws IOException, UnsupportedOperationException;

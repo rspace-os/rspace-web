@@ -25,7 +25,11 @@
 	<!-- <bean id="exceptionHandler" class="com.researchspace.webapp.controller.ControllerExceptionHandler" /> -->
 
 
-	<context:component-scan base-package="com.axiope.webapp,com.researchspace.webapp,com.researchspace.api" />
+	<context:component-scan base-package="com.axiope.webapp,com.researchspace.webapp,com.researchspace.api">
+		<!-- Gallery filestore logins are kept once, in the root context's copy, which the managers read too -->
+		<context:exclude-filter type="assignable"
+			expression="com.researchspace.api.v1.controller.GalleryFilestoresCredentialsStore" />
+	</context:component-scan>
 	 <!-- Enable @Transactional support -->
     <tx:annotation-driven/>
     <import resource="classpath:applicationContext-resources.xml"/>
