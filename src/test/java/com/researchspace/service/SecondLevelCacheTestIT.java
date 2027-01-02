@@ -5,12 +5,15 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import com.researchspace.dao.hibernate.FieldDaoHibernate;
 import com.researchspace.model.User;
 import com.researchspace.model.field.ErrorList;
+import com.researchspace.model.field.Field;
 import com.researchspace.model.record.IconEntity;
 import com.researchspace.model.record.StructuredDocument;
 import com.researchspace.testutils.RealTransactionSpringTestBase;
 import java.net.URI;
+import java.util.List;
 import java.util.function.Function;
 import javax.cache.Cache;
 import javax.cache.CacheManager;
@@ -20,10 +23,12 @@ import org.ehcache.config.ResourceType;
 import org.ehcache.config.SizedResourcePool;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
+import org.hibernate.Transaction;
 import org.hibernate.boot.MetadataSources;
 import org.hibernate.boot.registry.StandardServiceRegistry;
 import org.hibernate.boot.registry.StandardServiceRegistryBuilder;
 import org.hibernate.cfg.AvailableSettings;
+import org.hibernate.stat.CacheRegionStatistics;
 import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -59,6 +64,8 @@ public class SecondLevelCacheTestIT extends RealTransactionSpringTestBase {
         new StandardServiceRegistryBuilder()
             .applySetting(AvailableSettings.DATASOURCE, dataSource)
             .applySetting(AvailableSettings.USE_SECOND_LEVEL_CACHE, "true")
+            .applySetting(AvailableSettings.USE_QUERY_CACHE, "true")
+            .applySetting(AvailableSettings.CURRENT_SESSION_CONTEXT_CLASS, "thread")
             .applySetting(
                 AvailableSettings.CACHE_REGION_FACTORY,
                 "org.hibernate.cache.jcache.JCacheRegionFactory")
@@ -158,6 +165,60 @@ public class SecondLevelCacheTestIT extends RealTransactionSpringTestBase {
     // should trigger cache eviction of preview
     recordMgr.saveStructuredDocument(doc.getId(), any.getUsername(), true, new ErrorList());
     assertFalse(preview == previewer.generateHtmlPreview(doc.getId(), any));
+  }
+
+  @Test
+  public void autosaveLogInsertKeepsEntityAndQueryCaches() throws Exception {
+    User user = createInitAndLoginAnyUser();
+    Field field = createBasicDocumentInRootFolderWithText(user, "autosave").getFields().get(0);
+    Long iconId = saveIconEntity();
+    try {
+      l2SessionFactory.getCache().evictAllRegions();
+      inL2Transaction(session -> session.get(IconEntity.class, iconId));
+      inL2Transaction(this::findTestIconsCached);
+      Statistics stats = l2SessionFactory.getStatistics();
+      stats.clear();
+
+      FieldDaoHibernate fieldDao = new FieldDaoHibernate();
+      fieldDao.setSessionFactory(l2SessionFactory);
+      Transaction autosave = l2SessionFactory.getCurrentSession().beginTransaction();
+      int logRows;
+      try {
+        logRows = fieldDao.logAutosave(field, field);
+        autosave.commit();
+      } catch (RuntimeException e) {
+        if (autosave.isActive()) {
+          autosave.rollback();
+        }
+        throw e;
+      }
+      assertEquals(1, logRows);
+
+      inL2Transaction(session -> session.get(IconEntity.class, iconId));
+      inL2Transaction(this::findTestIconsCached);
+      CacheRegionStatistics iconRegion = stats.getDomainDataRegionStatistics(ICON_REGION);
+      assertEquals(0, iconRegion.getMissCount(), "autosave must not evict unrelated entities");
+      assertTrue(iconRegion.getHitCount() > 0, "entity read must be served from L2");
+      assertEquals(0, stats.getQueryCacheMissCount(), "autosave must not invalidate queries");
+      assertEquals(1, stats.getQueryCacheHitCount(), "query must be served from the query cache");
+    } finally {
+      deleteIconEntity(iconId);
+      inL2Transaction(
+          session ->
+              session
+                  .createNativeQuery("delete from FieldAutosaveLog where fieldID = :fieldId")
+                  .addSynchronizedQuerySpace("FieldAutosaveLog")
+                  .setParameter("fieldId", field.getId())
+                  .executeUpdate());
+    }
+  }
+
+  private List<IconEntity> findTestIconsCached(Session session) {
+    return session
+        .createQuery("from IconEntity where imgName = :name", IconEntity.class)
+        .setParameter("name", "l2-cache-test")
+        .setCacheable(true)
+        .list();
   }
 
   private Long saveIconEntity() {
