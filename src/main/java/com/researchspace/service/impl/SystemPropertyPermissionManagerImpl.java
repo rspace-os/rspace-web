@@ -12,7 +12,9 @@ import com.researchspace.service.PropertyAudience;
 import com.researchspace.service.SystemPropertyName;
 import com.researchspace.service.SystemPropertyPermissionManager;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Autowired;
 
 public class SystemPropertyPermissionManagerImpl implements SystemPropertyPermissionManager {
@@ -28,19 +30,19 @@ public class SystemPropertyPermissionManagerImpl implements SystemPropertyPermis
    */
   @Override
   public boolean isPropertyAllowed(User user, String systemPropertyName) {
-    List<Community> communities;
-
-    if (user != null) {
-      // listCommunitiesForUser returns communities that have at least one lab group
-      // to which this user belongs.
-      communities = communityDao.listCommunitiesForUser(user.getId());
-      // Also, consider communities for which the user is an admin.
-      communities.addAll(communityDao.listCommunitiesForAdmin(user.getId()));
-    } else {
-      communities = ImmutableList.of();
+    HierarchicalPermission systemWide = getSystemWidePermission(systemPropertyName);
+    if (user == null || systemWide.equals(HierarchicalPermission.DENIED)) {
+      return systemWide.equals(HierarchicalPermission.ALLOWED);
     }
-
-    return isPropertyAllowed(communities, systemPropertyName);
+    Set<Long> communityIds = communityDao.getNonDefaultCommunityIdsForUser(user.getId());
+    if (communityIds.isEmpty()) {
+      return systemWide.equals(HierarchicalPermission.ALLOWED);
+    }
+    List<HierarchicalPermission> communityPermissions =
+        syspropdao.findByPropertyNameAndCommunityIds(systemPropertyName, communityIds).stream()
+            .map(HierarchicalPermission::valueOf)
+            .toList();
+    return combine(systemWide, communityPermissions);
   }
 
   @Override
@@ -113,46 +115,33 @@ public class SystemPropertyPermissionManagerImpl implements SystemPropertyPermis
   }
 
   private boolean isPropertyAllowed(List<Community> communities, String systemPropertyName) {
-    boolean propertyAllowed = false;
-
-    // First, system property by system administrator is accessed.
-    HierarchicalPermission propertyEnumValue = getSystemWidePermission(systemPropertyName);
-
-    if (propertyEnumValue.equals(HierarchicalPermission.ALLOWED)) {
-      propertyAllowed = true;
-    } else if (propertyEnumValue.equals(HierarchicalPermission.DENIED_BY_DEFAULT)) {
-      propertyAllowed = false;
-    } else if (propertyEnumValue.equals(HierarchicalPermission.DENIED)) {
+    HierarchicalPermission systemWide = getSystemWidePermission(systemPropertyName);
+    if (systemWide.equals(HierarchicalPermission.DENIED)) {
       return false;
     }
-
-    // Secondly, system properties set by community administrators are accessed.
+    List<HierarchicalPermission> communityPermissions = new ArrayList<>();
     for (Community community : communities) {
-      // Default community's settings are ignored
       if (Community.DEFAULT_COMMUNITY_ID.equals(community.getId())) {
         continue;
       }
-
       SystemPropertyValue property = findByNameAndCommunity(systemPropertyName, community.getId());
-
       if (property != null) {
-        propertyEnumValue = HierarchicalPermission.valueOf(property.getValue());
-      } else {
-        // If the system property value is not set for this community, it does not
-        // change anything.
-        continue;
-      }
-
-      if (propertyEnumValue.equals(HierarchicalPermission.ALLOWED)) {
-        propertyAllowed = true;
-      } else if (propertyEnumValue.equals(HierarchicalPermission.DENIED)) {
-        return false;
-      } else if (propertyEnumValue.equals(HierarchicalPermission.DENIED_BY_DEFAULT)) {
-        return false;
+        communityPermissions.add(HierarchicalPermission.valueOf(property.getValue()));
       }
     }
+    return combine(systemWide, communityPermissions);
+  }
 
-    return propertyAllowed;
+  /**
+   * A community value of DENIED or DENIED_BY_DEFAULT denies; otherwise a community ALLOWED allows;
+   * otherwise the system-wide value decides. The system-wide DENIED is handled by callers.
+   */
+  private boolean combine(
+      HierarchicalPermission systemWide, Collection<HierarchicalPermission> communityPermissions) {
+    if (communityPermissions.stream().anyMatch(p -> !p.equals(HierarchicalPermission.ALLOWED))) {
+      return false;
+    }
+    return !communityPermissions.isEmpty() || systemWide.equals(HierarchicalPermission.ALLOWED);
   }
 
   private SystemPropertyValue findByName(String name) {

@@ -2,6 +2,7 @@ package com.researchspace.dao;
 
 import com.researchspace.model.system.SystemProperty;
 import com.researchspace.model.system.SystemPropertyValue;
+import java.util.Collection;
 import java.util.List;
 
 /** For CRUD operations on SystemProperty (RSPAC-862) */
@@ -25,6 +26,19 @@ public interface SystemPropertyDao extends GenericDao<SystemPropertyValue, Long>
    * @return a SystemPropertyValue or <code>null</code> if not found
    */
   SystemPropertyValue findByPropertyNameAndCommunity(String systemPropertyName, Long communityId);
+
+  /**
+   * Retrieves the values set for the given property by any of the given communities. Loads no
+   * entities.
+   *
+   * @param systemPropertyName the {@link SystemProperty}'s unique name
+   * @param communityIds ids of the communities; must not be empty
+   * @return the raw values, one per community that sets the property, in no particular order
+   * @throws org.hibernate.NonUniqueResultException if a community has more than one value for the
+   *     property, as {@link #findByPropertyNameAndCommunity} does
+   */
+  List<String> findByPropertyNameAndCommunityIds(
+      String systemPropertyName, Collection<Long> communityIds);
 
   /**
    * Retrieves a {@link SystemProperty} with the given systemPropertyName, or <code>null</code> if
