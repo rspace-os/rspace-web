@@ -1,6 +1,7 @@
 package com.researchspace.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -79,6 +80,7 @@ class DocumentCopyManagerTest {
     assertThrows(
         RecordCopyException.class,
         () -> documentCopyManager.copy(mediaFile, "test-image_copy", user, parent));
+    assertFalse(fileInputStream.getChannel().isOpen());
   }
 
   @ParameterizedTest
@@ -96,6 +98,7 @@ class DocumentCopyManagerTest {
       when(fileStore.retrieve(any())).thenReturn(Optional.of(input));
       when(fileStore.save(any(), any(), any(), any())).thenReturn(URI.create("file:/copy"));
       documentCopyManager.copy(mediaFile, "copy", user, null);
+      assertFalse(input.getChannel().isOpen());
       ArgumentCaptor<String> name = ArgumentCaptor.forClass(String.class);
       verify(fileStore)
           .save(

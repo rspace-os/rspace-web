@@ -457,8 +457,8 @@ public class DocumentCopyManagerImpl implements DocumentCopyManager {
       String fileName = createNewFileName(sourceFileProperty);
       Optional<FileInputStream> fis = fileStore.retrieve(sourceFileProperty);
       if (fis.isPresent()) {
-        try {
-          fileStore.save(copyFileProperty, fis.get(), fileName, FileDuplicateStrategy.AS_NEW);
+        try (FileInputStream in = fis.get()) {
+          fileStore.save(copyFileProperty, in, fileName, FileDuplicateStrategy.AS_NEW);
         } catch (IOException e) {
           log.error(
               "Could not perform copy as IOException occurred while saving FileProperty {}",

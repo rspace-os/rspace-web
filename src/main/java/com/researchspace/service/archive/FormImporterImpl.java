@@ -200,8 +200,10 @@ public class FormImporterImpl implements FormImporter {
           "Found form icon file {}, setting as form icon for new form [{}]",
           iconFile.getName(),
           newFormId);
-      Optional<BufferedImage> im =
-          getBufferedImageFromInputImageStream(new FileInputStream(iconFile));
+      Optional<BufferedImage> im;
+      try (FileInputStream in = new FileInputStream(iconFile)) {
+        im = getBufferedImageFromInputImageStream(in);
+      }
       if (im.isPresent()) {
         toSave = createIconEntityFromImage(newFormId, im.get(), getExtension(iconFile.getName()));
         toSave = iconDao.saveIconEntity(toSave, true);
