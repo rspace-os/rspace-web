@@ -19,8 +19,6 @@ import com.researchspace.auth.WhiteListIPChecker;
 import com.researchspace.auth.WhiteListIPCheckerImpl;
 import com.researchspace.auth.password.SentinelPasswordCheck;
 import com.researchspace.core.util.ResponseUtil;
-import com.researchspace.dataverse.api.v1.DataverseAPI;
-import com.researchspace.dataverse.http.DataverseAPIImpl;
 import com.researchspace.dataverse.rspaceadapter.DataverseRSpaceRepository;
 import com.researchspace.dataverse.rspaceadapter.DataverseRepoConfigurer;
 import com.researchspace.dcd.rspaceadapter.DigitalCommonsDataRepository;
@@ -397,28 +395,19 @@ public abstract class BaseConfig {
   }
 
   /**
-   * Create a new stateful repository adapter per request. <br>
-   * The name is created from appName+'Repository' as IRepository beans are created on-demand at
-   * export time.
+   * The name is created from appName+'Repository', as {@link RepositoryFactory} looks up
+   * IRepository beans by name at export time.
    */
   @Bean(name = "dataverseRepository")
-  @Scope(value = WebApplicationContext.SCOPE_REQUEST)
   public IRepository dataverseRepository() {
     DataverseRSpaceRepository repo = new DataverseRSpaceRepository();
     repo.setConfigurer(dataverseRepoConfigurer());
-    repo.setDvAPI(dataverseAPI());
     logSettingRepositoryImplementation(repo);
     return repo;
   }
 
   private void logSettingRepositoryImplementation(IRepository repo) {
     log.debug("Setting in repository implementation {}", repo);
-  }
-
-  @Bean
-  @Scope(value = "prototype")
-  public DataverseAPI dataverseAPI() {
-    return new DataverseAPIImpl();
   }
 
   @Bean(name = "configurerDataverse")
@@ -1214,7 +1203,6 @@ public abstract class BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "zenodoRepository")
-  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository zenodoRepository() {
     ZenodoRSpaceRepository rc = new ZenodoRSpaceRepository();
     log.debug("Setting in repository implementation {}", rc);
@@ -1227,7 +1215,6 @@ public abstract class BaseConfig {
    * @return the repository adapter
    */
   @Bean(name = "digitalCommonsDataRepository")
-  @Scope(ConfigurableBeanFactory.SCOPE_PROTOTYPE)
   public IRepository digitalCommonsDataRepository() {
     DigitalCommonsDataRepository rc = new DigitalCommonsDataRepository();
     log.debug("Setting in repository implementation {}", rc);

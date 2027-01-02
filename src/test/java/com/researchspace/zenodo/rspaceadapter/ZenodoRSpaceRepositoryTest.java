@@ -52,22 +52,22 @@ class ZenodoRSpaceRepositoryTest {
   @InjectMocks private ZenodoRSpaceRepository repoAdapter;
   @Mock private IDepositor author;
   private ObjectMapper mapper = new ObjectMapper();
+  private RepositoryConfig config;
 
   @BeforeEach
   public void setUp() throws MalformedURLException {
-    RepositoryConfig config =
+    config =
         new RepositoryConfig(
             new URL("https://sandbox.zenodo.org/api"), "<api-token>", null, "app.zenodo");
     repoAdapter = new ZenodoRSpaceRepository();
-    repoAdapter.configure(config);
-    repoAdapter.setZenodoClient(zenodoClient);
+    repoAdapter.clientFactory = cfg -> zenodoClient;
     repoAdapter.setMessages(new MessageSourceUtils(new JsonMessageSource()));
   }
 
   @Test
   void testTestConnection() throws IOException {
     when(zenodoClient.getDepositions()).thenReturn(Collections.emptyList());
-    RepositoryOperationResult result = repoAdapter.testConnection();
+    RepositoryOperationResult result = repoAdapter.testConnection(config);
     assertTrue(result.isSucceeded());
     assertEquals("Test connection OK!", result.getMessage());
   }

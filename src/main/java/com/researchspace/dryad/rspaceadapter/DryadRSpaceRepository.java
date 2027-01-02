@@ -32,7 +32,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import lombok.Getter;
+import java.util.function.Function;
 import lombok.Setter;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -40,27 +40,19 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.client.RestClientException;
 
-@Getter
-@Setter
 @Slf4j
 public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer {
 
-  private DryadClient dryadClient;
-  @Autowired private MessageSourceUtils messages;
-  private String dryadBaseUrl;
+  Function<RepositoryConfig, DryadClient> clientFactory =
+      cfg -> new DryadClientImpl(cfg.getServerURL(), cfg.getIdentifier());
+
+  @Setter @Autowired private MessageSourceUtils messages;
   private final ObjectMapper objectMapper = new ObjectMapper();
 
   /** Comma-separated hosts whose links are DOI links, such as {@code doi.org}. */
+  @Setter
   @Value("${deposit.doi.hosts}")
   private String doiHosts;
-
-  @Override
-  public void configure(RepositoryConfig repositoryConfig) {
-    this.dryadClient =
-        new DryadClientImpl(repositoryConfig.getServerURL(), repositoryConfig.getIdentifier());
-    URL apiUrl = repositoryConfig.getServerURL();
-    this.dryadBaseUrl = apiUrl.getProtocol() + "://" + apiUrl.getHost();
-  }
 
   @Override
   public RepositoryOperationResult submitDeposit(
@@ -72,10 +64,13 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
     DryadSubmission submission = createDryadSubmission(submissionMetadata);
     // Create an in-progress dataset from submission.
     try {
+      DryadClient dryadClient = clientFactory.apply(repositoryConfig);
       DryadDataset inProgressDataset = dryadClient.createSubmission(submission);
       // Upload file to in-progress dataset.
       dryadClient.stageFile(inProgressDataset.getIdentifier(), file.getName(), file);
-      String editUrl = dryadBaseUrl + inProgressDataset.getEditLink();
+      URL apiUrl = repositoryConfig.getServerURL();
+      String editUrl =
+          apiUrl.getProtocol() + "://" + apiUrl.getHost() + inProgressDataset.getEditLink();
       log.debug("editUrl: {}", editUrl);
       URL editURL = new URL(editUrl);
 
@@ -154,9 +149,9 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
   }
 
   @Override
-  public RepositoryOperationResult testConnection() {
+  public RepositoryOperationResult testConnection(RepositoryConfig repositoryConfig) {
     try {
-      if (dryadClient.testConnection()) {
+      if (clientFactory.apply(repositoryConfig).testConnection()) {
         return new RepositoryOperationResult(
             true, messages.getMessage("repository.connection.ok"), null);
       } else {
@@ -175,7 +170,7 @@ public class DryadRSpaceRepository implements IRepository, RepositoryConfigurer 
   }
 
   @Override
-  public RepositoryConfigurer getConfigurer() {
+  public RepositoryConfigurer getConfigurer(RepositoryConfig repositoryConfig) {
     return this;
   }
 

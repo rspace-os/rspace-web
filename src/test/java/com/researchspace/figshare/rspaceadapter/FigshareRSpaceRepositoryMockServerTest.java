@@ -69,7 +69,7 @@ public class FigshareRSpaceRepositoryMockServerTest {
     figshareTemplate.setFileOps(new FileOperationsImpl(restTemplate, "test-token"));
 
     repo = new FigshareRSpaceRepository();
-    repo.setFigshare(figshareTemplate);
+    repo.clientFactory = cfg -> figshareTemplate;
     repo.setMessages(new MessageSourceUtils(new JsonMessageSource()));
 
     // Pre-populate categories and licenses to avoid additional GET requests

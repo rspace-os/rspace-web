@@ -23,26 +23,20 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import lombok.Getter;
+import java.util.function.Function;
 import lombok.Setter;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.client.RestClientException;
 
-@Getter
-@Setter
 @Slf4j
 public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer {
 
-  private ZenodoClient zenodoClient;
-  @Autowired private MessageSourceUtils messages;
+  Function<RepositoryConfig, ZenodoClient> clientFactory =
+      cfg -> new ZenodoClientImpl(cfg.getServerURL(), cfg.getIdentifier());
 
-  @Override
-  public void configure(RepositoryConfig repositoryConfig) {
-    this.zenodoClient =
-        new ZenodoClientImpl(repositoryConfig.getServerURL(), repositoryConfig.getIdentifier());
-  }
+  @Setter @Autowired private MessageSourceUtils messages;
 
   @Override
   public RepositoryOperationResult submitDeposit(
@@ -53,7 +47,7 @@ public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer
     ZenodoSubmission submission = createZenodoSubmission(submissionMetadata);
 
     try {
-
+      ZenodoClient zenodoClient = clientFactory.apply(repositoryConfig);
       ZenodoDeposition deposition = zenodoClient.createDeposition(submission);
       zenodoClient.depositFile(deposition, file.getName(), file);
       return new RepositoryOperationResult(
@@ -121,9 +115,9 @@ public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer
   }
 
   @Override
-  public RepositoryOperationResult testConnection() {
+  public RepositoryOperationResult testConnection(RepositoryConfig repositoryConfig) {
     try {
-      zenodoClient.getDepositions();
+      clientFactory.apply(repositoryConfig).getDepositions();
       return new RepositoryOperationResult(
           true, messages.getMessage("repository.connection.ok"), null, null);
     } catch (RestClientException | IOException e) {
@@ -139,7 +133,7 @@ public class ZenodoRSpaceRepository implements IRepository, RepositoryConfigurer
   }
 
   @Override
-  public RepositoryConfigurer getConfigurer() {
+  public RepositoryConfigurer getConfigurer(RepositoryConfig repositoryConfig) {
     return this;
   }
 

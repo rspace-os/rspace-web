@@ -113,12 +113,12 @@ public class RepositoryDepositHandlerTest {
   }
 
   private void verifyConfigurerCalledOK(String repoName) {
-    verify(repoFactory.getRepository(repoName)).getConfigurer();
+    verify(repoFactory.getRepository(repoName)).getConfigurer(Mockito.any(RepositoryConfig.class));
   }
 
   private void setUpRepoExpectations(String repoName) throws MalformedURLException {
     when(repoFactory.getRepository(repoName)).thenReturn(aRepo);
-    when(aRepo.getConfigurer()).thenReturn(repoConfigurer);
+    when(aRepo.getConfigurer(Mockito.any(RepositoryConfig.class))).thenReturn(repoConfigurer);
     when(repositoryConfigFactory.createRepositoryConfigFromAppCfg(
             Mockito.any(RSpaceRepoConnectionConfig.class), Mockito.any(User.class)))
         .thenReturn(new RepositoryConfig(new URL("http://somewhere.com"), "id", "pwd", ""));

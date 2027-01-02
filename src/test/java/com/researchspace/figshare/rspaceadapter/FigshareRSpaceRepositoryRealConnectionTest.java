@@ -46,8 +46,7 @@ public class FigshareRSpaceRepositoryRealConnectionTest {
 
   @Test
   public void testGetConfigurer() {
-    assertNotNull(repo.getConfigurer());
-    assertThat(repo.getConfigurer().getSubjects()).size().isGreaterThan(20);
+    assertThat(repo.getConfigurer(null).getSubjects()).size().isGreaterThan(20);
   }
 
   @Test

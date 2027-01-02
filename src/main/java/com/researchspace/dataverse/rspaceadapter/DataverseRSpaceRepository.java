@@ -18,6 +18,7 @@ import com.researchspace.dataverse.entities.facade.DatasetFacade;
 import com.researchspace.dataverse.entities.facade.DatasetFacade.DatasetFacadeBuilder;
 import com.researchspace.dataverse.entities.facade.DatasetKeyword;
 import com.researchspace.dataverse.entities.facade.License;
+import com.researchspace.dataverse.http.DataverseAPIImpl;
 import com.researchspace.dataverse.http.FileUploadMetadata;
 import com.researchspace.repository.spi.ControlledVocabularyTerm;
 import com.researchspace.repository.spi.ExternalId;
@@ -43,6 +44,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -58,7 +60,7 @@ public class DataverseRSpaceRepository implements IRepository {
 
   static final String ARCHIVE_RESOURCE_FOLDER = "/resources/";
 
-  private DataverseAPI dvAPI;
+  Function<RepositoryConfig, DataverseAPI> clientFactory = DataverseRSpaceRepository::newApi;
 
   @Autowired private MessageSourceUtils messages;
 
@@ -69,19 +71,13 @@ public class DataverseRSpaceRepository implements IRepository {
   }
 
   @Override
-  public RepositoryConfigurer getConfigurer() {
+  public RepositoryConfigurer getConfigurer(RepositoryConfig repoCfg) {
     return configurer;
-  }
-
-  public void setDvAPI(DataverseAPI dvAPI) {
-    this.dvAPI = dvAPI;
   }
 
   public void setMessages(MessageSourceUtils messages) {
     this.messages = messages;
   }
-
-  private DataverseConfig cfg;
 
   @Override
   public RepositoryOperationResult submitDeposit(
@@ -89,20 +85,17 @@ public class DataverseRSpaceRepository implements IRepository {
     if (metadata.isPublish()) {
       throw new UnsupportedOperationException("Publishing deposit is not supported.");
     }
-    DataverseConfig cfg =
-        new DataverseConfig(
-            repoCfg.getServerURL(), repoCfg.getIdentifier(), repoCfg.getRepositoryName());
     log.info("Uploading file {}, size {}", toDeposit.getAbsolutePath(), toDeposit.length());
-    dvAPI.configure(cfg);
+    DataverseAPI dvAPI = clientFactory.apply(repoCfg);
     DatasetFacade facade = buildDatasetToSubmit(metadata, depositor.getUniqueName());
 
     URL draftUrl = null;
     try {
       Identifier createdDs =
-          dvAPI.getDataverseOperations().createDataset(facade, cfg.getRepositoryName());
+          dvAPI.getDataverseOperations().createDataset(facade, repoCfg.getRepositoryName());
       Dataset ds = dvAPI.getDatasetOperations().getDataset(createdDs);
       draftUrl = createWebUrl(ds.getPersistentUrl(), repoCfg, ds.getProtocol());
-      doUpload(toDeposit, ds);
+      doUpload(dvAPI, toDeposit, ds);
       return new RepositoryOperationResult(
           true,
           messages.getMessage("repository.deposit.succeeded"),
@@ -132,7 +125,7 @@ public class DataverseRSpaceRepository implements IRepository {
   }
 
   // demo.dataverse.org/dataset.xhtml?persistentId=doi:10.5072/FK2/6RSCWM
-  void doUpload(File toDeposit, Dataset ds) throws IOException {
+  void doUpload(DataverseAPI dvAPI, File toDeposit, Dataset ds) throws IOException {
     FileUploadMetadata metadata = FileUploadMetadata.builder().build();
 
     String fullPersistentId = ds.getProtocol() + ":" + ds.getDoiId().get();
@@ -267,18 +260,22 @@ public class DataverseRSpaceRepository implements IRepository {
         .build();
   }
 
-  @Override
-  public void configure(RepositoryConfig repoCfg) {
-    this.cfg =
+  private static DataverseAPI newApi(RepositoryConfig repoCfg) {
+    DataverseAPI api = new DataverseAPIImpl();
+    api.configure(
         new DataverseConfig(
-            repoCfg.getServerURL(), repoCfg.getIdentifier(), repoCfg.getRepositoryName());
+            repoCfg.getServerURL(), repoCfg.getIdentifier(), repoCfg.getRepositoryName()));
+    return api;
   }
 
   @Override
-  public RepositoryOperationResult testConnection() {
+  public RepositoryOperationResult testConnection(RepositoryConfig repoCfg) {
     try {
-      dvAPI.configure(cfg);
-      DataverseGet dv = dvAPI.getDataverseOperations().getDataverseById(cfg.getRepositoryName());
+      DataverseGet dv =
+          clientFactory
+              .apply(repoCfg)
+              .getDataverseOperations()
+              .getDataverseById(repoCfg.getRepositoryName());
       if (dv != null) {
         return new RepositoryOperationResult(
             true, messages.getMessage("repository.connection.ok"), null);

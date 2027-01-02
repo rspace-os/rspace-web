@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.verify;
@@ -15,6 +16,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.researchspace.figshare.api.Figshare;
 import com.researchspace.figshare.model.*;
 import com.researchspace.repository.spi.IDepositor;
+import com.researchspace.repository.spi.RepositoryConfig;
 import com.researchspace.repository.spi.RepositoryOperationResult;
 import com.researchspace.repository.spi.Subject;
 import com.researchspace.repository.spi.SubmissionMetadata;
@@ -47,6 +49,7 @@ public class FigshareRSpaceRepositoryTest {
   FigshareRSpaceRepositoryTSS repoAdapter;
 
   @Mock Figshare figshare;
+  @Mock Figshare otherUsersFigshare;
   @Mock IDepositor author;
   static FigshareCategory C1 = new FigshareCategory(1L, PARENT_CATEGORY_ID, "c1");
   static FigshareCategory C2 = new FigshareCategory(2L, PARENT_CATEGORY_ID, "c2");
@@ -54,12 +57,14 @@ public class FigshareRSpaceRepositoryTest {
 
   static class FigshareRSpaceRepositoryTSS extends FigshareRSpaceRepository {
     ArticlePost toPost = null;
+    Figshare postedWith = null;
     private boolean posted;
 
     @Override
     RepositoryOperationResult doPost(
-        File toDeposit, ArticlePost toPost, SubmissionMetadata metadata) {
+        Figshare figshare, File toDeposit, ArticlePost toPost, SubmissionMetadata metadata) {
       this.toPost = toPost;
+      this.postedWith = figshare;
       this.posted = true;
       return null;
     }
@@ -68,7 +73,7 @@ public class FigshareRSpaceRepositoryTest {
   @BeforeEach
   public void setUp() throws Exception {
     repoAdapter = new FigshareRSpaceRepositoryTSS();
-    repoAdapter.setFigshare(figshare);
+    repoAdapter.clientFactory = cfg -> figshare;
     repoAdapter.setMessages(new MessageSourceUtils(new JsonMessageSource()));
   }
 
@@ -153,6 +158,19 @@ public class FigshareRSpaceRepositoryTest {
   }
 
   @Test
+  void depositUsesTheClientForItsOwnConfig() throws MalformedURLException {
+    URL api = new URL("https://api.figshare.com/v2");
+    RepositoryConfig depositorCfg = new RepositoryConfig(api, "tokenA", null, "figshare");
+    RepositoryConfig otherUserCfg = new RepositoryConfig(api, "tokenB", null, "figshare");
+    repoAdapter.clientFactory = cfg -> cfg == depositorCfg ? figshare : otherUsersFigshare;
+
+    repoAdapter.getConfigurer(otherUserCfg).getSubjects();
+    repoAdapter.submitDeposit(null, new File("any"), createMetadata(), depositorCfg);
+
+    assertSame(figshare, repoAdapter.postedWith);
+  }
+
+  @Test
   void urlRetrievalPreferentiallyRetrievesPrivateUrl() throws MalformedURLException {
     ArticlePresenter figshareArticle =
         ArticlePresenter.builder()
@@ -162,7 +180,7 @@ public class FigshareRSpaceRepositoryTest {
     Location loc = new Location(new URL("https://privatelocation.com/1234"), emptyList(), "1234");
     when(figshare.createPrivateArticleLink(loc.getId())).thenThrow(RestClientException.class);
     when(figshare.getArticle(loc.getId())).thenReturn(figshareArticle);
-    URL link = repoAdapter.getLinkToArticle(loc);
+    URL link = repoAdapter.getLinkToArticle(figshare, loc);
     verify(figshare).getArticle(loc.getId());
     assertEquals(figshareArticle.getPrivateURL(), link);
   }
@@ -175,7 +193,7 @@ public class FigshareRSpaceRepositoryTest {
         new Location(new URL("https://somewhere-on-figshare.com/1234"), emptyList(), "1234");
     when(figshare.createPrivateArticleLink(loc.getId())).thenThrow(RestClientException.class);
     when(figshare.getArticle(loc.getId())).thenReturn(figshareArticle);
-    URL link = repoAdapter.getLinkToArticle(loc);
+    URL link = repoAdapter.getLinkToArticle(figshare, loc);
     verify(figshare).getArticle(loc.getId());
     assertEquals(figshareArticle.getPublicURL(), link);
   }
@@ -187,7 +205,7 @@ public class FigshareRSpaceRepositoryTest {
         new Location(new URL("https://somewhere-on-figshare.com/1234"), emptyList(), "1234");
     when(figshare.createPrivateArticleLink(loc.getId())).thenThrow(RestClientException.class);
     when(figshare.getArticle(loc.getId())).thenReturn(figshareArticle);
-    URL link = repoAdapter.getLinkToArticle(loc);
+    URL link = repoAdapter.getLinkToArticle(figshare, loc);
     verify(figshare).getArticle(loc.getId());
     assertNull(link);
   }
@@ -195,7 +213,6 @@ public class FigshareRSpaceRepositoryTest {
   @Test
   void publishErrorIsShownAfterASuccessfulDeposit() throws MalformedURLException {
     FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
-    repo.setFigshare(figshare);
     repo.setMessages(new MessageSourceUtils(new JsonMessageSource()));
     ArticlePost toPost = ArticlePost.builder().title("title").build();
     Location loc =
@@ -211,7 +228,7 @@ public class FigshareRSpaceRepositoryTest {
     meta.setPublish(true);
 
     RepositoryOperationResult result =
-        repo.doPost(new File("src/test/resources/test.txt"), toPost, meta);
+        repo.doPost(figshare, new File("src/test/resources/test.txt"), toPost, meta);
 
     assertTrue(result.isSucceeded());
     assertEquals(
@@ -222,7 +239,6 @@ public class FigshareRSpaceRepositoryTest {
   @Test
   void publishRefusedByAnExceptionStillReportsTheDepositWithItsLink() throws MalformedURLException {
     FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
-    repo.setFigshare(figshare);
     repo.setMessages(new MessageSourceUtils(new JsonMessageSource()));
     ArticlePost toPost = ArticlePost.builder().title("title").build();
     Location loc =
@@ -237,7 +253,7 @@ public class FigshareRSpaceRepositoryTest {
     meta.setPublish(true);
 
     RepositoryOperationResult result =
-        repo.doPost(new File("src/test/resources/test.txt"), toPost, meta);
+        repo.doPost(figshare, new File("src/test/resources/test.txt"), toPost, meta);
 
     assertTrue(result.isSucceeded());
     assertEquals("https://figshare.com/s/abc123", result.getUrl().toString());
@@ -315,11 +331,13 @@ public class FigshareRSpaceRepositoryTest {
     repoAdapter.setFigshareLicenses(List.of(license("Zeta"), license("Alpha")));
 
     assertThat(repoAdapter.getFigshareCategories()).containsExactly(C1, C2);
-    assertThat(repoAdapter.getSubjects()).extracting(Subject::getName).containsExactly("c1", "c2");
+    assertThat(repoAdapter.getConfigurer(null).getSubjects())
+        .extracting(Subject::getName)
+        .containsExactly("c1", "c2");
     assertThat(repoAdapter.getFigshareLicenses())
         .extracting(FigshareLicense::getName)
         .containsExactly("Alpha", "Zeta");
-    assertThat(repoAdapter.getLicenseConfigInfo().getLicenses())
+    assertThat(repoAdapter.getConfigurer(null).getLicenseConfigInfo().getLicenses())
         .extracting(l -> l.getLicenseDefinition().getName())
         .containsExactly("Alpha", "Zeta");
   }
@@ -332,7 +350,7 @@ public class FigshareRSpaceRepositoryTest {
     repoAdapter.setCategories(List.of(parent, C2, noParentId, C1));
 
     assertThat(repoAdapter.getFigshareCategories()).containsExactly(C1, C2, noParentId);
-    assertThat(repoAdapter.getSubjects())
+    assertThat(repoAdapter.getConfigurer(null).getSubjects())
         .extracting(Subject::getName)
         .containsExactly("c1", "c2", "c4");
   }
@@ -353,13 +371,13 @@ public class FigshareRSpaceRepositoryTest {
   @Test
   void depositFailsWhenFigshareReturnsNoLocation() {
     FigshareRSpaceRepository repo = new FigshareRSpaceRepository();
-    repo.setFigshare(figshare);
     repo.setMessages(new MessageSourceUtils(new JsonMessageSource()));
     ArticlePost toPost = ArticlePost.builder().title("title").build();
     when(figshare.createArticle(toPost)).thenReturn(null);
 
     RepositoryOperationResult result =
-        repo.doPost(new File("src/test/resources/test.txt"), toPost, new SubmissionMetadata());
+        repo.doPost(
+            figshare, new File("src/test/resources/test.txt"), toPost, new SubmissionMetadata());
 
     assertFalse(result.isSucceeded());
     assertEquals(

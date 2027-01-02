@@ -37,6 +37,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -45,13 +46,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.client.RestClientException;
 
 @Slf4j
-public class FigshareRSpaceRepository implements IRepository, RepositoryConfigurer {
+public class FigshareRSpaceRepository implements IRepository {
 
   private ObjectMapper objectMapper = new ObjectMapper();
 
   private static final String ARCHIVE_RESOURCE_FOLDER = "/resources/";
 
-  private Figshare figshare;
+  Function<RepositoryConfig, Figshare> clientFactory =
+      cfg -> new FigshareTemplate(cfg.getIdentifier());
 
   private ArchiveIterator archiveIterator;
 
@@ -76,15 +78,6 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     this.objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
   }
 
-  /**
-   * Set a configured FigshareTemplate
-   *
-   * @param figshare
-   */
-  public void setFigshare(Figshare figshare) {
-    this.figshare = figshare;
-  }
-
   public void setMessages(MessageSourceUtils messages) {
     this.messages = messages;
   }
@@ -93,20 +86,11 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     this.doiHosts = doiHosts;
   }
 
-  /**
-   * Creates a new FigshareAPI template using access token in {@code}config.getIdentifier(){@config}
-   *
-   * @param config
-   */
-  @Override
-  public void configure(RepositoryConfig config) {
-    this.figshare = new FigshareTemplate(config.getIdentifier());
-  }
-
   @Override
   public RepositoryOperationResult submitDeposit(
       IDepositor depositor, File toDeposit, SubmissionMetadata metadata, RepositoryConfig repoCfg) {
     log.info("Depositing file {} of size {} ", toDeposit.getAbsolutePath(), toDeposit.length());
+    Figshare figshare = clientFactory.apply(repoCfg);
     ArticlePostBuilder articleBuilder = ArticlePost.builder();
     articleBuilder.title(metadata.getTitle()).description(metadata.getDescription());
     for (IDepositor author : metadata.getAuthors()) {
@@ -118,7 +102,7 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
       log.info("Submitting author details: {}", figAuthor);
       articleBuilder.author(figAuthor);
     }
-    List<FigshareCategory> subjects = getFigshareCategories();
+    List<FigshareCategory> subjects = categories(figshare);
     FigshareCategory matching = FigshareCategory.SOFTWARE_TESTING;
     if (!metadata.getSubjects().isEmpty()) {
       matching =
@@ -130,7 +114,7 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     articleBuilder.category(matching.getId());
     // tag required for publishing to work, if needed.
     articleBuilder.tags(Arrays.asList("RSpace"));
-    List<FigshareLicense> allLicenses = getFigshareLicenses();
+    List<FigshareLicense> allLicenses = figshareLicenses(figshare);
     Optional<FigshareLicense> matchingLicense =
         allLicenses.stream()
             .filter(
@@ -145,7 +129,7 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
         .forEach(articleBuilder::relatedMaterial);
     ArticlePost toPost = articleBuilder.build();
 
-    return doPost(toDeposit, toPost, metadata);
+    return doPost(figshare, toDeposit, toPost, metadata);
   }
 
   private RelatedMaterial planRelatedMaterial(String planLink) {
@@ -191,7 +175,7 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   }
 
   RepositoryOperationResult doPost(
-      File toDeposit, ArticlePost toPost, SubmissionMetadata metadata) {
+      Figshare figshare, File toDeposit, ArticlePost toPost, SubmissionMetadata metadata) {
     try {
       log.info("Article to post: {}", toPost);
       Location articleId = figshare.createArticle(toPost);
@@ -200,8 +184,8 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
         return new RepositoryOperationResult(
             false, messages.getMessage("repository.deposit.figshareArticleNotCreated"), null);
       }
-      URL link = getLinkToArticle(articleId);
-      uploadExport(toDeposit, articleId);
+      URL link = getLinkToArticle(figshare, articleId);
+      uploadExport(figshare, toDeposit, articleId);
       String feedbackMsg = messages.getMessage("repository.deposit.succeeded");
       log.info("New article will be at URL {}", link);
 
@@ -259,7 +243,7 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   // 2 privateUrl - a guess that this is more likely to be viewable than public URL if the item
   // hasn't been published
   // 3 public URL
-  URL getLinkToArticle(Location articleId) {
+  URL getLinkToArticle(Figshare figshare, Location articleId) {
     URL link;
     try {
       PrivateArticleLink privateLink = figshare.createPrivateArticleLink(articleId.getId());
@@ -284,7 +268,8 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     return link;
   }
 
-  private void uploadExport(File toDeposit, Location articleId) throws IOException {
+  private void uploadExport(Figshare figshare, File toDeposit, Location articleId)
+      throws IOException {
     if ("zip".equals(getExtension(toDeposit.getName()))) {
       log.info("Uploading main zip as single zip archive...");
       figshare.uploadFile(articleId.getId(), toDeposit);
@@ -299,9 +284,9 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   }
 
   @Override
-  public RepositoryOperationResult testConnection() {
+  public RepositoryOperationResult testConnection(RepositoryConfig repoCfg) {
     try {
-      if (figshare.test()) {
+      if (clientFactory.apply(repoCfg).test()) {
         return new RepositoryOperationResult(
             true, messages.getMessage("repository.connection.ok"), null);
       } else {
@@ -320,24 +305,33 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
   }
 
   @Override
-  public RepositoryConfigurer getConfigurer() {
-    return this;
+  public RepositoryConfigurer getConfigurer(RepositoryConfig repoCfg) {
+    Figshare figshare = clientFactory.apply(repoCfg);
+    return new RepositoryConfigurer() {
+      @Override
+      public List<Subject> getSubjects() {
+        return subjects(figshare);
+      }
+
+      @Override
+      public LicenseConfigInfo getLicenseConfigInfo() {
+        return licenseConfigInfo(figshare);
+      }
+    };
   }
 
-  @Override
-  public List<Subject> getSubjects() {
+  private List<Subject> subjects(Figshare figshare) {
     if (subjects.isEmpty()) {
-      setSubjects(getFigshareCategories().stream().map(c -> new Subject(c.getTitle())).toList());
+      setSubjects(categories(figshare).stream().map(c -> new Subject(c.getTitle())).toList());
     }
     return subjects;
   }
 
-  @Override
-  public LicenseConfigInfo getLicenseConfigInfo() {
+  private LicenseConfigInfo licenseConfigInfo(Figshare figshare) {
     if (licenses.isEmpty()) {
       licenses =
           sortedCopy(
-              getFigshareLicenses().stream()
+              figshareLicenses(figshare).stream()
                   .map(
                       license ->
                           new License(
@@ -349,17 +343,25 @@ public class FigshareRSpaceRepository implements IRepository, RepositoryConfigur
     return new LicenseConfigInfo(true, false, licenses);
   }
 
-  public List<FigshareCategory> getFigshareCategories() {
+  private List<FigshareCategory> categories(Figshare figshare) {
     if (categories.isEmpty()) {
       setCategories(figshare.getCategories(false));
     }
     return categories;
   }
 
-  public List<FigshareLicense> getFigshareLicenses() {
+  private List<FigshareLicense> figshareLicenses(Figshare figshare) {
     if (figshareLicenses.isEmpty()) {
       setFigshareLicenses(figshare.getLicenses(false));
     }
+    return figshareLicenses;
+  }
+
+  public List<FigshareCategory> getFigshareCategories() {
+    return categories;
+  }
+
+  public List<FigshareLicense> getFigshareLicenses() {
     return figshareLicenses;
   }
 

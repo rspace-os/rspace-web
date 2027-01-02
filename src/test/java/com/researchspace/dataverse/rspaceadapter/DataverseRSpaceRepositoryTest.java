@@ -75,7 +75,7 @@ public class DataverseRSpaceRepositoryTest {
   public void setUp() {
 
     adaptor = new DataverseRSpaceRepository();
-    adaptor.setDvAPI(api);
+    adaptor.clientFactory = cfg -> api;
     adaptor.setMessages(new MessageSourceUtils(new JsonMessageSource()));
     file = new File("src/test/resources/anyfile.doc");
   }
@@ -159,7 +159,6 @@ public class DataverseRSpaceRepositoryTest {
 
   @Test
   void connectionFailureReasonIsNotShownToTheUser() throws MalformedURLException {
-    adaptor.configure(createARepConfig());
     when(api.getDataverseOperations()).thenReturn(dvOps);
     when(dvOps.getDataverseById("repoName"))
         .thenThrow(
@@ -167,7 +166,7 @@ public class DataverseRSpaceRepositoryTest {
                 "I/O error on GET request for \"https://internal.example\"",
                 new IOException("refused")));
 
-    RepositoryOperationResult result = adaptor.testConnection();
+    RepositoryOperationResult result = adaptor.testConnection(createARepConfig());
 
     assertFalse(result.isSucceeded());
     assertThat(result.getMessage())
