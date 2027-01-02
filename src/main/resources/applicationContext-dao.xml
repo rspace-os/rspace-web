@@ -43,6 +43,8 @@
 				     so this should never fire. -->
 				<prop key="hibernate.javax.cache.missing_cache_strategy">create-warn</prop>
 				<prop key="hibernate.search.indexing.plan.synchronization.strategy">sync</prop>
+				<!-- the pool hands out connections with autocommit off (applicationContext-resources.xml) -->
+				<prop key="hibernate.connection.provider_disables_autocommit">true</prop>
 				<prop key="jakarta.persistence.validation.factory">#{@validator}</prop>
 				<!-- Id generation for TABLE-strategy entities: every such entity carries an explicit
 				     @TableGenerator, keyed to its own row in hibernate_sequences.

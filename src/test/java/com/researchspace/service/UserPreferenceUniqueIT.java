@@ -70,6 +70,8 @@ class UserPreferenceUniqueIT extends RealTransactionSpringTestBase {
                   + " 1, 1, 'current setting'), (6, 1, 1, 'another stale duplicate'), (5, 2, 1,"
                   + " 'other user'), (3, 1, 2, 'other preference')");
         }
+        // pooled connections do not autocommit, and Liquibase rolls back after preconditions
+        connection.commit();
         String file = "sqlUpdates/changeLog-user-preference-unique.xml";
         var changelog =
             ChangeLogParserFactory.getInstance()
