@@ -12,9 +12,22 @@ public class ConversionResult {
   private final String contentType;
   private final boolean successful;
   private final String errorMsg;
+  private final boolean transientFailure;
 
   public boolean isSuccessful() {
     return successful;
+  }
+
+  /**
+   * The converter queue was full, the caller was interrupted, or the caller's wait expired. An
+   * expired wait cancels the job whether it was still queued or already running, so it says the
+   * converter was congested, not that the document cannot be converted. Retry later; do not count
+   * this as a failed conversion attempt.
+   *
+   * @return <code>true</code> for a failed result caused by converter congestion
+   */
+  public boolean isTransientFailure() {
+    return transientFailure;
   }
 
   public String getErrorMsg() {
@@ -42,11 +55,30 @@ public class ConversionResult {
    */
   public ConversionResult(
       File converted, String contentType, boolean succeeded, String errMessage) {
-    super();
+    this(converted, contentType, succeeded, errMessage, false);
+  }
+
+  private ConversionResult(
+      File converted,
+      String contentType,
+      boolean succeeded,
+      String errMessage,
+      boolean transientFailure) {
     this.converted = converted;
     this.contentType = contentType;
     this.successful = succeeded;
     this.errorMsg = errMessage;
+    this.transientFailure = transientFailure;
+  }
+
+  /**
+   * Failed result for a converter that was busy, or whose caller stopped waiting.
+   *
+   * @param errMessage the user-facing error message
+   * @return a failed result marked as transient
+   */
+  public static ConversionResult busy(String errMessage) {
+    return new ConversionResult(null, null, false, errMessage, true);
   }
 
   /**
@@ -74,6 +106,7 @@ public class ConversionResult {
     int result = 1;
     result = prime * result + ((contentType == null) ? 0 : contentType.hashCode());
     result = prime * result + ((converted == null) ? 0 : converted.hashCode());
+    result = prime * result + (transientFailure ? 1231 : 1237);
     return result;
   }
 
@@ -89,7 +122,7 @@ public class ConversionResult {
     if (converted == null) {
       if (other.converted != null) return false;
     } else if (!converted.equals(other.converted)) return false;
-    return true;
+    return transientFailure == other.transientFailure;
   }
 
   @Override
@@ -102,6 +135,8 @@ public class ConversionResult {
         + successful
         + ", errorMsg="
         + errorMsg
+        + ", transientFailure="
+        + transientFailure
         + "]";
   }
 }

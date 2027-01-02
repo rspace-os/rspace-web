@@ -3,6 +3,7 @@ package com.researchspace.service.impl;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -11,6 +12,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -42,6 +44,7 @@ import com.researchspace.service.IMediaFactory;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
 import com.researchspace.service.RecordManager;
+import com.researchspace.service.archive.export.ExportFailureException;
 import com.researchspace.testutils.TestFactory;
 import java.io.File;
 import java.io.IOException;
@@ -220,6 +223,36 @@ public class PdfWordExportManagerImplTest {
     if (!mergeFailure) {
       verifyNoInteractions(processor, htmlStringGenerator, fileStore);
     }
+  }
+
+  @Test
+  void failedDocumentExportIsNotRegisteredForMerge() throws Exception {
+    config.setExportFormat("WORD");
+    StructuredDocument doc = TestFactory.createAnySD();
+    doc.setOwner(anyUser);
+    doc.setId(2L);
+    when(recordManager.getRecordWithFields(2L, anyUser)).thenReturn(doc);
+    when(permissions.isPermitted(doc, PermissionType.READ, anyUser)).thenReturn(true);
+    ExportProcessorInput input = new ExportProcessorInput("content", List.of(), null, null, null);
+    when(htmlStringGenerator.extractHtmlStr(doc, config)).thenReturn(input);
+    when(processor.supportsFormat(ExportFormat.WORD)).thenReturn(true);
+    doThrow(new IOException("Word conversion failed"))
+        .when(processor)
+        .makeExport(any(File.class), same(input), same(doc), same(config));
+    ReflectionTestUtils.setField(pdfExporter, "exportProcessors", List.of(processor));
+
+    assertThrows(
+        ExportFailureException.class,
+        () ->
+            pdfExporter.doExport(
+                anyUser,
+                new Long[] {2L},
+                new String[] {"doc"},
+                new String[] {"NORMAL"},
+                config,
+                anyUser));
+    verify(processor, never())
+        .concatenateExportedFilesIntoOne(any(File.class), anyList(), any(), any(), any());
   }
 
   private void assertExportName(String expected) throws IOException {
