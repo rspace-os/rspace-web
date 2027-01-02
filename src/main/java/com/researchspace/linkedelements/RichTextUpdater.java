@@ -1241,7 +1241,6 @@ public class RichTextUpdater {
     velocityModel.put("iconSrc", getIconPathForExtension(mediaRecord.getExtension()));
     velocityModel.put("infoIconSrc", INFO_ICON_SRC);
     velocityModel.put("src", "src");
-    velocityModel.put("videoHTML", "");
     velocityModel.put("compositeId", BaseRecord.getCompositeId(mediaRecord, fieldId));
     String msg =
         VelocityEngineUtils.mergeTemplateIntoString(

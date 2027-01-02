@@ -49,8 +49,6 @@ describe("addFromGallery", () => {
 
   let RS: MockedRS;
   let generateIconSrc: ReturnType<typeof vi.fn>;
-  let isPlayableOnJWPlayer: ReturnType<typeof vi.fn>;
-  let setUpJWMediaPlayer: ReturnType<typeof vi.fn>;
   let insertChemElement: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -64,8 +62,6 @@ describe("addFromGallery", () => {
       tinymceInsertContent: vi.fn(),
     };
     generateIconSrc = vi.fn(() => "/icons/file.svg");
-    isPlayableOnJWPlayer = vi.fn(() => false);
-    setUpJWMediaPlayer = vi.fn(() => "<video />");
     insertChemElement = vi.fn(() => Promise.resolve(undefined));
 
     setGlobal("RS", RS);
@@ -75,8 +71,6 @@ describe("addFromGallery", () => {
       },
     });
     setGlobal("generateIconSrc", generateIconSrc);
-    setGlobal("isPlayableOnJWPlayer", isPlayableOnJWPlayer);
-    setGlobal("setUpJWMediaPlayer", setUpJWMediaPlayer);
     setGlobal("insertChemElement", insertChemElement);
     window.chemistryAvailable = false;
     vi.spyOn(window, "alert").mockImplementation(() => {});
@@ -101,6 +95,19 @@ describe("addFromGallery", () => {
       id: 21,
       name: "Gallery asset",
       iconPath: "/icons/file.svg",
+    });
+  });
+
+  it("inserts videos as an icon and file name, with no player markup", () => {
+    addFromGallery(makeRecord({ type: "Video", extension: "mp4" }));
+
+    expect(RS.insertTemplateIntoTinyMCE).toHaveBeenCalledWith("#avTableForTinymceTemplate", {
+      compositeId: "11-21",
+      imgClass: "videoDropped",
+      iconSrc: "/icons/file.svg",
+      filename: "Gallery asset",
+      extension: "mp4",
+      id: 21,
     });
   });
 

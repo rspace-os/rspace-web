@@ -185,9 +185,11 @@ function _scanAllTextFieldsForAttachments() {
       var viewModeLinks = $(field).find('.attachmentPanel');
       viewModeLinks.each(function() {
         var $thisAttachment = $(this);
-        var url = $thisAttachment.find('a.downloadActionLink')[0].href;
+        // panels kept with the old audio/video player markup have only the file name link
+        var $link = $thisAttachment.find('a.downloadActionLink, p.attachmentP a').first();
+        var url = $link.prop('href');
         var id = $thisAttachment.data('id');
-        var name = $thisAttachment.find('.attachmentName').text();
+        var name = $thisAttachment.find('.attachmentName').text() || $thisAttachment.find('p.attachmentP a').text().trim();
         var data = { id: id, name: name, url: url };
         if (name && $.inArray(data, listAttachments) == -1) {
           listAttachments.push(data);

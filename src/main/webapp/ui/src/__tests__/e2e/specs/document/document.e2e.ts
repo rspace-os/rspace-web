@@ -7,6 +7,27 @@ import { alphaNumericUnique, uniqueName } from "@/__tests__/e2e/testData";
 
 const MULTI_FIELD_FORM = "Experiment";
 
+/**
+ * mediaPlayerHTML.vm markup for an audio/video attachment. `withPlayer` adds the Flash player box
+ * that inserts carried before JW Player was removed.
+ */
+function audioVideoHtml(
+  fileId: number,
+  linkText: string,
+  extension: string,
+  withPlayer: boolean,
+  imgClass: "videoDropped" | "audioDropped" = "videoDropped",
+): string {
+  const player = withPlayer
+    ? `<div class="mediaDiv" style="border:1px solid; padding:3px; margin: 3px"><div class="videoTemp" id="videoContainer_${fileId}_1">Player not available</div></div>\n`
+    : "";
+  return `<div class="attachmentDiv mceNonEditable" id="attachmentDiv_${fileId}">
+<img id="0-${fileId}" class="${imgClass} attachmentIcon" src="/images/icons/${extension}.png" data-video="${fileId},${linkText},${extension}" height="32" width="32"/>
+${player}<p class="attachmentP"><a id="attachOnText_${fileId}" data-type="Miscellaneous" href="/Streamfile/${fileId}" target="_blank">${linkText}</a></p>
+<div class="attachmentInfoDiv" id="attachmentInfoDiv_${fileId}"><img class="attachmentInfoIcon" src="/images/getInfo12.png"/></div>
+</div>`;
+}
+
 /** Deletes the named record and verifies it's gone from the listing and no longer searchable by content. */
 async function deleteAndVerifyGone(
   pageWorkspace: WorkspacePage,
@@ -274,17 +295,18 @@ test.describe("Document CRUD and editing", () => {
       await picker.selectItem(fileName);
       await picker.add();
 
-      await test.step("Then the video appears as an attachment in the field", async () => {
+      await test.step("Then the video appears as an attachment in the field, with no player", async () => {
         await expect(field.attachmentIcon).toBeVisible();
         await expect(field.attachmentName(fileName)).toBeVisible();
+        await expect(field.body.getByText("Player not available")).toHaveCount(0);
       });
 
-      await test.step("And the saved document still links the video after reloading", async () => {
+      await test.step("And the saved document offers the video as a download after reloading", async () => {
         const saved = await editor.saveAndView();
         await saved.reload();
         const content = await saved.getFieldViewContent("", 0);
-        // Audio/video attachments get their own player (mediaPlayerHTML.vm) instead of a Download link.
-        await expect(content.getByRole("link", { name: fileName, exact: true })).toHaveAttribute(
+        await expect(content.getByText(fileName, { exact: true })).toBeVisible();
+        await expect(content.getByRole("link", { name: "Download", exact: true })).toHaveAttribute(
           "href",
           `/Streamfile/${file.id}`,
         );
@@ -332,13 +354,7 @@ test.describe("Document CRUD and editing", () => {
       mimeType: "video/x-flv",
       buffer: Buffer.from("e2e-fake-flv"),
     });
-    // The mediaPlayerHTML.vm markup that inserting an FLV produced before RSDEV-1405.
-    const legacyFlvHtml = `<div class="attachmentDiv mceNonEditable" id="attachmentDiv_${file.id}">
-<img id="0-${file.id}" class="videoDropped attachmentIcon" src="/images/icons/flv.png" data-video="${file.id},${fileName},flv" height="32" width="32"/>
-<div class="mediaDiv" style="border:1px solid; padding:3px; margin: 3px"><div class="videoTemp" id="videoContainer_${file.id}_1">Player not available</div></div>
-<p class="attachmentP"><a id="attachOnText_${file.id}" data-type="Miscellaneous" href="/Streamfile/${file.id}" target="_blank">${fileName}</a></p>
-<div class="attachmentInfoDiv" id="attachmentInfoDiv_${file.id}"><img class="attachmentInfoIcon" src="/images/getInfo12.png"/></div>
-</div>`;
+    const legacyFlvHtml = audioVideoHtml(file.id, fileName, "flv", true);
     const doc = await test.step("Given a document holding an FLV with the legacy Flash player markup", () =>
       clientDocuments.create({ name: uniqueName("e2e-doc-legacy-flv"), fields: [{ content: legacyFlvHtml }] }));
 
@@ -353,6 +369,76 @@ test.describe("Document CRUD and editing", () => {
       );
       await expect(content.getByText("Player not available")).toHaveCount(0);
     });
+  });
+
+  test("As a user, I can still open an MP4 video saved with the legacy Flash player markup", async ({
+    pageWorkspace,
+    clientFiles,
+    clientDocuments,
+  }) => {
+    const fileName = `${alphaNumericUnique("e2eDocLegacyMp4")}.mp4`;
+    const file = await clientFiles.uploadFile({
+      name: fileName,
+      mimeType: "video/mp4",
+      buffer: Buffer.from("e2e-fake-video"),
+    });
+    const legacyMp4Html = audioVideoHtml(file.id, fileName, "mp4", true);
+    const doc = await clientDocuments.create({
+      name: uniqueName("e2e-doc-legacy-mp4"),
+      fields: [{ content: legacyMp4Html }],
+    });
+
+    const viewed = await pageWorkspace.openDocument(doc.id);
+
+    const content = await viewed.getFieldViewContent("", 0);
+    // The view wraps every attachment in .attachmentPanel; waiting for it proves the view code ran.
+    await content.locator(".attachmentPanel").waitFor();
+    await expect(content.getByRole("link", { name: fileName, exact: true })).toHaveAttribute(
+      "href",
+      `/Streamfile/${file.id}`,
+    );
+    await expect(content.getByRole("link", { name: "Download", exact: true })).toHaveCount(0);
+  });
+
+  test("As a user, I see the current name of an audio or video file in a document", async ({
+    pageWorkspace,
+    clientFiles,
+    clientDocuments,
+  }) => {
+    const fileName = `${alphaNumericUnique("e2eDocRenamedMp4")}.mp4`;
+    const file = await clientFiles.uploadFile({ name: fileName, mimeType: "video/mp4", buffer: Buffer.from("e2e") });
+    const doc = await clientDocuments.create({
+      name: uniqueName("e2e-doc-renamed-mp4"),
+      fields: [{ content: audioVideoHtml(file.id, "name-when-inserted.mp4", "mp4", false) }],
+    });
+
+    const viewed = await pageWorkspace.openDocument(doc.id);
+
+    const content = await viewed.getFieldViewContent("", 0);
+    await expect(content.getByText(fileName, { exact: true })).toBeVisible();
+  });
+
+  test("As a user, I can download the audio or video file that an earlier document version used", async ({
+    pageDocument,
+    pageDocumentRevisions,
+    clientFiles,
+    clientDocuments,
+  }) => {
+    const fileName = `${alphaNumericUnique("e2eDocVersionedWav")}.wav`;
+    const file = await clientFiles.uploadFile({ name: fileName, mimeType: "audio/wav", buffer: Buffer.from("e2e") });
+    const doc = await clientDocuments.create({
+      name: uniqueName("e2e-doc-versioned-wav"),
+      fields: [{ content: audioVideoHtml(file.id, fileName, "wav", false, "audioDropped") }],
+    });
+
+    await pageDocumentRevisions.openForDocument(doc.id);
+    await pageDocumentRevisions.openVersion(await pageDocumentRevisions.latestVersion());
+
+    const content = await pageDocument.getFieldViewContent("", 0);
+    await expect(content.getByRole("link", { name: "Download", exact: true })).toHaveAttribute(
+      "href",
+      new RegExp(`/Streamfile/${file.id}\\?revision=\\d+$`),
+    );
   });
 
   test("As a user, I can insert a document file from Gallery, and it stays non-editable alongside typed text", async ({
