@@ -1,6 +1,7 @@
 import { action, computed, makeObservable, observable, runInAction } from "mobx";
 import i18n from "@/modules/common/i18n";
 import { getErrorMessage } from "@/util/error";
+import ElnApiService from "../../common/ElnApiService";
 import ApiService from "../../common/InvApiService";
 import type { GalleryFile } from "../../eln/gallery/useGalleryListing";
 import type { RecordDetails } from "../../stores/definitions/Record";
@@ -66,8 +67,32 @@ type FromUpload = CommonAttrs & {
  */
 type FromGallery = CommonAttrs & {
   galleryId: string;
-  downloadHref: null | (() => Promise<Url>);
+  fileId: number;
 };
+
+/**
+ * How long a download's object URL is kept after the click that starts the
+ * download. The browser reads the blob asynchronously after the click, so the
+ * URL must outlive the hand-off; FileSaver.js uses the same fixed delay.
+ */
+export const DOWNLOAD_REVOKE_DELAY_MS = 40_000;
+
+/**
+ * Save a blob as a file through a temporary anchor. The object URL is owned by
+ * this one download and is revoked once the browser has had time to read it.
+ */
+function saveBlob(blob: Blob, name: string): void {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = name;
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, DOWNLOAD_REVOKE_DELAY_MS);
+}
 
 /**
  * Attachments that were created from Gallery files refer back those files via
@@ -189,12 +214,16 @@ export class ExistingAttachment implements Attachment {
     this.permalinkURL = permalinkURL;
   }
 
-  async getFile(): Promise<File> {
-    if (this.file) return this.file;
+  private async fetchFile(): Promise<File> {
     if (!this.link) throw new Error("No file specified");
     const { data } = await ApiService.query<Blob>(this.link, new URLSearchParams(), true);
+    return new File([data], this.name, { type: this.contentMimeType });
+  }
+
+  async getFile(): Promise<File> {
+    if (this.file) return this.file;
+    const file = await this.fetchFile();
     return runInAction(() => {
-      const file = new File([data], this.name, { type: this.contentMimeType });
       this.file = file;
       return file;
     });
@@ -208,20 +237,18 @@ export class ExistingAttachment implements Attachment {
     this.loadingString = value;
   }
 
-  async setImageLink(): Promise<void> {
+  async createImageUrl(): Promise<Url> {
     const file = await this.getFile();
-    if (!file) throw new Error("File is not yet known.");
-    let imageFile: Blob;
-    if (this.isChemicalFile) imageFile = await this.fetchChemicalImage();
-    runInAction(() => {
-      this.imageLink = URL.createObjectURL(imageFile || file);
-    });
+    const image = this.isChemicalFile ? await this.fetchChemicalImage() : file;
+    return URL.createObjectURL(image);
   }
 
-  async createAuthenticatedLink(): Promise<Url> {
-    const file = await this.getFile();
-    if (!file) throw new Error("File is not yet known.");
-    return URL.createObjectURL(file);
+  async setImageLink(): Promise<void> {
+    const url = await this.createImageUrl();
+    runInAction(() => {
+      if (this.imageLink) URL.revokeObjectURL(this.imageLink);
+      this.imageLink = url;
+    });
   }
 
   revokeAuthenticatedLink(link: Url): void {
@@ -251,14 +278,8 @@ export class ExistingAttachment implements Attachment {
   }
 
   async download() {
-    const anchor = document.createElement("a");
-    anchor.href = await this.createAuthenticatedLink();
-    anchor.download = this.name;
-    if (document.body) document.body.appendChild(anchor);
-    anchor.click();
+    saveBlob(this.file ?? (await this.fetchFile()), this.name);
     getRootStore().trackingStore.trackEvent("DownloadAttachment");
-    this.revokeAuthenticatedLink(anchor.download);
-    if (document.body) document.body.removeChild(anchor);
   }
 
   fetchChemicalImage(): Promise<Blob> {
@@ -495,20 +516,19 @@ export class NewlyUploadedAttachment implements Attachment {
     this.loadingString = value;
   }
 
-  async setImageLink(): Promise<void> {
+  async createImageUrl(): Promise<Url> {
     const file = this.file;
     if (!file) throw new Error("Impossible because the user already selected a file to upload");
-    let imageFile: Blob;
-    if (this.isChemicalFile) imageFile = await this.fetchChemicalImage();
-    runInAction(() => {
-      this.imageLink = URL.createObjectURL(imageFile || file);
-    });
+    const image = this.isChemicalFile ? await this.fetchChemicalImage() : file;
+    return URL.createObjectURL(image);
   }
 
-  async createAuthenticatedLink(): Promise<Url> {
-    const file = await this.getFile();
-    if (!file) throw new Error("File is not yet known.");
-    return URL.createObjectURL(file);
+  async setImageLink(): Promise<void> {
+    const url = await this.createImageUrl();
+    runInAction(() => {
+      if (this.imageLink) URL.revokeObjectURL(this.imageLink);
+      this.imageLink = url;
+    });
   }
 
   revokeAuthenticatedLink(link: Url): void {
@@ -538,14 +558,8 @@ export class NewlyUploadedAttachment implements Attachment {
   }
 
   async download() {
-    const anchor = document.createElement("a");
-    anchor.href = await this.createAuthenticatedLink();
-    anchor.download = this.name;
-    if (document.body) document.body.appendChild(anchor);
-    anchor.click();
+    saveBlob(await this.getFile(), this.name);
     getRootStore().trackingStore.trackEvent("DownloadAttachment");
-    this.revokeAuthenticatedLink(anchor.download);
-    if (document.body) document.body.removeChild(anchor);
   }
 
   fetchChemicalImage(): Promise<Blob> {
@@ -705,7 +719,7 @@ export class NewGalleryAttachment implements Attachment {
   removed: boolean = false;
   onRemoveCallback: (attachment: Attachment) => void;
   permalinkURL: Url | null;
-  downloadHref: null | (() => Promise<Url>) = null;
+  fileId: number;
 
   /*
    * Dummy values to satisfy Attachment interface
@@ -741,6 +755,7 @@ export class NewGalleryAttachment implements Attachment {
     this.name = attrs.name;
     this.size = attrs.size;
     this.galleryId = attrs.galleryId;
+    this.fileId = attrs.fileId;
     this.removed = false;
     this.onRemoveCallback = onRemoveCallback;
     this.permalinkURL = `/globalId/${attrs.galleryId}`;
@@ -757,15 +772,9 @@ export class NewGalleryAttachment implements Attachment {
   }
 
   async download(): Promise<void> {
-    const anchor = document.createElement("a");
-    if (!this.downloadHref) throw new Error("There isn't a URL to download the file from");
-    anchor.href = await this.downloadHref();
-    anchor.download = this.name;
-    if (document.body) document.body.appendChild(anchor);
-    anchor.click();
+    const { data } = await ElnApiService.query<Blob>(`files/${this.fileId}/file`, new URLSearchParams(), true);
+    saveBlob(data, this.name);
     getRootStore().trackingStore.trackEvent("DownloadAttachment");
-    if (document.body) document.body.removeChild(anchor);
-    return Promise.resolve();
   }
 
   async createChemicalPreview(): Promise<void> {
@@ -773,6 +782,10 @@ export class NewGalleryAttachment implements Attachment {
   }
 
   revokeChemicalPreview(): void {}
+
+  createImageUrl(): Promise<Url> {
+    return Promise.reject(new Error("Gallery files do not yet support preview image"));
+  }
 
   setImageLink(): Promise<void> {
     return Promise.reject(new Error("Gallery files do not yet support preview image"));
@@ -837,13 +850,14 @@ export const newGalleryAttachment = (
   onRemoveCallback: (attachment: Attachment) => void,
 ): NewGalleryAttachment => {
   if (!file.globalId) throw new Error("Cannot attach a file that does not have a Global Id");
+  if (file.id === null) throw new Error("Cannot attach a file that does not have an id");
   return new NewGalleryAttachment(
     {
       id: null,
       name: file.name,
       size: file.size,
       galleryId: file.globalId,
-      downloadHref: file.downloadHref ?? null,
+      fileId: file.id,
     },
     onRemoveCallback,
   );

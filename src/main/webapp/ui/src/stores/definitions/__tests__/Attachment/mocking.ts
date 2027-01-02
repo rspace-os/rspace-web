@@ -4,7 +4,13 @@
 import type { Attachment } from "../../Attachment";
 import type { GlobalId } from "../../BaseRecord";
 
-export const mockAttachment = ({ setImageLink }: { setImageLink?: () => Promise<void> }): Attachment => {
+export const mockAttachment = ({
+  setImageLink,
+  createImageUrl,
+}: {
+  setImageLink?: () => Promise<void>;
+  createImageUrl?: () => Promise<string>;
+}): Attachment => {
   return {
     id: 1,
     name: "",
@@ -27,6 +33,7 @@ export const mockAttachment = ({ setImageLink }: { setImageLink?: () => Promise<
     createChemicalPreview: () => Promise.resolve(),
     revokeChemicalPreview: () => {},
     setImageLink: setImageLink ?? (() => Promise.resolve()),
+    createImageUrl: createImageUrl ?? (() => Promise.reject<string>(new Error("Not implemented"))),
     revokeAuthenticatedLink: () => {},
     isChemicalFile: true,
     chemistrySupported: true,
