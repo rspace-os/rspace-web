@@ -11,6 +11,7 @@ type RemainingIconButtonProps = {
   size?: "small" | "medium" | "large";
   color?: "primary" | "secondary" | "standardIcon";
   "aria-haspopup"?: "true" | "menu" | "listbox" | "tree" | "grid" | "dialog";
+  "aria-busy"?: boolean;
   sx?: SxProps<Theme>;
   classes?: { [key: string]: string };
   ariaLabel?: string;
