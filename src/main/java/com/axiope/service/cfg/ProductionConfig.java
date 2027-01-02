@@ -13,6 +13,7 @@ import com.researchspace.dryad.rspaceadapter.DryadRSpaceRepository;
 import com.researchspace.figshare.rspaceadapter.FigshareRSpaceRepository;
 import com.researchspace.licenseserver.model.License;
 import com.researchspace.licensews.client.LicenseWSClient;
+import com.researchspace.model.permissions.SecurityLogger;
 import com.researchspace.repository.spi.IRepository;
 import com.researchspace.service.Broadcaster;
 import com.researchspace.service.CommunicationManager;
@@ -30,22 +31,26 @@ import com.researchspace.service.impl.LicenseServerChecker;
 import com.researchspace.service.impl.ProdContentInitializerManager;
 import com.researchspace.service.impl.license.NoCheckLicenseService;
 import com.researchspace.spring.taskexecutors.ShiroThreadBindingSubjectThreadPoolExecutor;
-import com.researchspace.webapp.filter.EASERemoteUserPolicy;
+import com.researchspace.webapp.filter.AbstractSsoRemoteUserPolicy;
 import com.researchspace.webapp.filter.MockRemoteUserPolicy;
 import com.researchspace.webapp.filter.OpenIdRemoteUserPolicy;
 import com.researchspace.webapp.filter.RemoteUserRetrievalPolicy;
 import com.researchspace.webapp.filter.SAMLRemoteUserPolicy;
+import jakarta.servlet.http.HttpServletRequest;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.config.ConfigurableBeanFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Profile;
 import org.springframework.context.annotation.Scope;
@@ -60,8 +65,13 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableScheduling
 @Import(value = DataverseSpringConfig.class)
 public class ProductionConfig extends BaseConfig {
+  private static final Logger SECURITY_LOG = LoggerFactory.getLogger(SecurityLogger.class);
+
   @Value("${deployment.sso.type}")
   private String deploymentSsoType;
+
+  @Value("${mock.remote.username:}")
+  private String mockRemoteUsername;
 
   @Value("${license.server.active}")
   private boolean licenseServerActive;
@@ -283,17 +293,47 @@ public class ProductionConfig extends BaseConfig {
     return rc;
   }
 
+  // the TEST warning must not be logged before logging.dir is applied
+  @DependsOn("loggingInitializer")
   @Bean
   protected RemoteUserRetrievalPolicy remoteUserRetrievalPolicy() {
+    boolean standalone = deploymentPropertyConfig.isStandalone();
     if ("SAML".equalsIgnoreCase(deploymentSsoType)) {
       return new SAMLRemoteUserPolicy();
     } else if ("openid".equalsIgnoreCase(deploymentSsoType)) {
       return new OpenIdRemoteUserPolicy();
     } else if ("TEST".equalsIgnoreCase(deploymentSsoType)) {
+      if (!standalone) {
+        warnAboutTestSso();
+      }
       return new MockRemoteUserPolicy();
-    } else {
-      return new EASERemoteUserPolicy();
+    } else if (standalone && StringUtils.isBlank(deploymentSsoType)) {
+      return new AbstractSsoRemoteUserPolicy() {
+        @Override
+        public String getRemoteUser(HttpServletRequest request) {
+          return null;
+        }
+      };
     }
+    throw new IllegalStateException(
+        String.format(
+            "deployment.sso.type is '%s'. RSpace starts only with SAML, openid or TEST, or with an"
+                + " empty value when deployment.standalone=true.",
+            deploymentSsoType));
+  }
+
+  private void warnAboutTestSso() {
+    String warning =
+        "deployment.sso.type is TEST, "
+            + (StringUtils.isBlank(mockRemoteUsername)
+                ? "but mock.remote.username is not set."
+                : "so every visitor is logged in as '"
+                    + mockRemoteUsername
+                    + "' (mock.remote.username).")
+            + " Never use TEST on a real server.";
+    SECURITY_LOG.warn(warning);
+    String frame = "*".repeat(100);
+    log.warn("\n{}\n{}\n{}", frame, warning, frame);
   }
 
   /** For parsing real log files */

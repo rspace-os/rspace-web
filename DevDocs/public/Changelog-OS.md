@@ -15,6 +15,7 @@ You can find our official changelog at https://documentation.researchspace.com/a
 Some changes in this release affect existing deployments:
 
 - RSDEV-1554 values in `defaultDeployment.properties` are no longer ignored when the code has its own default. On servers that don't set it in `deployment.properties`, `license.server.active` changes from true to false, so RSpace no longer checks a license server.
+- RSDEV-2642 support for the EASE single sign-on service is removed. `deployment.sso.type` now accepts only `SAML`, `openid` or `TEST` (for testing only). RSpace does not start with any other value, or with an empty value when `deployment.standalone=false`. Check this property before updating
 
 ## 2.29.1 2026-12-16
 

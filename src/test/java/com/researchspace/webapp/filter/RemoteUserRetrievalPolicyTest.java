@@ -20,22 +20,6 @@ public class RemoteUserRetrievalPolicyTest {
   }
 
   @Test
-  public void checkEASERemoteUserRetrieval() throws UserExistsException {
-
-    RemoteUserRetrievalPolicy policy = new EASERemoteUserPolicy();
-    assertNull(policy.getRemoteUser(req));
-
-    req.addHeader(EASERemoteUserPolicy.RMU_HEADER, TEST_REMOTE_USERNAME);
-    assertEquals(TEST_REMOTE_USERNAME, policy.getRemoteUser(req));
-
-    req = new MockHttpServletRequest();
-    assertNull(policy.getRemoteUser(req));
-
-    req.setRemoteUser(TEST_REMOTE_USERNAME);
-    assertEquals(TEST_REMOTE_USERNAME, policy.getRemoteUser(req));
-  }
-
-  @Test
   public void checkSAMLRemoteUserRetrieval() throws UserExistsException {
 
     RemoteUserRetrievalPolicy policy = new SAMLRemoteUserPolicy();
