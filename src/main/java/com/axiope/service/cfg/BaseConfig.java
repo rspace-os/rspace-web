@@ -659,12 +659,7 @@ public abstract class BaseConfig {
     return new StandaloneShiroFormAuthFilterExt();
   }
 
-  /**
-   * Creates a RemoteUserRetrievalPolicy. This shoould only be called if the RSpace is not
-   * standalone, i.e has some SSO mechanism to login users.
-   *
-   * @return
-   */
+  /** Also created on standalone installs: beans that exist on every install inject it. */
   protected abstract RemoteUserRetrievalPolicy remoteUserRetrievalPolicy();
 
   @Bean

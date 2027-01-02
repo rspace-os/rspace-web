@@ -2,7 +2,7 @@ package com.researchspace.auth;
 
 import org.apache.shiro.authc.AuthenticationToken;
 
-/** Should just be used after external authentication by SSO mechanism such as EASE or Shibboleth */
+/** Should just be used after external authentication by SSO mechanism such as Shibboleth */
 public class SSOAuthenticationToken implements AuthenticationToken {
 
   /** */

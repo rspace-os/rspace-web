@@ -4,6 +4,7 @@ import static com.researchspace.webapp.filter.RemoteUserRetrievalPolicy.SSO_DUMM
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.auth.AccountEnabledAuthorizer;
@@ -19,6 +20,7 @@ import com.researchspace.testutils.SpringTransactionalTest;
 import com.researchspace.testutils.TestFactory;
 import com.researchspace.webapp.controller.SignupController;
 import com.researchspace.webapp.controller.WorkspaceController;
+import java.util.List;
 import org.apache.shiro.SecurityUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -51,14 +53,19 @@ public class SSOShiroFormAuthFilterTest extends SpringTransactionalTest {
   @BeforeEach
   public void setUp() {
     this.remoteUserPolicy = new MockRemoteUserPolicy();
-    filter = new SSOShiroFormAuthFilterExt(remoteUserPolicy);
-    filter.setUserMgr(userMgr);
-    filter.setMaintenanceLoginAuthorizer(maintenanceLoginAuthorizer);
-    filter.setLoginHelper(loginHelper);
-    filter.setProperties(propertyHolder);
-    filter.setAccountEnabledAuthorizer(accountEnabledAuthorizer);
+    filter = createFilter(remoteUserPolicy);
     req = new MockHttpServletRequest();
     resp = new MockHttpServletResponse();
+  }
+
+  private SSOShiroFormAuthFilterExt createFilter(RemoteUserRetrievalPolicy policy) {
+    SSOShiroFormAuthFilterExt rc = new SSOShiroFormAuthFilterExt(policy);
+    rc.setUserMgr(userMgr);
+    rc.setMaintenanceLoginAuthorizer(maintenanceLoginAuthorizer);
+    rc.setLoginHelper(loginHelper);
+    rc.setProperties(propertyHolder);
+    rc.setAccountEnabledAuthorizer(accountEnabledAuthorizer);
+    return rc;
   }
 
   @AfterEach
@@ -89,6 +96,29 @@ public class SSOShiroFormAuthFilterTest extends SpringTransactionalTest {
     remoteUserPolicy.setUsername(user.getUsername() + "unknown");
     assertFalse(filter.isAccessAllowed(req, resp, null));
     assertTrue(hasRemoteUserUsernameSet());
+  }
+
+  @Test
+  public void remoteUserHeaderLogsNobodyInUnderAnySupportedSsoType() throws UserExistsException {
+    User user = createAndSaveSsoTestUser();
+    OpenIdRemoteUserPolicy openIdPolicy = new OpenIdRemoteUserPolicy();
+    openIdPolicy.setUsernameClaim("OIDC_CLAIM_sub");
+    remoteUserPolicy.setUsername("");
+
+    for (RemoteUserRetrievalPolicy policy :
+        List.of(new SAMLRemoteUserPolicy(), openIdPolicy, remoteUserPolicy)) {
+      logoutAndResetMockRequestResponse();
+      req.addHeader("REMOTE_USER", user.getUsername());
+
+      assertFalse(
+          createFilter(policy).isAccessAllowed(req, resp, null), policy.getClass().getSimpleName());
+      assertFalse(SecurityUtils.getSubject().isAuthenticated());
+      assertNull(req.getSession(false));
+    }
+
+    // the same user can log in through the claim that openid is configured to read
+    req.addHeader("OIDC_CLAIM_sub", user.getUsername());
+    assertTrue(createFilter(openIdPolicy).isAccessAllowed(req, resp, null));
   }
 
   private void logoutAndResetMockRequestResponse() {
