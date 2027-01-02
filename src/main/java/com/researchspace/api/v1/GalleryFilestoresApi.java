@@ -32,6 +32,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.multipart.MultipartFile;
 
 @RequestMapping("/api/v1/gallery")
 public interface GalleryFilestoresApi {
@@ -125,6 +126,21 @@ public interface GalleryFilestoresApi {
       BindingResult errors,
       User user)
       throws BindException;
+
+  /**
+   * Uploads one file from the user's computer into the folder {@code path} (relative to the
+   * filestore root) without creating a Gallery record. Returns 404 if filestores are disabled for
+   * non-sysadmins; other error statuses are listed on {@link
+   * com.researchspace.service.FilestoreWriteManager#uploadLocalFileToFilestore}.
+   */
+  @PostMapping(
+      value = "/filestores/{filestoreId}/upload",
+      produces = MediaType.APPLICATION_JSON_VALUE,
+      consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+  @ResponseStatus(HttpStatus.CREATED)
+  ApiExternalStorageOperationResult uploadLocalFile(
+      Long filestoreId, MultipartFile file, String path, User user)
+      throws BindException, IOException;
 
   /**
    * Moves a file or folder to another folder within the same filestore (server-side; S3 only).

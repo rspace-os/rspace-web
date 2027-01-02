@@ -85,4 +85,23 @@ public class NfsFileSystemTest {
 
     assertEquals(expected, fileSystem.usesIrodsHttpApi());
   }
+
+  @ParameterizedTest
+  @CsvSource({
+    "aws::eu-west-2, '', true",
+    // AWS always honours conditional writes, so its option is ignored
+    "aws::eu-west-2, 'S3_CONDITIONAL_WRITES_ENABLED=false', true",
+    "https://s3.example.org, '', true",
+    "https://s3.example.org, 'S3_CONDITIONAL_WRITES_ENABLED=true', true",
+    "https://s3.example.org, 'S3_CONDITIONAL_WRITES_ENABLED=false', false"
+  })
+  void conditionalWritesAreOnUnlessAGenericS3FileSystemTurnsThemOff(
+      String url, String clientOptions, boolean expected) {
+    NfsFileSystem fileSystem = new NfsFileSystem();
+    fileSystem.setClientType(NfsClientType.S3);
+    fileSystem.setUrl(url);
+    fileSystem.setClientOptions(clientOptions);
+
+    assertEquals(expected, fileSystem.s3ConditionalWritesEnabled());
+  }
 }

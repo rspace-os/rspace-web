@@ -1,6 +1,12 @@
 import React from "react";
 import axios from "@/common/axios";
-import { fetchOauthToken, getStoredToken, saveStoredToken, tokenRefreshDelayMs } from "@/modules/common/utils/auth";
+import {
+  fetchOauthToken,
+  getStoredToken,
+  isExpiringSoon,
+  saveStoredToken,
+  tokenRefreshDelayMs,
+} from "@/modules/common/utils/auth";
 
 /**
  * This custom hook allows us to get a token for making calls to the API
@@ -111,6 +117,12 @@ export default function useOauthToken(): { getToken: () => Promise<string> } {
   }
 
   const getToken = React.useCallback(async () => {
+    // a caller can outlive the component (e.g. an upload batch), and nothing refreshes a cached token then
+    if (unmountedRef.current) {
+      const stored = getStoredToken();
+      return stored && !isExpiringSoon(stored) ? stored : fetchOauthToken(fetchToken);
+    }
+
     /*
      * If this hook has been called previously and we've either already
      * fetched a token or pulled it from the session storage, then we can

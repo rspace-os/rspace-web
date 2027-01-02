@@ -13,7 +13,7 @@ import { UiPreferences } from "@/hooks/api/useUiPreference";
 import { DisableDragAndDropByDefault } from "@/hooks/ui/useFileImportDragAndDrop";
 import { Optional } from "@/util/optional";
 import { ACCENT_COLOR } from "../../../assets/branding/rspace/gallery";
-import { Description, LocalGalleryFile } from "../useGalleryListing";
+import { Description, type GalleryFile, LocalGalleryFile } from "../useGalleryListing";
 import { CallableImagePreview } from "./CallableImagePreview";
 import { CallablePdfPreview } from "./CallablePdfPreview";
 import OpenFolderProvider from "./OpenFolderProvider";
@@ -226,7 +226,7 @@ export function TreeViewWithImageThatCannotBeOpened({ reason }: { reason: string
 export function TreeViewWithFiles({
   files = [mockFolder, mockImageFile, mockPdfFile],
 }: {
-  files?: ReadonlyArray<LocalGalleryFile>;
+  files?: ReadonlyArray<GalleryFile>;
 }): React.ReactNode {
   const listing = {
     tag: "list" as const,

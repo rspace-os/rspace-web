@@ -21,12 +21,16 @@ import java.io.FileInputStream;
 import java.io.FileNotFoundException;
 import java.io.FilterInputStream;
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.jetbrains.annotations.NotNull;
+import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.http.SdkHttpResponse;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 
 @Slf4j
 public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient {
@@ -202,28 +206,55 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
   }
 
   /**
-   * S3-specific overload that attaches user-defined object metadata (e.g. RSpace username, op,
-   * record id) to the PutObject request. See {@link
-   * com.researchspace.service.aws.S3Utilities#uploadToS3(String, java.io.File, java.util.Map)}.
+   * Attaches user-defined object metadata (e.g. creator and record id) to the upload request, and
+   * refuses a name already taken by a file or folder. See {@link
+   * com.researchspace.service.aws.S3Utilities#uploadNewToS3(String, java.io.File, java.util.Map)}.
    *
    * <p>Leading and trailing slashes on {@code destDirectoryPath} are stripped before use, so a
    * filestore path like {@code /my-folder} behaves identically to {@code my-folder}. This keeps
    * uploads consistent with {@link #createFileTree}, which also normalises the path.
    */
+  @Override
   public String uploadFile(File source, String destDirectoryPath, Map<String, String> metadata)
       throws IOException {
     String normalizedDir = stripStartAndEndSlashFromPath(destDirectoryPath);
-    if (s3Utilities.isFileInS3(normalizedDir, source.getName())) {
-      throw new IOException(
-          "File already exists at destination: " + joinPath(normalizedDir, source.getName()));
+    String key = joinPath(normalizedDir, source.getName());
+    SdkHttpResponse response;
+    try {
+      assertNameFree(key);
+      response = uploadNewRetryingOnConflict(normalizedDir, source, metadata);
+    } catch (SdkException e) {
+      if (e instanceof S3Exception s3e && S3Utilities.isConditionalWriteRefused(s3e)) {
+        throw new FileAlreadyExistsException(null, null, "A file already exists at: " + key);
+      }
+      // keeps the SDK's message, which Move to S3 shows as the reason a file failed
+      throw new IOException(e.getMessage(), e);
     }
-    s3Utilities.uploadToS3(normalizedDir, source, metadata);
-    return joinPath(normalizedDir, source.getName());
+    // the multipart uploader reports a failed or aborted upload in its response, not by throwing
+    if (!response.isSuccessful()) {
+      throw new IOException("S3 upload of " + key + " failed with status " + response.statusCode());
+    }
+    return key;
+  }
+
+  /**
+   * A 409 means a concurrent write to the key was in progress and may still fail, so retry once.
+   */
+  private SdkHttpResponse uploadNewRetryingOnConflict(
+      String dir, File source, Map<String, String> metadata) {
+    try {
+      return s3Utilities.uploadNewToS3(dir, source, metadata);
+    } catch (S3Exception e) {
+      if (e.statusCode() != 409) {
+        throw e;
+      }
+      return s3Utilities.uploadNewToS3(dir, source, metadata);
+    }
   }
 
   /**
    * S3 override of the batch upload: applies per-record audit metadata derived from {@link
-   * WriteAttribution} to each PutObject. Falls through to the no-attribution default when {@code
+   * WriteAttribution} to each upload. Falls through to the no-attribution default when {@code
    * attribution} is null.
    */
   @Override
@@ -258,14 +289,9 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
   @Override
   public String createFolder(String absolutePath, Map<String, String> metadata) throws IOException {
     String path = stripStartAndEndSlashFromPath(absolutePath);
-    S3FolderContentItem existing = s3Utilities.getObjectDetails(path);
-    // Reject any existing object: re-creating over an existing folder would overwrite its
-    // created-by/created-at metadata, letting a write-user reset provenance and bypass the gate.
-    if (existing != null) {
-      throw new IOException(
-          (existing.isFolder() ? "A folder already exists at: " : "A file already exists at: ")
-              + path);
-    }
+    // re-creating over an existing folder would overwrite its created-by/created-at metadata,
+    // letting a write-user reset provenance and bypass the gate
+    assertNameFree(path);
     s3Utilities.createFolder(path, metadata);
     return path;
   }
@@ -287,9 +313,7 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
         throw new IOException("Cannot move a non-empty folder: " + sourceKey);
       }
       String destBase = joinPath(destFolder, leafName);
-      if (s3Utilities.getObjectDetails(destBase) != null) {
-        throw new IOException("Destination already exists: " + destBase);
-      }
+      assertNameFree(destBase);
       // empty metadata => S3 COPY directive, preserving the placeholder's created-by/created-at
       s3Utilities.copyObjectFromBucket(
           s3Utilities.getBucketName(), sourceKey + "/", destBase + "/", Collections.emptyMap());
@@ -367,14 +391,7 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
               + " bytes (5 GB); multipart copy is not yet supported");
     }
     S3NfsClient destS3 = (S3NfsClient) destClient;
-    S3FolderContentItem destDetails = destS3.getObjectDetails(destKey);
-    if (destDetails != null) {
-      throw new IOException(
-          (destDetails.isFolder()
-                  ? "A folder already exists at destination: "
-                  : "File already exists at destination: ")
-              + destKey);
-    }
+    destS3.assertNameFree(destKey);
     destS3.copyObjectFromBucket(s3Utilities.getBucketName(), sourceKey, destKey, metadata);
     return destKey;
   }
@@ -397,8 +414,19 @@ public class S3NfsClient extends NfsAbstractClient implements WritableNfsClient 
     return nfsDetails;
   }
 
-  S3FolderContentItem getObjectDetails(String key) {
-    return s3Utilities.getObjectDetails(key);
+  /**
+   * Not atomic with the write that follows, so it can't stop two overlapping writes of one name;
+   * uploads close that gap with a conditional write where the store supports it.
+   */
+  private void assertNameFree(String key) throws FileAlreadyExistsException {
+    S3FolderContentItem existing = s3Utilities.getObjectDetails(key);
+    if (existing != null) {
+      throw new FileAlreadyExistsException(
+          null,
+          null,
+          (existing.isFolder() ? "A folder already exists at: " : "A file already exists at: ")
+              + key);
+    }
   }
 
   void copyObjectFromBucket(

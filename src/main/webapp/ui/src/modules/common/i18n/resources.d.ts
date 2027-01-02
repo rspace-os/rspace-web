@@ -1765,6 +1765,9 @@ export default interface Resources {
       },
       "upload": {
         "failed": "{count, plural, one {Failed to upload file.} other {Failed to upload files.}}",
+        "remoteFailed": "{total, plural, one {Failed to upload file.} other {Failed to upload {count} of {total} files.}}",
+        "renamed": "{count, plural, one {This name was already taken, so the file was saved as: {names}} other {These names were already taken, so the files were saved as: {names}}}",
+        "renamedFile": "{from} → {to}",
         "success": "{count, plural, one {Successfully uploaded file.} other {Successfully uploaded files.}}"
       },
       "uploadNewVersion": {
@@ -1987,6 +1990,7 @@ export default interface Resources {
       "breadcrumbsLabel": "Breadcrumbs",
       "cancelDrag": "Cancel",
       "cannotDropFiles": "Cannot drop files to upload here.",
+      "cannotDropNoWriteAccess": "Cannot drop files here: you do not have write access to this filestore.",
       "carouselView": "Carousel",
       "carouselViewDesc": "Flick through all files to find one.",
       "clearSearch": "Clear",
@@ -2158,6 +2162,7 @@ export default interface Resources {
       "dmpImport": "DMP Import",
       "dmpsLabel": "DMPs",
       "noFilestoresConfigured": "System Admin has not configured any external filestores.",
+      "noWriteAccess": "No write access",
       "s3FolderNote": "Note that S3 has no native concept of folders: they can be emulated with an empty placeholder object, and the hierarchy is expressed purely through object-name prefixes. For many cases a flat list of files will be easier to manage than a folder structure.",
       "sectionsDrawerLabel": "gallery sections drawer",
       "uploadFiles": "Upload Files"
@@ -7178,6 +7183,13 @@ export default interface Resources {
         "delete": {
           "unsupportedBackend": "Delete is not supported by this filestore backend"
         },
+        "directUpload": {
+          "disabled": "Uploading files from your computer is not enabled for this filestore"
+        },
+        "fileName": {
+          "exists": "The name and its numbered names are all taken in this folder, or the name is too long to add a number",
+          "invalid": "File name must be 1 to 255 bytes long, must not be . or .., and must not contain / or \\ or control characters, or start or end with spaces"
+        },
         "filestore": {
           "backendNotWritable": "Filestore backend does not support write operations: {0}",
           "notFound": "Could not find file store with id: {0}"
@@ -7190,12 +7202,18 @@ export default interface Resources {
         "move": {
           "unsupportedBackend": "Within-filestore move is not supported by this filestore backend"
         },
+        "path": {
+          "invalid": "Folder path cannot contain an empty, . or .. folder name"
+        },
         "recordIdsMandatory": "recordIds is mandatory",
         "rootModificationForbidden": "Cannot move or delete the filestore root",
         "transfer": {
           "sameFilestore": "Within-filestore transfers are not supported by this endpoint (source and destination filestore ids are identical)",
           "sameS3Key": "Source and destination resolve to the same S3 key: {0}",
           "unsupportedBackend": "Filestore-to-filestore transfer currently supports only S3↔S3; source and destination filestores must both be S3"
+        },
+        "upload": {
+          "failed": "The file could not be saved to the filestore. Please try again or contact your System Admin"
         }
       }
     }
@@ -9583,6 +9601,8 @@ export default interface Resources {
           "clientIrodsZone": "iRODS Zone",
           "clientLabel": "Client Type",
           "clientS3BucketName": "Bucket Name",
+          "clientS3ConditionalWritesLabel": "Conditional Writes (If-None-Match)",
+          "clientS3DirectUploadLabel": "Direct Upload",
           "clientS3Label": "S3",
           "clientS3PathStyleLabel": "Path-Style Access",
           "clientS3Region": "Region",

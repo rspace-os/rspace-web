@@ -9,7 +9,9 @@ import axios from "@/common/axios";
 import AlertContext from "@/stores/contexts/Alert";
 import * as FetchingData from "../../../util/fetchingData";
 import {
+  canDropFilesInto,
   Description,
+  directUploadDestination,
   dummyId,
   Filestore,
   type GalleryFile,
@@ -237,15 +239,23 @@ function makeFilestore(filesystemType: string, canWrite = true): Filestore {
   });
 }
 
-function makeRemoteFile({ folder, path }: { folder: boolean; path: ReadonlyArray<GalleryFile> }): RemoteFile {
+function makeRemoteFile({
+  folder,
+  path,
+  name = "test.jpg",
+}: {
+  folder: boolean;
+  path: ReadonlyArray<GalleryFile>;
+  name?: string;
+}): RemoteFile {
   return new RemoteFile({
     nfsId: null,
-    name: "test.jpg",
+    name,
     folder,
     fileSize: 1024,
     modificationDate: new Date(),
     path,
-    logicPath: "42:/test.jpg",
+    logicPath: `42:/${name}`,
     token: "",
     ownerName: "gallery:unknownOwner",
   });
@@ -514,5 +524,63 @@ describe("LocalGalleryFile.canMoveToS3", () => {
     expect(file.canMoveToS3.orElseGet(([e]) => e)).toMatchObject({
       message: expect.stringContaining("folder"),
     });
+  });
+});
+
+describe("direct upload into a filestore", () => {
+  function s3Filestore({ directUploadEnabled, canWrite = true }: { directUploadEnabled: boolean; canWrite?: boolean }) {
+    return new Filestore({
+      id: 42,
+      name: "My Filestore",
+      filesystemId: 10,
+      filesystemName: "My S3 Filesystem",
+      filesystemType: "S3",
+      canWrite,
+      directUploadEnabled,
+      ownerName: "gallery:unknownOwner",
+    });
+  }
+
+  test("the filestore itself is its root folder", () => {
+    expect(directUploadDestination(s3Filestore({ directUploadEnabled: true, canWrite: false }))).toEqual({
+      filestoreId: 42,
+      canWrite: false,
+      folderPath: "",
+    });
+  });
+
+  test("a folder inside it uploads to that folder's path", () => {
+    const folder = makeRemoteFile({ folder: true, name: "docs", path: [s3Filestore({ directUploadEnabled: true })] });
+    expect(directUploadDestination(folder)).toEqual({ filestoreId: 42, canWrite: true, folderPath: "/docs" });
+  });
+
+  test.each([
+    ["the setting is off", s3Filestore({ directUploadEnabled: false })],
+    ["a folder of a filestore with the setting off", makeRemoteFile({ folder: true, path: [makeFilestore("S3")] })],
+    ["there is no folder", undefined],
+  ])("there is no destination when %s", (_label, folder) => {
+    expect(directUploadDestination(folder)).toBeNull();
+  });
+
+  test.each([
+    ["a filestore with direct upload and write access", s3Filestore({ directUploadEnabled: true }), true],
+    [
+      "a filestore with direct upload but no write access",
+      s3Filestore({ directUploadEnabled: true, canWrite: false }),
+      false,
+    ],
+    [
+      "a folder of a filestore without direct upload",
+      makeRemoteFile({ folder: true, path: [makeFilestore("S3")] }),
+      false,
+    ],
+    ["a Gallery folder", makeLocalGalleryFile({ type: "Folder" }), true],
+    [
+      "a file of a filestore with direct upload",
+      makeRemoteFile({ folder: false, path: [s3Filestore({ directUploadEnabled: true })] }),
+      false,
+    ],
+  ])("files can be dropped into %s: %s", (_label, folder, expected) => {
+    expect(canDropFilesInto(folder)).toBe(expected);
   });
 });

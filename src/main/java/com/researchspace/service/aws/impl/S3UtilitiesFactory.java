@@ -44,6 +44,7 @@ public class S3UtilitiesFactory {
     S3UtilitiesImpl s3utils = new S3UtilitiesImpl();
     s3utils.setChunkedUploadMbThreshold(chunkedUploadMbThreshold);
     s3utils.setChunkedUploadMbSize(chunkedUploadMbSize);
+    s3utils.setConditionalWritesEnabled(fileSystem.s3ConditionalWritesEnabled());
     s3utils.initializeS3Client(
         fileSystem.getUrl(),
         s3Region,

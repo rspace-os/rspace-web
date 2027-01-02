@@ -191,7 +191,7 @@
                     <spring:message code="system.netFileSystem.details.clientS3Region" /></label></td>
                 <td><input id="fileSystemS3Region" type="text" style="width: 20em" /></td>
             </tr>
-            <tr class="fileSystemDetailsS3PathStyleRow">
+            <tr class="fileSystemDetailsS3GenericRow">
                 <td><label for="fileSystemS3PathStyle">
                     <spring:message code="system.netFileSystem.details.clientS3PathStyleLabel" /></label></td>
                 <td>
@@ -202,6 +202,30 @@
                         <input type="radio" id="fileSystemS3PathStyleDisabled" name="fileSystemS3PathStyle" value="false">
                         <spring:message code="system:usersPage.columns.disabled" /></label>
                 </td>
+            </tr>
+            <tr class="fileSystemDetailsS3GenericRow">
+                <td><label id="fileSystemS3ConditionalWritesLabel">
+                    <spring:message code="system.netFileSystem.details.clientS3ConditionalWritesLabel" /></label></td>
+                <td><span role="radiogroup" aria-labelledby="fileSystemS3ConditionalWritesLabel">
+                    <label for="fileSystemS3ConditionalWritesEnabled">
+                        <input type="radio" id="fileSystemS3ConditionalWritesEnabled" name="fileSystemS3ConditionalWrites" value="true">
+                        <spring:message code="system:usersPage.columns.enabled" /></label>
+                    <label for="fileSystemS3ConditionalWritesDisabled">
+                        <input type="radio" id="fileSystemS3ConditionalWritesDisabled" name="fileSystemS3ConditionalWrites" value="false">
+                        <spring:message code="system:usersPage.columns.disabled" /></label>
+                </span></td>
+            </tr>
+            <tr class="fileSystemDetailsS3Row">
+                <td><label id="fileSystemS3DirectUploadLabel">
+                    <spring:message code="system.netFileSystem.details.clientS3DirectUploadLabel" /></label></td>
+                <td><span role="radiogroup" aria-labelledby="fileSystemS3DirectUploadLabel">
+                    <label for="fileSystemS3DirectUploadEnabled">
+                        <input type="radio" id="fileSystemS3DirectUploadEnabled" name="fileSystemS3DirectUpload" value="true">
+                        <spring:message code="system:usersPage.columns.enabled" /></label>
+                    <label for="fileSystemS3DirectUploadDisabled">
+                        <input type="radio" id="fileSystemS3DirectUploadDisabled" name="fileSystemS3DirectUpload" value="false">
+                        <spring:message code="system:usersPage.columns.disabled" /></label>
+                </span></td>
             </tr>
 
             <tr class="fileSystemDetailsS3Row">

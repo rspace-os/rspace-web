@@ -41,6 +41,18 @@ public interface WritableNfsClient extends NfsClient {
   String uploadFile(File source, String destDirectoryPath) throws IOException;
 
   /**
+   * Variant of {@link #uploadFile(File, String)} that attaches audit metadata to the uploaded
+   * object. Default ignores metadata.
+   *
+   * @throws java.nio.file.FileAlreadyExistsException if the destination name is taken, for backends
+   *     that refuse to overwrite
+   */
+  default String uploadFile(File source, String destDirectoryPath, Map<String, String> metadata)
+      throws IOException {
+    return uploadFile(source, destDirectoryPath);
+  }
+
+  /**
    * Deletes a single object at the given absolute path on the remote filestore.
    *
    * @param absolutePath absolute path of the object to delete

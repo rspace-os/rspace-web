@@ -19,7 +19,7 @@ import type { Optional } from "../../../util/optional";
 import { type GallerySection, SELECTED_OR_FOCUS_BORDER } from "../common";
 import usePrimaryAction from "../primaryActionHooks";
 import { folderDestination, useAlertPreviewFailed, useGalleryActions } from "../useGalleryActions";
-import { type GalleryFile, useGalleryListing } from "../useGalleryListing";
+import { canDropFilesInto, directUploadDestination, type GalleryFile, useGalleryListing } from "../useGalleryListing";
 import { GallerySelection, useGallerySelection } from "../useGallerySelection";
 import { useAsposePreview } from "./CallableAsposePreview";
 import { useImagePreview } from "./CallableImagePreview";
@@ -176,7 +176,7 @@ const CustomTreeItem = observer(
     disabled: boolean;
     refeshing: boolean;
   }) => {
-    const { uploadFiles } = useGalleryActions();
+    const { uploadFiles, uploadFilesToFilestore } = useGalleryActions();
     const { trackEvent } = React.useContext(AnalyticsContext);
     const { openImagePreview } = useImagePreview();
     const { openPdfPreview } = usePdfPreview();
@@ -240,12 +240,18 @@ const CustomTreeItem = observer(
     const { onDragEnter, onDragOver, onDragLeave, onDrop, over } = useFileImportDropZone({
       onDrop: (files) => {
         void (async () => {
+          const destination = directUploadDestination(file);
+          if (destination?.canWrite) {
+            await uploadFilesToFilestore(destination.filestoreId, destination.folderPath, files);
+            void refreshListing();
+            return;
+          }
           await uploadFiles(file.id, files);
           void refreshListing();
           trackEvent("user:drag_uploads:file:into_folder");
         })();
       },
-      disabled: !file.isFolder,
+      disabled: !canDropFilesInto(file),
     });
     const { setNodeRef: setDropRef, isOver } = useDroppable({
       id: file.id ?? -1,

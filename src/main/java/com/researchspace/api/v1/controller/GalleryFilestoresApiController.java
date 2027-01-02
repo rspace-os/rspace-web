@@ -60,6 +60,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ContentDisposition;
 import org.springframework.orm.ObjectRetrievalFailureException;
+import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.BindException;
 import org.springframework.validation.BindingResult;
 import org.springframework.validation.ObjectError;
@@ -67,6 +68,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 
 @Slf4j
 @NoArgsConstructor
@@ -414,6 +416,27 @@ public class GalleryFilestoresApiController extends GalleryFilestoresBaseApiCont
     }
     moveResult.addAll(outcome.getOperationResult().getFailedRecords());
     return moveResult;
+  }
+
+  @Override
+  public ApiExternalStorageOperationResult uploadLocalFile(
+      @PathVariable Long filestoreId,
+      @RequestParam("file") MultipartFile file,
+      @RequestParam(value = "path", required = false, defaultValue = "") String path,
+      @RequestAttribute(name = "user") User user)
+      throws BindException, IOException {
+
+    assertFilestoresApiEnabled(user);
+    try (InputStream content = file.getInputStream()) {
+      return singleSuccess(
+          filestoreWriteManager.uploadLocalFileToFilestore(
+              filestoreId,
+              path,
+              file.getOriginalFilename(),
+              content,
+              new BeanPropertyBindingResult(file, "file"),
+              user));
+    }
   }
 
   @Override

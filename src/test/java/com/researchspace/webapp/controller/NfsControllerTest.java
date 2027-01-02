@@ -142,7 +142,7 @@ public class NfsControllerTest extends SpringTransactionalTest {
     // filesystem json double-escaped (RSPAC-2360)
     String filesystemJson =
         "{\"id\":11,\"name\":\"testFileSystem\",\"url\":\"smb://test.com\","
-            + "\"clientType\":\"SAMBA\",\"authType\":\"PASSWORD\",\"options\":{\"USER_DIRS_REQUIRED\":\"true\"},\"loggedAs\":null}";
+            + "\"directUploadEnabled\":false,\"clientType\":\"SAMBA\",\"authType\":\"PASSWORD\",\"options\":{\"USER_DIRS_REQUIRED\":\"true\"},\"loggedAs\":null}";
     String expectedFilesystemJson = StringEscapeUtils.escapeEcmaScript(filesystemJson);
     assertThat(model.asMap())
         .containsEntry(

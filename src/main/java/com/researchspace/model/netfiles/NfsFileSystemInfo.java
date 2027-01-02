@@ -19,6 +19,7 @@ public class NfsFileSystemInfo implements Serializable {
   private String name;
   private String url;
 
+  private boolean directUploadEnabled;
   private String clientType;
   private String authType;
 
@@ -37,6 +38,7 @@ public class NfsFileSystemInfo implements Serializable {
     NfsClientType type = nfsFileSystem.getClientType();
     clientType = type.name();
     authType = nfsFileSystem.getAuthType().name();
+    directUploadEnabled = nfsFileSystem.directUploadEnabled();
 
     if (NfsClientType.SMBJ == type) {
       options.put(

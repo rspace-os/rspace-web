@@ -332,7 +332,7 @@ function s3Config(
       url,
       clientType: "S3",
       authType: "NONE",
-      clientOptions: `S3_REGION=${region}\nS3_BUCKET_NAME=${bucket}\nS3_PATH_STYLE_ACCESS_ENABLED=true`,
+      clientOptions: `S3_REGION=${region}\nS3_BUCKET_NAME=${bucket}\nS3_PATH_STYLE_ACCESS_ENABLED=true\nS3_DIRECT_UPLOAD_ENABLED=true`,
       disabled: false,
       readAllowlist: "*",
       writeAllowlist: "*",
@@ -391,6 +391,8 @@ type FilestoreBackendFixtures = {
     /** Teardown deletes only filestores named by this. */
     uniqueFilestoreName: () => string;
     createFilestore: (path: string) => Promise<GalleryFilestore>;
+    /** `path` is relative to the filestore's root. */
+    deleteFromFilestore: (filestore: GalleryFilestore, path: string) => Promise<void>;
     filestoreLinksHtml: (filestore: GalleryFilestore, paths: FilestoreLinkPath[]) => string;
   };
 };
@@ -447,6 +449,7 @@ export const test = apiTest.extend<FilestoreBackendFixtures>({
         fileSystemName: fileSystem.name,
         uniqueFilestoreName: names.next,
         createFilestore: (path) => filestores.create({ fileSystemId, name: names.next(), path }),
+        deleteFromFilestore: (filestore, path) => filestores.deleteItem(filestore.id, path),
         filestoreLinksHtml: (filestore, paths) => filestoreLinksHtml(fileSystem.clientType, filestore, paths),
       });
     } finally {

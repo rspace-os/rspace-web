@@ -115,6 +115,13 @@
       "delete": {
         "unsupportedBackend": "Delete is not supported by this filestore backend"
       },
+      "directUpload": {
+        "disabled": "Uploading files from your computer is not enabled for this filestore"
+      },
+      "fileName": {
+        "exists": "The name and its numbered names are all taken in this folder, or the name is too long to add a number",
+        "invalid": "File name must be 1 to 255 bytes long, must not be . or .., and must not contain / or \\ or control characters, or start or end with spaces"
+      },
       "filestore": {
         "backendNotWritable": "Filestore backend does not support write operations: {0}",
         "notFound": "Could not find file store with id: {0}"
@@ -127,12 +134,18 @@
       "move": {
         "unsupportedBackend": "Within-filestore move is not supported by this filestore backend"
       },
+      "path": {
+        "invalid": "Folder path cannot contain an empty, . or .. folder name"
+      },
       "recordIdsMandatory": "recordIds is mandatory",
       "rootModificationForbidden": "Cannot move or delete the filestore root",
       "transfer": {
         "sameFilestore": "Within-filestore transfers are not supported by this endpoint (source and destination filestore ids are identical)",
         "sameS3Key": "Source and destination resolve to the same S3 key: {0}",
         "unsupportedBackend": "Filestore-to-filestore transfer currently supports only S3↔S3; source and destination filestores must both be S3"
+      },
+      "upload": {
+        "failed": "The file could not be saved to the filestore. Please try again or contact your System Admin"
       }
     }
   }

@@ -149,6 +149,20 @@ export class GalleryPage extends BasePage {
 
   async openFilestore(name: string): Promise<void> {
     await this.fileCell(name).dblclick();
+    await this.waitForBreadcrumb(name);
+  }
+
+  /**
+   * Forced: a filestore's folders have no id, so they can't be dragged and dnd-kit marks them
+   * aria-disabled. Don't force on filestores: a closing menu can still cover them.
+   */
+  async openFilestoreFolder(name: string): Promise<void> {
+    await this.waitForFile(name);
+    await this.fileCell(name).dblclick({ force: true });
+    await this.waitForBreadcrumb(name);
+  }
+
+  private async waitForBreadcrumb(name: string): Promise<void> {
     await this.page
       .getByRole("navigation", { name: "Breadcrumbs" })
       .getByRole("button", { name, exact: true })
@@ -198,6 +212,18 @@ export class GalleryPage extends BasePage {
       throw new Error(`Download of "${fileName}" did not save to a local path.`);
     }
     return extractPdfText(path);
+  }
+
+  /** Uploads through Create > Upload Files into the open folder, which may be a filestore folder. */
+  async uploadFile(file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+    await this.sidebar.clickCreate();
+    const [fileChooser] = await Promise.all([
+      this.page.waitForEvent("filechooser"),
+      this.page.getByRole("menuitem", { name: "Upload Files" }).click(),
+    ]);
+    await fileChooser.setFiles(file);
+    await this.waitForFile(file.name);
+    await this.sidebar.waitUntilDismissed();
   }
 
   async uploadNewVersionOfSelected(filePath: string): Promise<void> {

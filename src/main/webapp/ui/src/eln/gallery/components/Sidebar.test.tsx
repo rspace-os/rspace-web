@@ -10,6 +10,7 @@ import allIntegrationsAreDisabled from "../../apps/__tests__/allIntegrationsAreD
 import {
   DefaultSidebar,
   FilestoresOnlySidebar,
+  FilestoresSectionSidebar,
   queryClient,
   S3_FILESTORE_ID,
   S3FilestoreSidebar,
@@ -145,6 +146,40 @@ describe("Sidebar", () => {
       await screen.findByRole("button", { name: "common:actions.create" });
       // the nine sections other than Filestores, which this deployment has switched off
       expect(within(screen.getByRole("navigation")).getAllByRole("button")).toHaveLength(9);
+    });
+  });
+
+  describe("Upload Files", () => {
+    test("Inside an S3 filestore without direct upload, the upload item is disabled", async () => {
+      const user = userEvent.setup();
+      render(<S3FilestoreSidebar />);
+
+      await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
+      expect(await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    });
+
+    test("In the Filestores section's list of filestores, the upload item is disabled", async () => {
+      const user = userEvent.setup();
+      render(<FilestoresSectionSidebar />);
+
+      await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
+      expect(await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ })).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
+    });
+
+    test("With direct upload but no write access, the upload item is disabled and says why", async () => {
+      const user = userEvent.setup();
+      render(<S3FilestoreSidebar directUploadEnabled canWrite={false} />);
+
+      await user.click(await screen.findByRole("button", { name: "common:actions.create" }));
+      const item = await screen.findByRole("menuitem", { name: /gallery:sidebar.uploadFiles/ });
+      expect(item).toHaveAttribute("aria-disabled", "true");
+      expect(within(item).getByText("gallery:sidebar.noWriteAccess")).toBeVisible();
     });
   });
 

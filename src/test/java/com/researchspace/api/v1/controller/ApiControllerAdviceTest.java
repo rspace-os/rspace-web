@@ -15,6 +15,7 @@ import com.researchspace.model.field.LocalizedIllegalArgumentException;
 import com.researchspace.model.field.LocalizedIllegalStateException;
 import com.researchspace.model.field.LocalizedUnsupportedOperationException;
 import com.researchspace.model.inventory.field.FieldValueInvalidForLatestTemplateException;
+import com.researchspace.service.FilestoreItemExistsException;
 import com.researchspace.service.FilestoreOperationForbiddenException;
 import com.researchspace.service.JsonMessageSource;
 import com.researchspace.service.MessageSourceUtils;
@@ -168,6 +169,18 @@ class ApiControllerAdviceTest {
             new FilestoreOperationForbiddenException("not your file"), null);
 
     assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
+  }
+
+  @Test
+  void filestoreItemExistsIsConflict() {
+    ApiControllerAdvice advice = new ApiControllerAdvice();
+
+    ResponseEntity<Object> response =
+        advice.handleFilestoreItemExists(
+            new FilestoreItemExistsException("No free name for a.txt"), null);
+
+    assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+    assertEquals("No free name for a.txt", ((ApiError) response.getBody()).getMessage());
   }
 
   @Test

@@ -17,6 +17,7 @@ import com.researchspace.model.field.LocalizedNullPointerException;
 import com.researchspace.model.inventory.field.FieldValueInvalidForLatestTemplateException;
 import com.researchspace.model.record.LocalizedIllegalAddChildOperation;
 import com.researchspace.service.DocumentAlreadyEditedException;
+import com.researchspace.service.FilestoreItemExistsException;
 import com.researchspace.service.FilestoreOperationForbiddenException;
 import com.researchspace.service.MediaContentMismatchException;
 import com.researchspace.service.MessageSourceUtils;
@@ -194,6 +195,13 @@ public class ApiControllerAdvice extends RestControllerAdvice {
         new ApiError(
             HttpStatus.FORBIDDEN, ApiErrorCodes.AUTH.getCode(), ex.getLocalizedMessage(), "");
     return new ResponseEntity<Object>(apiError, new HttpHeaders(), apiError.getStatus());
+  }
+
+  @ExceptionHandler({FilestoreItemExistsException.class})
+  public ResponseEntity<Object> handleFilestoreItemExists(
+      final FilestoreItemExistsException ex, final WebRequest request) {
+    log.warn("filestore item already exists: {}", ex.getMessage());
+    return conflict(ex.getLocalizedMessage());
   }
 
   // 403
