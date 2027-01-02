@@ -2642,7 +2642,7 @@
     <artifactName>${project.artifactId}-${project.version}</artifactName>
     <maven.build.timestamp.format>yyyyMMdd'T'HHmmss'Z'</maven.build.timestamp.format>
     <timestamp>${maven.build.timestamp}</timestamp>
-    <copyright.year>2026</copyright.year>
+    <copyright.year>2027</copyright.year>
     <dao.framework>hibernate</dao.framework>
     <web.framework>spring</web.framework>
     <context.path>/</context.path>
