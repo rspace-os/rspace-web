@@ -2,6 +2,7 @@ package com.researchspace.webapp.integrations.omero;
 
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.datasetJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.datasetsForProjectJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.fakeLoginResponseJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.imagesForDatasetJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.large_data_1_json;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.large_data_2_json;
@@ -13,23 +14,33 @@ import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.pr
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.screenAnnotationsJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.screenJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.screensJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.serversJson;
+import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.tokenJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.urlsJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.versionJson;
 import static com.researchspace.webapp.integrations.omero.OmeroJsonTestMother.wellsForPlateJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.testutils.StubHttpServer;
 import jakarta.json.JsonObject;
 import java.io.IOException;
 import java.util.Collection;
 import java.util.List;
-import lombok.SneakyThrows;
+import java.util.Map;
+import org.apache.http.HttpHost;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
+// an https request to the plain http stub hangs in the TLS handshake instead of failing
+@Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
 public class JSONClientTest {
   private static StubHttpServer mockServer;
   private static String baseUrl;
@@ -52,13 +63,145 @@ public class JSONClientTest {
     mockServer = null;
   }
 
-  @SneakyThrows
   @BeforeEach
-  public void setUp() {
+  public void setUp() throws Exception {
     mockServer.reset();
     mockServer.get("/api").once().respond(withPort(versionJson));
     mockServer.get("/api/v0").respond(withPort(urlsJson));
     jsonClient = new JSONClient(baseUrl);
+  }
+
+  // https and user info as well as another host, so the tests also pin the scheme and user info
+  private static final String ELSEWHERE = "https://user@attacker.invalid:1";
+
+  @Test
+  public void requestsStayOnConfiguredServerWhenBaseUrlPointsElsewhere() {
+    mockServer.reset();
+    mockServer
+        .get("/api")
+        .respond(
+            withPort(versionJson).replace("http://localhost:" + mockServer.getPort(), ELSEWHERE));
+    mockServer.get("/api/v0").respond(withPort(urlsJson));
+    JSONClient client = new JSONClient(baseUrl);
+    assertEquals(baseUrl, client.getRootUrl());
+  }
+
+  @Test
+  public void serverListAndRootUrlStayOnConfiguredServerWhenServersUrlPointsElsewhere()
+      throws Exception {
+    mockServer.reset();
+    mockServer.get("/api").respond(withPort(versionJson));
+    mockServer
+        .get("/api/v0")
+        .respond(
+            withPort(urlsJson)
+                .replace(
+                    "http://localhost:" + mockServer.getPort() + "/api/v0/servers/",
+                    ELSEWHERE + "/api/v0/servers/"));
+    mockServer.get("/api/v0/servers/").respond(serversJson);
+    JSONClient client = new JSONClient(baseUrl);
+    assertEquals(baseUrl, client.getRootUrl());
+    assertThat(client.getServers()).isNotEmpty();
+  }
+
+  @Test
+  public void defaultPortWrittenOrLeftOutIsTheSameServer() {
+    assertTrue(
+        JSONClient.sameServer(
+            new HttpHost("omero.example", -1, "https"),
+            new HttpHost("OMERO.example", 443, "https")));
+    assertTrue(
+        JSONClient.sameServer(
+            new HttpHost("omero.example", 80, "http"), new HttpHost("omero.example", -1, "http")));
+    assertFalse(
+        JSONClient.sameServer(
+            new HttpHost("omero.example", -1, "https"),
+            new HttpHost("omero.example", 8443, "https")));
+    assertFalse(
+        JSONClient.sameServer(
+            new HttpHost("omero.example", -1, "https"), new HttpHost("omero.example", -1, "http")));
+  }
+
+  @Test
+  public void thumbnailIsFetchedFromConfiguredServer() {
+    mockServer.get("/webgateway/render_thumbnail/5/96/").respond("png".getBytes());
+    assertEquals(
+        "png",
+        new String(
+            jsonClient.getRenderedThumbnail(ELSEWHERE + "/webgateway/render_thumbnail/", 5, 96)));
+  }
+
+  @Test
+  public void thumbnailBatchesAreFetchedFromConfiguredServer() throws Exception {
+    mockServer.get("/webclient/get_thumbnails/").respond("{\"5\":\"data\"}");
+    String url = ELSEWHERE + "/webclient/get_thumbnails/";
+    assertEquals(Map.of(5L, "data"), jsonClient.getThumbnails(url, List.of("id=5")));
+    assertEquals(Map.of(5L, "data"), jsonClient.getThumbnails(url, List.of()));
+  }
+
+  @Test
+  public void redirectOnConfiguredServerIsFollowed() {
+    mockServer.get("/moved/5/96/").respond("png".getBytes());
+    mockServer.get("/thumb/5/96/").redirect("/moved/5/96/");
+    assertEquals("png", new String(jsonClient.getRenderedThumbnail(baseUrl + "/thumb/", 5, 96)));
+  }
+
+  @Test
+  public void redirectToAnotherServerIsRefused() throws IOException {
+    StubHttpServer elsewhere = new StubHttpServer();
+    try {
+      elsewhere.get("/secret/").respond("secret");
+      mockServer.get("/thumb/5/96/").redirect(elsewhere.getBaseUrl() + "/secret/");
+      JSONClient.RedirectRefusedException e =
+          assertThrows(
+              JSONClient.RedirectRefusedException.class,
+              () -> jsonClient.getRenderedThumbnail(baseUrl + "/thumb/", 5, 96));
+      assertThat(e.getMessage())
+          .contains(elsewhere.getBaseUrl(), "omero.api.url")
+          .doesNotContain("/secret/");
+    } finally {
+      elsewhere.stop();
+    }
+  }
+
+  @Test
+  public void redirectWithNoHostIsRefused() {
+    mockServer.get("/thumb/5/96/").redirect("file:///x");
+    JSONClient.RedirectRefusedException e =
+        assertThrows(
+            JSONClient.RedirectRefusedException.class,
+            () -> jsonClient.getRenderedThumbnail(baseUrl + "/thumb/", 5, 96));
+    assertThat(e.getMessage()).contains("no valid host");
+  }
+
+  @Test
+  public void loginRedirectToAnotherServerIsRefusedNotTreatedAsBadCredentials() throws Exception {
+    mockServer.reset();
+    mockServer.get("/api").respond(withPort(versionJson));
+    mockServer.get("/api/v0").respond(withPort(urlsJson));
+    mockServer.get("/api/v0/token/").respond(tokenJson);
+    mockServer.get("/api/v0/servers/").respond(serversJson);
+    mockServer.post("/api/v0/login/").redirect(ELSEWHERE + "/api/v0/login/", 303);
+    JSONClient client = new JSONClient(baseUrl);
+    assertThrows(
+        JSONClient.RedirectRefusedException.class, () -> client.login("user", "password", 1));
+  }
+
+  @Test
+  public void loginStaysOnConfiguredServerWhenLoginUrlPointsElsewhere() throws Exception {
+    mockServer.reset();
+    mockServer.get("/api").respond(withPort(versionJson));
+    mockServer
+        .get("/api/v0")
+        .respond(
+            withPort(urlsJson)
+                .replace(
+                    "http://localhost:" + mockServer.getPort() + "/api/v0/login/",
+                    ELSEWHERE + "/api/v0/login/"));
+    mockServer.get("/api/v0/token/").respond(tokenJson);
+    mockServer.get("/api/v0/servers/").respond(serversJson);
+    mockServer.post("/api/v0/login/").respond(fakeLoginResponseJson);
+    assertNotNull(new JSONClient(baseUrl).login("user", "password", 1));
   }
 
   @Test
@@ -66,9 +209,8 @@ public class JSONClientTest {
     assertEquals(baseUrl, jsonClient.getRootUrl());
   }
 
-  @SneakyThrows
   @Test
-  public void testListProjects() {
+  public void testListProjects() throws Exception {
     mockServer
         .get("/api/v0/m/projects/")
         .query("childCount", "true")
@@ -78,9 +220,8 @@ public class JSONClientTest {
     assertThat(projects).hasSize(113);
   }
 
-  @SneakyThrows
   @Test
-  public void testListScreens() {
+  public void testListScreens() throws Exception {
     mockServer
         .get("/api/v0/m/screens/")
         .query("childCount", "true")
@@ -90,9 +231,8 @@ public class JSONClientTest {
     assertThat(screens).hasSize(97);
   }
 
-  @SneakyThrows
   @Test
-  public void testListDatasetsForProject() {
+  public void testListDatasetsForProject() throws Exception {
     mockServer.get("/api/v0/m/projects/51").respond(projectJson);
     mockServer
         .get("/webclient/api/datasets/")
@@ -104,9 +244,8 @@ public class JSONClientTest {
     assertThat(datasets).hasSize(10);
   }
 
-  @SneakyThrows
   @Test
-  public void testListImagesForDataset() {
+  public void testListImagesForDataset() throws Exception {
     mockServer.get("/api/v0/m/datasets/51").respond(withPort(datasetJson));
     mockServer
         .get("/api/v0/m/datasets/51/images/")
@@ -117,9 +256,8 @@ public class JSONClientTest {
     assertThat(images).hasSize(33);
   }
 
-  @SneakyThrows
   @Test // plate has no actual plate acquisition, so we create a fake
-  public void testWellsForFakePlateAcquisition() {
+  public void testWellsForFakePlateAcquisition() throws Exception {
     mockServer.get("/api/v0/m/plates/422").query("childCount", "true").respond(withPort(plateJson));
     mockServer
         .get("/api/v0/m/plates/422/wellsampleindex/0/wells/")
@@ -130,9 +268,8 @@ public class JSONClientTest {
     assertThat(wells).hasSize(96);
   }
 
-  @SneakyThrows
   @Test
-  public void testPlatesForScreen() {
+  public void testPlatesForScreen() throws Exception {
     mockServer.get("/api/v0/m/screens/51").respond(screenJson);
     mockServer
         .get("/webclient/api/plates/")
@@ -146,9 +283,8 @@ public class JSONClientTest {
 
   // All data responses larger than 'limit' (omero sets limit at 200), are handled by common code.
   // Therefore this test covers the 'getBatchesOfData' functionality in JsonClient
-  @SneakyThrows
   @Test
-  public void testListLargeData() {
+  public void testListLargeData() throws Exception {
     mockServer
         .get("/api/v0/m/projects/")
         .query("childCount", "true")
@@ -168,9 +304,8 @@ public class JSONClientTest {
     assertThat(projects).hasSize(410);
   }
 
-  @SneakyThrows
   @Test
-  public void testGetAnnotations() {
+  public void testGetAnnotations() throws Exception {
     mockServer
         .get("/webclient/api/annotations/")
         .query("screen", "102")

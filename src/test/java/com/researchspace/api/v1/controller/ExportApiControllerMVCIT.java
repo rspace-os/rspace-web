@@ -3,6 +3,7 @@ package com.researchspace.api.v1.controller;
 import static com.researchspace.api.v1.controller.BaseApiController.EXPORT_INTERNAL_ENDPOINT;
 import static com.researchspace.api.v1.controller.BaseApiController.JOBS_INTERNAL_ENDPOINT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -200,5 +201,16 @@ public class ExportApiControllerMVCIT extends API_MVC_TestBase {
             .andExpect(status().is4xxClientError())
             .andReturn();
     assertTrue(result2.getResolvedException() instanceof BindException);
+    MvcResult byId =
+        mockMvc
+            .perform(
+                createBuilderForPost(
+                    API_VERSION.ONE,
+                    apiKey,
+                    EXPORT_INTERNAL_ENDPOINT + "/XML/user/" + sysadmin.getId(),
+                    sysadmin))
+            .andExpect(status().isBadRequest())
+            .andReturn();
+    assertInstanceOf(BindException.class, byId.getResolvedException());
   }
 }

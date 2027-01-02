@@ -2,6 +2,7 @@ package com.researchspace.archive;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.researchspace.archive.model.ArchiveExportConfig;
@@ -23,6 +24,13 @@ public class ArchivalExportConfigTest {
     assertEquals("file.xml", cfg.generateDocumentExportFileName("file"));
     cfg.setArchiveType(ArchiveExportConfig.HTML);
     assertEquals("file.html", cfg.generateDocumentExportFileName("file"));
+  }
+
+  @Test
+  public void unknownArchiveTypeIsRejected() {
+    assertThrows(IllegalArgumentException.class, () -> cfg.setArchiveType("eln"));
+    assertThrows(IllegalArgumentException.class, () -> cfg.setArchiveType("../xml"));
+    assertEquals(ArchiveExportConfig.XML, cfg.getArchiveType());
   }
 
   @Test

@@ -85,6 +85,8 @@ public class StubHttpServer {
     private final String path;
     private final Map<String, Set<String>> query = new LinkedHashMap<>();
     private byte[] body = new byte[0];
+    private String location;
+    private int redirectStatus;
     private boolean oneShot;
 
     private Stub(String method, String path) {
@@ -112,6 +114,16 @@ public class StubHttpServer {
       this.body = responseBody;
     }
 
+    /** Answers with a 302 to the given location instead of a body. */
+    public void redirect(String location) {
+      redirect(location, 302);
+    }
+
+    public void redirect(String location, int status) {
+      this.location = location;
+      this.redirectStatus = status;
+    }
+
     private boolean matches(String reqMethod, String reqPath, Map<String, Set<String>> reqQuery) {
       if (!method.equals(reqMethod) || !path.equals(reqPath)) {
         return false;
@@ -130,6 +142,8 @@ public class StubHttpServer {
     String method = exchange.getRequestMethod();
 
     byte[] body = null;
+    String location = null;
+    int redirectStatus = 0;
     synchronized (stubs) {
       for (Iterator<Stub> iterator = stubs.iterator(); iterator.hasNext(); ) {
         Stub stub = iterator.next();
@@ -138,6 +152,8 @@ public class StubHttpServer {
             iterator.remove();
           }
           body = stub.body;
+          location = stub.location;
+          redirectStatus = stub.redirectStatus;
           break;
         }
       }
@@ -145,6 +161,12 @@ public class StubHttpServer {
 
     if (body == null) {
       exchange.sendResponseHeaders(404, -1);
+      exchange.close();
+      return;
+    }
+    if (location != null) {
+      exchange.getResponseHeaders().set("Location", location);
+      exchange.sendResponseHeaders(redirectStatus, -1);
       exchange.close();
       return;
     }
