@@ -5,12 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
+import com.researchspace.core.util.PaginationObject;
+import com.researchspace.core.util.PaginationUtil;
 import com.researchspace.model.EcatMediaFile;
 import com.researchspace.model.EditStatus;
+import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.User;
 import com.researchspace.model.audit.AuditedRecord;
 import com.researchspace.model.audittrail.AuditTrailService;
 import com.researchspace.model.audittrail.RestoreEvent;
+import com.researchspace.model.dtos.RevisionSearchCriteria;
 import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.BaseRecord;
@@ -36,10 +40,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockServletContext;
+import org.springframework.ui.ExtendedModelMap;
+import org.springframework.ui.Model;
 
 @ExtendWith(MockitoExtension.class)
 public class RevisionHistoryControllerTest {
@@ -198,6 +207,46 @@ public class RevisionHistoryControllerTest {
     List<RecordInformation> revisions = revisionsResponse.getData();
     assertThat(revisions).hasSize(2);
     assertEquals(Long.valueOf(11), revisions.get(0).getRevision());
+  }
+
+  @ParameterizedTest
+  @NullAndEmptySource
+  @ValueSource(strings = "abcdeFGHij")
+  public void paginationLinksKeepRecordIdPathAndSettingsKeyQuery(String settingsKey) {
+    StructuredDocument doc = TestFactory.createAnySD();
+    doc.setOwner(user);
+    doc.setId(1L);
+    generalExpectations();
+    Mockito.when(recordMgr.get(1L)).thenReturn(doc);
+    Mockito.when(permissionUtils.isPermitted(doc, PermissionType.READ, user)).thenReturn(true);
+    Mockito.when(auditMgr.getNumRevisionsForDocument(Mockito.eq(1L), Mockito.any())).thenReturn(25);
+    Model model = new ExtendedModelMap();
+    RevisionSearchCriteria search = new RevisionSearchCriteria();
+    search.setModifiedBy("someone");
+
+    revisionHistoryCtrller.getListOfVersionsAjax(
+        1L,
+        model,
+        settingsKey,
+        mockPrincipal,
+        PaginationCriteria.createDefaultForClass(AuditedRecord.class),
+        search);
+
+    List<PaginationObject> pages =
+        (List<PaginationObject>) model.getAttribute(PaginationUtil.PAGINATION_LIST_MODEL_ATTR_NAME);
+    List<String> links =
+        pages.stream().map(PaginationObject::getLink).filter(link -> !"#".equals(link)).toList();
+    assertThat(links).isNotEmpty();
+    for (String link : links) {
+      assertThat(link)
+          .startsWith("/workspace/revisionHistory/ajax/list/1?")
+          .contains("modifiedBy=someone");
+      if (settingsKey == null || settingsKey.isEmpty()) {
+        assertThat(link).doesNotContain("settingsKey");
+      } else {
+        assertThat(link).contains("&settingsKey=" + settingsKey);
+      }
+    }
   }
 
   private void generalExpectations() {

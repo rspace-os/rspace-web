@@ -16,6 +16,8 @@ import com.researchspace.service.AuditManager;
 import com.researchspace.service.FieldManager;
 import com.researchspace.service.RestoreDeletedItemResult;
 import com.researchspace.session.UserSessionTracker;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.util.ArrayList;
 import java.util.List;
@@ -133,13 +135,19 @@ public class RevisionHistoryController extends BaseController {
     ISearchResults<AuditedRecord> revisionResults =
         new SearchResultsImpl<>(revisions, pgCrit.getPageNumber().intValue(), total.longValue());
 
+    URLGenerator paginator =
+        new DefaultURLPaginator("/workspace/revisionHistory/ajax/list/" + recordId, pgCrit) {
+          @Override
+          public String generateURL(int pageNum) {
+            String url = super.generateURL(pageNum);
+            return StringUtils.isEmpty(settingsKey)
+                ? url
+                : url + "&settingsKey=" + URLEncoder.encode(settingsKey, StandardCharsets.UTF_8);
+          }
+        };
     List<PaginationObject> pgObs =
         PaginationUtil.generatePagination(
-            revisionResults.getTotalPages(),
-            revisionResults.getPageNumber(),
-            new DefaultURLPaginator(
-                "/workspace/revisionHistory/ajax/list/" + recordId + "?settingsKey=" + settingsKey,
-                pgCrit));
+            revisionResults.getTotalPages(), revisionResults.getPageNumber(), paginator);
     model.addAttribute("history", revisions);
     model.addAttribute("currentDoc", currentDoc);
     model.addAttribute(PaginationUtil.PAGINATION_LIST_MODEL_ATTR_NAME, pgObs);
