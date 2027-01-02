@@ -9,7 +9,7 @@ may require other properties to be set in order for the feature to work properly
 1. If `deployment.cloud` is 'true', then `deployment.standalone` must be 'true'
 2. If `ldap.enabled` is 'true', then ldap.url and `ldap.baseSuffix` must be set
 3. If `authorised.signup` is 'true', then `user.signup` must be true, and `email.signup.authoriser.emails` must be set.
-4. If `deployment.standalone` is 'false' then `deployment.sso.logout.url` must be set, and `deployment.sso.type` must be `SAML`, `openid` or `TEST` (for testing only).
+4. If `deployment.standalone` is 'false' then `deployment.sso.logout.url` must be set, and `deployment.sso.type` must be `SAML` or `openid`.
 5. If `importArchiveFromServer.enabled` is 'true', then `importArchiveFromServer.folder` must be set to an existing folder.
 
 #### Integrations

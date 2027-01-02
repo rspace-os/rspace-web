@@ -66,7 +66,8 @@ class ProductionConfigSsoTypeTest {
         assertThrows(IllegalStateException.class, config::remoteUserRetrievalPolicy);
 
     assertThat(failure.getMessage())
-        .contains("deployment.sso.type", "'" + ssoType + "'", "SAML", "openid", "TEST");
+        .contains("deployment.sso.type", "'" + ssoType + "'", "SAML", "openid")
+        .doesNotContain("TEST");
   }
 
   @ParameterizedTest

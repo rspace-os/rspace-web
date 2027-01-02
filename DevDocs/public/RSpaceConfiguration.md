@@ -451,7 +451,7 @@ These optional settings will enable you to import user data from LDAP, or enable
 ### SSO configuration
 Set these properties to configure RSpace to run in SSO mode e.g. for Shibboleth integration. There may be further integration work needed with Apache headers/redirects etc. to get this working.
 * **deployment.standalone** true /false. Set to false to enable SSO integration. Default is true.
-* **deployment.sso.type** the single sign-on mechanism. Supported values are 'SAML', 'openid' and 'TEST', in upper or lower case. 'TEST' is for testing only, never on a real server: every visitor is logged in as one account. RSpace does not start with an unsupported value, or with an empty value if deployment.standalone=false.
+* **deployment.sso.type** the single sign-on mechanism: 'SAML' or 'openid', in upper or lower case. RSpace does not start with an unsupported value, or with an empty value if deployment.standalone=false.
 * **deployment.sso.logout.url** the URL to redirect to after logout from RSpace. Default is 'You're logged out' page.
 * **deployment.sso.idp.logout.url** the URL presented to the user on 'You're logged out' page, which should point to a link that ends the global SSO session with IDP. No default. 
 * **user.signup.acceptedDomains** restricts self sign-up for users in SSO environments. Only users with a username ending with the accepted domain will be allowed to sign up, and other users will be redirected to an information page. There is no default. E.g., @uni.ac.uk.

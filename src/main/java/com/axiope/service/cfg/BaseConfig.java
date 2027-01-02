@@ -659,7 +659,7 @@ public abstract class BaseConfig {
     return new StandaloneShiroFormAuthFilterExt();
   }
 
-  /** Standalone installs need this bean too. */
+  /** Also created on standalone installs: beans that exist on every install inject it. */
   protected abstract RemoteUserRetrievalPolicy remoteUserRetrievalPolicy();
 
   @Bean

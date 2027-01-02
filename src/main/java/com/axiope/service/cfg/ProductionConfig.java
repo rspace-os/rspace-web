@@ -315,10 +315,11 @@ public class ProductionConfig extends BaseConfig {
         }
       };
     }
+    // leaves out TEST, so that admins don't pick a value that logs every visitor in as one account
     throw new IllegalStateException(
         String.format(
-            "deployment.sso.type is '%s'. RSpace starts only with SAML, openid or TEST, or with an"
-                + " empty value when deployment.standalone=true.",
+            "deployment.sso.type is '%s'. Supported values are SAML and openid. An empty value is"
+                + " allowed only when deployment.standalone=true.",
             deploymentSsoType));
   }
 
