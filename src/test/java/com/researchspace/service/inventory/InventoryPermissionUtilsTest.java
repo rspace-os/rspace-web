@@ -15,26 +15,35 @@ import com.researchspace.api.v1.model.ApiInventoryRecordInfo.ApiInventoryRecordP
 import com.researchspace.api.v1.model.ApiInventoryRecordInfo.ApiInventorySharingMode;
 import com.researchspace.api.v1.model.ApiSample;
 import com.researchspace.api.v1.model.ApiSampleInfo;
+import com.researchspace.api.v1.model.ApiSampleSearchResult;
 import com.researchspace.api.v1.model.ApiSampleWithFullSubSamples;
 import com.researchspace.api.v1.model.ApiSubSample;
 import com.researchspace.api.v1.model.ApiUser;
 import com.researchspace.model.Group;
+import com.researchspace.model.PaginationCriteria;
 import com.researchspace.model.RoleInGroup;
 import com.researchspace.model.User;
 import com.researchspace.model.inventory.Container;
 import com.researchspace.model.inventory.InventoryRecord.InventorySharingMode;
+import com.researchspace.model.inventory.Sample;
 import com.researchspace.model.inventory.SampleEntity;
 import com.researchspace.model.inventory.SubSample;
 import com.researchspace.model.permissions.IPermissionUtils;
 import com.researchspace.model.permissions.PermissionType;
 import com.researchspace.model.record.StructuredDocument;
+import com.researchspace.testutils.CommunityMembershipQueryStats;
 import com.researchspace.testutils.SpringTransactionalTest;
+import com.researchspace.testutils.TestGroup;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 public class InventoryPermissionUtilsTest extends SpringTransactionalTest {
 
@@ -911,6 +920,72 @@ public class InventoryPermissionUtilsTest extends SpringTransactionalTest {
     assertPublicViewOnly(accessList, member);
     assertFullAccess(ownerGroups, owner);
     assertFullAccess(accessList, owner);
+  }
+
+  @Test
+  public void communityAdminCanReadItemsOfCommunityMembersOnly() {
+    TestGroup group = createTestGroup(1);
+    User admin = createAndSaveAdminUser();
+    createTestCommunity(Set.of(group), admin);
+    SampleEntity memberSample = createSampleEntity(group.u1());
+    SampleEntity outsiderSample = createSampleEntity(createInitAndLoginAnyUser());
+
+    assertTrue(invPermissionUtils.canUserReadInventoryRecord(memberSample, admin));
+    assertFalse(invPermissionUtils.canUserReadInventoryRecord(outsiderSample, admin));
+
+    RequestContextHolder.setRequestAttributes(
+        new ServletRequestAttributes(new MockHttpServletRequest()));
+    try {
+      assertTrue(invPermissionUtils.canUserReadInventoryRecord(memberSample, admin));
+      assertFalse(invPermissionUtils.canUserReadInventoryRecord(outsiderSample, admin));
+    } finally {
+      RequestContextHolder.resetRequestAttributes();
+    }
+  }
+
+  @Test
+  public void communityAdminSampleListingLoadsCommunityOncePerRequest() {
+    TestGroup group = createTestGroup(1);
+    User admin = createAndSaveAdminUser();
+    createTestCommunity(Set.of(group), admin);
+    logoutAndLoginAs(group.u1());
+    for (int i = 0; i < 50; i++) {
+      createBasicSampleForUser(group.u1());
+    }
+    PaginationCriteria<Sample> pgCrit = PaginationCriteria.createDefaultForClass(Sample.class);
+    pgCrit.setResultsPerPage(50);
+    ApiSampleSearchResult[] listed = new ApiSampleSearchResult[1];
+    Runnable listAsAdmin =
+        () -> listed[0] = sampleApiMgr.getSamplesForUser(pgCrit, null, null, admin);
+
+    CommunityMembershipQueryStats perCheck =
+        CommunityMembershipQueryStats.measure(sessionFactory, listAsAdmin);
+    assertEquals(50, listed[0].getTotalHits().intValue());
+    CommunityMembershipQueryStats perRequest =
+        CommunityMembershipQueryStats.measureInRequest(sessionFactory, listAsAdmin);
+    assertEquals(50, listed[0].getTotalHits().intValue());
+    log.info("Community admin sample listing, no request bound: {}", perCheck);
+    log.info("Community admin sample listing, request bound: {}", perRequest);
+    assertThat(perCheck.communityCountQueries()).isGreaterThanOrEqualTo(50);
+    assertEquals(1, perRequest.communityCountQueries());
+    assertEquals(1, perRequest.communityMemberQueries());
+
+    // a membership change is seen by the next request
+    User newMember = createInitAndLoginAnyUser();
+    createBasicSampleForUser(newMember);
+    grpMgr.addUserToGroup(newMember.getUsername(), group.getGroup().getId(), RoleInGroup.DEFAULT);
+    CommunityMembershipQueryStats afterChange =
+        CommunityMembershipQueryStats.measureInRequest(
+            sessionFactory,
+            () -> listed[0] = sampleApiMgr.getSamplesForUser(pgCrit, null, null, admin));
+    log.info("Community admin sample listing after membership change: {}", afterChange);
+    assertEquals(51, listed[0].getTotalHits().intValue());
+    assertEquals(1, afterChange.communityCountQueries());
+  }
+
+  private SampleEntity createSampleEntity(User owner) {
+    logoutAndLoginAs(owner);
+    return sampleApiMgr.getSampleById(createBasicSampleForUser(owner).getId(), owner);
   }
 
   private void assertFullAccess(Container container, User user) {
