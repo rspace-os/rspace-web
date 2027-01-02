@@ -2,7 +2,8 @@
 # Starts local S3 (MinIO), SFTP, Samba and iRODS servers, and an iRODS HTTP API server in front of
 # that iRODS, for the mock-mode filestore e2e specs (specs/system/config/filestores/), seeds each with
 # the same test folder, and prints the E2E_* variables those specs read, E2E_IRODS_HTTP_FILESTORE_URL
-# included. Reuses containers that are already running.
+# included. Reuses containers that are already running. FILESTORE_IRODS5=1 also starts an iRODS 5.1
+# zone, built from irods5/ on first use (host port 1248).
 #
 #   ./start-filestore-servers.sh                       # print the variables (paste into ui/.env)
 #   ./start-filestore-servers.sh >> "$GITHUB_ENV"      # CI
@@ -26,6 +27,7 @@ BUCKET=rspace-test
 PREFIX=${FILESTORE_CONTAINER_PREFIX:-rspace-e2e}
 NETWORK=${FILESTORE_DOCKER_NETWORK:-}
 IRODS_IMAGE=ghcr.io/bihealth/irods-docker:4.3.5-3
+IRODS5_IMAGE=${IRODS5_IMAGE:-rspace-e2e-irods5:5.1.0}
 IRODS_HTTP_API_IMAGE=irods/irods_http_api:0.7.0
 IRODS_ZONE=tempZone
 
@@ -114,6 +116,20 @@ start "$PREFIX-irods" --network "$IRODS_NETWORK" "${IRODS_NETWORK_ARGS[@]}" \
   -e IRODS_ICAT_DBSERVER="$PREFIX-irods-db" -e IRODS_ZONE_NAME="$IRODS_ZONE" -e IRODS_HOST_NAME="$IRODS_HOST" \
   "$IRODS_IMAGE"
 
+# Started now so both zones boot in parallel; the 5.1 entrypoint waits for its own database.
+if [ "${FILESTORE_IRODS5:-}" = "1" ]; then
+  # stdout is the variable list, so the build output goes to stderr.
+  docker image inspect "$IRODS5_IMAGE" >/dev/null 2>&1 ||
+    docker build --platform linux/amd64 -t "$IRODS5_IMAGE" "$(dirname "$0")/irods5" >&2
+  start "$PREFIX-irods5-db" --network "$IRODS_NETWORK" \
+    -e POSTGRES_USER=irods -e POSTGRES_PASSWORD=testpassword -e POSTGRES_DB=ICAT postgres:16
+  wait_for "iRODS 5.1 catalogue database" 60 docker exec "$PREFIX-irods5-db" pg_isready -U irods -d ICAT
+  IRODS5_PUBLISH=()
+  [ -n "$NETWORK" ] || IRODS5_PUBLISH=(-p 127.0.0.1:1248:1247)
+  start "$PREFIX-irods5" --network "$IRODS_NETWORK" --hostname "$PREFIX-irods5" --shm-size 500m \
+    ${IRODS5_PUBLISH[@]+"${IRODS5_PUBLISH[@]}"} -e IRODS_CATALOG_DB_HOST="$PREFIX-irods5-db" "$IRODS5_IMAGE"
+fi
+
 wait_for "MinIO" 60 docker exec "$PREFIX-minio" mc alias set local http://localhost:9000 "$USER_NAME" "$MINIO_SECRET"
 docker exec "$PREFIX-minio" sh -c "mc mb -p local/$BUCKET && sh -c '$SEED' _ /tmp/seed && mc cp --recursive --quiet /tmp/seed/ local/$BUCKET/" >/dev/null
 
@@ -131,13 +147,26 @@ irods_ready() {
 }
 wait_for "iRODS server" 300 irods_ready
 # The admin creates the test user, uploads the seed into its home, then hands the files over to it.
-docker exec "$PREFIX-irods" su - irods -c "
-  iadmin lu $USER_NAME | grep -q $USER_NAME || iadmin mkuser $USER_NAME rodsuser
-  iadmin moduser $USER_NAME password $USER_PASSWORD
-  ichmod -M own rods /$IRODS_ZONE/home/$USER_NAME
-  sh -c '$SEED' _ /tmp/seed
-  iput -rf /tmp/seed/playwright-test /$IRODS_ZONE/home/$USER_NAME/
-  ichmod -r -M own $USER_NAME /$IRODS_ZONE/home/$USER_NAME/playwright-test" >/dev/null
+seed_irods() {
+  docker exec "$1" su - irods -c "
+    iadmin lu $USER_NAME | grep -q $USER_NAME || iadmin mkuser $USER_NAME rodsuser
+    iadmin moduser $USER_NAME password $USER_PASSWORD
+    ichmod -M own rods /$IRODS_ZONE/home/$USER_NAME
+    sh -c '$SEED' _ /tmp/seed
+    iput -rf /tmp/seed/playwright-test /$IRODS_ZONE/home/$USER_NAME/
+    ichmod -r -M own $USER_NAME /$IRODS_ZONE/home/$USER_NAME/playwright-test" >/dev/null
+}
+seed_irods "$PREFIX-irods"
+
+if [ "${FILESTORE_IRODS5:-}" = "1" ]; then
+  # Setup starts and stops the server once, so ils alone can answer too early.
+  irods5_ready() {
+    docker logs "$PREFIX-irods5" 2>&1 | grep -F 'irods5: setup done' >/dev/null &&
+      docker exec "$PREFIX-irods5" su - irods -c "ils /$IRODS_ZONE/home/rods"
+  }
+  wait_for "iRODS 5.1 server" 300 irods5_ready
+  seed_irods "$PREFIX-irods5"
+fi
 
 # The HTTP API exits at start when iRODS does not answer, so it starts after the seed. Its proxy
 # account rods/rods comes with the iRODS image: throwaway credentials of a local container.
@@ -187,3 +216,12 @@ E2E_IRODS_HTTP_FILESTORE_URL=$IRODS_HTTP_API_URL
 E2E_FILESTORE_USERNAME=$USER_NAME
 E2E_FILESTORE_PASSWORD=$USER_PASSWORD
 EOF
+if [ "${FILESTORE_IRODS5:-}" = "1" ]; then
+  if [ -n "$NETWORK" ]; then
+    echo "E2E_IRODS5_FILESTORE_URL=$PREFIX-irods5"
+    echo "E2E_IRODS5_FILESTORE_PORT=1247"
+  else
+    echo "E2E_IRODS5_FILESTORE_URL=localhost"
+    echo "E2E_IRODS5_FILESTORE_PORT=1248"
+  fi
+fi

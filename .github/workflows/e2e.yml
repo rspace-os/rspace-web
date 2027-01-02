@@ -26,6 +26,8 @@ env:
   E2E_MOCK_PORT: "9099"
   RSPACE_BASE_URL: http://localhost:8080
   MAILPIT_HTTP_URL: http://localhost:8025
+  # Built by irods5-image and read by start-filestore-servers.sh.
+  IRODS5_IMAGE: rspace-e2e-irods5:5.1.0
 
 jobs:
   build:
@@ -67,9 +69,41 @@ jobs:
           path: target/*.war
           retention-days: 1
 
+  # The mock-mode filestore specs also run Jargon against iRODS 5.1. No public 5.x server image
+  # exists, so one is built when its recipe changes, cached otherwise, and handed to the browser jobs.
+  irods5-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+        if: inputs.mode == 'mock'
+        with:
+          persist-credentials: false
+      # Saved only when the job succeeds, so a failed build never reaches the cache.
+      - name: Restore the cached iRODS 5.1 image
+        id: irods5-cache
+        if: inputs.mode == 'mock'
+        uses: actions/cache@v6.1.0
+        with:
+          path: ${{ runner.temp }}/irods5-image.tar.gz
+          key: irods5-image-v1-${{ env.IRODS5_IMAGE }}-${{ hashFiles('src/main/webapp/ui/src/__tests__/e2e/scripts/irods5/**') }}
+      - name: Build the iRODS 5.1 image
+        if: inputs.mode == 'mock' && steps.irods5-cache.outputs.cache-hit != 'true'
+        run: |
+          set -o pipefail
+          docker build -t "$IRODS5_IMAGE" src/main/webapp/ui/src/__tests__/e2e/scripts/irods5
+          docker save "$IRODS5_IMAGE" | gzip > "$RUNNER_TEMP/irods5-image.tar.gz"
+      - name: Upload the iRODS 5.1 image
+        if: inputs.mode == 'mock'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: irods5-image
+          path: ${{ runner.temp }}/irods5-image.tar.gz
+          retention-days: 1
+
   e2e:
     name: e2e (${{ matrix.java-version }}, ${{ matrix.suite.project }}, ${{ matrix.suite.shard }}${{ matrix.suite.cloud && ', cloud' || '' }})
-    needs: build
+    needs: [build, irods5-image]
     runs-on: ubuntu-latest
     env:
       E2E_CLOUD: ${{ matrix.suite.cloud && 'true' || 'false' }}
@@ -310,12 +344,27 @@ jobs:
             "-Ddeployment.cloud=$E2E_CLOUD" \
             > /tmp/jetty.log 2>&1 &
 
-      # Mock-mode MinIO, SFTP, Samba and iRODS for specs/system/config/filestores.
+      - name: Download the iRODS 5.1 image
+        if: inputs.mode == 'mock' && contains(fromJSON('["chromium", "firefox", "webkit"]'), matrix.suite.project)
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: irods5-image
+          path: ${{ runner.temp }}
+      - name: Load the iRODS 5.1 image
+        if: inputs.mode == 'mock' && contains(fromJSON('["chromium", "firefox", "webkit"]'), matrix.suite.project)
+        run: gunzip -c "$RUNNER_TEMP/irods5-image.tar.gz" | docker load
+
+      # Mock-mode MinIO, SFTP, Samba, iRODS 4.3 and iRODS 5.1 for specs/system/config/filestores.
       # The cloud desktop suite has no filestore specs, so it skips them.
       - name: Start filestore servers
         if: inputs.mode == 'mock' && contains(fromJSON('["chromium", "firefox", "webkit"]'), matrix.suite.project)
+        env:
+          FILESTORE_IRODS5: "1"
         run: |
           src/main/webapp/ui/src/__tests__/e2e/scripts/start-filestore-servers.sh >> "$GITHUB_ENV"
+          # Without the 5.1 URL the irods-5 specs skip and the run still looks green.
+          grep -q '^E2E_IRODS5_FILESTORE_URL=.' "$GITHUB_ENV" ||
+            { echo "::error::No E2E_IRODS5_FILESTORE_URL: the irods-5 filestore specs would be skipped"; exit 1; }
 
       - run: pnpm install --frozen-lockfile
 

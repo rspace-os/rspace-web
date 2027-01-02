@@ -144,6 +144,7 @@ a configured one that can't be reached fails.
 | Samba | dperson/samba | internal test host, **VPN required** (`E2E_REAL_SAMBA_URL`, `_SHARE`, `_USERNAME`, `_PASSWORD`); skipped in CI |
 | iRODS | bihealth/irods-docker + PostgreSQL | shared test host (`E2E_REAL_IRODS_URL`, `_USERNAME`, `_PASSWORD`) |
 | iRODS over the HTTP API (`irods-http`) | irods/irods_http_api 0.7.0 next to the iRODS container (`E2E_IRODS_HTTP_FILESTORE_URL`) | none; skipped |
+| iRODS 5.1 (`irods-5`) | image built from `scripts/irods5/`, only with `FILESTORE_IRODS5=1` (`E2E_IRODS5_FILESTORE_URL`, `_PORT`) | none; skipped |
 
 RSpace adds a file system with the HTTP connector only while the system setting `irods.http.available` is
 `ALLOWED`, and it is seeded `DENIED`. The `irods-http` backend sets it to `ALLOWED` only while it adds its file
@@ -180,6 +181,12 @@ Use the app URL and mock port from `rspace-dev ps` as `RSPACE_BASE_URL` and `E2E
   When updating it, verify that `mc` and `sh` are available and bucket seeding still works.
 - The iRODS image is about 5 GB; the first start pulls it. The iRODS HTTP API image is about 730 MB and
   amd64 only; in host mode it is published on 127.0.0.1:9010.
+- `FILESTORE_IRODS5=1` also starts an iRODS 5.1 zone for the `irods-5` backend; CI sets it. No public 5.x
+  server image exists, so the script builds `rspace-e2e-irods5:5.1.0` from `scripts/irods5/` on first use
+  (amd64 only; several minutes on Apple Silicon), and CI builds it only when those files change, restoring
+  it from a cache otherwise. In host mode port 1248 on 127.0.0.1 must also be free. The files under
+  `scripts/irods5/` are adapted from [irods/irods_demo](https://github.com/irods/irods_demo) (BSD-3-Clause,
+  see `LICENSE.irods_demo`).
 - Host RSpace must be started with `-Dnetfilestores.s3.global.credentials.accessKey=rspacetest`,
   `-Dnetfilestores.s3.global.credentials.secretKey=rspacetestsecret` and
   `-Dnetfilestores.irods.httpApi.allowHttp=true` (the HTTP API container has no TLS). CI and
