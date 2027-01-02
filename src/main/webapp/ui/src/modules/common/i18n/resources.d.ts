@@ -3858,6 +3858,7 @@ export default interface Resources {
         "unitCategoriesMustMatch": "Unit categories must match"
       },
       "launcher": {
+        "loadingDialog": "Loading the List of Materials",
         "newList": "New List of Materials",
         "showAssociatedLists": "Show list of materials associated with this field"
       },

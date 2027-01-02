@@ -333,7 +333,7 @@ function MaterialsDialog({ open, setOpen, standalonePage = false }: DialogArgs):
   };
 
   useEffect(() => {
-    if (currentList?.pickerSearch) {
+    if (openPicker && currentList?.pickerSearch) {
       currentList.pickerSearch.fetcher.resetFetcher();
       void currentList.pickerSearch.fetcher.performInitialSearch({
         resultType: "SUBSAMPLE",
