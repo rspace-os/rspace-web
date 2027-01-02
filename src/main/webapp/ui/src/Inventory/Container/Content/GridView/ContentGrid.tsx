@@ -419,29 +419,32 @@ const LoadedContent = observer(({ container }: LoadedContentProps) => {
                   {row.label}
                 </TableCell>
                 {container.initializedLocations &&
-                  container.columns.map((col, index) => (
-                    <WrappedGridCell
-                      width={`calc(100% / ${container.columns.length})`}
-                      key={`row-${row.value}-col-${col.value}`}
-                      location={findLocation(col, row)}
-                      parentRef={tableRef}
-                      columnsUnderHover={columnsUnderHover}
-                      columnIndex={index}
-                      onPointerFocus={(coord) => {
-                        focusFromPointer.current = true;
-                        setTabIndexCoord(coord);
-                        setFocusCoord(coord);
-                        setShiftOrigin(null);
-                      }}
-                    >
-                      <LocationContent
-                        location={findLocation(col, row)}
-                        container={container}
-                        tabIndex={tabIndexCoord.x === col.value && tabIndexCoord.y === row.value ? 0 : -1}
-                        hasFocus={focusCoord?.x === col.value && focusCoord?.y === row.value}
-                      />
-                    </WrappedGridCell>
-                  ))}
+                  container.columns.map((col, index) => {
+                    const location = findLocation(col, row);
+                    return (
+                      <WrappedGridCell
+                        width={`calc(100% / ${container.columns.length})`}
+                        key={`row-${row.value}-col-${col.value}`}
+                        location={location}
+                        parentRef={tableRef}
+                        columnsUnderHover={columnsUnderHover}
+                        columnIndex={index}
+                        onPointerFocus={(coord) => {
+                          focusFromPointer.current = true;
+                          setTabIndexCoord(coord);
+                          setFocusCoord(coord);
+                          setShiftOrigin(null);
+                        }}
+                      >
+                        <LocationContent
+                          location={location}
+                          container={container}
+                          tabIndex={tabIndexCoord.x === col.value && tabIndexCoord.y === row.value ? 0 : -1}
+                          hasFocus={focusCoord?.x === col.value && focusCoord?.y === row.value}
+                        />
+                      </WrappedGridCell>
+                    );
+                  })}
               </TableRow>
             ))}
           </TableBody>
