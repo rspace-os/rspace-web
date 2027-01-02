@@ -18,6 +18,7 @@ import ShareDialog from "../../components/ShareDialog";
 import i18n from "../../modules/common/i18n";
 import materialTheme from "../../theme";
 import PrintButton from "../components/PrintButton";
+import { dispatchToolbarMounted } from "../dispatchToolbarMounted";
 import CreateMenu from "../ToolbarCreateMenu";
 import SocialActions from "../ToolbarSocial";
 import type { ToolbarConditionalRender, ToolbarEventHandlers } from "../types";
@@ -151,9 +152,7 @@ class NotebookToolbar extends React.Component<NotebookToolbarProps, NotebookTool
      * This event tells the jQuery parts of the code that they can assume that
      * the dom nodes managed by react have now been added to the dom.
      */
-    setTimeout(() => {
-      window.dispatchEvent(new CustomEvent("ReactToolbarMounted"));
-    }, 0);
+    dispatchToolbarMounted();
   }
 
   render() {

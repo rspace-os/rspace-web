@@ -1,6 +1,7 @@
+import { onDomReady } from "@/util/domReady";
 import { createConfirmationDialog } from "./ConfirmationDialog";
 
-window.addEventListener("load", () => {
+onDomReady(() => {
   window.RS ??= {};
   window.RS.createConfirmationDialog = createConfirmationDialog;
 });
