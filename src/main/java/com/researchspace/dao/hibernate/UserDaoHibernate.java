@@ -939,6 +939,17 @@ public class UserDaoHibernate extends GenericDaoHibernate<User, Long> implements
   }
 
   @Override
+  public String getFullNameByUsername(String username) {
+    return getSession()
+        .createQuery(
+            "select firstName, lastName from User where username = :username", Object[].class)
+        .setParameter(USERNAME, username)
+        .uniqueResultOptional()
+        .map(names -> names[0] + " " + names[1])
+        .orElse(null);
+  }
+
+  @Override
   public List<UserRoleView> getUsersBasicInfoWithRoles() {
     List<UserRoleViewProjection> rawList =
         getSession()
